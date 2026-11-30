@@ -255,3 +255,72 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   });
   expect(cleared.status()).toBe(204);
 });
+
+// The pace calculator on the Plan tab: one race in, its equivalents and the
+// targets for a set of reps out, each with its arithmetic and sources. It
+// saves nothing, so there is nothing to clean up.
+test("the pace calculator turns a race into equivalents and rep targets, with its work shown", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=plan");
+  const card = page.getByRole("region", { name: "Pace calculator" });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+
+  await card.getByRole("button", { name: "Marathon", exact: true }).click();
+  await card.getByLabel("Race time").fill("2:50:00");
+  await card.getByLabel("Rep distance").fill("800");
+  await card.getByLabel("Reps").fill("8");
+  await card.getByLabel("Weekly distance").fill("40 mi");
+  await card.getByRole("button", { name: "Calculate" }).click();
+
+  // 2:50:00 is VDOT 57.3. Its half marathon is 1:21:22 by Daniels and 1:21:32 by Riegel.
+  await expect(card.getByText("VDOT 57.3", { exact: true })).toBeVisible();
+  const table = card.getByRole("table", { name: "Race equivalents" });
+  const half = table.getByRole("row", { name: /Half marathon/ });
+  await expect(half).toContainText("1:21:22");
+  await expect(half).toContainText("1:21:32");
+  await expect(table.getByRole("row", { name: /5 km/ })).toContainText("17:45");
+  await expect(table.getByRole("row", { name: /400 m †/ })).toBeVisible();
+
+  // 8 × 800 m: Interval pace fits, at 6.40 km over the 8% limit of 40 miles.
+  const interval = card.getByRole("group", { name: "Interval pace (I)" });
+  await expect(interval).toContainText(/each rep in 2:4\d to 2:5\d/);
+  await expect(interval).toContainText(/Jog 1:5\d to 2:5\d/);
+  await expect(interval).toContainText("6.40 km of a 5.15 km limit");
+  await expect(interval).toContainText("Cut it to 6 reps");
+  // An 800 m at Repetition pace runs past Daniels' 2 minutes.
+  await expect(
+    card.getByText(/Repetition pace \(R\): does not fit/),
+  ).toBeVisible();
+
+  // The arithmetic can be reworked by hand, and every source is named.
+  await card.getByText("Arithmetic behind the equivalents").click();
+  await expect(card.getByText("42195 m ÷ 170.00 min")).toBeVisible();
+  await expect(card.getByText("248.2 m/min")).toBeVisible();
+  await expect(card.getByText("Assumptions")).toBeVisible();
+  await expect(
+    card.getByRole("link", { name: /Running Intensities Built Into V\.O2/ }),
+  ).toHaveAttribute(
+    "href",
+    "https://vdoto2.com/learn-more/training-definitions",
+  );
+  await expect(
+    card.getByRole("link", { name: /An empirical study of race times/ }),
+  ).toBeVisible();
+});
+
+// A number the server refuses comes back as its own sentence.
+test("the pace calculator says which number is out of range", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=plan");
+  const card = page.getByRole("region", { name: "Pace calculator" });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+
+  await card.getByLabel("Race distance").fill("5 km");
+  await card.getByLabel("Race time").fill("17:45");
+  await card.getByLabel("Rep distance").fill("50");
+  await card.getByRole("button", { name: "Calculate" }).click();
+
+  await expect(card.getByText("Rep distance 100 m to 5 km.")).toBeVisible();
+});

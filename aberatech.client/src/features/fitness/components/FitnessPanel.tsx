@@ -29,6 +29,7 @@ import EffortsCard from "./EffortsCard";
 import GoalsPanel from "./GoalsPanel";
 import LessonsCard from "./LessonsCard";
 import OutlookCard from "./OutlookCard";
+import PaceCalculatorCard from "./PaceCalculatorCard";
 import PlacesCard from "./PlacesCard";
 import ProjectionPanel from "./ProjectionPanel";
 import ReadinessPanel from "./ReadinessPanel";
@@ -228,6 +229,7 @@ export default function FitnessPanel() {
             }}
           />
           <TrainingPacesCard summary={summary} />
+          <PaceCalculatorCard summary={summary} />
           <TestProtocolCard />
           <ProjectionPanel summary={summary} onGoalsChanged={reloadSummary} />
           <Workbench summary={summary} />

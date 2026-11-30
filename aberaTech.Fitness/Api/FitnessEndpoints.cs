@@ -152,6 +152,9 @@ public static class FitnessEndpoints
         // The thresholds, one value at a time, each kept.
         api.MapThresholdEndpoints();
 
+        // Race equivalents and interval targets, computed from the request.
+        api.MapCalculatorEndpoints();
+
         // Races entered by hand, and where each test was run.
         api.MapEffortEndpoints();
 

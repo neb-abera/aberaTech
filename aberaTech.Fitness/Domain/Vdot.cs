@@ -52,15 +52,15 @@ public static class Vdot
     /// The equations cannot be inverted in closed form, so this bisects: the
     /// predicted time is the one whose implied VDOT equals the input. Sixty
     /// iterations puts the answer well inside a millisecond of the true root
-    /// over the 4-to-400-minute bracket, which covers everything from a fast
-    /// 1500&#160;m to a slow 50&#160;km.
+    /// over the half-minute-to-400-minute bracket, which covers everything
+    /// from a fast 400&#160;m to a slow 50&#160;km.
     /// </remarks>
     public static double MinutesFor(double distanceMeters, double vdot)
     {
         if (distanceMeters <= 0) throw new ArgumentOutOfRangeException(nameof(distanceMeters));
         if (vdot <= 0) throw new ArgumentOutOfRangeException(nameof(vdot));
 
-        double faster = 4, slower = 400;
+        double faster = 0.5, slower = 400;
         for (var i = 0; i < 60; i++)
         {
             var mid = (faster + slower) / 2;
