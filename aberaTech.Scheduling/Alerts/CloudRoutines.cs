@@ -512,10 +512,16 @@ public static partial class CloudRoutineLog
 
 /// <summary>What the owner reads at /api/alerts/cloud-routines. No id and no token.</summary>
 public sealed record CloudRoutineStatus(
-    bool On, string Zone, string ZoneFrom, IReadOnlyList<CloudRoutineStatus.Line> Routines, IReadOnlyList<CloudRoutineFire> Recent)
+    bool On, string Zone, string ZoneFrom, IReadOnlyList<CloudRoutineStatus.Line> Routines, IReadOnlyList<CloudRoutineStatus.Run> Recent)
 {
     /// <param name="Next">The next run's local date and time in <see cref="CloudRoutineStatus.Zone"/>.</param>
-    public sealed record Line(string Name, string At, string Days, string? Next, Instant? NextAt);
+    public sealed record Line(string Name, string At, string Days, string? Next, DateTimeOffset? NextAt);
+
+    /// <summary>
+    /// One run, with its times as the other alert views write them. An
+    /// Instant has no converter in the JSON options and came out as {}.
+    /// </summary>
+    public sealed record Run(string Key, string Zone, DateTimeOffset ClaimedAt, string Outcome, DateTimeOffset? CompletedAt);
 
     private static readonly LocalDateTimePattern Shown = LocalDateTimePattern.CreateWithInvariantCulture("ddd d MMM uuuu HH:mm");
 
@@ -538,12 +544,14 @@ public sealed record CloudRoutineStatus(
                 return new Line(
                     routine.Name, routine.At, routine.DaysText,
                     next is { } at ? Shown.Format(at) : null,
-                    next is { } local ? zone.AtLeniently(local).ToInstant() : null);
+                    next is { } local ? zone.AtLeniently(local).ToDateTimeOffset() : null);
             })
             .ToList();
 
         return new CloudRoutineStatus(
-            clock.On, zone.Id, phone == zone.Id ? "phone" : "fallback", lines, await fires.RecentAsync(40, cancellationToken));
+            clock.On, zone.Id, phone == zone.Id ? "phone" : "fallback", lines,
+            [.. (await fires.RecentAsync(40, cancellationToken)).Select(fire => new Run(
+                fire.Key, fire.Zone, fire.ClaimedAt.ToDateTimeOffset(), fire.Outcome, fire.CompletedAt?.ToDateTimeOffset()))]);
     }
 }
 
