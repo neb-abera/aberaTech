@@ -278,9 +278,14 @@ public sealed class CloudRoutineClockTests
         Assert.Equal(("America/Chicago", "phone"), (status.Zone, status.ZoneFrom));
         var line = Assert.Single(status.Routines);
         Assert.Equal(("morning-brief", "05:30", "", "Fri 27 Nov 2026 05:30"), (line.Name, line.At, line.Days, line.Next));
-        Assert.Equal(HalfPastFiveInChicago + Duration.FromDays(1), line.NextAt);
-        Assert.Single(status.Recent);
+        Assert.Equal((HalfPastFiveInChicago + Duration.FromDays(1)).ToDateTimeOffset(), line.NextAt!.Value.ToUniversalTime());
+        var run = Assert.Single(status.Recent);
+        Assert.Equal(HalfPastFiveInChicago.ToDateTimeOffset(), run.ClaimedAt);
+        // The times are written as times. On 2026-11-29 the first deploy answered "nextAt":{}.
         var json = System.Text.Json.JsonSerializer.Serialize(status);
+        Assert.Contains("\"NextAt\":\"2026-11-27T05:30:00-06:00\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"ClaimedAt\":\"2026-11-26T11:30:00+00:00\"", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("{}", json, StringComparison.Ordinal);
         Assert.DoesNotContain(Token, json, StringComparison.Ordinal);
         Assert.DoesNotContain("trig_", json, StringComparison.Ordinal);
     }
