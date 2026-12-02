@@ -83,6 +83,12 @@ public static class SchedulingEndpoints
     public const string PublicWritePolicy = "scheduling-public-write";
 
     /// <summary>
+    /// The rate limiting policy on the two anonymous reads: the schedule and
+    /// one place in line. One budget per address for both.
+    /// </summary>
+    public const string PublicReadPolicy = "scheduling-public-read";
+
+    /// <summary>
     /// The state endpoint alone, for a deployment with no database configured.
     /// </summary>
     /// <remarks>
@@ -101,7 +107,7 @@ public static class SchedulingEndpoints
             options.HostName,
             ResolveZone(zone, options).Id,
             [],
-            null))).AllowAnonymous();
+            null))).AllowAnonymous().RequireRateLimiting(PublicReadPolicy);
 
         return routes;
     }
@@ -113,8 +119,8 @@ public static class SchedulingEndpoints
         // explicitly, because every endpoint declares who may call it.
         var group = routes.MapGroup("/api/scheduling").WithTags("Scheduling").AllowAnonymous();
 
-        group.MapGet("/state", GetStateAsync);
-        group.MapGet("/queue/{entryId:guid}", GetMyPlaceAsync);
+        group.MapGet("/state", GetStateAsync).RequireRateLimiting(PublicReadPolicy);
+        group.MapGet("/queue/{entryId:guid}", GetMyPlaceAsync).RequireRateLimiting(PublicReadPolicy);
 
         group
             .MapPost("/queue", JoinQueueAsync)

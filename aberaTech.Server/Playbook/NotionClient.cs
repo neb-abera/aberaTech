@@ -140,13 +140,20 @@ public sealed class NotionClient(
     /// A signed file address, opened for streaming. Never cached and never
     /// sent the token. The caller disposes the response.
     /// </summary>
+    /// <remarks>
+    /// The client follows no redirect (Program.cs), so a 3xx is a failure
+    /// like any other. The answer's own request is checked as well: a
+    /// handler that did follow one hands back the last hop's request, and an
+    /// answer from a host off the allowlist is never served.
+    /// </remarks>
     public async Task<HttpResponseMessage> DownloadAsync(Uri address, CancellationToken cancellationToken)
     {
         var client = clients.CreateClient(FilesClient);
         var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (response.IsSuccessStatusCode) return response;
+        var answeredBy = response.RequestMessage?.RequestUri ?? address;
+        if (response.IsSuccessStatusCode && PlaybookReader.IsFileHost(answeredBy)) return response;
 
-        var status = response.StatusCode;
+        var status = response.IsSuccessStatusCode ? System.Net.HttpStatusCode.MisdirectedRequest : response.StatusCode;
         response.Dispose();
         throw new NotionException(status);
     }

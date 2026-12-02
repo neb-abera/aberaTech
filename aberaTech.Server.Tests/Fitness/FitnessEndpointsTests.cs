@@ -51,8 +51,8 @@ public sealed class FitnessEndpointsTests : IDisposable
     {
         using var client = _factory.CreateClient();
 
-        // The route does not exist, so the request falls through to the SPA
-        // fallback and comes back as HTML. It is never JSON, never a 500.
+        // The route does not exist, so the request falls through to the
+        // fallback and comes back as an empty 404. It is never JSON, never a 500.
         var summary = await client.GetAsync("/api/fitness/summary");
         Assert.NotEqual("application/json", summary.Content.Headers.ContentType?.MediaType);
     }

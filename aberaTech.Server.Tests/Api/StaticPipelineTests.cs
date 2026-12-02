@@ -323,6 +323,33 @@ public sealed class StaticPipelineTests : IDisposable
     }
 
     [Theory]
+    [InlineData("/api")]
+    [InlineData("/api/nope")]
+    [InlineData("/api/fitness/no-such-route")]
+    public async Task An_api_path_nobody_mapped_is_an_empty_404_that_is_never_stored(string path)
+    {
+        // On 2026-12-02 the live site answered /api/nope with the shell and
+        // Cache-Control: no-cache. The fallback wrote the shell's header
+        // over the no-store that NoStoreResponses had set.
+        var response = await _factory.CreateClient().GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("", await response.Content.ReadAsStringAsync());
+        Assert.Null(response.Content.Headers.ContentType);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task A_page_whose_name_only_starts_with_api_still_gets_the_shell()
+    {
+        var response = await _factory.CreateClient().GetAsync("/apiary");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("empty shell", await response.Content.ReadAsStringAsync());
+        Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
+    }
+
+    [Theory]
     [InlineData("/healthz")]
     [InlineData("/readyz")]
     public async Task A_probe_is_never_stored(string path)

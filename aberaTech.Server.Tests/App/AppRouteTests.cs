@@ -10,6 +10,7 @@ using aberaTech.Server.Tests.Support;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using NodaTime;
 using Xunit;
 
@@ -28,6 +29,7 @@ public sealed class AppRouteTests : IDisposable
 
     private readonly TasksNotion _notion = new();
     private readonly MemoryAppAccessStore _store = new();
+    private readonly CapturedLogs _logs = new();
     private readonly TestApp _app;
 
     public AppRouteTests()
@@ -45,6 +47,7 @@ public sealed class AppRouteTests : IDisposable
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
             services.RemoveAll<IAppAccessStore>();
             services.AddSingleton<IAppAccessStore>(_store);
+            services.AddSingleton<ILoggerProvider>(_logs);
             services.AddHttpClient(NotionClient.ApiClient).ConfigurePrimaryHttpMessageHandler(() => _notion);
         });
     }
@@ -139,6 +142,31 @@ public sealed class AppRouteTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client(token).GetAsync("/api/app/me")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/api/app/requests")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client("abt_" + new string('A', 43)).GetAsync("/api/app/requests")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Ten_wrong_tokens_a_minute_from_one_address_then_the_right_one_is_refused_too()
+    {
+        var token = await TokenFor("Sam");
+        var guess = "abt_" + new string('B', 43);
+        for (var attempt = 0; attempt < RateLimits.AppTokenFailures; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Client(guess).GetAsync("/api/app/requests")).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Client(token).GetAsync("/api/app/me")).StatusCode);
+
+        // A request with no token is told to sign in. It is never counted.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/api/app/requests")).StatusCode);
+
+        var logged = Assert.Single(_logs.InCategory(SecurityEvents.Category), entry => entry.EventId.Id == SecurityEvents.RateLimited);
+        Assert.Equal("/api/app/me", logged.Fields["Route"]);
+        Assert.Equal(429, logged.Fields["Status"]);
+        Assert.All(_logs.Entries.Where(entry => entry.Level >= LogLevel.Information), entry =>
+        {
+            Assert.DoesNotContain(guess, entry.Everything);
+            Assert.DoesNotContain(token, entry.Everything);
+        });
     }
 
     [Fact]
