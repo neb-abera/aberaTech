@@ -55,6 +55,13 @@ color schemes, and fails on a serious or critical violation. A violation that
 needs a design decision goes in `e2e/a11y-allowlist.json` with the route, the
 rule and the reason. An entry that no longer fires fails as well.
 
+`e2e/touch-inputs.owner.spec.ts` opens the same routes 375 px wide as the
+owner and fails on an input, select, or text area whose text computes under
+16 px, the size below which iOS zooms the page on focus.
+`e2e/toggle-contrast.owner.spec.ts` measures every toggle button, tab, and
+chip on `/alerts`, `/dates`, `/fitness`, and `/training` in both color
+schemes and fails under 4.5:1.
+
 `make check` also runs `scripts/check-held-majors.sh`, which fails when a
 dependency's next major cannot be taken: an npm major that cannot install
 beside the rest of its manifest, or a NuGet major that ships no framework the
