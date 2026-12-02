@@ -360,6 +360,38 @@ public static class Citations
         2006,
         "https://pubmed.ncbi.nlm.nih.gov/16937972/");
 
+    public static readonly Citation DanielsIntensities = new(
+        "daniels-intensities",
+        "Interval work bouts last 1 to 5 minutes, with active recovery equal to the bout or slightly less, and a session is at most the lesser of 8% of weekly mileage and 10 km. Repetition bouts last up to 2 minutes at about 1500 m or mile race pace, with full recovery, and a session is at most the lesser of 5% of weekly mileage and 5 miles.",
+        "Jack Daniels, PhD exercise physiology, writing on the site of the V.O2 app he co-founded.",
+        "Running Intensities Built Into V.O2: What And Why? (vdoto2.com, read 29 November 2026)",
+        2026,
+        "https://vdoto2.com/learn-more/training-definitions");
+
+    public static readonly Citation Riegel = new(
+        "riegel",
+        "A time at one distance predicts the time at another as T2 = T1 × (D2 ÷ D1)^1.06.",
+        "Peter Riegel, a research engineer who fitted one endurance curve to world records across sports.",
+        "Athletic Records and Human Endurance (American Scientist 69(3):285-290). The formula is used as it is commonly stated. The 1981 paper was not read for this page.",
+        1981,
+        null);
+
+    public static readonly Citation VickersVertosick = new(
+        "vickers-vertosick",
+        "Among 2,303 recreational runners the Riegel formula was well calibrated for races up to a half marathon, and gave marathon times at least 10 minutes too fast for half of the runners.",
+        "Andrew Vickers and Emily Vertosick, biostatisticians at Memorial Sloan Kettering Cancer Center.",
+        "An empirical study of race times in recreational endurance runners (BMC Sports Sci Med Rehabil 8:26)",
+        2016,
+        "https://doi.org/10.1186/s13102-016-0052-y");
+
+    public static readonly Citation HaugenMiddleDistance = new(
+        "haugen-middle-distance",
+        "An 800 m run draws 60 to 75% of its energy aerobically and 25 to 40% anaerobically. A 1500 m run draws 75 to 85% and 15 to 25%.",
+        "Thomas Haugen, Øyvind Sandbakk, Eystein Enoksen, Stephen Seiler, and Espen Tønnessen, Norwegian sport scientists.",
+        "Crossing the Golden Training Divide: The Science and Practice of Training World-Class 800- and 1500-m Runners (Sports Med 51:1835-1854)",
+        2021,
+        "https://doi.org/10.1007/s40279-021-01481-2");
+
     public static IReadOnlyList<Citation> All { get; } =
     [
         DanielsVdot, BanisterModel, MujikaRetraining, MuscleMemory,
@@ -372,6 +404,7 @@ public static class Citations
         MaffetoneMaf, FosterMonotony, FbiPft, AcsmRunningEquation, JonesDoustTreadmillGrade,
         LatellaStrength, LatellaTimeCourse, SchumannConcurrent, MurphyDeficit, StrengthRetraining, ReynoldsRepMax,
         ThomasWeightLoss, HeymsfieldWeightLoss, HelanderWeighIns, FestaThresholdSpeed,
-        SteeleBeginners, VanDenHoekNorms
+        SteeleBeginners, VanDenHoekNorms,
+        DanielsIntensities, Riegel, VickersVertosick, HaugenMiddleDistance
     ];
 }
