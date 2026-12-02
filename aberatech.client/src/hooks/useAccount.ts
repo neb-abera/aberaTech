@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { requestJson } from "../site/earlyRequest";
+import { accountUrl } from "../site/firstRequests";
 
 /**
  * Whether the visitor is signed in.
@@ -20,7 +21,7 @@ import { requestJson } from "../site/earlyRequest";
  */
 
 /** Who is signed in. /schedule/admin asks it first, from the head (site/earlyRequest.ts). */
-export const accountUrl = "/api/scheduling/admin/me";
+export { accountUrl };
 
 let probe: Promise<boolean> | null = null;
 

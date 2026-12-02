@@ -7,6 +7,8 @@ import { checkErrors } from "./site/prerenderCheck";
 
 // The render's style elements, gathered into the head for the CSP to hash.
 export { hoistStyles } from "./site/emotionStyles";
+// An image the head preloads is not preloaded again from the body.
+export { dropRepeatedPreloads } from "./site/imagePreloads";
 // The head each prerendered page carries: its own title, description and
 // preview card, in place of the shell's one title for every page.
 export { headFor } from "./site/meta";

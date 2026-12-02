@@ -10,6 +10,10 @@
  * fails; and a preload that points at nothing fails. A budget more than 10%
  * above what it measures fails and prints the number to set, one exactly 10%
  * above passes, and a floor lets an entry sit at the floor and no higher.
+ * A page one byte over its budget fails. A script with no .br copy beside
+ * it fails, because the copy is what the site sends. An entry script that
+ * names an API address more often than its limit fails, and so does a limit
+ * above the count.
  *
  * Exits non-zero, naming the case, if the checker gets any of them wrong.
  */
@@ -25,14 +29,14 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, constants } from "node:zlib";
 
 const checker = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "check-page-budgets.mjs",
 );
 
-/** Bytes gzip cannot shrink, the same ones every run. */
+/** Bytes no compressor can shrink much, the same ones every run. */
 function noise(length) {
   let state = 0x2545f491;
   let out = "";
@@ -48,6 +52,8 @@ function site({
   guideBytes = 200,
   preload = true,
   stylesheet = true,
+  precompressed = true,
+  mentions = 1,
 } = {}) {
   const root = mkdtempSync(path.join(os.tmpdir(), "page-budgets-"));
   const dist = path.join(root, "dist");
@@ -72,22 +78,32 @@ function site({
     path.join(dist, "guide", "index.html"),
     `<html><head></head><body>${noise(guideBytes)}</body></html>`,
   );
-  writeFileSync(
-    path.join(dist, "assets", "index-fixture.js"),
-    noise(scriptBytes),
-  );
-  writeFileSync(path.join(dist, "assets", "index-fixture.css"), "body{}");
+  // The build writes a .br copy beside every script and stylesheet
+  // (tools/precompress.mjs), and the checker weighs the copy.
+  const text = {
+    "index-fixture.js": `${noise(scriptBytes)}${'fetch("/api/fitness/me");'.repeat(mentions)}`,
+    "index-fixture.css": "body{}",
+  };
+  for (const [name, content] of Object.entries(text)) {
+    const file = path.join(dist, "assets", name);
+    writeFileSync(file, content);
+    if (precompressed) writeFileSync(`${file}.br`, brotliCompressSync(content));
+  }
   writeFileSync(path.join(dist, "assets", "avatar-fixture.webp"), noise(100));
 
   return { root, dist };
 }
 
-/** What the checker counts for a file: gzip -9 for text, bytes for an image. */
+/**
+ * What the checker counts for a file: the .br copy of a script or a
+ * stylesheet, Brotli at quality 5 for a page, bytes for an image.
+ */
 function weigh(file) {
-  const bytes = readFileSync(file);
-  return file.endsWith(".webp")
-    ? bytes.length
-    : gzipSync(bytes, { level: 9 }).length;
+  if (file.endsWith(".webp")) return readFileSync(file).length;
+  if (!file.endsWith(".html")) return readFileSync(`${file}.br`).length;
+  return brotliCompressSync(readFileSync(file), {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
+  }).length;
 }
 
 /**
@@ -122,6 +138,7 @@ const bare = Object.fromEntries(
   ]),
 );
 const floors = { "entry-css": 1000 };
+const entryScriptMentions = { "/api/fitness/": 1 };
 const roomy = {
   ...Object.fromEntries(
     Object.entries(measured).map(([name, bytes]) => [name, edge(bytes)]),
@@ -176,6 +193,55 @@ const cases = [
     budgets: { ...roomy, "html:/": edge(measured["html:/"]) + 1 },
     exit: 1,
     says: "Lower each number in scripts/page-budgets.json to the one printed, in this same pull request.",
+  },
+  {
+    name: "a page one byte over its budget fails",
+    budgets: { ...roomy, "html:/guide": measured["html:/guide"] - 1 },
+    exit: 1,
+    says: `html:/guide: guide/index.html is ${measured["html:/guide"]} bytes, over its budget of ${measured["html:/guide"] - 1} by 1`,
+  },
+  {
+    name: "a page exactly at its budget passes",
+    budgets: { ...roomy, "html:/guide": measured["html:/guide"] },
+    exit: 0,
+    says: "all within",
+  },
+  {
+    name: "a script with no .br copy beside it fails",
+    site: { precompressed: false },
+    exit: 1,
+    says: "entry-js: assets/index-fixture.js has no .br copy beside it",
+  },
+  {
+    name: "an entry script that names an API address more often than its limit fails",
+    site: { mentions: 2 },
+    budgets: Object.fromEntries(
+      Object.entries(measure({ mentions: 2 })).map(([name, bytes]) => [
+        name,
+        name === "entry-css" ? 1000 : edge(bytes),
+      ]),
+    ),
+    exit: 1,
+    says: 'entry-js: assets/index-fixture.js names "/api/fitness/" 2 times, over its limit of 1',
+  },
+  {
+    name: "a limit above what the entry script names fails and prints the number to set",
+    entryScriptMentions: { "/api/fitness/": 2 },
+    exit: 1,
+    says: 'entry-js: assets/index-fixture.js names "/api/fitness/" 1 time and its limit is 2. Set it to 1.',
+  },
+  {
+    name: "an entry script that names none of a limited address passes at a limit of 0",
+    site: { mentions: 0 },
+    budgets: Object.fromEntries(
+      Object.entries(measure({ mentions: 0 })).map(([name, bytes]) => [
+        name,
+        name === "entry-css" ? 1000 : edge(bytes),
+      ]),
+    ),
+    entryScriptMentions: { "/api/fitness/": 0 },
+    exit: 0,
+    says: "all within",
   },
   {
     name: "an entry with a floor may sit at its floor",
@@ -233,6 +299,7 @@ for (const test of cases) {
     JSON.stringify({
       budgets: test.budgets ?? roomy,
       floors: test.floors ?? floors,
+      entryScriptMentions: test.entryScriptMentions ?? entryScriptMentions,
     }),
   );
 

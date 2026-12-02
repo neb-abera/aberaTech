@@ -6,10 +6,23 @@
  *   node scripts/check-page-budgets.mjs <dist directory> <budgets file>
  *
  * Bytes, never milliseconds: the same build measures the same on a laptop and
- * on a shared runner, which a timing never does. Text is measured gzipped at
- * level 9, because that is near what travels and it is what a careless
- * dependency or an inlined blob actually moves; files that are already
- * compressed (images, fonts) are counted as they are.
+ * on a shared runner, which a timing never does. Text is measured as the
+ * site sends it to a browser that accepts Brotli, which every current
+ * browser does:
+ *
+ *   a script or a stylesheet   the size of the .br copy beside it, which
+ *                              tools/precompress.mjs wrote at quality 11
+ *                              and the server sends as it is
+ *                              (PrecompressedAssets.cs)
+ *   a page                     Brotli at quality 5, the level the server
+ *                              compresses a page at as it sends it
+ *                              (PageCompression.cs)
+ *
+ * Files that are already compressed (images, fonts) are counted as they are.
+ * Until 2026-12-02 text was measured gzipped at level 9, which no browser
+ * received: the entry script measured 91,310 bytes here while the site sent
+ * 114,980. A script with no .br copy fails, since the measure would then be
+ * of a file the site does not send.
  *
  * What is measured, all of it read out of the build rather than named by
  * hand, since every asset's name carries a hash that changes with its bytes:
@@ -36,6 +49,13 @@
  * that holds it. A file the head names that is not in the build fails too: that
  * is a preload pointing at nothing.
  *
+ * The entry script is also read for the API addresses listed under
+ * "entryScriptMentions" in the budgets file. It goes to every visitor, and
+ * an owner page's API client imported into it by accident shows up as its
+ * addresses: 27 of /api/fitness on 2026-12-02, where the page's first
+ * request needs 1. More than the limit fails. Fewer fails too, and prints
+ * the number to set, like a budget with headroom.
+ *
  * Run by the clientbudget stage of aberaTech.Server/Dockerfile, after
  * check-page-budgets.selftest.mjs has shown this script failing on a fixture
  * that is over budget.
@@ -43,7 +63,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, constants } from "node:zlib";
 
 const [distArg, budgetsArg] = process.argv.slice(2);
 if (!distArg || !budgetsArg) {
@@ -54,7 +74,11 @@ if (!distArg || !budgetsArg) {
 }
 
 const dist = path.resolve(distArg);
-const { budgets, floors = {} } = JSON.parse(readFileSync(budgetsArg, "utf8"));
+const {
+  budgets,
+  floors = {},
+  entryScriptMentions = {},
+} = JSON.parse(readFileSync(budgetsArg, "utf8"));
 
 /**
  * The most a budget may be: 10% above the measured size, rounded up. In whole
@@ -62,13 +86,25 @@ const { budgets, floors = {} } = JSON.parse(readFileSync(budgetsArg, "utf8"));
  */
 const ceilingFor = (actual) => Math.ceil((actual * 11) / 10);
 
-const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg"]);
+/** What tools/precompress.mjs writes a .br copy of. */
+const PRECOMPRESSED = new Set([".js", ".css", ".json", ".svg"]);
 
-/** The bytes a file costs on the wire, near enough. */
+/** The quality the server compresses a page at: PageCompression.BrotliQuality. */
+const PAGE_BROTLI_QUALITY = 5;
+
+/** The .br copy the site sends in place of this file, if it should have one. */
+const copyOf = (file) =>
+  PRECOMPRESSED.has(path.extname(file)) ? `${file}.br` : undefined;
+
+/** The bytes a file costs on the wire to a browser that accepts Brotli. */
 function weigh(file) {
+  const copy = copyOf(file);
+  if (copy) return statSync(copy).size;
   const bytes = readFileSync(file);
-  return COMPRESSIBLE.has(path.extname(file))
-    ? gzipSync(bytes, { level: 9 }).length
+  return path.extname(file) === ".html"
+    ? brotliCompressSync(bytes, {
+        params: { [constants.BROTLI_PARAM_QUALITY]: PAGE_BROTLI_QUALITY },
+      }).length
     : bytes.length;
 }
 
@@ -84,6 +120,17 @@ function check(name, files) {
     );
   }
   if (missing.length > 0) return;
+
+  const bare = files.filter((file) => {
+    const copy = copyOf(file);
+    return copy !== undefined && !existsSync(copy);
+  });
+  for (const file of bare) {
+    failures.push(
+      `${name}: ${path.relative(dist, file)} has no .br copy beside it. tools/precompress.mjs writes one for every script, and the site sends that copy.`,
+    );
+  }
+  if (bare.length > 0) return;
 
   const actual = files.reduce((sum, file) => sum + weigh(file), 0);
   const budget = budgets[name];
@@ -152,6 +199,25 @@ if (entryCss.length === 1) {
   );
 }
 check("home-initial", [indexFile, ...entryJs, ...entryCss, ...preloads]);
+
+// The API addresses the entry script names, against their limits.
+if (existsSync(entryJs[0])) {
+  const script = readFileSync(entryJs[0], "utf8");
+  const named = path.relative(dist, entryJs[0]);
+  for (const [address, limit] of Object.entries(entryScriptMentions)) {
+    const count = script.split(address).length - 1;
+    const times = `${count} ${count === 1 ? "time" : "times"}`;
+    if (count > limit) {
+      failures.push(
+        `entry-js: ${named} names "${address}" ${times}, over its limit of ${limit}. The entry script goes to every visitor. Import the address from site/firstRequests.ts and leave the API client in its page's chunk.`,
+      );
+    } else if (count < limit) {
+      lower.push(
+        `entry-js: ${named} names "${address}" ${times} and its limit is ${limit}. Set it to ${count}.`,
+      );
+    }
+  }
+}
 
 // Every prerendered page: dist/index.html and dist/<route>/index.html.
 function pages(directory, route = "") {

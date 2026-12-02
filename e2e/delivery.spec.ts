@@ -1,3 +1,11 @@
+import http from "node:http";
+import {
+  brotliCompressSync,
+  brotliDecompressSync,
+  constants,
+  gunzipSync,
+  gzipSync,
+} from "node:zlib";
 import { expect, test } from "@playwright/test";
 
 // How the site reaches the browser. Each assertion pins a delivery regression
@@ -66,6 +74,156 @@ test("the bundle is served compressed", async ({ page }) => {
       /gzip|br|zstd/,
     );
   }
+});
+
+interface RawResponse {
+  status: number;
+  headers: http.IncomingHttpHeaders;
+  body: Buffer;
+}
+
+/**
+ * One GET with the body as it crossed the wire. Playwright's own client
+ * decodes a compressed body, so it cannot say how many bytes were sent.
+ */
+function rawGet(url: string, acceptEncoding: string): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    http
+      .get(url, { headers: { "accept-encoding": acceptEncoding } }, (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () =>
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks),
+          }),
+        );
+      })
+      .on("error", reject);
+  });
+}
+
+test("the entry script is sent from a precompressed file, smallest as Brotli", async ({
+  baseURL,
+  request,
+}) => {
+  // On 2026-12-02 the live site sent the entry script as 114,980 bytes of
+  // Brotli and 91,366 bytes of gzip. The origin compressed each response at
+  // its fastest level, and Cloudflare passes an origin's Brotli through as
+  // it is. The build now writes a .br (quality 11) and a .gz (level 9)
+  // beside every script, and the server sends the file.
+  const html = await (await request.get("/")).text();
+  const entry = html.match(
+    /<script type="module"[^>]*src="(\/assets\/[^"]+\.js)"/,
+  )?.[1];
+  expect(entry).toBeDefined();
+  const url = new URL(entry ?? "", baseURL).href;
+
+  const plain = await rawGet(url, "identity");
+  const brotli = await rawGet(url, "br");
+  const gzip = await rawGet(url, "gzip");
+  const browser = await rawGet(url, "gzip, deflate, br, zstd");
+
+  expect(plain.headers["content-encoding"]).toBeUndefined();
+  expect(brotli.headers["content-encoding"]).toBe("br");
+  expect(gzip.headers["content-encoding"]).toBe("gzip");
+  expect(browser.headers["content-encoding"]).toBe("br");
+
+  // The same script whichever way it was sent.
+  expect(brotliDecompressSync(brotli.body).equals(plain.body)).toBe(true);
+  expect(gunzipSync(gzip.body).equals(plain.body)).toBe(true);
+  expect(browser.body.equals(brotli.body)).toBe(true);
+
+  // Brotli is the smallest, and smaller than the best gzip can do.
+  const bestGzip = gzipSync(plain.body, { level: 9 }).length;
+  expect(gzip.body.length).toBeLessThanOrEqual(bestGzip);
+  expect(brotli.body.length).toBeLessThan(gzip.body.length);
+  expect(brotli.body.length).toBeLessThan(bestGzip);
+
+  for (const response of [plain, brotli, gzip, browser]) {
+    expect(response.status).toBe(200);
+    // A file's length is known before its first byte. A response
+    // compressed as it is sent has no Content-Length.
+    expect(response.headers["content-length"]).toBe(
+      String(response.body.length),
+    );
+    expect(response.headers["content-type"]).toMatch(/javascript/);
+    expect(response.headers["cache-control"]).toBe(
+      "public, max-age=31536000, immutable",
+    );
+    expect(response.headers.vary).toMatch(/accept-encoding/i);
+    expect(response.headers["set-cookie"]).toBeUndefined();
+  }
+});
+
+test("a page is sent as Brotli at the quality the page budgets measure", async ({
+  baseURL,
+}) => {
+  // A page is compressed as it is sent, at quality 5 (PageCompression.cs),
+  // and scripts/check-page-budgets.mjs weighs each page at the same
+  // quality. A browser offers Zstandard too, and Brotli is the one sent.
+  // The framework's fastest level sent the home page as 20,986 bytes on
+  // 2026-12-02, where quality 5 is 12,523.
+  const url = new URL("/", baseURL).href;
+  const plain = await rawGet(url, "identity");
+  const sent = await rawGet(url, "gzip, deflate, br, zstd");
+
+  expect(sent.headers["content-encoding"]).toBe("br");
+  expect(sent.headers["cache-control"]).toBe("no-cache");
+  expect(sent.headers.vary).toMatch(/accept-encoding/i);
+  expect(brotliDecompressSync(sent.body).equals(plain.body)).toBe(true);
+
+  const at = (quality: number) =>
+    brotliCompressSync(plain.body, {
+      params: { [constants.BROTLI_PARAM_QUALITY]: quality },
+    }).length;
+  // Within 1% of quality 5: the server compresses in pieces as it reads the
+  // file, which moves the size by a few bytes. Quality 4 is 9% larger.
+  expect(Math.abs(sent.body.length - at(5))).toBeLessThanOrEqual(at(5) / 100);
+  expect(sent.body.length).toBeLessThan(at(4));
+});
+
+test("the home page preloads its avatar once, from the head", async ({
+  page,
+  request,
+}) => {
+  // The head names the avatar ahead of every script and style. React wrote
+  // a second preload of the same files at the top of the body, 75,848 bytes
+  // later, until the prerender dropped it.
+  const html = await (await request.get("/")).text();
+  const preloads = [...html.matchAll(/<link\b[^>]*>/gi)]
+    .map((match) => ({ tag: match[0], at: match.index }))
+    .filter(({ tag }) => /rel="preload"/i.test(tag) && /as="image"/i.test(tag));
+
+  expect(preloads.map(({ tag }) => tag)).toHaveLength(1);
+  expect(preloads[0].at).toBeLessThan(html.indexOf("</head>"));
+
+  // It names the files the image itself names, so a browser with scripts
+  // off fetches the avatar once and draws it.
+  const srcset = preloads[0].tag.match(/imagesrcset="([^"]+)"/i)?.[1];
+  expect(srcset).toBeDefined();
+  expect(html).toContain(`srcSet="${srcset}"`);
+
+  // Hydration adds none and finds nothing missing. React reports a
+  // mismatch between the page and its render as a console error.
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && /hydrat|react/i.test(message.text())) {
+      errors.push(message.text());
+    }
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => {
+    const heading = document.querySelector("h1");
+    return (
+      heading !== null &&
+      Object.keys(heading).some((key) => key.startsWith("__reactFiber"))
+    );
+  });
+  await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(1);
+  expect(errors).toEqual([]);
 });
 
 test("hashed assets are cacheable, the document is not", async ({ page }) => {
