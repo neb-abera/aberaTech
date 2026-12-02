@@ -398,6 +398,12 @@ const ASSUMPTIONS = [
   "Set rep targets from a test you have run. Targets from a goal time are for the day you reach it.",
 ];
 
+/** What each pace trains, in Daniels' words (daniels-intensities). */
+const PURPOSE: Record<IntervalOption["zone"], string> = {
+  I: "Trains aerobic power (VO2max). The short jog keeps breathing heavy for the whole session.",
+  R: "Trains speed and running economy. Full rest keeps each rep fast and relaxed.",
+};
+
 function IntervalBlock({ option }: { option: IntervalOption }) {
   const title = `${option.name} pace (${option.zone})`;
   if (!option.fits) {
@@ -405,6 +411,9 @@ function IntervalBlock({ option }: { option: IntervalOption }) {
       <Box>
         <Typography variant="body2">
           <strong>{title}: does not fit.</strong> {option.whyNot}
+        </Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {PURPOSE[option.zone]}
         </Typography>
       </Box>
     );
@@ -414,6 +423,9 @@ function IntervalBlock({ option }: { option: IntervalOption }) {
       <Typography variant="body2">
         <strong>{title}:</strong> each rep in{" "}
         <strong>{range(option.fastRepSeconds, option.slowRepSeconds)}</strong>.
+      </Typography>
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        {PURPOSE[option.zone]}
       </Typography>
       <Typography variant="body2">{option.rest}</Typography>
       <Typography variant="body2">

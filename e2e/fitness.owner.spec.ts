@@ -288,6 +288,10 @@ test("the pace calculator turns a race into equivalents and rep targets, with it
   await expect(interval).toContainText(/Jog 1:5\d to 2:5\d/);
   await expect(interval).toContainText("6.40 km of a 5.15 km limit");
   await expect(interval).toContainText("Cut it to 6 reps");
+  await expect(interval).toContainText("Trains aerobic power (VO2max)");
+  await expect(
+    card.getByText(/Trains speed and running economy/),
+  ).toBeVisible();
   // An 800 m at Repetition pace runs past Daniels' 2 minutes.
   await expect(
     card.getByText(/Repetition pace \(R\): does not fit/),

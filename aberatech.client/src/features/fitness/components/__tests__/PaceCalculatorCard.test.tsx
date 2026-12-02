@@ -227,6 +227,9 @@ describe("PaceCalculatorCard", () => {
     const block = screen.getByRole("group", { name: "Interval pace (I)" });
     expect(block.textContent).toContain("2:45 to 2:52");
     expect(block.textContent).toContain("Jog 1:50 to 2:52");
+    // Each pace says what it trains, so the choice between them is on the page.
+    expect(block.textContent).toContain("Trains aerobic power (VO2max)");
+    expect(screen.getByText(/Trains speed and running economy/)).toBeTruthy();
     expect(block.textContent).toContain("6.40 km of a 5.15 km limit");
     expect(block.textContent).toContain("8% of 64.4 km a week");
     expect(block.textContent).toContain("Cut it to 6 reps");
