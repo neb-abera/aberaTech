@@ -8,6 +8,7 @@
  */
 
 import { requestJson } from "../../../site/earlyRequest";
+import { marksmanshipUrl } from "../../../site/firstRequests";
 import type { PlaybookPage } from "../../playbook/core/api";
 
 export type CellValue = string | number | boolean;
@@ -30,7 +31,7 @@ export type PlanResult =
   | { status: "error"; busy: boolean };
 
 /** The one thing the page asks. The head script asks it first (site/meta.ts). */
-export const marksmanshipUrl = "/api/marksmanship";
+export { marksmanshipUrl };
 
 export async function fetchPlan(signal?: AbortSignal): Promise<PlanResult> {
   try {

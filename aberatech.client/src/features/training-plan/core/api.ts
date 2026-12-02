@@ -8,6 +8,7 @@
  */
 
 import { requestJson } from "../../../site/earlyRequest";
+import { trainingPlanUrl } from "../../../site/firstRequests";
 import type { PlaybookPage } from "../../playbook/core/api";
 
 export interface PlanFile {
@@ -80,7 +81,7 @@ export type PlanResult =
   | { status: "error"; busy: boolean };
 
 /** The first thing the page asks. The head script asks it first (site/meta.ts). */
-export const trainingPlanUrl = "/api/training-plan";
+export { trainingPlanUrl };
 
 export const planFileUrl = (id: string) =>
   `/api/training-plan/files/${encodeURIComponent(id)}`;

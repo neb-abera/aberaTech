@@ -9,6 +9,7 @@
  */
 
 import { requestJson } from "../../../site/earlyRequest";
+import { devBoxStatusUrl } from "../../../site/firstRequests";
 
 /** What the box's agent last reported, as the status route relays it. */
 export type AgentReport =
@@ -40,7 +41,7 @@ export type StartResult =
   | { ok: false; reason: "visitor" | "throttled" | "azure" | "network" };
 
 /** The first thing the page asks. The head script asks it first (site/earlyRequest.ts). */
-export const devBoxStatusUrl = "/api/devbox/status";
+export { devBoxStatusUrl };
 
 export async function fetchDevBoxStatus(): Promise<DevBoxStatus> {
   try {

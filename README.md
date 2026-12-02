@@ -78,8 +78,12 @@ site. The history is on the
   search engines and link previews.
 - The server is published ReadyToRun. Cold start roughly halved, for a
   larger image.
-- Page weight is a gate in bytes (`make budget`). The checker fails on an
-  over-budget fixture before it is trusted to pass the build.
+- Page weight is a gate in bytes (`make budget`), measured as the Brotli
+  the site sends. The checker fails on an over-budget fixture before it is
+  trusted to pass the build.
+- Scripts are compressed once, at build time, at Brotli quality 11 and gzip
+  level 9, and the server sends the copy. A page and an API answer are
+  compressed as they are sent, at Brotli quality 5.
 - Prose is a gate (`make prose`): Vale with the rules in
   `.vale/styles/Abera`, over the Markdown and the prerendered pages.
 - [docs/threat-model.md](docs/threat-model.md) names the assets, the entry

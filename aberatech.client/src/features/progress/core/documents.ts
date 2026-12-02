@@ -13,9 +13,10 @@ export type Loaded<T> =
   | { status: "error" };
 
 import { requestJson } from "../../../site/earlyRequest";
+import { documentUrl } from "../../../site/firstRequests";
 
 /** Where one document lives. The head script on /links asks for it too. */
-export const documentUrl = (key: string): string => `/api/progress/${key}`;
+export { documentUrl };
 
 /**
  * With `signedIn`, the page asks that first, and a no is the visitor's

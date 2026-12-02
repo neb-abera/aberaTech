@@ -547,12 +547,10 @@ builder.Services.Configure<HttpClientTraceInstrumentationOptions>(trace =>
         && (previous?.Invoke(request) ?? true);
 });
 
-// Compress what leaves the origin. Cloudflare compresses edge-to-browser
-// regardless, but a cache MISS travels origin-to-edge as sent — and the
-// template and Facewoof both learned this the measured way. EnableForHttps is
-// safe here for the same reason it is there: no secrets appear in
-// compressible responses (BREACH needs both in one body).
-builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+// Compress what leaves the origin as it is sent: the pages and the API
+// answers. PageCompression.cs says at what level and why. A file under
+// /assets is sent from a copy the build compressed (PrecompressedAssets.cs).
+builder.Services.AddPageCompression();
 
 builder.Services.AddSingleton(ClientAddress.Bind(builder.Configuration));
 
@@ -648,15 +646,20 @@ app.UseDefaultFiles(); // Serves 'index.html' automatically for root requests.
 // serves a file applies the same cache policy.
 var staticFileOptions = new StaticFileOptions
 {
+    ContentTypeProvider = new PrecompressedAssets.ContentTypes(),
     OnPrepareResponse = ctx =>
     {
         ctx.Context.Response.Headers.CacheControl =
             StaticAssetCaching.For(ctx.Context.Request.Path, ctx.File.Name);
         ctx.Context.Response.Headers.ContentSecurityPolicy =
             contentSecurityPolicy.ForPath(ctx.Context.Request.Path.Value, ctx.Context.Request.IsHttps);
+        PrecompressedAssets.Describe(ctx.Context, ctx.File.Name);
     }
 };
 
+// A script the browser will take as Brotli or gzip is sent from the copy
+// the build left beside it, so the rewrite comes before the files are served.
+app.UsePrecompressedAssets(webRoot);
 app.UseStaticFiles(staticFileOptions); // Serves files from wwwroot.
 
 // Explicit, and deliberately AFTER the static file middleware. Left implicit,

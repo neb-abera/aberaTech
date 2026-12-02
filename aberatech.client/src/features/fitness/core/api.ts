@@ -5,6 +5,7 @@
  */
 
 import { requestJson } from "../../../site/earlyRequest";
+import { fitnessMeUrl } from "../../../site/firstRequests";
 
 export interface FitnessMe {
   configured: boolean;
@@ -461,7 +462,7 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
 }
 
 /** The console's first question, which the head asks first (site/earlyRequest.ts). */
-export const fitnessMeUrl = "/api/fitness/me";
+export { fitnessMeUrl };
 
 export async function fetchMe(): Promise<FitnessMe> {
   const response = await requestJson(fitnessMeUrl);

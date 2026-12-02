@@ -17,6 +17,7 @@ import path from "node:path";
 import process from "node:process";
 import {
   checkPage,
+  dropRepeatedPreloads,
   headFor,
   hoistStyles,
   prerenderedRoutes,
@@ -134,10 +135,14 @@ for (const route of prerenderedRoutes) {
   // by hash (CspInlineStyles.cs). Replacer functions, because CSS can hold a
   // "$" that a replacement string would read as a pattern.
   const { markup, styles } = hoistStyles(html);
+  // React preloads a high-priority image from the top of the markup. Where
+  // the head preloads the same files, the head's is the one that stays.
+  const head = headFor(route);
+  const body = dropRepeatedPreloads(head, markup);
   const page = template
-    .replace(TITLE, () => headFor(route))
+    .replace(TITLE, () => head)
     .replace("</head>", () => `${preloadsFor(route)}${styles}</head>`)
-    .replace(MARK, () => `<div id="root">${markup}</div>`);
+    .replace(MARK, () => `<div id="root">${body}</div>`);
   await writeFile(file, page);
   process.stdout.write(`prerendered ${route} -> ${file}\n`);
 }

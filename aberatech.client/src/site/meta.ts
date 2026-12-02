@@ -1,18 +1,20 @@
 import heroAvatar276 from "../assets/headshot-276.webp";
 import heroAvatarUrl from "../assets/headshot-336.webp";
 import heroAvatar414 from "../assets/headshot-414.webp";
-import { alertsStatusUrl } from "../features/alerts/core/api";
-import { devBoxStatusUrl } from "../features/devbox/core/api";
-import { fitnessMeUrl } from "../features/fitness/core/api";
-import { linksDocumentKey } from "../features/links/core/links";
-import { marksmanshipUrl } from "../features/marksmanship/core/api";
-import { planDocumentKey } from "../features/plan/core/document";
-import { playbookTreeUrl } from "../features/playbook/core/api";
-import { documentUrl } from "../features/progress/core/documents";
-import { scheduleStateUrl } from "../features/scheduling/hooks/useSchedule";
-import { trainingPlanUrl } from "../features/training-plan/core/api";
-import { accountUrl } from "../hooks/useAccount";
 import { earlyRequestScript } from "./earlyRequest";
+import {
+  accountUrl,
+  alertsStatusUrl,
+  devBoxStatusUrl,
+  documentUrl,
+  fitnessMeUrl,
+  linksDocumentKey,
+  marksmanshipUrl,
+  planDocumentKey,
+  playbookTreeUrl,
+  scheduleStateUrl,
+  trainingPlanUrl,
+} from "./firstRequests";
 import { guides, primaryAction, projects } from "./sections";
 
 /**
@@ -76,7 +78,9 @@ export const pagePreconnects: Record<string, readonly string[]> = {
  * instead. /links sent it only after the bundle had loaded and rendered:
  * 810 ms into a warm load from Amman, with the answer at 920 to 1,750 ms.
  * earlyRequest.ts hands the head's answer to the page's own fetch, so it
- * is still one request.
+ * is still one request. The addresses come from firstRequests.ts, which
+ * imports nothing: this file is in the entry script, and an address
+ * imported from a feature's client brought the whole client with it.
  */
 export const pageRequests: Record<string, { url: string; zone?: boolean }> = {
   "/links": { url: documentUrl(linksDocumentKey) },
@@ -277,7 +281,8 @@ export function headFor(route: string): string {
     // the body; this one is in the head, ahead of the scripts, and names the
     // type so a browser without WebP does not fetch what it cannot draw. It
     // carries the same srcset and sizes as the image, so the browser
-    // preloads the file it then draws: both read heroAvatar.
+    // preloads the file it then draws: both read heroAvatar. The prerender
+    // drops React's copy (imagePreloads.ts), so the page holds one.
     lines.push(
       `<link rel="preload" as="image" href="${escapeHtml(heroAvatar.src)}" imagesrcset="${escapeHtml(heroAvatar.srcSet)}" imagesizes="${escapeHtml(heroAvatar.sizes)}" type="${heroAvatar.type}" fetchpriority="high" />`,
     );

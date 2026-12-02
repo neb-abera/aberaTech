@@ -12,6 +12,8 @@
  * several of them and be downloaded on its own.
  */
 
+import { linksDocumentKey } from "../../../site/firstRequests";
+
 export interface LinkEntry {
   id: string;
   title: string;
@@ -56,7 +58,7 @@ export interface LinksDocument {
 export const GENERAL = "General";
 
 /** The key the list is saved under, and so the address the page loads. */
-export const linksDocumentKey = "links";
+export { linksDocumentKey };
 
 export const empty: LinksDocument = {
   version: 1,

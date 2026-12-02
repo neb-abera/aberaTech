@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "cross-env IN_DOCKER=true tsc -b && vite build && vite build --ssr src/entry-server.tsx && node tools/prerender.mjs",
+    "build": "cross-env IN_DOCKER=true tsc -b && vite build && vite build --ssr src/entry-server.tsx && node tools/prerender.mjs && node tools/precompress.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
