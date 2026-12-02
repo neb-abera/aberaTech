@@ -191,6 +191,35 @@ test("a path the app does not know gets the empty shell, not another page", asyn
   expect(await response.text()).toMatch(/<div id="root"><\/div>/);
 });
 
+test("an API path nobody mapped is an empty 404 that is never stored", async ({
+  request,
+}) => {
+  // The shell with no-cache was the answer until 2026-12-02. A caller that
+  // expects JSON gets a status and nothing to parse, and no cache keeps it.
+  const response = await request.get("/api/definitely-not-a-route");
+
+  expect(response.status()).toBe(404);
+  expect(await response.text()).toBe("");
+  expect(response.headers()["cache-control"]).toBe("no-store");
+});
+
+test("robots.txt is built from the route list", async ({ request }) => {
+  // tools/prerender.mjs writes it from the unlisted routes. The copy under
+  // public/ named 6 of the 11, and its "/plan" prefix covered /planner.
+  const response = await request.get("/robots.txt");
+  expect(response.status()).toBe(200);
+  const rules = (await response.text()).split("\n");
+
+  expect(rules).toContain("User-agent: *");
+  expect(rules).toContain("Disallow: /api/");
+  for (const path of ["/fitness", "/playbook", "/training-plan", "/plan"]) {
+    expect(rules).toContain(`Disallow: ${path}$`);
+    expect(rules).toContain(`Disallow: ${path}/`);
+  }
+  expect(rules).not.toContain("Disallow: /plan");
+  expect(rules.some((rule) => rule.startsWith("Sitemap: "))).toBe(true);
+});
+
 // The critical path of a prerendered page. A stylesheet link holds first
 // paint until it arrives, and a script the page asks for only after the
 // entry has run starts a second wave of requests. So every page carries its

@@ -129,6 +129,30 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         Assert.True(self.GetProperty("signedIn").GetBoolean());
     }
 
+    [Fact]
+    public async Task Only_the_owner_is_told_which_sources_are_connected()
+    {
+        // This deployment has a Hevy key and an intervals.icu key
+        // (SignInRequired). Which integrations a site runs is the owner's
+        // to know. A visitor and a stranger get the same fields, all false.
+        using var visitor = _app.Factory.CreateClient();
+        using var stranger = Stranger_();
+        foreach (var client in new[] { visitor, stranger })
+        {
+            var me = await client.GetFromJsonAsync<JsonElement>("/api/fitness/me");
+            Assert.False(me.GetProperty("signedIn").GetBoolean());
+            Assert.False(me.GetProperty("hevyApi").GetBoolean());
+            Assert.False(me.GetProperty("intervalsIcu").GetBoolean());
+            Assert.False(me.GetProperty("oneDrive").GetBoolean());
+        }
+
+        using var owner = Owner_();
+        var self = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/me");
+        Assert.True(self.GetProperty("hevyApi").GetBoolean());
+        Assert.True(self.GetProperty("intervalsIcu").GetBoolean());
+        Assert.False(self.GetProperty("oneDrive").GetBoolean());
+    }
+
     // ------------------------------------------------------------ user B and user A's objects
 
     [Fact]

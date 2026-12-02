@@ -21,6 +21,7 @@ import {
   hoistStyles,
   prerenderedRoutes,
   render,
+  robotsTxt,
   routes,
   sitemapXml,
 } from "../dist-server/entry-server.js";
@@ -98,6 +99,9 @@ process.stdout.write(
 
 await writeFile("dist/sitemap.xml", sitemapXml());
 process.stdout.write("sitemap -> dist/sitemap.xml\n");
+
+await writeFile("dist/robots.txt", robotsTxt());
+process.stdout.write("robots -> dist/robots.txt\n");
 
 // A client-rendered page gets the shell with its own head. None is left
 // since /planner was baked on 2026-09-28, and a page added to routes.ts but

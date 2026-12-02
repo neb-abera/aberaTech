@@ -398,7 +398,10 @@ if (adminOptions.IsConfigured)
     // A hung Notion must not hold the request for the framework's 100 s.
     builder.Services.AddHttpClient(NotionClient.ApiClient, client => client.Timeout = TimeSpan.FromSeconds(30));
     // A file streams for as long as it takes; only the headers are bounded.
-    builder.Services.AddHttpClient(NotionClient.FilesClient, client => client.Timeout = TimeSpan.FromMinutes(10));
+    // No redirect is followed: the handler would follow one to any host, and
+    // PlaybookReader.IsFileHost checks only the address Notion signed.
+    builder.Services.AddHttpClient(NotionClient.FilesClient, client => client.Timeout = TimeSpan.FromMinutes(10))
+        .UseSocketsHttpHandler((handler, _) => handler.AllowAutoRedirect = false);
 
     if (builder.Environment.IsDevelopment() && notionOptions.Fake)
     {
@@ -904,6 +907,16 @@ var appRoutes = AppRoutes.Load(app.Environment.WebRootPath);
 // not in wwwroot is a 404 to everyone, and never a shell.
 app.MapFallback("{*path}", async context =>
 {
+    // A path under /api or a probe that no endpoint matched is a wrong call,
+    // never a page. It gets an empty 404, and the no-store that
+    // NoStoreResponses set stays. Until 2026-12-02 /api/nope got the shell
+    // and the shell's no-cache written over it.
+    if (NoStoreResponses.Applies(context.Request.Path))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
     if (System.IO.Path.GetFileName(context.Request.Path.Value ?? "/").Contains('.'))
     {
         context.Response.StatusCode = StatusCodes.Status404NotFound;

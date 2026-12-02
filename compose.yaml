@@ -258,6 +258,10 @@ services:
       # books once in each of five browsers and joins and leaves the queue
       # in three, all from its one container, so it gets a minute's worth.
       RateLimits__PublicWritePerMinute: "60"
+      # The schedule and a place in line get 120 reads a minute per address.
+      # The suite loads the booking page in every browser from its one
+      # container, so it gets ten minutes' worth.
+      RateLimits__PublicReadPerMinute: "1200"
       # Sign-in starts get ten a minute per address. Each owner test signs in
       # from the suite's one container, on three engines in a row: about 60
       # an engine, and two engines can finish inside one minute. At 60 the

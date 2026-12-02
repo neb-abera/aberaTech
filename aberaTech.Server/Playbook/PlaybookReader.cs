@@ -56,9 +56,22 @@ public sealed class PlaybookReader
     /// <summary>How many parents a file block may have before it is refused.</summary>
     private const int MaxParents = 64;
 
-    /// <summary>The hosts a signed file address may name. Notion keeps uploads on S3.</summary>
-    private static readonly string[] FileHostSuffixes =
-        [".amazonaws.com", ".notion.so", ".notion-static.com", ".notionusercontent.com"];
+    /// <summary>
+    /// The hosts a signed file address may name, each spelled out. Notion
+    /// keeps uploads in one S3 bucket and signs addresses on it, and on its
+    /// own file host. Until 2026-12-02 any host under amazonaws.com passed,
+    /// which is every bucket and machine anybody runs on AWS.
+    /// </summary>
+    private static readonly HashSet<string> FileHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "prod-files-secure.s3.us-west-2.amazonaws.com",
+        "file.notion.so"
+    };
+
+    /// <summary>The region's shared S3 host serves every bucket by path. Only Notion's older bucket is allowed on it.</summary>
+    private const string SharedS3Host = "s3.us-west-2.amazonaws.com";
+
+    private const string SharedS3Bucket = "/secure.notion-static.com/";
 
     private static readonly HashSet<string> FileTypes = ["file", "pdf", "image", "video", "audio"];
 
@@ -213,7 +226,10 @@ public sealed class PlaybookReader
 
     public static bool IsFileHost(Uri address) =>
         address.Scheme == Uri.UriSchemeHttps
-        && FileHostSuffixes.Any(suffix => address.Host.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+        && address.IsDefaultPort
+        && (FileHosts.Contains(address.Host)
+            || (string.Equals(address.Host, SharedS3Host, StringComparison.OrdinalIgnoreCase)
+                && address.AbsolutePath.StartsWith(SharedS3Bucket, StringComparison.Ordinal)));
 
     private async Task<bool> IsUnderRootAsync(JsonElement block, PlaybookTree tree, CancellationToken cancellationToken)
     {
