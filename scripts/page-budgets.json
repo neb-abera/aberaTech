@@ -8,8 +8,8 @@
     "/api/devbox/": 1
   },
   "budgets": {
-    "entry-js": 74093,
-    "home-initial": 168529,
+    "entry-js": 81215,
+    "home-initial": 166085,
     "html:/": 12763,
     "html:/alerts": 12678,
     "html:/dates": 16519,

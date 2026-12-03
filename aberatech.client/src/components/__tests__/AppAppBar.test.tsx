@@ -33,6 +33,7 @@ import {
   ownerPages,
   projects,
 } from "../../site/sections";
+import { phoneOnly } from "../../test/computedStyle";
 import AppTheme from "../../theme/AppTheme";
 import AppAppBar from "../AppAppBar";
 
@@ -74,7 +75,9 @@ afterEach(() => {
 // timed test, leaves every test starting from warm caches.
 beforeAll(() => {
   mount();
-  fireEvent.click(screen.getByRole("button", { name: "Menu button" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Menu button", ...phoneOnly }),
+  );
   cleanup();
 }, 30_000);
 
@@ -82,7 +85,9 @@ describe("the phone drawer", () => {
   it("opens without crashing, listing every guide and project", () => {
     mount();
 
-    fireEvent.click(screen.getByRole("button", { name: "Menu button" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Menu button", ...phoneOnly }),
+    );
 
     for (const entry of [...guides, ...projects]) {
       expect(screen.getByRole("menuitem", { name: label(entry) })).toBeTruthy();
@@ -92,7 +97,9 @@ describe("the phone drawer", () => {
   it("links each entry to its page", () => {
     mount();
 
-    fireEvent.click(screen.getByRole("button", { name: "Menu button" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Menu button", ...phoneOnly }),
+    );
 
     for (const entry of [...guides, ...projects]) {
       const item = screen.getByRole("menuitem", { name: label(entry) });
@@ -122,7 +129,9 @@ describe("the account controls", () => {
       screen.queryByRole("link", { name: "Leadership playbook" }),
     ).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Menu button" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Menu button", ...phoneOnly }),
+    );
     expect(screen.getByRole("menuitem", { name: "Sign in" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Bookmarks" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Career plan" })).toBeNull();
@@ -171,7 +180,9 @@ describe("the account controls", () => {
       expect(button.getAttribute("aria-expanded")).toBe("false");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Menu button" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Menu button", ...phoneOnly }),
+    );
     for (const page of ownerPages) {
       expect(
         screen.getByRole("menuitem", { name: page.label }).getAttribute("href"),

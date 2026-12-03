@@ -18,6 +18,15 @@ version: 2
 # version (scripts/check-playwright-image.sh). They live in two ecosystems,
 # so a group of either alone would bump one and leave the other behind, and
 # each pull request would fail the check. This group bumps both in one.
+#
+# The halves can arrive 5 days apart. Dependabot applies the cooldown to
+# @playwright/test and cannot apply it to the image: the registry gives it no
+# publication date, and the pull request says so. The image half then opens
+# the pull request alone, and the check fails it while the npm release is
+# inside its cooldown. #517 opened on 2026-12-01 with the 1.65.2 image, 6
+# hours after the release. @playwright/test 1.65.2 leaves its cooldown on
+# 2026-12-06. Such a pull request waits for the npm half, and no session
+# takes the release by hand before that date.
 multi-ecosystem-groups:
   playwright:
     schedule:
