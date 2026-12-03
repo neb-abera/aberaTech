@@ -76,6 +76,31 @@ internal static class ReadinessReports
             SelectionReadiness.Metrics.RunOneAndHalfMile, RaceSeconds(1.5 * Vdot.MileMeters, row), anchorEvidence, row.VdotMeasuredOn,
             anchorSource, Models.Vdot);
 
+        // A race or time trial run at a goal's own distance is that event done,
+        // so it is measured. The newest one stands, as a newer test replaces an
+        // older one. An AFT 2-mile is scored with the AFT card instead.
+        foreach (var (metric, miles) in new (string, double)[]
+                 {
+                     (SelectionReadiness.Metrics.RunOneAndHalfMile, 1.5),
+                     (SelectionReadiness.Metrics.RunTwoMile, 2),
+                     (SelectionReadiness.Metrics.RunFiveMile, 5),
+                     (SelectionReadiness.Metrics.RunTenMile, 10)
+                 })
+        {
+            var race = (history.Efforts ?? [])
+                .Where(e => e.Kind is EffortKind.Recording or EffortKind.Entered
+                            && Math.Abs(e.DistanceMeters - miles * Vdot.MileMeters) < 1
+                            && e.Date >= since)
+                .OrderByDescending(e => e.Date)
+                .FirstOrDefault();
+            if (race is null) continue;
+
+            measurements[metric] = new Measurement(metric, race.Seconds, Basis.Measured,
+                Text($"{race.Name}, {race.Date:yyyy-MM-dd}"),
+                race.Date,
+                race.Kind == EffortKind.Entered ? "a race entered on the Log tab" : "a recording named as a race or time trial");
+        }
+
         // A fast stretch inside a training run counts toward the run goals
         // (Neb, 2026-11-04), but only when it beats what the goal already
         // reads: the fastest 2 miles of an easy run say nothing about a race.
