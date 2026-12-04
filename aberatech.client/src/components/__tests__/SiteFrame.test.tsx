@@ -61,7 +61,8 @@ describe("SiteFrame", () => {
     const style = getComputedStyle(column as Element);
     expect(style.display).toBe("flex");
     expect(style.flexDirection).toBe("column");
-    expect(style.minHeight).toBe("100dvh");
+    // 100dvh, which jsdom computes against its 768 px viewport.
+    expect(style.minHeight).toBe(`${window.innerHeight}px`);
     expect(getComputedStyle(screen.getByRole("contentinfo")).marginTop).toBe(
       "auto",
     );

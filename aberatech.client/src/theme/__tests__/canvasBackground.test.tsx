@@ -11,6 +11,7 @@
 import CssBaseline from "@mui/material/CssBaseline";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { inLightScheme, resolvedColor } from "../../test/computedStyle";
 import AppTheme from "../AppTheme";
 
 afterEach(() => {
@@ -41,6 +42,11 @@ function root() {
   return getComputedStyle(document.documentElement);
 }
 
+/** The page color of the active scheme, as jsdom computes the variable. */
+function pageColor() {
+  return resolvedColor("var(--template-palette-background-default)");
+}
+
 describe("canvas background", () => {
   it("fills the canvas with the glow color, so the gap past either end is blue", () => {
     mount();
@@ -51,13 +57,14 @@ describe("canvas background", () => {
   it("starts the wash on the glow color and ends it on the page color", () => {
     mount();
 
-    const page = "var(--template-palette-background-default)";
+    const page = pageColor();
     const image = root().backgroundImage;
     // The bloom is the first layer, the wash under it. The wash is opaque:
-    // the canvas color shows only in the gap past the page's edges.
-    expect(
-      image.startsWith("radial-gradient(ellipse 80% 325px at 50% -130px,"),
-    ).toBe(true);
+    // the canvas color shows only in the gap past the page's edges. The
+    // computed value drops `ellipse`, the default shape for two radii.
+    expect(image.startsWith("radial-gradient(80% 325px at 50% -130px,")).toBe(
+      true,
+    );
     const wash = image.slice(image.indexOf("linear-gradient("));
     expect(wash.slice("linear-gradient(".length)).toMatch(dark);
     expect(wash.endsWith(`, ${page} 96px)`)).toBe(true);
@@ -65,7 +72,7 @@ describe("canvas background", () => {
 
   it("paints the canvas in the page color once the page has scrolled, and the glow at the top", () => {
     mount();
-    const page = "var(--template-palette-background-default)";
+    const page = pageColor();
 
     scrollTo(400);
     expect(document.documentElement.hasAttribute("data-scrolled")).toBe(true);
@@ -78,12 +85,15 @@ describe("canvas background", () => {
 
   it("keeps the page color past the bottom in the light scheme too", () => {
     mount();
-    document.documentElement.setAttribute("data-mui-color-scheme", "light");
+    const dark = pageColor();
     scrollTo(400);
-    const color = root().backgroundColor;
-    document.documentElement.removeAttribute("data-mui-color-scheme");
+    const [color, page] = inLightScheme(() => [
+      root().backgroundColor,
+      pageColor(),
+    ]);
 
-    expect(color).toBe("var(--template-palette-background-default)");
+    expect(color).toBe(page);
+    expect(page).not.toBe(dark);
   });
 
   it("leaves the body transparent so it does not cover the glow", () => {

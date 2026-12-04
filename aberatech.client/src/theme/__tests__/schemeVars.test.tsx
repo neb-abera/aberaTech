@@ -5,6 +5,10 @@
  * dark default's literal color into BOTH schemes — white button text on the
  * light background, an opaque dark app bar over a light page. Overrides must
  * emit the variable, so the browser resolves the active scheme's color.
+ *
+ * jsdom resolves the variable too, so each test reads the style in both
+ * schemes. It must match the variable in each, and the two must differ. A
+ * baked literal gives one color in both.
  */
 
 import Button from "@mui/material/Button";
@@ -12,10 +16,20 @@ import IconButton from "@mui/material/IconButton";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { inLightScheme, resolvedColor } from "../../test/computedStyle";
 import TechnicalTransitionGuide from "../../views/TechnicalTransitionGuide";
 import AppTheme from "../AppTheme";
 
 afterEach(cleanup);
+
+/** Fails unless `read` follows `variable` in the dark scheme and in the light one. */
+function expectFollowsScheme(read: () => string, variable: string) {
+  const dark = read();
+  const light = inLightScheme(read);
+  expect(dark).toBe(resolvedColor(variable));
+  expect(light).toBe(inLightScheme(() => resolvedColor(variable)));
+  expect(light).not.toBe(dark);
+}
 
 // Same rehearsal as PlannerBoard.mobile: the worker's first MUI mount and
 // first getComputedStyle each pay a one-time emotion/jsdom cost that under CI
@@ -41,7 +55,8 @@ describe("scheme-aware overrides", () => {
       </AppTheme>,
     );
 
-    expect(getComputedStyle(screen.getByRole("button")).color).toBe(
+    expectFollowsScheme(
+      () => getComputedStyle(screen.getByRole("button")).color,
       "var(--template-palette-text-primary)",
     );
   });
@@ -53,7 +68,8 @@ describe("scheme-aware overrides", () => {
       </AppTheme>,
     );
 
-    expect(getComputedStyle(screen.getByRole("button")).color).toBe(
+    expectFollowsScheme(
+      () => getComputedStyle(screen.getByRole("button")).color,
       "var(--template-palette-text-primary)",
     );
   });
@@ -69,10 +85,12 @@ describe("scheme-aware overrides", () => {
 
     const box = screen.getByText(/for people in the military/i)
       .parentElement as HTMLElement;
-    expect(getComputedStyle(box).backgroundColor).toBe(
+    expectFollowsScheme(
+      () => getComputedStyle(box).backgroundColor,
       "var(--template-palette-background-paper)",
     );
-    expect(getComputedStyle(box).color).toBe(
+    expectFollowsScheme(
+      () => getComputedStyle(box).color,
       "var(--template-palette-text-primary)",
     );
   });
