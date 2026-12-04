@@ -1,0 +1,120 @@
+# Opens a PR moving the grader's two lock files (grader/Cargo.lock,
+# grader/fuzz/Cargo.lock) to the newest versions every dependency's range
+# allows, with the cargo-vet exemptions moved to match. Dependabot's cargo
+# ecosystem raises direct dependencies only, so a transitive crate stays
+# where it was locked. On 2026-12-03 url sat at 2.5.8 in the fuzz lock,
+# open to RUSTSEC-2026-0592, while the grader's own lock had 2.5.9.
+# modern-rust-template's cargo-update.yml is the source of this job.
+#
+# The exemptions move through grader/scripts/sync-vet-exemptions.sh, which
+# refuses a crate version nobody has audited or exempted. The PR still
+# opens, with config.toml unchanged and the refused crates in its body, so
+# the vet gate is red there until someone audits or exempts them. Nothing
+# is exempted silently.
+#
+# Runs monthly and does nothing when the lock files are current. The stable
+# and nightly toolchains and cargo-vet are the versions grader/Dockerfile
+# and grader/rust-toolchain.toml pin. Scheduled only, so it adds no
+# required check. PRs opened with the default workflow token do not trigger
+# CI. Close and reopen the PR (or push an empty commit) to run the checks.
+name: grader-cargo-update
+
+on:
+  schedule:
+    - cron: "0 6 3 * *"
+  workflow_dispatch:
+
+# Nothing at the workflow level: the write grants live on the one job that
+# needs them (Scorecard Token-Permissions).
+permissions: {}
+
+jobs:
+  update:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            codeload.github.com:443
+            raw.githubusercontent.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            static.crates.io:443
+            index.crates.io:443
+            crates.io:443
+            static.rust-lang.org:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # create-pull-request configures its own auth from its token input
+          # (and commits via the API under sign-commits); it never uses the
+          # checkout's persisted credential, so don't leave one on disk.
+          persist-credentials: false
+
+      - name: Install the pinned toolchains and cargo-vet
+        working-directory: grader
+        run: |
+          NIGHTLY=$(sed -n 's/^ENV NIGHTLY_TOOLCHAIN=\(.*\)$/\1/p' Dockerfile)
+          CARGO_VET_VERSION=$(sed -n 's/^ENV CARGO_VET_VERSION=\(.*\)$/\1/p' Dockerfile)
+          test -n "$NIGHTLY" && test -n "$CARGO_VET_VERSION"
+          echo "NIGHTLY=$NIGHTLY" >> "$GITHUB_ENV"
+          rustup show active-toolchain || rustup toolchain install
+          rustup toolchain install "$NIGHTLY" --profile minimal
+          cargo install --locked "cargo-vet@$CARGO_VET_VERSION"
+
+      - name: Update the lock files and move the exemptions
+        id: update
+        working-directory: grader
+        run: |
+          set -euo pipefail
+          cargo update 2>&1 | tee "$RUNNER_TEMP/stable.log"
+          (cd fuzz && cargo +"$NIGHTLY" update) 2>&1 | tee "$RUNNER_TEMP/fuzz.log"
+          if git diff --quiet -- Cargo.lock fuzz/Cargo.lock; then
+            echo "updates=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "updates=true" >> "$GITHUB_OUTPUT"
+          vet=0
+          ./scripts/sync-vet-exemptions.sh 2> "$RUNNER_TEMP/vet.err" || vet=$?
+          cat "$RUNNER_TEMP/vet.err" >&2
+          # regenerate also rewrites imports.lock. A refused update keeps none of it.
+          if [ "$vet" -ne 0 ]; then git checkout -- supply-chain; fi
+          {
+            echo "Moves the grader's lock files to the newest versions every range allows, and moves the cargo-vet exemptions to match:"
+            echo
+            grep -h "Updating [a-z]" "$RUNNER_TEMP/stable.log" "$RUNNER_TEMP/fuzz.log" \
+              | sort -u | sed 's/^ *Updating /- /'
+            if [ "$vet" -ne 0 ]; then
+              echo
+              echo "The cargo-vet gate stays red on this PR until these are audited or exempted by hand:"
+              echo
+              echo '```'
+              cat "$RUNNER_TEMP/vet.err"
+              echo '```'
+            fi
+          } > "$RUNNER_TEMP/cargo-update-summary.md"
+
+      - name: Open the update PR
+        if: steps.update.outputs.updates == 'true'
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: chore/grader-cargo-update
+          delete-branch: true
+          # Commit via GitHub's API so the commit is signed by GitHub itself;
+          # branches requiring Verified commits reject CLI-made bot commits.
+          sign-commits: true
+          add-paths: |
+            grader/Cargo.lock
+            grader/fuzz/Cargo.lock
+            grader/supply-chain
+          commit-message: "Grader: update the lock files to the newest compatible versions"
+          title: "Grader: update the lock files to the newest compatible versions"
+          body-path: ${{ runner.temp }}/cargo-update-summary.md
