@@ -121,7 +121,7 @@ jobs:
       # https://spdx.dev/Document/v2.3`. actions/attest rather than
       # actions/attest-sbom, whose README deprecates it for this action.
       - name: Generate SBOM of the deployed image
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           syft-version: ${{ steps.pins.outputs.syft }}
           image: ${{ env.CONTAINER_REGISTRY_LOGIN_SERVER }}/${{ env.PROJECT_NAME_FOR_DOCKER }}@${{ steps.push.outputs.digest }}
@@ -157,7 +157,7 @@ jobs:
           push-to-registry: true
 
       - name: Generate the grader image's SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           syft-version: ${{ steps.pins.outputs.syft }}
           image: ${{ env.CONTAINER_REGISTRY_LOGIN_SERVER }}/${{ env.GRADER_IMAGE_NAME }}@${{ steps.grader.outputs.digest }}
