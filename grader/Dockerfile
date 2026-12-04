@@ -9,7 +9,7 @@
 
 # GCC, the newest release, for the C++ half of libfuzzer-sys. The base
 # image's Debian ships GCC 14.
-FROM gcc:16.2.0@sha256:17043c23ec2ad97fc3beca18da77275d26be5db5cd70ea0a5d73200e21a8e999 AS gcc
+FROM gcc:16.2.0@sha256:b560ecf8f694944afa8137ba7462a73f75bb799880535fcd7e0dfc890ba8b27a AS gcc
 RUN rm -rf /usr/local/bin/*go* /usr/local/bin/*gfortran* /usr/local/lib/go \
         /usr/local/lib64/libgo* /usr/local/lib64/libgfortran* \
         /usr/local/libexec/gcc/*/*/go1 /usr/local/libexec/gcc/*/*/f951 \
