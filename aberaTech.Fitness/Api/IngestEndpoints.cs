@@ -10,7 +10,7 @@ namespace aberaTech.Fitness.Api;
 /// <summary>Where each automatic source stands.</summary>
 public sealed record SourceStatusDto(bool Configured, bool Connected, string? LastRunAt, string? LastSyncedAt, string? LastOutcome);
 
-public sealed record IngestStatusDto(SourceStatusDto Hevy, SourceStatusDto IntervalsIcu);
+public sealed record IngestStatusDto(SourceStatusDto Hevy, SourceStatusDto IntervalsIcu, SourceStatusDto AppleHealth);
 
 /// <summary>The automatic sources: their status and a manual run of each.</summary>
 public static class IngestEndpoints
@@ -51,10 +51,13 @@ public static class IngestEndpoints
         var states = await database.SyncStates.AsNoTracking().ToDictionaryAsync(s => s.Source, cancellationToken);
         var hevy = states.GetValueOrDefault(SyncSchedule.HevySource);
         var icu = states.GetValueOrDefault(SyncSchedule.IntervalsIcuSource);
+        // The phone pushes: it is connected once it has reported at all.
+        var health = states.GetValueOrDefault(HealthWeights.SyncSource);
 
         return new IngestStatusDto(
             new SourceStatusDto(hevyConfigured, hevyConfigured, Iso(hevy?.LastRunAt), Iso(hevy?.LastRunAt), hevy?.LastOutcome),
-            new SourceStatusDto(intervalsIcuConfigured, intervalsIcuConfigured, Iso(icu?.LastRunAt), Iso(icu?.LastRunAt), icu?.LastOutcome));
+            new SourceStatusDto(intervalsIcuConfigured, intervalsIcuConfigured, Iso(icu?.LastRunAt), Iso(icu?.LastRunAt), icu?.LastOutcome),
+            new SourceStatusDto(true, health is not null, Iso(health?.LastRunAt), Iso(health?.LastRunAt), health?.LastOutcome));
     }
 
     private static string? Iso(Instant? instant) => instant?.ToString("uuuu-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);

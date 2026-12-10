@@ -454,6 +454,17 @@ function ago(iso: string | null, now: Date = new Date()): string {
   return `${Math.round(hours / 24)} days ago`;
 }
 
+/** The iPhone app reports at least once a day. Two days of silence means its sync stopped. */
+const PHONE_QUIET_HOURS = 48;
+
+function phoneQuiet(
+  status: SourceStatus | undefined,
+  now: number = Date.now(),
+): boolean {
+  const last = status?.lastRunAt ? Date.parse(status.lastRunAt) : NaN;
+  return Number.isNaN(last) || now - last > PHONE_QUIET_HOURS * 3_600_000;
+}
+
 /**
  * The sources that bring themselves in: Hevy once a day when a key is
  * configured, intervals.icu every hour when one is. Each says when it last
@@ -582,6 +593,30 @@ function IntegrationsCard({
                 Sync intervals.icu now
               </Button>
             )}
+          </Stack>
+
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1}
+            sx={{ alignItems: { sm: "center" } }}
+          >
+            <Typography variant="body2" sx={{ minWidth: 200 }}>
+              <strong>Apple Health</strong>{" "}
+              {phoneQuiet(status?.appleHealth) ? (
+                <Chip size="small" color="warning" label="phone quiet" />
+              ) : (
+                <Chip size="small" color="success" label="from iPhone" />
+              )}
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{ color: "text.secondary", flex: 1 }}
+              data-testid="apple-health-status"
+            >
+              {status?.appleHealth?.lastRunAt
+                ? line(status.appleHealth)
+                : "No report from the aberaTech iPhone app yet. It sends Lose It's weigh-ins from Apple Health when one is added and at least once a day."}
+            </Typography>
           </Stack>
         </Stack>
 
