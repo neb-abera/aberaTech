@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 # The end-to-end suite's Compiler Explorer (tests/common/fake.rs). It runs
 # nothing, and the production stage below never copies it.
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2 AS fake-compiler-explorer
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea AS fake-compiler-explorer
 COPY --from=build /src/target/release/examples/fake_compiler_explorer /fake-compiler-explorer
 USER nonroot
 EXPOSE 10240
@@ -89,7 +89,7 @@ RUN cargo install --locked "kani-verifier@$KANI_VERSION" && \
 
 # The production image: the binary on distroless, as nonroot (65532). No
 # shell and no package manager. `grader probe` is the health check.
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2 AS runtime
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea AS runtime
 COPY --from=build /src/target/release/grader /grader
 USER nonroot
 EXPOSE 8080
