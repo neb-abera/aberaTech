@@ -663,7 +663,8 @@ export function unitStates(
         unit.lessons.every((lesson) => lessonDone(lesson, document, solves))
       )
         state = { state: "done", by: "lessons" };
-      else if (blocker && !unit.slot) state = { state: "waiting", after: blocker };
+      else if (blocker && !unit.slot)
+        state = { state: "waiting", after: blocker };
       else state = { state: "open" };
     }
     states.set(unit.id, state);

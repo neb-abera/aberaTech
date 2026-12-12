@@ -8,7 +8,8 @@ import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
 import { checkKey, quizQuestions } from "../core/assessment";
 import type { Solves, TrainingDocument } from "../core/progress";
-import { basePath,
+import {
+  basePath,
   formatMinutes,
   type Lesson,
   lessonMinutes,
@@ -81,7 +82,10 @@ export default function LessonView({
         sx={{ justifyContent: "space-between" }}
       >
         {previous ? (
-          <Button component={RouterLink} to={`${basePath()}?lesson=${previous.id}`}>
+          <Button
+            component={RouterLink}
+            to={`${basePath()}?lesson=${previous.id}`}
+          >
             Previous: {previous.title}
           </Button>
         ) : (
@@ -129,7 +133,10 @@ function Quiz({
           {attempts.length > 0
             ? `Taken ${attempts.length} time${attempts.length === 1 ? "" : "s"}. `
             : ""}
-          <Link component={RouterLink} to={`${basePath()}?check=quiz:${lesson.id}`}>
+          <Link
+            component={RouterLink}
+            to={`${basePath()}?check=quiz:${lesson.id}`}
+          >
             {attempts.length > 0 ? "Take it again" : "Take the quiz"}
           </Link>
         </Typography>

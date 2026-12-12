@@ -295,7 +295,6 @@ export const trainingSyllabus = raw as unknown as Syllabus;
  * anything, so every default below follows it. One player page is on screen
  * at a time, and the build renders pages one after another.
  */
-// biome-ignore lint/style/useConst: reassigned by activate.
 export let syllabus: Syllabus = trainingSyllabus;
 
 export function activate(next: Syllabus): void {

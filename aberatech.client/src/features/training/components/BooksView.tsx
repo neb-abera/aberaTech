@@ -42,9 +42,7 @@ export default function BooksView({
       <Typography variant="body2">
         {books.length} books. {books.filter((book) => book.free).length} have a
         free copy from the author or publisher.
-        {owner
-          ? ` ${missing.length} to buy that have no free copy.`
-          : ""}
+        {owner ? ` ${missing.length} to buy that have no free copy.` : ""}
       </Typography>
       <Stack component="ul" spacing={1.5} sx={{ p: 0, m: 0 }}>
         {books.map((book) => (

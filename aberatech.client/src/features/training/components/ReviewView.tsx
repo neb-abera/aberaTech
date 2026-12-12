@@ -106,8 +106,8 @@ export default function ReviewView({
                 />
               )}
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {labelOf(current.source.track)} · {current.source.unit.title}{" "}
-                · {formatMinutes(current.source.minutes)} · due{" "}
+                {labelOf(current.source.track)} · {current.source.unit.title} ·{" "}
+                {formatMinutes(current.source.minutes)} · due{" "}
                 {longDate(current.due)}
               </Typography>
             </Stack>

@@ -11,12 +11,13 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { clock, localDateOf, longDate } from "../core/dates";
 import type { Pace } from "../core/pace";
-import { basePath,
+import {
+  basePath,
   checkpointLabel,
   formatMinutes,
   kindLabel,
-  systemOf,
   labelOf,
+  systemOf,
 } from "../core/syllabus";
 import type { Entry, NextUp } from "../core/today";
 

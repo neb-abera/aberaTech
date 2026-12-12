@@ -1,0 +1,2337 @@
+{
+  "checkedOn": "2026-12-12",
+  "total": 466,
+  "about": "How every address in math-degree.json was opened on 12 Dec 2026. fetch: a plain request with a browser user agent. browser: the desktop app's browser, for the Lean game server, whose game pages exist only in the browser.",
+  "links": {
+    "http://probabilitybook.net": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Blitzstein Hwang Probability.pdf - Google Drive"
+    },
+    "https://adam.math.hhu.de/": {
+      "how": "browser",
+      "status": 200,
+      "title": "Lean Game Server"
+    },
+    "https://adam.math.hhu.de/g/alexkontorovich/realanalysisgame": {
+      "how": "browser",
+      "status": 200,
+      "title": "Real Analysis, The Game"
+    },
+    "https://adam.math.hhu.de/g/leanprover-community/nng4": {
+      "how": "browser",
+      "status": 200,
+      "title": "Natural Number Game"
+    },
+    "https://artofproblemsolving.com/school/recommendations": {
+      "how": "fetch",
+      "status": 200,
+      "title": "School - Recommendations"
+    },
+    "https://artofproblemsolving.com/store/book/calculus": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://cosmolearning.org/courses/abstract-algebra/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Abstract Algebra: Theory of Groups and Vector Spaces — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15223/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Review: Linear algebra &amp; Definition of groups — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15224/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Symmetric groups, Subgroups of ℤ &amp; Cyclic subgroups — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15225/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Isomorphisms &amp; Homomorphisms — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15226/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Kernels, Normality, Centers and Inner Autos — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15227/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Equivalence Relations &amp; Cosets — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15228/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Congruence mod n — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15229/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Quotients — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15230/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "More on Quotients &amp; Vectorspaces — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15231/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "More on Vectorspaces — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15232/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Bases and vectorspaces; Matrices and linear transfer — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15233/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Bases &amp; Matrices — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15234/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Eigenvalues and Eigenvectors — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15235/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Review for midterm &amp; Orthogonal groups — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15236/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Orthogonal Groups &amp; Geometry — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15237/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Finite groups of motions — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15238/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Discrete groups of motions — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15239/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Abstract group actions — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15240/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Group actions — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15241/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Group actions II — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15242/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Basic properties and constructions of group actions — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15243/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Groups acting on themselves by left multiplication — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15244/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Groups acting on themselves by conjugation — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15245/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Alternating group structure — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15246/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ring Theory — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15247/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ring Theory II — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15248/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Examples of Rings — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15249/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Examples of Rings II — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15250/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Basic properties and constructions of Rings — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15251/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "More on Rings — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15252/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Extensions of Rings: Quotient rings — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15253/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Extensions of Rings: Integral domains — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15254/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Extensions of Rings: Fields of fractions — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15255/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Gauss&rsquo; lemma — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15256/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Eisenstein&rsquo;s criterion — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15257/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Algebraic integers — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15258/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Dedekind domains &amp; Ideal class groups — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15259/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Review 1 — CosmoLearning"
+    },
+    "https://cosmolearning.org/videos/15260/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Review 2 — CosmoLearning"
+    },
+    "https://introcs.cs.princeton.edu/java/10elements/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Java Programming"
+    },
+    "https://introcs.cs.princeton.edu/java/30oop/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Object Oriented Programming"
+    },
+    "https://introcs.cs.princeton.edu/java/home/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Introduction to Programming in Java · Computer Science"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/actions.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA Group Actions"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/cosets.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA Cosets and Lagrange’s Theorem"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/cyclic.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA Cyclic Groups"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/domains.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA Integral Domains"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/fields.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA Fields"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/finite.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA Finite Fields"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/groups.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA Groups"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/permute.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA Permutation Groups"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/poly.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA Polynomials"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/rings.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA Rings"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/struct.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA The Structure of Groups"
+    },
+    "https://judsonbooks.org/aata-files/aata-html/sylow.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AATA The Sylow Theorems"
+    },
+    "https://judsonbooks.org/abstract-algebra-theory-and-applications/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Abstract Algebra: Theory and Applications – Judson Books"
+    },
+    "https://linear.axler.net/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Linear Algebra Done Right"
+    },
+    "https://linear.axler.net/LADR4e.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://link.springer.com/book/10.1007/978-1-4939-2712-8": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Understanding Analysis | Springer Nature Link"
+    },
+    "https://link.springer.com/book/10.1007/978-3-031-41026-0": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Linear Algebra Done Right | Springer Nature Link"
+    },
+    "https://link.springer.com/chapter/10.1007/978-1-4939-2712-8_1": {
+      "how": "fetch",
+      "status": 200,
+      "title": "The Real Numbers | Springer Nature Link"
+    },
+    "https://link.springer.com/chapter/10.1007/978-1-4939-2712-8_2": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Sequences and Series | Springer Nature Link"
+    },
+    "https://link.springer.com/chapter/10.1007/978-1-4939-2712-8_3": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Basic Topology of $$\\mathbf{R}$$ | Springer Nature Link"
+    },
+    "https://link.springer.com/chapter/10.1007/978-1-4939-2712-8_4": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Functional Limits and Continuity | Springer Nature Link"
+    },
+    "https://link.springer.com/chapter/10.1007/978-1-4939-2712-8_5": {
+      "how": "fetch",
+      "status": 200,
+      "title": "The Derivative | Springer Nature Link"
+    },
+    "https://link.springer.com/chapter/10.1007/978-1-4939-2712-8_6": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Sequences and Series of Functions | Springer Nature Link"
+    },
+    "https://link.springer.com/chapter/10.1007/978-1-4939-2712-8_7": {
+      "how": "fetch",
+      "status": 200,
+      "title": "The Riemann Integral | Springer Nature Link"
+    },
+    "https://math.mit.edu/~gs/linearalgebra/ila6/ch01asols.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://math.mit.edu/~gs/linearalgebra/ila6/ch02asols.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://math.mit.edu/~gs/linearalgebra/ila6/ch03asols.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://math.mit.edu/~gs/linearalgebra/ila6/ch04asols.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://math.mit.edu/~gs/linearalgebra/ila6/ch05asols.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://math.mit.edu/~gs/linearalgebra/ila6/ch06asols.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://math.mit.edu/~gs/linearalgebra/ila6/ch07asols.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://math.mit.edu/~gs/linearalgebra/ila6/ch08asols.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://math.umd.edu/~dio/courses/AMSC466": {
+      "how": "fetch",
+      "status": 200,
+      "title": "AMSC466/CMSC466 FALL 2025"
+    },
+    "https://matthbeck.github.io/complex.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "A First Course in Complex Analysis"
+    },
+    "https://matthbeck.github.io/complexanalysis/cachyconschapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Consequences of Cauchy’s Theorem"
+    },
+    "https://matthbeck.github.io/complexanalysis/complexnumberchapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Complex Numbers"
+    },
+    "https://matthbeck.github.io/complexanalysis/exampleschapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Examples of Functions"
+    },
+    "https://matthbeck.github.io/complexanalysis/functionchapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Differentiation"
+    },
+    "https://matthbeck.github.io/complexanalysis/harmonicChapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Harmonic Functions"
+    },
+    "https://matthbeck.github.io/complexanalysis/intchapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Integration"
+    },
+    "https://matthbeck.github.io/complexanalysis/powerchapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Power Series"
+    },
+    "https://matthbeck.github.io/complexanalysis/residuechapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Isolated Singularities and the Residue Theorem"
+    },
+    "https://matthbeck.github.io/complexanalysis/taylorchapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Taylor and Laurent Series"
+    },
+    "https://nm.mathforcollege.com/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Holistic Numerical Methods – Committed to Bringing Numerical Methods to the STEM Undergraduate"
+    },
+    "https://nm.mathforcollege.com/topics-of-numerical-methods/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Topics of Numerical Methods – Holistic Numerical Methods"
+    },
+    "https://ocw.mit.edu/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "MIT OpenCourseWare | Free Online Course Materials"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/1.-vectors-and-matrices/exam-1/exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/1.-vectors-and-matrices/exam-1/practice-exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Practice Exam | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/1.-vectors-and-matrices/part-a-vectors-determinants-and-planes/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part A: Vectors, Determinants and Planes | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/1.-vectors-and-matrices/part-b-matrices-and-systems-of-equations/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part B: Matrices and Systems of Equations | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/1.-vectors-and-matrices/part-c-parametric-equations-for-curves/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part C: Parametric Equations for Curves | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/2.-partial-derivatives/exam-2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam 2 | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/2.-partial-derivatives/exam-2/practice-exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Practice Exam | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/2.-partial-derivatives/part-a-functions-of-two-variables-tangent-approximation-and-optimization/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part A: Functions of Two Variables, Tangent Approximation and Optimization | Multivariable Calculus | Mathematics | MIT "
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/2.-partial-derivatives/part-b-chain-rule-gradient-and-directional-derivatives/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part B: Chain Rule, Gradient and Directional Derivatives | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/2.-partial-derivatives/part-c-lagrange-multipliers-and-constrained-differentials/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part C: Lagrange Multipliers and Constrained Differentials | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/3.-double-integrals-and-line-integrals-in-the-plane/exam-3/exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/3.-double-integrals-and-line-integrals-in-the-plane/exam-3/practice-exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Practice Exam | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/3.-double-integrals-and-line-integrals-in-the-plane/part-a-double-integrals/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part A: Double Integrals | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/3.-double-integrals-and-line-integrals-in-the-plane/part-b-vector-fields-and-line-integrals/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part B: Vector Fields and Line Integrals | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/3.-double-integrals-and-line-integrals-in-the-plane/part-c-greens-theorem/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part C: Green's Theorem | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/4.-triple-integrals-and-surface-integrals-in-3-space/exam-4/exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/4.-triple-integrals-and-surface-integrals-in-3-space/exam-4/practice-exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Practice Exam | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/4.-triple-integrals-and-surface-integrals-in-3-space/part-a-triple-integrals/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part A: Triple Integrals | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/4.-triple-integrals-and-surface-integrals-in-3-space/part-b-flux-and-the-divergence-theorem/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part B: Flux and the Divergence Theorem | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/4.-triple-integrals-and-surface-integrals-in-3-space/part-c-line-integrals-and-stokes-theorem/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part C: Line Integrals and Stokes' Theorem | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/pages/syllabus/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Syllabus | Multivariable Calculus | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/final-exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Final Exam | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/basic-de-and-separable-equations/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Basic DE's and Separable Equations | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/complex-arithmetic-and-exponentials/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Complex Arithmetic and Exponentials | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/conventions-and-preliminary-material/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Conventions and Preliminary Material | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/exam-1/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam 1 | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/exponential-input-gain-and-phase-lag/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exponential Input; Gain and Phase Lag | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/first-order-autonomous-differential-equations/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "First Order Autonomous Differential Equations | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/first-order-constant-coefficient-linear-odes/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "First Order Constant Coefficient Linear ODE's | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/first-order-linear-odes/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "First Order Linear ODE's | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/geometric-methods/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Geometric Methods | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/linear-vs--nonlinear/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Linear vs. Nonlinear | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/numerical-methods/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Numerical Methods | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/sinusoidal-functions/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Sinusoidal Functions | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-i-first-order-differential-equations/solution-by-integrating-factors/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Solution by Integrating Factors | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-ii-second-order-constant-coefficient-linear-equations/applications-lrc-circuits-damping-ratio/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Applications: LRC Circuits | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-ii-second-order-constant-coefficient-linear-equations/damped-harmonic-oscillators/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Damped Harmonic Oscillators | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-ii-second-order-constant-coefficient-linear-equations/exam-2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam 2 | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-ii-second-order-constant-coefficient-linear-equations/exponential-response/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exponential Response | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-ii-second-order-constant-coefficient-linear-equations/frequency-response-and-practical-resonance/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Frequency Response and Practical Resonance | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-ii-second-order-constant-coefficient-linear-equations/gain-and-phase-lag/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Gain and Phase Lag | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-ii-second-order-constant-coefficient-linear-equations/linear-operators-linear-time-invariance/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Linear Operators, Linear Time Invariance | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-ii-second-order-constant-coefficient-linear-equations/modes-and-the-characteristic-equation/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Modes and the Characteristic Equation | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-ii-second-order-constant-coefficient-linear-equations/pure-resonance/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Pure Resonance | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-ii-second-order-constant-coefficient-linear-equations/undetermined-coefficients/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Undetermined Coefficients | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/convolution/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Convolution | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/exam-3/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam 3 | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/fourier-series-basics/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Fourier Series: Basics | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/laplace-transform-basics/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Laplace Transform: Basics | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/laplace-transform-solving-initial-value-problems/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Laplace Transform: Solving Initial Value Problems | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/odes-with-periodic-input-resonance/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "ODE's with Periodic Input, Resonance | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/operations-on-fourier-series/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Operations on Fourier Series | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/partial-fractions-and-inverse-laplace-transform/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Partial Fractions and Inverse Laplace Transform | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/poles-amplitude-response-connection-to-erf/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Poles, Amplitude Response, Connection to ERF | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/step-and-delta-functions-integrals-and-generalized-derivatives/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Step and Delta Functions: Integrals and Generalized Derivatives | Differential Equations | Mathematics | MIT OpenCourseW"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/transfer-system-and-weight-functions-greens-formula/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Transfer (System) and Weight Functions, Green's Formula | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/unit-step-and-unit-impulse-response/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Unit Step and Unit Impulse Response | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iv-first-order-systems/limitations-of-the-linear-limit-cycles-and-chaos/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Limitations of the Linear: Limit Cycles and Chaos | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iv-first-order-systems/linear-systems-introduction/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Linear Systems | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iv-first-order-systems/linearization-near-critical-points/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Linearization Near Critical Points | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iv-first-order-systems/matrix-exponentials/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Matrix Exponentials | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iv-first-order-systems/matrix-methods-eigenvalues-and-normal-modes/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Matrix Methods: Eigenvalues and Normal Modes | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iv-first-order-systems/nonlinear-systems/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Nonlinear Systems | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iv-first-order-systems/qualitative-behavior-phase-portraits/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Qualitative Behavior: Phase Portraits | Differential Equations | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-04-complex-variables-with-applications-spring-2018/pages/exams/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exams | Complex Variables with Applications | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-04-complex-variables-with-applications-spring-2018/pages/lecture-notes/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture Notes | Complex Variables with Applications | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-04-complex-variables-with-applications-spring-2018/pages/problem-sets-and-solutions/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Problem Sets | Complex Variables with Applications | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-04-complex-variables-with-applications-spring-2018/pages/syllabus/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Syllabus | Complex Variables with Applications | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/an-overview-of-key-ideas/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "An Overview of Key Ideas | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/column-space-and-nullspace/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Column Space and Nullspace | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/elimination-with-matrices/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Elimination with Matrices | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/exam-1-review/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam 1 Review | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/exam-1/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam 1 | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/factorization-into-a-lu/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Factorization into A = LU | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/graphs-networks-incidence-matrices/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Graphs, Networks, Incidence Matrices | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/independence-basis-and-dimension/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Independence, Basis and Dimension | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/matrix-spaces-rank-1-small-world-graphs/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Matrix Spaces; Rank 1; Small World Graphs | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/multiplication-and-inverse-matrices/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Multiplication and Inverse Matrices | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/solving-ax-0-pivot-variables-special-solutions/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Solving Ax = 0: Pivot Variables, Special Solutions | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/solving-ax-b-row-reduced-form-r/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Solving Ax = b: Row Reduced Form R | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/the-four-fundamental-subspaces/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "The Four Fundamental Subspaces | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/the-geometry-of-linear-equations/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "The Geometry of Linear Equations | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/transposes-permutations-vector-spaces/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Transposes, Permutations, Vector Spaces | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/final-course-review/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Final Course Review | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/final-exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Final Exam | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/cramers-rule-inverse-matrix-and-volume/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Cramer's Rule, Inverse Matrix and Volume | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/determinant-formulas-and-cofactors/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Determinant Formulas and Cofactors | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/diagonalization-and-powers-of-a/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Diagonalization and Powers of A | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/differential-equations-and-exp-at/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Differential Equations and exp(At) | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/eigenvalues-and-eigenvectors/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Eigenvalues and Eigenvectors | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/exam-2-review/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam 2 Review | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/exam-2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam 2 | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/markov-matrices-fourier-series/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Markov Matrices; Fourier Series | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/orthogonal-matrices-and-gram-schmidt/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Orthogonal Matrices and Gram-Schmidt | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/orthogonal-vectors-and-subspaces/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Orthogonal Vectors and Subspaces | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/projection-matrices-and-least-squares/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Projection Matrices and Least Squares | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/projections-onto-subspaces/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Projections onto Subspaces | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/properties-of-determinants/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Properties of Determinants | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/change-of-basis-image-compression/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Change of Basis; Image Compression | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/complex-matrices-fast-fourier-transform-fft/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Complex Matrices; Fast Fourier Transform (FFT) | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/exam-3-review/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam 3 Review | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/exam-3/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Exam 3 | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/left-and-right-inverses-pseudoinverse/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Left and Right Inverses; Pseudoinverse | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/linear-transformations-and-their-matrices/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Linear Transformations and their Matrices | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/positive-definite-matrices-and-minima/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Positive Definite Matrices and Minima | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/similar-matrices-and-jordan-form/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Similar Matrices and Jordan Form | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/singular-value-decomposition/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Singular Value Decomposition | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/symmetric-matrices-and-positive-definiteness/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Symmetric Matrices and Positive Definiteness | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/syllabus/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Syllabus | Linear Algebra | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-1-multicammp4/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 1: Sets, Set Operations and Mathematical Induction | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-10-multicam_1/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 10: The Completeness of the Real Numbers and Basic Properties of Infinite Series | Real Analysis | Mathematics |"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-11-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 11: Absolute Convergence and the Comparison Test for Series | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-12-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 12: The Ratio, Root, and Alternating Series Tests | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-13-zoom-subtitled-version-4/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 13: Limits of Functions | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-14-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 14: Limits of Functions in Terms of Sequences and Continuity | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-15-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 15: The Continuity of Sine and Cosine and the Many Discontinuities of Dirichlet's Function | Real Analysis | Mat"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-16-multicam2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 16: The Min/Max Theorem and Bolzano's Intermediate Value Theorem | Real Analysis | Mathematics | MIT OpenCourseW"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-17-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 17: Uniform Continuity and the Definition of the Derivative | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-18-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 18: Weierstrass's Example of a Continuous and Nowhere Differentiable Function | Real Analysis | Mathematics | MI"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-19-multicam2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 19: Differentiation Rules, Rolle's Theorem, and the Mean Value Theorem | Real Analysis | Mathematics | MIT OpenC"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-2-multicammp4/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 2: Cantor's Theory of Cardinality (Size) | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-20-multicam_1/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 20: Taylor's Theorem and the Definition of Riemann Sums | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-21-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 21: The Riemann Integral of a Continuous Function | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-22-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 22: Fundamental Theorem of Calculus, Integration by Parts, and Change of Variable Formula | Real Analysis | Math"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-23-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 23: Pointwise and Uniform Convergence of Sequences of Functions | Real Analysis | Mathematics | MIT OpenCourseWa"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-24-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 24: Uniform Convergence, the Weierstrass M-Test, and Interchanging Limits | Real Analysis | Mathematics | MIT Op"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-25-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 25: Power Series and the Weierstrass Approximation Theorem | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-3-multicammp4182/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 3: Cantor's Remarkable Theorem and the Rationals' Lack of the Least Upper Bound Property | Real Analysis | Mathe"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-4-multicam2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 4: The Characterization of the Real Numbers | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-5-multicam2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 5: The Archimedian Property, Density of the Rationals, and Absolute Value | Real Analysis | Mathematics | MIT Op"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-6-multicam2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 6: The Uncountabality of the Real Numbers | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-7-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 7: Convergent Sequences of Real Numbers | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-8-multicam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 8: The Squeeze Theorem and Operations Involving Convergent Sequences | Real Analysis | Mathematics | MIT OpenCou"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/18100a-lecture-9-multicam-version-2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 9: Limsup, Liminf, and the Bolzano-Weierstrass Theorem | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw1/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 1 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw10/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 10 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw11/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 11 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw12/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 12 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 2 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw3/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 3 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw4/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 4 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw5/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 5 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw6/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 6 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw7/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 7 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw8/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 8 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw9/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignment 9 | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_hw_final/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Final Assignment | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec103/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec10.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec113/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec11.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec123/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec12.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec132/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "MIT18_100af20_lec13.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec142/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "MIT18_100af20_lec14.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec152/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "MIT18_100af20_lec15.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec163/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec16.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec172/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "MIT18_100af20_lec17.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec182/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "MIT18_100af20_lec18.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec194/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 1: Sets, Set Operations, and Mathematical Induction (PDF) | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec195/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec19.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec202/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "MIT18_100af20_lec20.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec213/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec21.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec223/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec22.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec232/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "MIT18_100af20_lec23.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec243/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec24.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec254/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec2.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec255/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec25.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec33/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec3.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec42/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "MIT18_100af20_lec4.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec53/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec5.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec63/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec6.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec72/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "MIT18_100af20_lec7.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec83/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec8.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_lec93/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "mit18_100af20_lec9.pdf | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/resources/mit18_100af20_midterm/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Midterm Exam | Real Analysis | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-701-algebra-i-fall-2010/pages/syllabus/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Syllabus | Algebra I | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-901-introduction-to-topology-fall-2004/pages/assignments/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Assignments | Introduction to Topology | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-901-introduction-to-topology-fall-2004/pages/lecture-notes/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture Notes | Introduction to Topology | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/18-901-introduction-to-topology-fall-2004/pages/syllabus": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Syllabus | Introduction to Topology | Mathematics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/6-041sc-probabilistic-systems-analysis-and-applied-probability-fall-2013/pages/final-exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Final Exam | Probabilistic Systems Analysis and Applied Probability | Electrical Engineering and Computer Science | MIT "
+    },
+    "https://ocw.mit.edu/courses/6-041sc-probabilistic-systems-analysis-and-applied-probability-fall-2013/pages/unit-i/quiz-1/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Quiz 1 | Probabilistic Systems Analysis and Applied Probability | Electrical Engineering and Computer Science | MIT Open"
+    },
+    "https://ocw.mit.edu/courses/6-041sc-probabilistic-systems-analysis-and-applied-probability-fall-2013/pages/unit-ii/quiz-2/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Quiz 2 | Probabilistic Systems Analysis and Applied Probability | Electrical Engineering and Computer Science | MIT Open"
+    },
+    "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-fall-2010/resources/lecture-1-introduction-and-proofs/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 1: Introduction and Proofs | Mathematics for Computer Science | Electrical Engineering and Computer Science | MI"
+    },
+    "https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-fall-2010/resources/lecture-2-induction/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Lecture 2: Induction | Mathematics for Computer Science | Electrical Engineering and Computer Science | MIT OpenCourseWa"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/review-vectors/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Review: Vectors | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-1-kinematics/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 1: Kinematics | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-10-rotational-motion/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 10: Rotational Motion | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-11-angular-momentum/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 11: Angular Momentum | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-12-rotations-and-translation-rolling/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 12: Rotations and Translation - Rolling | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-2-newtons-laws/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 2: Newton's Laws | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-3-circular-motion/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 3: Circular Motion | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-4-drag-forces-constraints-and-continuous-systems/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 4: Drag Forces, Constraints and Continuous Systems | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-5-momentum-and-impulse/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 5: Momentum and Impulse | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-6-continuous-mass-transfer/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 6: Continuous Mass Transfer | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-7-kinetic-energy-and-work/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 7: Kinetic Energy and Work | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-8-potential-energy-and-energy-conservation/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 8: Potential Energy and Energy Conservation | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/pages/week-9-collision-theory/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Week 9: Collision Theory | Classical Mechanics | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/pages/class-topics/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Class Topics | Physics II: Electricity and Magnetism | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/pages/readings/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Readings | Physics II: Electricity and Magnetism | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-03sc-physics-iii-vibrations-and-waves-fall-2016/pages/final-exam/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Final Exam | Physics III: Vibrations and Waves | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-03sc-physics-iii-vibrations-and-waves-fall-2016/pages/part-i-mechanical-vibrations-and-waves/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part I: Mechanical Vibrations and Waves | Physics III: Vibrations and Waves | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-03sc-physics-iii-vibrations-and-waves-fall-2016/pages/part-ii-electromagnetic-waves/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part II: Electromagnetic Waves | Physics III: Vibrations and Waves | Physics | MIT OpenCourseWare"
+    },
+    "https://ocw.mit.edu/courses/8-03sc-physics-iii-vibrations-and-waves-fall-2016/pages/part-iii-optics/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Part III: Optics | Physics III: Vibrations and Waves | Physics | MIT OpenCourseWare"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/1-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 1 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/10-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 10 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/11-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 11 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/12-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 12 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/13-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 13 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/14-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 14 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/15-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 15 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/16-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 16 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/17-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 17 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/2-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 2 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/3-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 3 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/4-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 4 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/5-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 5 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/6-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 6 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/7-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 7 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/8-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 8 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-1/pages/9-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 9 Introduction - University Physics Volume 1 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/1-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 1 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/10-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 10 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/11-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 11 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/12-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 12 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/13-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 13 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/14-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 14 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/15-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 15 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/16-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 16 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/2-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 2 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/3-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 3 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/4-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 4 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/5-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 5 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/6-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 6 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/7-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 7 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/8-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 8 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-2/pages/9-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 9 Introduction - University Physics Volume 2 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-3/pages/1-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 1 Introduction - University Physics Volume 3 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-3/pages/3-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 3 Introduction - University Physics Volume 3 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-3/pages/4-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 4 Introduction - University Physics Volume 3 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-3/pages/5-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 5 Introduction - University Physics Volume 3 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-3/pages/6-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 6 Introduction - University Physics Volume 3 | OpenStax"
+    },
+    "https://openstax.org/books/university-physics-volume-3/pages/7-introduction": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Ch. 7 Introduction - University Physics Volume 3 | OpenStax"
+    },
+    "https://openstax.org/details/books/calculus-volume-3": {
+      "how": "fetch",
+      "status": 200,
+      "title": "OpenStax"
+    },
+    "https://openstax.org/details/books/university-physics-volume-1": {
+      "how": "fetch",
+      "status": 200,
+      "title": "OpenStax"
+    },
+    "https://phet.colorado.edu/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PhET: Free online physics, chemistry, biology, earth science and math simulations | PhET Simulations"
+    },
+    "https://physics.umd.edu/hep/drew/spr26/phys270/index.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PHYS 270 Spring 2026"
+    },
+    "https://richardhammack.github.io/BookOfProof/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Book of Proof"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=125": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=140": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=149": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=15": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=159": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=169": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=184": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=192": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=213": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=235": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=256": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=281": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=46": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://richardhammack.github.io/BookOfProof/Main.pdf#page=77": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://umdphysics.umd.edu/images/syllabi/2024/Phys161-F2024-Heidarian.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://wellesleycambridge.com/books/introduction-to-linear-algebra-6th-edition": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Introduction to Linear Algebra 6th Edition – Gilbert Strang | Wellesley-Cambridge Press"
+    },
+    "https://www-math.umd.edu/undergraduate/departmental-course-pages/offered-courses/396-math-432-introduction-to-topology.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Department of Mathematics - Math 432 - Introduction to Topology (Fall only)"
+    },
+    "https://www.barnesandnoble.com/w/introduction-to-probability-second-edition-joseph-k-blitzstein/1129519608": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Introduction to Probability, Second Edition | Barnes & Noble®"
+    },
+    "https://www.ets.org/content/dam/ets-org/pdfs/gre/practice-book-math.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://www.ets.org/gre/test-takers/subject-tests.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Learn About GRE"
+    },
+    "https://www.ets.org/gre/test-takers/subject-tests/about/content-structure.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "GRE Subject Test Content and Structure"
+    },
+    "https://www.ets.org/gre/test-takers/subject-tests/prepare/practice-books.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Prepare for a Test"
+    },
+    "https://www.ets.org/gre/test-takers/subject-tests/register/fees.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "GRE Subject Test Fees"
+    },
+    "https://www.jirka.org/diffyqs/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Notes on Diffy Qs: Differential Equations for Engineers"
+    },
+    "https://www.jirka.org/diffyqs/diffyqs.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://www.jirka.org/diffyqs/html/FS_chapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "DIFFYQS Fourier series and PDEs"
+    },
+    "https://www.jirka.org/diffyqs/html/LT_chapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "DIFFYQS The Laplace transform"
+    },
+    "https://www.jirka.org/diffyqs/html/fo_chapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "DIFFYQS First-order equations"
+    },
+    "https://www.jirka.org/diffyqs/html/ho_chapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "DIFFYQS Higher-order linear ODEs"
+    },
+    "https://www.jirka.org/diffyqs/html/nlin_chapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "DIFFYQS Nonlinear systems"
+    },
+    "https://www.jirka.org/diffyqs/html/sys_chapter.html": {
+      "how": "fetch",
+      "status": 200,
+      "title": "DIFFYQS Systems of ODEs"
+    },
+    "https://www.jirka.org/ra/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Basic Analysis: Introduction to Real Analysis"
+    },
+    "https://www.jirka.org/ra/realanal.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://www.jirka.org/ra/realanal2.pdf": {
+      "how": "fetch",
+      "status": 200,
+      "title": "PDF"
+    },
+    "https://www.mathacademy.com/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Math Academy"
+    },
+    "https://www.mathacademy.com/courses/calculus-ii": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Math Academy"
+    },
+    "https://www.mathacademy.com/courses/differential-equations": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Math Academy"
+    },
+    "https://www.mathacademy.com/courses/linear-algebra": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Math Academy"
+    },
+    "https://www.mathacademy.com/courses/methods-of-proof": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Math Academy"
+    },
+    "https://www.mathacademy.com/courses/multivariable-calculus": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Math Academy"
+    },
+    "https://www.mathacademy.com/courses/probability-and-statistics": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Math Academy"
+    },
+    "https://www.pearson.com/en-us/subject-catalog/p/Artin-Algebra-Classic-Version-2nd-Edition/P200000006078/9780134689609": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Algebra (Classic Version)"
+    },
+    "https://www.pearson.com/en-us/subject-catalog/p/Munkres-Topology-Classic-Version-2nd-Edition/P200000006299/9780134689517": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Topology (Classic Version)"
+    },
+    "https://www.pearson.com/en-us/subject-catalog/p/algebra-classic-version/P200000006078/9780134689609": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Algebra (Classic Version)"
+    },
+    "https://www.pearson.com/en-us/subject-catalog/p/numerical-analysis/P200000006340/9780134696454": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Numerical Analysis"
+    },
+    "https://www.pearson.com/en-us/subject-catalog/p/topology/P200000006299/9780137848669": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Topology"
+    },
+    "https://www.routledge.com/Introduction-to-Probability-Second-Edition/Blitzstein-Hwang/p/book/9781138369917": {
+      "how": "fetch",
+      "status": 200,
+      "title": "Introduction to Probability, Second Edition - 2nd Edition - Joseph K."
+    },
+    "https://www.youtube.com/": {
+      "how": "fetch",
+      "status": 200,
+      "title": "YouTube"
+    },
+    "https://www.youtube.com/watch?v=16RepOJMUbM": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=2LR5JYbhyjg&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=3NdI4DHJ8Ro": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=72QjzHnYvL0&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=8AJPs3gvNlY&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=8HIk65B4CIM": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=9vp1Ll2NpRw&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=Bl3kQu5djSg": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=ChS3K2O-h7o&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=DmFRusu-IfE": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=FJd_1H3rZGg&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=GNg5drGm4JE": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=IG-aN3VHr1I": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=IujCYxtpszU&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=J70dP_AECzQ&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=JaD9FGpRYBg": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=JwHnmznnMAc": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=JzDvVgNDxo8&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=KZetRHUtT0M": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=KbB0FjPg0mw&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=Ks_4aRkAyhk": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=LX2q356N2rU&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=LZ5Wergp_PA&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=LlbzPlS3ZQk": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=MF-XSJOsGqw&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=MkYzm4W9p6U": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=N8O6zd6vTZ8&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=NIwyebPnqHw": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=NfoS22DasmE": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=O3LDK6LKcME": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=OprNqnHsVIA&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=P1fSFvhPf7Q&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=P7NE4WF8j-Q&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=PNrqCdslGi4&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=PgawcWisb0I&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=Q-pCzTpwPBU&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=Qjeswpm0cWY&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=RdaflWPVFNE": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=RiB4xWbK62c": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=SoV7-w8x8pk": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=Sp_zKfuuawo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=TD1N4hxqMzY&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=TJ9clajl0Vg": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=Tci---bVs60&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=UZjlBQbV1KU&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=UtXK_EQ3Pow&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=VB_tGYSFmJE": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=Vf8z6XA7LJE": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=VmpdsIs78p0": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=VxIg4c1fBWA": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=WooOAHnfdhw": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=XatRHhaUOws": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=a60r50XvtVo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=aBGOyZv2pZE&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=bM6nFDjvEns&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=cRCaud-3AsY": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=cbcgfl-FYuQ": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=fDcjhAKuhqQ&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=gjBvCiRt8QA&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=i40zPJy8LEA&t=7s": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=itYPJY85FJg": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=jWo65wklbYM": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=k2BB0p8byGA&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=lsRbaLl0PL8": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=mksFS97_RMs": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=mvyiBQwvyLc": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=rk__T8_kVc8": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=tVDdx6xUOcs&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=xiVWNkQUqKk&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=xyhaYHGZN-w": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=y6jRJ11ibMo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=yFRZf81sB5k&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=ySQ_f4Lh9AU": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=yXwPUAIvFyg&list=PL2SOU6wwxB0uwwH80KTQ6ht66KWxbzTIo": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=zlmh4JSTijI": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=znJ0TO0RY6I": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    },
+    "https://www.youtube.com/watch?v=zzVBTNf6Z3M": {
+      "how": "fetch",
+      "status": 200,
+      "title": ""
+    }
+  }
+}

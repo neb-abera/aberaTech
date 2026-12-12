@@ -17,12 +17,13 @@ import {
   type TrainingDocument,
   type UnitState,
 } from "../core/progress";
-import { basePath,
+import {
+  basePath,
   checkpointLabel,
   countOf,
   formatMinutes,
-  lessonMinutes,
   labelOf,
+  lessonMinutes,
   type Unit,
 } from "../core/syllabus";
 import ChecksPanel from "./ChecksPanel";

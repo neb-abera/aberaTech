@@ -2,9 +2,9 @@ import { useCallback, useMemo } from "react";
 import { accountSignedIn } from "../../../hooks/useAccount";
 import { useOwnerDocument } from "../../progress/hooks/useOwnerDocument";
 import {
+  documentKeyOf,
   normalizeTraining,
   type TrainingDocument,
-  documentKeyOf,
 } from "../core/progress";
 import type { Syllabus } from "../core/syllabus";
 

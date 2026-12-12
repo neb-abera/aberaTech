@@ -104,7 +104,10 @@ export default function AssessmentView({
             <>
               {" "}
               ›{" "}
-              <Link component={RouterLink} to={`${basePath()}?lesson=${lesson.id}`}>
+              <Link
+                component={RouterLink}
+                to={`${basePath()}?lesson=${lesson.id}`}
+              >
                 {lesson.title}
               </Link>
             </>

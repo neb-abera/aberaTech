@@ -13,14 +13,15 @@ import {
   type TrainingDocument,
   type UnitState,
 } from "../core/progress";
-import { basePath,
+import {
+  basePath,
   checkpointLabel,
   countOf,
   formatMinutes,
+  labelOf,
   type Phase,
   type Syllabus,
   syllabus,
-  labelOf,
   type Unit,
   unitMinutes,
 } from "../core/syllabus";

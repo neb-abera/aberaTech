@@ -361,14 +361,14 @@ export default function TrainingPanel({
           keepGoing={() => setMore((count) => count + 1)}
           pool={
             judges && (
-            <PoolPanel
-              pool={pool}
-              picks={picks}
-              level={level}
-              band={band}
-              bandList={bandList}
-              start={start}
-            />
+              <PoolPanel
+                pool={pool}
+                picks={picks}
+                level={level}
+                band={band}
+                bandList={bandList}
+                start={start}
+              />
             )
           }
         />
