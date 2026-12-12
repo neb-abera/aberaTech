@@ -8,6 +8,7 @@
  */
 
 import { requestJson } from "../../../site/earlyRequest";
+import { playbookTreeUrl } from "../../../site/firstRequests";
 
 export interface PlaybookNode {
   id: string;
@@ -67,7 +68,7 @@ export type PageResult =
   | { status: "error"; busy: boolean };
 
 /** The first thing the page asks. The head script asks it first (site/meta.ts). */
-export const playbookTreeUrl = "/api/playbook";
+export { playbookTreeUrl };
 
 export const pageUrl = (id: string) =>
   `/api/playbook/pages/${encodeURIComponent(id)}`;

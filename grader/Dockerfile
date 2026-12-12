@@ -9,7 +9,7 @@
 
 # GCC, the newest release, for the C++ half of libfuzzer-sys. The base
 # image's Debian ships GCC 14.
-FROM gcc:16.2.0@sha256:17043c23ec2ad97fc3beca18da77275d26be5db5cd70ea0a5d73200e21a8e999 AS gcc
+FROM gcc:16.2.0@sha256:b560ecf8f694944afa8137ba7462a73f75bb799880535fcd7e0dfc890ba8b27a AS gcc
 RUN rm -rf /usr/local/bin/*go* /usr/local/bin/*gfortran* /usr/local/lib/go \
         /usr/local/lib64/libgo* /usr/local/lib64/libgfortran* \
         /usr/local/libexec/gcc/*/*/go1 /usr/local/libexec/gcc/*/*/f951 \
@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 # The end-to-end suite's Compiler Explorer (tests/common/fake.rs). It runs
 # nothing, and the production stage below never copies it.
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2 AS fake-compiler-explorer
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS fake-compiler-explorer
 COPY --from=build /src/target/release/examples/fake_compiler_explorer /fake-compiler-explorer
 USER nonroot
 EXPOSE 10240
@@ -89,7 +89,7 @@ RUN cargo install --locked "kani-verifier@$KANI_VERSION" && \
 
 # The production image: the binary on distroless, as nonroot (65532). No
 # shell and no package manager. `grader probe` is the health check.
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2 AS runtime
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS runtime
 COPY --from=build /src/target/release/grader /grader
 USER nonroot
 EXPOSE 8080

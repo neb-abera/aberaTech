@@ -5,6 +5,7 @@ using aberaTech.Scheduling.Sms;
 using aberaTech.Server.Tests.Support;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace aberaTech.Server.Tests.Security;
@@ -97,6 +98,92 @@ public sealed class ProbeSurfaceLimitsTests
         }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, await SignInAsync(client, "203.0.113.7"));
+    }
+
+    [Fact]
+    public async Task Reading_the_schedule_has_a_ceiling_per_address_and_the_refusal_is_logged()
+    {
+        // No database, so the state route is the "unavailable" answer. It
+        // carries the same read budget as the real one.
+        var logs = new CapturedLogs();
+        using var app = new TestApp(
+            new Dictionary<string, string?> { ["ClientAddress:ForwardedHops"] = "0" },
+            services => services.AddSingleton<ILoggerProvider>(logs));
+        using var client = app.CreateClient();
+        const string path = "/api/scheduling/state?zone=America/New_York";
+
+        for (var read = 0; read < RateLimits.DefaultPublicReadPerMinute; read++)
+        {
+            Assert.Equal(HttpStatusCode.OK, await ReadAsync(client, "203.0.113.7", path));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await ReadAsync(client, "203.0.113.7", path));
+        Assert.Equal(HttpStatusCode.OK, await ReadAsync(client, "203.0.113.8", path));
+
+        var logged = Assert.Single(logs.InCategory(SecurityEvents.Category), entry => entry.EventId.Id == SecurityEvents.RateLimited);
+        Assert.Equal("/api/scheduling/state", logged.Fields["Route"]);
+        Assert.Equal("203.0.113.7", logged.Fields["ClientIp"]);
+        Assert.Equal(429, logged.Fields["Status"]);
+        Assert.DoesNotContain("zone", logged.Everything);
+    }
+
+    [Fact]
+    public async Task A_configured_read_budget_replaces_the_default()
+    {
+        // compose.yaml raises it for `make e2e`, where three engines load
+        // the booking page from the suite's one container.
+        using var app = new TestApp(new Dictionary<string, string?>
+        {
+            ["ClientAddress:ForwardedHops"] = "0",
+            ["RateLimits:PublicReadPerMinute"] = "3"
+        });
+        using var client = app.CreateClient();
+
+        for (var read = 0; read < 3; read++)
+        {
+            Assert.Equal(HttpStatusCode.OK, await ReadAsync(client, "203.0.113.7", "/api/scheduling/state"));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await ReadAsync(client, "203.0.113.7", "/api/scheduling/state"));
+    }
+
+    [PostgresFact]
+    public async Task The_schedule_and_a_place_in_line_share_one_read_budget()
+    {
+        // The two reads a stranger can make against the database. An id
+        // nobody was given is a 404, and it spends the budget like any read.
+        using var database = new TestDatabase("reads");
+        var logs = new CapturedLogs();
+        using var app = new TestApp(
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Scheduling"] = database.ConnectionString,
+                ["ClientAddress:ForwardedHops"] = "0",
+                ["RateLimits:PublicReadPerMinute"] = "4"
+            },
+            services => services.AddSingleton<ILoggerProvider>(logs));
+        using var client = app.CreateClient();
+        var guess = Guid.NewGuid();
+
+        for (var read = 0; read < 2; read++)
+        {
+            Assert.Equal(HttpStatusCode.OK, await ReadAsync(client, "203.0.113.7", "/api/scheduling/state"));
+            Assert.Equal(HttpStatusCode.NotFound, await ReadAsync(client, "203.0.113.7", $"/api/scheduling/queue/{guess}"));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await ReadAsync(client, "203.0.113.7", "/api/scheduling/state"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await ReadAsync(client, "203.0.113.7", $"/api/scheduling/queue/{guess}"));
+        Assert.Equal(HttpStatusCode.OK, await ReadAsync(client, "203.0.113.8", "/api/scheduling/state"));
+
+        var refused = logs.InCategory(SecurityEvents.Category)
+            .Where(entry => entry.EventId.Id == SecurityEvents.RateLimited)
+            .ToList();
+        Assert.Equal(2, refused.Count);
+        Assert.All(refused, entry =>
+        {
+            Assert.Equal("203.0.113.7", entry.Fields["ClientIp"]);
+            Assert.DoesNotContain(guess.ToString(), entry.Everything, StringComparison.OrdinalIgnoreCase);
+        });
     }
 
     [Fact]
@@ -215,6 +302,13 @@ public sealed class ProbeSurfaceLimitsTests
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/fitness/digest.txt");
         request.Headers.Add(RemoteAddressStartupFilter.Header, peer);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        return (await client.SendAsync(request)).StatusCode;
+    }
+
+    private static async Task<HttpStatusCode> ReadAsync(HttpClient client, string peer, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add(RemoteAddressStartupFilter.Header, peer);
         return (await client.SendAsync(request)).StatusCode;
     }
 

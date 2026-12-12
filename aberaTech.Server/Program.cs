@@ -398,7 +398,10 @@ if (adminOptions.IsConfigured)
     // A hung Notion must not hold the request for the framework's 100 s.
     builder.Services.AddHttpClient(NotionClient.ApiClient, client => client.Timeout = TimeSpan.FromSeconds(30));
     // A file streams for as long as it takes; only the headers are bounded.
-    builder.Services.AddHttpClient(NotionClient.FilesClient, client => client.Timeout = TimeSpan.FromMinutes(10));
+    // No redirect is followed: the handler would follow one to any host, and
+    // PlaybookReader.IsFileHost checks only the address Notion signed.
+    builder.Services.AddHttpClient(NotionClient.FilesClient, client => client.Timeout = TimeSpan.FromMinutes(10))
+        .UseSocketsHttpHandler((handler, _) => handler.AllowAutoRedirect = false);
 
     if (builder.Environment.IsDevelopment() && notionOptions.Fake)
     {
@@ -544,12 +547,10 @@ builder.Services.Configure<HttpClientTraceInstrumentationOptions>(trace =>
         && (previous?.Invoke(request) ?? true);
 });
 
-// Compress what leaves the origin. Cloudflare compresses edge-to-browser
-// regardless, but a cache MISS travels origin-to-edge as sent — and the
-// template and Facewoof both learned this the measured way. EnableForHttps is
-// safe here for the same reason it is there: no secrets appear in
-// compressible responses (BREACH needs both in one body).
-builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+// Compress what leaves the origin as it is sent: the pages and the API
+// answers. PageCompression.cs says at what level and why. A file under
+// /assets is sent from a copy the build compressed (PrecompressedAssets.cs).
+builder.Services.AddPageCompression();
 
 builder.Services.AddSingleton(ClientAddress.Bind(builder.Configuration));
 
@@ -645,15 +646,20 @@ app.UseDefaultFiles(); // Serves 'index.html' automatically for root requests.
 // serves a file applies the same cache policy.
 var staticFileOptions = new StaticFileOptions
 {
+    ContentTypeProvider = new PrecompressedAssets.ContentTypes(),
     OnPrepareResponse = ctx =>
     {
         ctx.Context.Response.Headers.CacheControl =
             StaticAssetCaching.For(ctx.Context.Request.Path, ctx.File.Name);
         ctx.Context.Response.Headers.ContentSecurityPolicy =
             contentSecurityPolicy.ForPath(ctx.Context.Request.Path.Value, ctx.Context.Request.IsHttps);
+        PrecompressedAssets.Describe(ctx.Context, ctx.File.Name);
     }
 };
 
+// A script the browser will take as Brotli or gzip is sent from the copy
+// the build left beside it, so the rewrite comes before the files are served.
+app.UsePrecompressedAssets(webRoot);
 app.UseStaticFiles(staticFileOptions); // Serves files from wwwroot.
 
 // Explicit, and deliberately AFTER the static file middleware. Left implicit,
@@ -904,6 +910,16 @@ var appRoutes = AppRoutes.Load(app.Environment.WebRootPath);
 // not in wwwroot is a 404 to everyone, and never a shell.
 app.MapFallback("{*path}", async context =>
 {
+    // A path under /api or a probe that no endpoint matched is a wrong call,
+    // never a page. It gets an empty 404, and the no-store that
+    // NoStoreResponses set stays. Until 2026-12-02 /api/nope got the shell
+    // and the shell's no-cache written over it.
+    if (NoStoreResponses.Applies(context.Request.Path))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
     if (System.IO.Path.GetFileName(context.Request.Path.Value ?? "/").Contains('.'))
     {
         context.Response.StatusCode = StatusCodes.Status404NotFound;

@@ -250,6 +250,35 @@ public sealed class GoalEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_timed_race_at_a_goals_distance_is_measured_and_other_distances_stay_modeled()
+    {
+        // On 2026-12-03 a 5-mile time trial entered on the Log tab showed on
+        // the Goals tab as "41:16 modeled", as if he had never run it.
+        using var app = App();
+        await SeedAsync(app);
+        var client = app.Factory.CreateClient();
+        var date = FitnessApp.Now.InUtc().Date.PlusDays(-1).ToString("yyyy-MM-dd", null);
+
+        var saved = await client.PostAsJsonAsync("/api/fitness/races",
+            new { date, name = "5 miler timed race", distanceMeters = 5 * 1609.344, seconds = 2476.0 },
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+
+        var goals = await GoalsAsync(app);
+        JsonElement Current(string label) => goals.GetProperty("sections").EnumerateArray()
+            .SelectMany(s => s.GetProperty("rows").EnumerateArray())
+            .First(r => r.GetProperty("label").GetString() == label).GetProperty("current");
+
+        var fiveMile = Current("5 mile run");
+        Assert.Equal("Measured", fiveMile.GetProperty("basis").GetString());
+        Assert.Equal(2476, fiveMile.GetProperty("value").GetDouble(), precision: 6);
+        Assert.Contains("5 miler timed race", fiveMile.GetProperty("evidence").GetString());
+        Assert.Equal(date, fiveMile.GetProperty("on").GetString());
+
+        Assert.Equal("Modeled", Current("10 mile run").GetProperty("basis").GetString());
+    }
+
+    [Fact]
     public async Task Each_event_shows_every_published_standard_with_its_source_and_level()
     {
         using var app = App();

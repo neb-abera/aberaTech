@@ -9,6 +9,7 @@
  */
 
 import { requestJson } from "../../../site/earlyRequest";
+import { alertsStatusUrl } from "../../../site/firstRequests";
 import type { Countdown } from "./countdowns";
 import type { Routine } from "./routines";
 
@@ -294,7 +295,7 @@ export function isUnreachable(result: { ok: boolean; reason?: string }) {
 type StateBody = AlertsState & { configured?: boolean; missing?: string[] };
 
 /** The first thing the page asks. The head script asks it first (site/earlyRequest.ts). */
-export const alertsStatusUrl = "/api/alerts/status";
+export { alertsStatusUrl };
 
 export async function fetchAlerts(): Promise<AlertsView> {
   try {

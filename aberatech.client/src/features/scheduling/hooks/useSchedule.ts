@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestJson } from "../../../site/earlyRequest";
+import { scheduleStateUrl } from "../../../site/firstRequests";
 import { viewerZone } from "../core/format";
 import { currentLinkKey, linkHeaders } from "../core/link";
 import type {
@@ -20,7 +21,7 @@ import type {
 const PollMs = 15_000;
 
 /** The page's first question, which the head asks first with the viewer's zone (site/earlyRequest.ts). */
-export const scheduleStateUrl = "/api/scheduling/state";
+export { scheduleStateUrl };
 
 /**
  * Where this browser remembers its place in the line.

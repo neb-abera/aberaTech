@@ -118,6 +118,16 @@ are deleted after 14 days, production builds after 90
 - `tools/lighthouse` pins `tmp` to 0.2.7 over the 0.0.33 that `@lhci/cli`
   asks for, past two high advisories (GHSA-ph9p-34f9-6g65,
   GHSA-7c78-jf6q-g5cm).
+- `tools/lhci-server` pins `tar` to 8 under `sqlite3`, over the 7 that
+  `sqlite3` 6.0.1 and its optional `node-gyp` 12 ask for, past three high
+  advisories with no fix in 7 (GHSA-6wwr-g865-f46r, GHSA-98v3-7xjr-fg83,
+  GHSA-25mm-r35j-6hgm). `sqlite3` 6.0.1 is its newest release, and
+  `node-gyp` 13.1.0 still asks for `tar` 7. Only `node-gyp` loads `tar`,
+  to extract the Node headers for a build from source, and with `tar` 8
+  that step fails with `extract needs input or file`. The image never
+  takes that path: `sqlite3` installs its prebuilt binary, and the slim
+  image has no compiler. The pull request job builds the image and opens
+  a database with it. Drop the pin when `node-gyp` asks for `tar` 8.
 
 - Both pin `uuid` to 14.0.0 over the 8 that `@lhci/cli` and sequelize ask
   for, past a moderate advisory with no fix in 8 (GHSA-w5hq-g745-h8pq).
@@ -126,7 +136,8 @@ are deleted after 14 days, production builds after 90
   worked with it on 2026-09-28.
 
 Dependabot bumps `lighthouse` as a direct dependency. It does not bump an
-override. Check `tmp` and `uuid` when `@lhci/cli` or `@lhci/server` moves.
+override. Check `tmp` and `uuid` when `@lhci/cli` or `@lhci/server` moves,
+and `tar` when `sqlite3` moves.
 
 ## The server
 

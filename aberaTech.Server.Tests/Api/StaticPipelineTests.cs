@@ -39,6 +39,12 @@ public sealed class StaticPipelineTests : IDisposable
             Path.Combine(_webRoot, "links", "index.html"),
             "<html><script>bootstrap()</script><script>fetchLinks()</script>prerendered links</html>");
         File.WriteAllText(Path.Combine(_webRoot, "assets", "index-abc123.js"), "console.log('app')");
+        // What tools/precompress.mjs leaves beside a script. The bytes are
+        // labels rather than real Brotli and gzip, so a test can tell the
+        // file the server sent from a body it compressed itself.
+        File.WriteAllText(Path.Combine(_webRoot, "assets", "index-abc123.js.br"), "the brotli copy");
+        File.WriteAllText(Path.Combine(_webRoot, "assets", "index-abc123.js.gz"), "the gzip copy");
+        File.WriteAllText(Path.Combine(_webRoot, "assets", "late-def456.js"), string.Concat(Enumerable.Repeat("console.log('late');", 200)));
 
         _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -299,6 +305,116 @@ public sealed class StaticPipelineTests : IDisposable
         Assert.Contains("gzip", response.Content.Headers.ContentEncoding);
     }
 
+    [Theory]
+    [InlineData("br", "br", "the brotli copy")]
+    [InlineData("gzip", "gzip", "the gzip copy")]
+    [InlineData("gzip, deflate, br, zstd", "br", "the brotli copy")]
+    [InlineData("br, gzip", "br", "the brotli copy")]
+    [InlineData("br;q=0, gzip", "gzip", "the gzip copy")]
+    [InlineData("gzip;q=1.0, br;q=0.5", "gzip", "the gzip copy")]
+    public async Task A_hashed_asset_is_sent_from_its_precompressed_copy(
+        string acceptEncoding, string encoding, string body)
+    {
+        // On 2026-12-02 the origin compressed every script as it sent it, at
+        // the fastest level, and Cloudflare passed that Brotli through: the
+        // entry script reached a browser as 114,980 bytes where gzip was
+        // 91,366. The build now leaves a .br and a .gz beside each script,
+        // and the server sends the file.
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/assets/index-abc123.js");
+        request.Headers.TryAddWithoutValidation("Accept-Encoding", acceptEncoding);
+
+        var response = await _factory.CreateClient().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(body, await response.Content.ReadAsStringAsync());
+        Assert.Equal([encoding], response.Content.Headers.ContentEncoding);
+        Assert.Equal(body.Length, response.Content.Headers.ContentLength);
+        Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("public, max-age=31536000, immutable", response.Headers.CacheControl?.ToString());
+        Assert.Equal(["Accept-Encoding"], response.Headers.Vary);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("identity")]
+    [InlineData("br;q=0")]
+    public async Task A_client_that_takes_no_encoding_gets_the_script_itself(string? acceptEncoding)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/assets/index-abc123.js");
+        if (acceptEncoding is not null) request.Headers.TryAddWithoutValidation("Accept-Encoding", acceptEncoding);
+
+        var response = await _factory.CreateClient().SendAsync(request);
+
+        Assert.Equal("console.log('app')", await response.Content.ReadAsStringAsync());
+        Assert.Empty(response.Content.Headers.ContentEncoding);
+        // A cache between here and a browser still has to keep this answer
+        // apart from the compressed ones.
+        Assert.Equal(["Accept-Encoding"], response.Headers.Vary);
+        Assert.Equal("public, max-age=31536000, immutable", response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task An_encoding_with_no_copy_is_compressed_as_it_is_sent()
+    {
+        // Zstandard has no copy: Cloudflare asks for Brotli or gzip, and a
+        // browser that takes Zstandard takes Brotli too.
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/assets/index-abc123.js");
+        request.Headers.TryAddWithoutValidation("Accept-Encoding", "zstd");
+
+        var response = await _factory.CreateClient().SendAsync(request);
+
+        Assert.Equal(["zstd"], response.Content.Headers.ContentEncoding);
+        Assert.NotEqual("the brotli copy", await response.Content.ReadAsStringAsync());
+        Assert.Equal(["Accept-Encoding"], response.Headers.Vary);
+    }
+
+    [Fact]
+    public async Task A_script_with_no_copy_is_still_sent_compressed()
+    {
+        // A file that reached wwwroot some other way than the client build.
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/assets/late-def456.js");
+        request.Headers.TryAddWithoutValidation("Accept-Encoding", "gzip, deflate, br, zstd");
+
+        var response = await _factory.CreateClient().SendAsync(request);
+        var sent = await response.Content.ReadAsByteArrayAsync();
+
+        Assert.Equal(["br"], response.Content.Headers.ContentEncoding);
+        using var decoded = new MemoryStream();
+        await using (var brotli = new System.IO.Compression.BrotliStream(
+            new MemoryStream(sent), System.IO.Compression.CompressionMode.Decompress))
+        {
+            await brotli.CopyToAsync(decoded);
+        }
+        Assert.Equal(File.ReadAllBytes(Path.Combine(_webRoot, "assets", "late-def456.js")), decoded.ToArray());
+        Assert.Equal("public, max-age=31536000, immutable", response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task A_copy_asked_for_by_its_own_name_says_how_it_is_encoded()
+    {
+        var response = await _factory.CreateClient().GetAsync("/assets/index-abc123.js.br");
+
+        Assert.Equal("the brotli copy", await response.Content.ReadAsStringAsync());
+        Assert.Equal(["br"], response.Content.Headers.ContentEncoding);
+        Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task A_page_is_compressed_with_brotli_for_a_browser_that_takes_it()
+    {
+        // A browser offers Zstandard as well. Brotli at the level set in
+        // PageCompression is the smaller of the two for a page.
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/transition");
+        request.Headers.TryAddWithoutValidation("Accept-Encoding", "gzip, deflate, br, zstd");
+
+        var response = await _factory.CreateClient().SendAsync(request);
+
+        Assert.Equal(["br"], response.Content.Headers.ContentEncoding);
+        Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
+        Assert.Contains("Accept-Encoding", response.Headers.Vary);
+    }
+
     [Fact]
     public async Task A_hashed_asset_is_served_immutable()
     {
@@ -320,6 +436,33 @@ public sealed class StaticPipelineTests : IDisposable
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("/api")]
+    [InlineData("/api/nope")]
+    [InlineData("/api/fitness/no-such-route")]
+    public async Task An_api_path_nobody_mapped_is_an_empty_404_that_is_never_stored(string path)
+    {
+        // On 2026-12-02 the live site answered /api/nope with the shell and
+        // Cache-Control: no-cache. The fallback wrote the shell's header
+        // over the no-store that NoStoreResponses had set.
+        var response = await _factory.CreateClient().GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("", await response.Content.ReadAsStringAsync());
+        Assert.Null(response.Content.Headers.ContentType);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task A_page_whose_name_only_starts_with_api_still_gets_the_shell()
+    {
+        var response = await _factory.CreateClient().GetAsync("/apiary");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("empty shell", await response.Content.ReadAsStringAsync());
+        Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
     }
 
     [Theory]

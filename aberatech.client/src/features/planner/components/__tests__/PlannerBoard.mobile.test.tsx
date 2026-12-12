@@ -14,6 +14,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { declaredBelowBreakpoints } from "../../../../test/computedStyle";
 import AppTheme from "../../../../theme/AppTheme";
 import PlannerBoard from "../PlannerBoard";
 
@@ -44,6 +45,19 @@ function mount() {
   );
 }
 
+/**
+ * The button that expands the rail. Since jsdom 31 the stylesheet applies its
+ * media queries against a fixed 1024 px viewport, where the board hides this
+ * button, and a role query finds no name on a hidden button. So it is found
+ * by its words. The phone projects in e2e/playwright.config.ts run the
+ * planner on a phone viewport.
+ */
+function railSummary() {
+  return screen
+    .getByText("Tracks, focus areas and settings")
+    .closest("button") as HTMLElement;
+}
+
 // The first MUI mount in a worker compiles the whole theme through emotion and
 // jsdom's CSS parser, and the first role-by-name query and first click pay
 // similar lazy-initialization costs — several seconds all told under CI load,
@@ -57,9 +71,7 @@ function mount() {
 // a wait to tune.
 beforeAll(async () => {
   mount();
-  const summary = screen.getByRole("button", {
-    name: /tracks, focus areas and settings/i,
-  });
+  const summary = railSummary();
   fireEvent.click(summary);
   getComputedStyle(summary);
   fireEvent.click(document.querySelector("[data-code]") as HTMLElement);
@@ -81,9 +93,7 @@ describe("the rail on a narrow screen", () => {
   it("is a collapsed pane that expands in place, not an overlay", () => {
     mount();
 
-    const summary = screen.getByRole("button", {
-      name: /tracks, focus areas and settings/i,
-    });
+    const summary = railSummary();
     expect(summary.getAttribute("aria-expanded")).toBe("false");
 
     fireEvent.click(summary);
@@ -97,9 +107,7 @@ describe("the rail on a narrow screen", () => {
   it("shows the rail itself once expanded", () => {
     mount();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /tracks, focus areas and settings/i }),
-    );
+    fireEvent.click(railSummary());
 
     expect(screen.getByText("Recommended tracks")).toBeTruthy();
     expect(screen.getByText("Focus areas")).toBeTruthy();
@@ -108,30 +116,28 @@ describe("the rail on a narrow screen", () => {
   it("sticks to the top of the screen, so it is reachable from the bottom of the page", () => {
     mount();
 
-    const summary = screen.getByRole("button", {
-      name: /tracks, focus areas and settings/i,
-    });
+    const summary = railSummary();
     const pane = summary.closest(".MuiAccordion-root") as HTMLElement;
-    expect(getComputedStyle(pane).position).toBe("sticky");
+    expect(declaredBelowBreakpoints(pane, "position")).toBe("sticky");
   });
 
   it("pins itself to the screen while open, so expanding near the bottom shows all of it", () => {
     mount();
 
-    const summary = screen.getByRole("button", {
-      name: /tracks, focus areas and settings/i,
-    });
+    const summary = railSummary();
     const pane = summary.closest(".MuiAccordion-root") as HTMLElement;
 
     // Sticky travel ends at the parent's bottom edge, so a pane opened near
     // the bottom of the page would be shoved up and off the screen. While
     // open it is fixed to the viewport instead; closed, it goes back to
     // scrolling with the page.
+    // Read from the rules a phone gets: jsdom's 1024 px viewport computes
+    // the wide column's sticky in both states.
     fireEvent.click(summary);
-    expect(getComputedStyle(pane).position).toBe("fixed");
+    expect(declaredBelowBreakpoints(pane, "position")).toBe("fixed");
 
     fireEvent.click(summary);
-    expect(getComputedStyle(pane).position).toBe("sticky");
+    expect(declaredBelowBreakpoints(pane, "position")).toBe("sticky");
   });
 });
 

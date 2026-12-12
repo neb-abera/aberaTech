@@ -6,8 +6,33 @@ import { outlinedInputClasses } from "@mui/material/OutlinedInput";
 import { svgIconClasses } from "@mui/material/SvgIcon";
 import { alpha, type Components, type Theme } from "@mui/material/styles";
 import { toggleButtonClasses } from "@mui/material/ToggleButton";
-import { toggleButtonGroupClasses } from "@mui/material/ToggleButtonGroup";
 import { brand, gray } from "../themePrimitives";
+
+/**
+ * Where a field's text is at least 16 px, and the size it takes there.
+ * iOS zooms the page when a field with smaller text takes focus, and leaves
+ * it zoomed. Every browser on an iPhone is WebKit and does it. On
+ * 2026-11-27 a tap on a number field of /alerts left the page zoomed on
+ * Neb's iPhone, with its right edge cut off. The theme's body text is
+ * 14 px, and all 73 fields WebKit showed at 375 px wide computed to it.
+ * A touch screen of any width is covered by the pointer, and a narrow
+ * window by its width, which every engine's test can set. A desktop with a
+ * mouse keeps 14 px. The viewport tag never limits zoom: pinch zoom stays.
+ */
+export const touchField = {
+  query: "@media (pointer: coarse), (max-width: 599.95px)",
+  fontSize: "max(1rem, 16px)",
+} as const;
+
+/**
+ * The palette's text role for a toggle button's words, unpicked and
+ * picked, as a tab takes them. MUI's own unpicked color is black at 54%,
+ * which measured 4.45:1 on the light page's top wash, and the picked blue
+ * this theme had in the dark scheme measured 4.26:1 on its fill. The two
+ * roles measure 6.65:1 or more unpicked and 11:1 or more picked.
+ * contrast.test.ts holds both at 4.5:1 on every surface.
+ */
+export const toggleText = { unpicked: "secondary", picked: "primary" } as const;
 
 export const inputsCustomizations: Components<Theme> = {
   MuiButtonBase: {
@@ -303,13 +328,7 @@ export const inputsCustomizations: Components<Theme> = {
       root: ({ theme }) => ({
         borderRadius: "10px",
         boxShadow: `0 4px 16px ${alpha(gray[400], 0.2)}`,
-        [`& .${toggleButtonGroupClasses.selected}`]: {
-          color: brand[500],
-        },
         ...theme.applyStyles("dark", {
-          [`& .${toggleButtonGroupClasses.selected}`]: {
-            color: "#fff",
-          },
           boxShadow: `0 4px 16px ${alpha(brand[700], 0.5)}`,
         }),
       }),
@@ -322,12 +341,14 @@ export const inputsCustomizations: Components<Theme> = {
         textTransform: "none",
         borderRadius: "10px",
         fontWeight: 500,
+        color: (theme.vars || theme).palette.text[toggleText.unpicked],
+        // The fill MUI gives the picked one marks it. Its words take the
+        // strongest text color, in both schemes.
+        [`&.${toggleButtonClasses.selected}`]: {
+          color: (theme.vars || theme).palette.text[toggleText.picked],
+        },
         ...theme.applyStyles("dark", {
-          color: gray[400],
           boxShadow: "0 4px 16px rgba(0, 0, 0, 0.5)",
-          [`&.${toggleButtonClasses.selected}`]: {
-            color: brand[300],
-          },
         }),
       }),
     },
@@ -391,6 +412,8 @@ export const inputsCustomizations: Components<Theme> = {
     styleOverrides: {
       root: {
         border: "none",
+        // The input, select, or text area inside inherits this size.
+        [touchField.query]: { fontSize: touchField.fontSize },
       },
       input: {
         "&::placeholder": {

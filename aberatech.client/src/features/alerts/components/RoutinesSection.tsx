@@ -574,15 +574,6 @@ export default function RoutinesSection({
             value={draft.mode}
             onChange={(_, value: Mode | null) => value && chooseMode(value)}
             aria-labelledby="routine-repeat-label"
-            // The theme's toggle text measured 4.26:1 picked in the dark
-            // scheme and 4.45:1 unpicked in the light one. The page's own
-            // text color clears 4.5:1 in both, and the fill marks the pick.
-            sx={{
-              "& .MuiToggleButton-root, & .MuiToggleButton-root.Mui-selected": {
-                color: "text.primary",
-              },
-              "& .MuiToggleButton-root.Mui-selected": { fontWeight: 600 },
-            }}
           >
             <ToggleButton value="none">No repeat</ToggleButton>
             <ToggleButton value="weekdays">Days of the week</ToggleButton>

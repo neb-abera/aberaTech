@@ -98,7 +98,9 @@ public static class FitnessEndpoints
 
         // Who am I. This is the one anonymous route, so the page can decide whether to
         // show a sign-in button or the dashboard. Discloses nothing but the
-        // fact the feature exists, which the navigation already does.
+        // fact the feature exists, which the navigation already does. Which
+        // sources are connected is the owner's to know: anybody else gets the
+        // same fields, all false. The page reads them only once signed in.
         routes.MapGet("/api/fitness/me", (HttpContext context) =>
         {
             var email = context.User.FindFirstValue(ClaimTypes.Email);
@@ -108,9 +110,9 @@ public static class FitnessEndpoints
             {
                 configured = true,
                 signedIn,
-                hevyApi = options.HasHevyApi,
-                intervalsIcu = intervalsIcu.IsConfigured,
-                oneDrive = oneDrive.IsConfigured
+                hevyApi = signedIn && options.HasHevyApi,
+                intervalsIcu = signedIn && intervalsIcu.IsConfigured,
+                oneDrive = signedIn && oneDrive.IsConfigured
             });
         }).AllowAnonymous();
 
@@ -151,6 +153,9 @@ public static class FitnessEndpoints
 
         // The thresholds, one value at a time, each kept.
         api.MapThresholdEndpoints();
+
+        // Race equivalents and interval targets, computed from the request.
+        api.MapCalculatorEndpoints();
 
         // Races entered by hand, and where each test was run.
         api.MapEffortEndpoints();

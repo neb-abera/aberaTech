@@ -17,10 +17,12 @@ import path from "node:path";
 import process from "node:process";
 import {
   checkPage,
+  dropRepeatedPreloads,
   headFor,
   hoistStyles,
   prerenderedRoutes,
   render,
+  robotsTxt,
   routes,
   sitemapXml,
 } from "../dist-server/entry-server.js";
@@ -99,6 +101,9 @@ process.stdout.write(
 await writeFile("dist/sitemap.xml", sitemapXml());
 process.stdout.write("sitemap -> dist/sitemap.xml\n");
 
+await writeFile("dist/robots.txt", robotsTxt());
+process.stdout.write("robots -> dist/robots.txt\n");
+
 // A client-rendered page gets the shell with its own head. None is left
 // since /planner was baked on 2026-09-28, and a page added to routes.ts but
 // not to prerenderedRoutes.ts lands here. A link to /schedule pasted into a
@@ -130,10 +135,14 @@ for (const route of prerenderedRoutes) {
   // by hash (CspInlineStyles.cs). Replacer functions, because CSS can hold a
   // "$" that a replacement string would read as a pattern.
   const { markup, styles } = hoistStyles(html);
+  // React preloads a high-priority image from the top of the markup. Where
+  // the head preloads the same files, the head's is the one that stays.
+  const head = headFor(route);
+  const body = dropRepeatedPreloads(head, markup);
   const page = template
-    .replace(TITLE, () => headFor(route))
+    .replace(TITLE, () => head)
     .replace("</head>", () => `${preloadsFor(route)}${styles}</head>`)
-    .replace(MARK, () => `<div id="root">${markup}</div>`);
+    .replace(MARK, () => `<div id="root">${body}</div>`);
   await writeFile(file, page);
   process.stdout.write(`prerendered ${route} -> ${file}\n`);
 }

@@ -7,6 +7,8 @@ import { checkErrors } from "./site/prerenderCheck";
 
 // The render's style elements, gathered into the head for the CSP to hash.
 export { hoistStyles } from "./site/emotionStyles";
+// An image the head preloads is not preloaded again from the body.
+export { dropRepeatedPreloads } from "./site/imagePreloads";
 // The head each prerendered page carries: its own title, description and
 // preview card, in place of the shell's one title for every page.
 export { headFor } from "./site/meta";
@@ -16,8 +18,8 @@ export { prerenderedRoutes } from "./site/prerenderedRoutes";
 // The server needs the app's own list of pages to tell a real page from a
 // typo; without it every unknown path was answered with the shell and a 200.
 export { routes } from "./site/routes";
-// The sitemap, written beside the pages it lists.
-export { sitemapXml } from "./site/sitemap";
+// The sitemap and robots.txt, written beside the pages they list.
+export { robotsTxt, sitemapXml } from "./site/sitemap";
 
 /**
  * One route rendered to the HTML the browser entry will hydrate. Runs in Node

@@ -54,6 +54,24 @@ public static class RateLimits
 
     private const string AlertsRoutes = "/api/alerts/";
 
+    /// <summary>
+    /// Wrong bearer tokens a minute, per address, on any /api/app route.
+    /// The aberaTech app presents a right one. A budget of its own, so a
+    /// guesser on one surface never locks out the other's phones.
+    /// </summary>
+    public const int AppTokenFailures = 10;
+
+    private const string AppRoutes = "/api/app/";
+
+    /// <summary>
+    /// The two anonymous schedule reads, per address a minute, as one budget.
+    /// The booking page asks for the state every 15 s, and for the visitor's
+    /// place in line with it: 8 requests a minute for one open page. 120 is
+    /// 15 open pages behind one address, or one visitor paging through 112
+    /// days in a minute.
+    /// </summary>
+    public const int DefaultPublicReadPerMinute = 120;
+
     /// <summary>The public-write, start and heartbeat budgets in production. Compose raises all three for `make e2e` (compose.yaml says why).</summary>
     public const int DefaultPublicWritePerMinute = 5;
     public const int DefaultSignInPerMinute = 10;
@@ -65,6 +83,7 @@ public static class RateLimits
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             var publicWritePerMinute = configuration.GetValue("RateLimits:PublicWritePerMinute", DefaultPublicWritePerMinute);
+            var publicReadPerMinute = configuration.GetValue("RateLimits:PublicReadPerMinute", DefaultPublicReadPerMinute);
             var signInPerMinute = configuration.GetValue("RateLimits:SignInPerMinute", DefaultSignInPerMinute);
             var startPerMinute = configuration.GetValue("RateLimits:DevBoxStartPerMinute", DefaultDevBoxStartPerMinute);
             var heartbeatPerMinute = configuration.GetValue("RateLimits:DevBoxHeartbeatPerMinute", DefaultDevBoxHeartbeatPerMinute);
@@ -78,6 +97,11 @@ public static class RateLimits
             // else's money; this is the second half of that defense, after
             // restricting destinations to +1.
             options.AddPolicy(SchedulingEndpoints.PublicWritePolicy, context => PerMinute(context, publicWritePerMinute));
+
+            // The schedule and a place in line: the two reads a stranger can
+            // make, each a database query. A page polls them. A loop that
+            // walks ids or dates is refused.
+            options.AddPolicy(SchedulingEndpoints.PublicReadPolicy, context => PerMinute(context, publicReadPerMinute));
 
             // Each sign-in attempt mints correlation state and a redirect to
             // Google. A person does it once; ten a minute is a loop.
@@ -129,10 +153,14 @@ public static class RateLimits
                 RateLimitPartition.GetFixedWindowLimiter(key, _ => Window(route.Failures)))),
             StringComparer.OrdinalIgnoreCase);
 
-        // The phones' tokens: one budget across every /api/alerts route,
-        // counted only for a request that presented a bearer token.
-        var bearerFailures = (FailureStatus: StatusCodes.Status401Unauthorized, Limiter: PartitionedRateLimiter.Create<string, string>(key =>
-            RateLimitPartition.GetFixedWindowLimiter(key, _ => Window(AlertsDeviceTokenFailures))));
+        // The phones' tokens: one budget across every /api/alerts route and
+        // one across every /api/app route, each counted only for a request
+        // that presented a bearer token.
+        (string Prefix, (int FailureStatus, PartitionedRateLimiter<string> Limiter) Guard)[] bearerFailures =
+        [
+            (AlertsRoutes, BearerFailures(AlertsDeviceTokenFailures)),
+            (AppRoutes, BearerFailures(AppTokenFailures))
+        ];
 
         return app.Use(async (context, next) =>
         {
@@ -147,10 +175,10 @@ public static class RateLimits
                 guarded = route;
             }
             else if (pattern is not null
-                     && pattern.StartsWith(AlertsRoutes, StringComparison.OrdinalIgnoreCase)
-                     && context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                     && context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                     && Array.Find(bearerFailures, candidate => pattern.StartsWith(candidate.Prefix, StringComparison.OrdinalIgnoreCase)) is { Prefix: not null } surface)
             {
-                guarded = bearerFailures;
+                guarded = surface.Guard;
             }
             else
             {
@@ -174,6 +202,10 @@ public static class RateLimits
             }
         });
     }
+
+    private static (int FailureStatus, PartitionedRateLimiter<string> Limiter) BearerFailures(int failures) =>
+        (StatusCodes.Status401Unauthorized, PartitionedRateLimiter.Create<string, string>(key =>
+            RateLimitPartition.GetFixedWindowLimiter(key, _ => Window(failures))));
 
     private static RateLimitPartition<string> PerMinute(HttpContext context, int permits) =>
         RateLimitPartition.GetFixedWindowLimiter(ClientAddress.PartitionKey(context), _ => Window(permits));

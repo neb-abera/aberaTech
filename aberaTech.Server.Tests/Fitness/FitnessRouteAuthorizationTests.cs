@@ -78,6 +78,8 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         ["POST", "/api/fitness/ingest/intervals-icu/sync"],
         ["GET", "/api/fitness/model"],
         ["POST", "/api/fitness/solve"],
+        ["GET", "/api/fitness/calculator/equivalents?distanceMeters=42195&seconds=10200"],
+        ["GET", "/api/fitness/calculator/intervals?vdot=57&repMeters=400&reps=8"],
         ["POST", "/api/fitness/surface"],
         ["POST", "/api/fitness/measure"],
         ["GET", "/api/fitness/predictions/locked"],
@@ -125,6 +127,30 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         using var owner = Owner_();
         var self = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/me");
         Assert.True(self.GetProperty("signedIn").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Only_the_owner_is_told_which_sources_are_connected()
+    {
+        // This deployment has a Hevy key and an intervals.icu key
+        // (SignInRequired). Which integrations a site runs is the owner's
+        // to know. A visitor and a stranger get the same fields, all false.
+        using var visitor = _app.Factory.CreateClient();
+        using var stranger = Stranger_();
+        foreach (var client in new[] { visitor, stranger })
+        {
+            var me = await client.GetFromJsonAsync<JsonElement>("/api/fitness/me");
+            Assert.False(me.GetProperty("signedIn").GetBoolean());
+            Assert.False(me.GetProperty("hevyApi").GetBoolean());
+            Assert.False(me.GetProperty("intervalsIcu").GetBoolean());
+            Assert.False(me.GetProperty("oneDrive").GetBoolean());
+        }
+
+        using var owner = Owner_();
+        var self = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/me");
+        Assert.True(self.GetProperty("hevyApi").GetBoolean());
+        Assert.True(self.GetProperty("intervalsIcu").GetBoolean());
+        Assert.False(self.GetProperty("oneDrive").GetBoolean());
     }
 
     // ------------------------------------------------------------ user B and user A's objects
@@ -747,6 +773,68 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
                 Content = new StringContent(body, Encoding.UTF8, "application/json")
             });
         }
+    }
+
+    [Fact]
+    public async Task The_calculator_answers_a_race_with_its_equivalents_and_sources()
+    {
+        using var owner = Owner_();
+
+        var answer = await owner.GetFromJsonAsync<System.Text.Json.JsonElement>(
+            "/api/fitness/calculator/equivalents?distanceMeters=42195&seconds=10200");
+
+        Assert.InRange(answer.GetProperty("vdot").GetDouble(), 57.2, 57.3);
+        var half = answer.GetProperty("races").EnumerateArray()
+            .Single(r => r.GetProperty("label").GetString() == "Half marathon");
+        Assert.InRange(half.GetProperty("danielsSeconds").GetDouble(), 4880, 4884);
+        Assert.NotEmpty(answer.GetProperty("steps").EnumerateArray());
+        var sources = answer.GetProperty("sources").EnumerateArray()
+            .Select(s => s.GetProperty("id").GetString()).ToArray();
+        Assert.Contains("daniels-vdot", sources);
+        Assert.Contains("riegel", sources);
+        Assert.Contains("vickers-vertosick", sources);
+        Assert.Contains("haugen-middle-distance", sources);
+    }
+
+    [Fact]
+    public async Task The_calculator_answers_reps_with_targets_rest_and_cap()
+    {
+        using var owner = Owner_();
+
+        var answer = await owner.GetFromJsonAsync<System.Text.Json.JsonElement>(
+            "/api/fitness/calculator/intervals?vdot=57.26&repMeters=800&reps=5&weeklyMeters=64373.76");
+
+        var options = answer.GetProperty("options").EnumerateArray().ToArray();
+        var interval = options.Single(o => o.GetProperty("zone").GetString() == "I");
+        Assert.True(interval.GetProperty("fits").GetBoolean());
+        Assert.InRange(interval.GetProperty("fastRepSeconds").GetDouble(), 162, 168);
+        Assert.Equal(6, interval.GetProperty("maxReps").GetInt32());
+        Assert.False(options.Single(o => o.GetProperty("zone").GetString() == "R").GetProperty("fits").GetBoolean());
+        Assert.Contains(
+            "daniels-intensities",
+            answer.GetProperty("sources").EnumerateArray().Select(s => s.GetProperty("id").GetString()));
+    }
+
+    [Theory]
+    [InlineData("/api/fitness/calculator/equivalents")]
+    [InlineData("/api/fitness/calculator/equivalents?distanceMeters=5000")]
+    [InlineData("/api/fitness/calculator/equivalents?distanceMeters=5000&seconds=1")]
+    [InlineData("/api/fitness/calculator/equivalents?distanceMeters=50&seconds=600")]
+    [InlineData("/api/fitness/calculator/equivalents?distanceMeters=5000&seconds=300")] // VDOT far over 90
+    [InlineData("/api/fitness/calculator/equivalents?distanceMeters=5000&seconds=1065&vdot=57")]
+    [InlineData("/api/fitness/calculator/equivalents?vdot=5")]
+    [InlineData("/api/fitness/calculator/equivalents?vdot=NaN")]
+    [InlineData("/api/fitness/calculator/intervals?repMeters=400&reps=8")]
+    [InlineData("/api/fitness/calculator/intervals?vdot=57&repMeters=50&reps=8")]
+    [InlineData("/api/fitness/calculator/intervals?vdot=57&repMeters=400&reps=0")]
+    [InlineData("/api/fitness/calculator/intervals?vdot=57&repMeters=400&reps=8&weeklyMeters=5")]
+    public async Task The_calculator_refuses_numbers_outside_its_range(string path)
+    {
+        using var owner = Owner_();
+
+        using var answer = await owner.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode);
     }
 
     private HttpClient Owner_() => _app.Factory.CreateClient().SignedInAs(_app.Factory.Services, Owner);

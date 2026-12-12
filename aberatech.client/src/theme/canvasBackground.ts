@@ -54,7 +54,11 @@ const wash = (color: string, page: string) =>
 /** On the root while the page is scrolled away from its top. */
 export const SCROLLED = "data-scrolled";
 
-const glow = { dark: "hsl(210, 100%, 10%)", light: "hsl(210, 100%, 94%)" };
+/** The color of the wash at the top of the page, in each scheme. */
+export const glow = {
+  dark: "hsl(210, 100%, 10%)",
+  light: "hsl(210, 100%, 94%)",
+};
 
 export const canvasBackground = (theme: Theme) => {
   const page = theme.vars?.palette.background.default ?? "transparent";

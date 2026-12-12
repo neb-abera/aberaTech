@@ -55,6 +55,13 @@ color schemes, and fails on a serious or critical violation. A violation that
 needs a design decision goes in `e2e/a11y-allowlist.json` with the route, the
 rule and the reason. An entry that no longer fires fails as well.
 
+`e2e/touch-inputs.owner.spec.ts` opens the same routes 375 px wide as the
+owner and fails on an input, select, or text area whose text computes under
+16 px, the size below which iOS zooms the page on focus.
+`e2e/toggle-contrast.owner.spec.ts` measures every toggle button, tab, and
+chip on `/alerts`, `/dates`, `/fitness`, and `/training` in both color
+schemes and fails under 4.5:1.
+
 `make check` also runs `scripts/check-held-majors.sh`, which fails when a
 dependency's next major cannot be taken: an npm major that cannot install
 beside the rest of its manifest, or a NuGet major that ships no framework the
@@ -66,9 +73,14 @@ when that entry can be dropped.
 
 `make budget` fails when the production client build outgrows
 `scripts/page-budgets.json`: the entry script and stylesheet, what the home
-page fetches first, and each prerendered page, gzipped. Each number sits at
-most 10% above what the build measures, so ordinary work does not trip them
-and a heavy dependency or an inlined blob does. It also fails when a budget
+page fetches first, and each prerendered page. Each is measured as Brotli, the
+way the site sends it: a script as the `.br` copy the build writes at quality
+11, a page at quality 5. Each number sits at most 10% above what the build
+measures, so ordinary work does not trip them and a heavy dependency or an
+inlined blob does. The entry script goes to every visitor, so the check also
+counts the API addresses it names and fails on more than the file allows. An
+address a page's head needs comes from `site/firstRequests.ts`, never from a
+feature's API client. It also fails when a budget
 sits more than 10% above the build: a change that makes a page smaller lowers
 its budget in the same pull request, to the number the failure prints. When
 growth is deliberate, raise the number in the same pull request and say why in
