@@ -48,16 +48,19 @@ function Handle({
  */
 export default function ToolsView({
   from = syllabus,
+  judges = true,
   settings,
   change,
 }: {
   from?: Syllabus;
+  /** Whether the syllabus reads judges, so has handles to set. */
+  judges?: boolean;
   settings?: TrainingDocument["settings"];
   change?: (fn: (current: TrainingDocument) => TrainingDocument) => void;
 }) {
   return (
     <Stack spacing={2.5}>
-      {settings && change && (
+      {judges && settings && change && (
         <Paper
           variant="outlined"
           component="section"

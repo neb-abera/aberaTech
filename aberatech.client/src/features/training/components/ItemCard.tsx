@@ -9,6 +9,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
+import { Link as RouterLink } from "react-router";
 import { clock, localDateOf, shortDate } from "../core/dates";
 import {
   canTick,
@@ -21,11 +22,14 @@ import {
   toggleItem,
 } from "../core/progress";
 import {
+  basePath,
   formatMinutes,
   type Item,
   kindLabel,
+  syllabus,
   systemOf,
 } from "../core/syllabus";
+import { hasBook } from "./BooksView";
 import DrillPanel from "./DrillPanel";
 
 const byLabel: Record<string, string> = {
@@ -88,6 +92,37 @@ function Videos({ item }: { item: Item }) {
  * recorded. The owner ticks it, marks it missed, or enters a score. A
  * visitor reads the same card without any of that.
  */
+/** The book an item reads from, and whether he has it yet. */
+function BookLine({
+  item,
+  owner,
+  document,
+}: {
+  item: Item;
+  owner: boolean;
+  document: TrainingDocument;
+}) {
+  const book = item.book
+    ? syllabus.books?.find((each) => each.id === item.book)
+    : undefined;
+  if (!book) return null;
+  const have = hasBook(book, document);
+  return (
+    <Typography variant="caption" sx={{ color: "text.secondary" }}>
+      {book.title}
+      {book.edition ? `, ${book.edition}` : ""}.{" "}
+      {owner && have
+        ? "In your library."
+        : book.free
+          ? "Free copy linked on the Books tab."
+          : "Not in your library yet: see the Books tab."}{" "}
+      <Link component={RouterLink} to={`${basePath()}?view=books`}>
+        Books
+      </Link>
+    </Typography>
+  );
+}
+
 export default function ItemCard({
   item,
   owner,
@@ -141,6 +176,7 @@ export default function ItemCard({
           )}
         </Typography>
         <Typography variant="body2">{item.what}</Typography>
+        <BookLine item={item} owner={owner} document={document} />
         {item.problem?.rating && (
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
             Rated {item.problem.rating} by the Codeforces API, read 9 Nov 2026.

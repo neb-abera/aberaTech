@@ -175,6 +175,11 @@ const structuralMeta: Record<string, PageMeta> = {
     description:
       "A path in competitive math and programming, from the basics to olympiad level: the order, the sources, and the record.",
   },
+  "/math-degree": {
+    title: "Math degree",
+    description:
+      "A self-study mathematics degree in UMD's course order: the books, the lectures, the problem sets, and the record.",
+  },
 };
 
 const entryMeta = Object.fromEntries(

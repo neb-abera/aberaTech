@@ -9,6 +9,7 @@ import { Link as RouterLink } from "react-router";
 import { checkKey, quizQuestions } from "../core/assessment";
 import type { Solves, TrainingDocument } from "../core/progress";
 import {
+  basePath,
   formatMinutes,
   type Lesson,
   lessonMinutes,
@@ -45,11 +46,11 @@ export default function LessonView({
     <Stack spacing={2.5} component="section" aria-label={lesson.title}>
       <Box>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          <Link component={RouterLink} to="/training?view=map">
+          <Link component={RouterLink} to={`${basePath()}?view=map`}>
             Map
           </Link>{" "}
           ›{" "}
-          <Link component={RouterLink} to={`/training?unit=${unit.id}`}>
+          <Link component={RouterLink} to={`${basePath()}?unit=${unit.id}`}>
             {unit.title}
           </Link>{" "}
           · lesson {position + 1} of {unit.lessons.length}
@@ -81,14 +82,17 @@ export default function LessonView({
         sx={{ justifyContent: "space-between" }}
       >
         {previous ? (
-          <Button component={RouterLink} to={`/training?lesson=${previous.id}`}>
+          <Button
+            component={RouterLink}
+            to={`${basePath()}?lesson=${previous.id}`}
+          >
             Previous: {previous.title}
           </Button>
         ) : (
           <span />
         )}
         {next && (
-          <Button component={RouterLink} to={`/training?lesson=${next.id}`}>
+          <Button component={RouterLink} to={`${basePath()}?lesson=${next.id}`}>
             Next: {next.title}
           </Button>
         )}
@@ -129,7 +133,10 @@ function Quiz({
           {attempts.length > 0
             ? `Taken ${attempts.length} time${attempts.length === 1 ? "" : "s"}. `
             : ""}
-          <Link component={RouterLink} to={`/training?check=quiz:${lesson.id}`}>
+          <Link
+            component={RouterLink}
+            to={`${basePath()}?check=quiz:${lesson.id}`}
+          >
             {attempts.length > 0 ? "Take it again" : "Take the quiz"}
           </Link>
         </Typography>

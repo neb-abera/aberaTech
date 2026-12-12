@@ -61,6 +61,7 @@ export const routes: PageRoute[] = [
   page("/marksmanship", "Marksmanship"),
   page("/training-plan", "TrainingPlan"),
   page("/training", "Training"),
+  page("/math-degree", "MathDegree"),
 ];
 
 /**
@@ -99,6 +100,8 @@ export const unlisted: Record<string, string> = {
     "The owner's President's Hundred plan and pistol training log, read live from one Notion page. Same shape as /playbook: a visitor gets a sign-in button and Notion is never asked, the app bar shows a Marksmanship entry only to the signed-in owner.",
   "/training":
     "The owner's competitive math and programming course player. A visitor sees the syllabus read-only and never the progress or notes. It is linked from /technical, and the app bar shows a Math and programming entry to the signed-in owner.",
+  "/math-degree":
+    "The owner's self-study mathematics degree, on the same course player as /training. A visitor sees the syllabus and the book list read-only and never the progress or notes. The app bar shows a Math degree entry to the signed-in owner.",
   "/training-plan":
     "The owner's fitness plan (Evoke), read live from one Notion page and its two databases. Same shape as /playbook: a visitor gets a sign-in button and Notion is never asked, the app bar shows an Evoke plan entry only to the signed-in owner.",
 };

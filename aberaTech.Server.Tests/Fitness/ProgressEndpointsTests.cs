@@ -38,6 +38,7 @@ public sealed class ProgressEndpointsTests : IDisposable
     [InlineData("plan", true)]
     [InlineData("network", true)]
     [InlineData("training", true)]
+    [InlineData("math-degree", true)]
     [InlineData("signal_processing", false)]
     [InlineData("fitness", false)]
     [InlineData("bookmarks", false)]
