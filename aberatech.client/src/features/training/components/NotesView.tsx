@@ -8,7 +8,7 @@ import { Link as RouterLink } from "react-router";
 import { clock, localDateOf, shortDate } from "../core/dates";
 import { searchNotes } from "../core/notes";
 import type { TrainingDocument } from "../core/progress";
-import { countOf } from "../core/syllabus";
+import { basePath, countOf } from "../core/syllabus";
 
 /** Every note, searchable, each with the lesson it belongs to. */
 export default function NotesView({
@@ -47,8 +47,8 @@ export default function NotesView({
                 component={RouterLink}
                 to={
                   hit.lessonId
-                    ? `/training?lesson=${hit.lessonId}`
-                    : `/training?unit=${hit.unitId}`
+                    ? `${basePath()}?lesson=${hit.lessonId}`
+                    : `${basePath()}?unit=${hit.unitId}`
                 }
               >
                 {hit.title}

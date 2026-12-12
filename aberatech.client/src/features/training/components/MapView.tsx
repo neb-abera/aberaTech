@@ -14,13 +14,14 @@ import {
   type UnitState,
 } from "../core/progress";
 import {
+  basePath,
   checkpointLabel,
   countOf,
   formatMinutes,
+  labelOf,
   type Phase,
   type Syllabus,
   syllabus,
-  trackLabel,
   type Unit,
   unitMinutes,
 } from "../core/syllabus";
@@ -74,7 +75,7 @@ function UnitRow({
           sx={{ alignItems: "baseline", flexWrap: "wrap", rowGap: 0.5 }}
         >
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {index}. {trackLabel[unit.track]}
+            {index}. {labelOf(unit.track)}
           </Typography>
           <Typography
             variant="subtitle1"
@@ -84,7 +85,7 @@ function UnitRow({
             {locked ? (
               unit.title
             ) : (
-              <Link component={RouterLink} to={`/training?unit=${unit.id}`}>
+              <Link component={RouterLink} to={`${basePath()}?unit=${unit.id}`}>
                 {unit.title}
               </Link>
             )}
@@ -154,9 +155,10 @@ function PhaseSection({
         {phase.title}
       </Typography>
       <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
-        Target dates {longDate(phase.start)} to {longDate(phase.end)}.{" "}
-        {phase.hoursPerWeek} hours a week, from the plan. A unit opens when the
-        one before it is finished. {phase.goals.join(" ")}
+        {syllabus.judges === false
+          ? `No target dates. ${phase.hoursPerWeek} hours a week when I study, full time. A course opens when the courses it requires are finished.`
+          : `Target dates ${longDate(phase.start)} to ${longDate(phase.end)}. ${phase.hoursPerWeek} hours a week, from the plan. A unit opens when the one before it is finished.`}{" "}
+        {phase.goals.join(" ")}
       </Typography>
       <Stack component="ol" spacing={1.5} sx={{ p: 0, m: 0 }}>
         {units.map((unit, offset) => (

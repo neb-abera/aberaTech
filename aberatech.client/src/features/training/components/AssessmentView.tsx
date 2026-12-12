@@ -21,7 +21,7 @@ import {
 } from "../core/assessment";
 import { addDays, localDate, longDate } from "../core/dates";
 import type { TrainingDocument } from "../core/progress";
-import { formatMinutes, syllabus } from "../core/syllabus";
+import { basePath, formatMinutes, syllabus } from "../core/syllabus";
 import QuestionCard from "./QuestionCard";
 
 const what: Record<CheckKind, string> = {
@@ -97,14 +97,17 @@ export default function AssessmentView({
     <Stack spacing={2.5} component="section" aria-label={title}>
       <Box>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          <Link component={RouterLink} to={`/training?unit=${unit.id}`}>
+          <Link component={RouterLink} to={`${basePath()}?unit=${unit.id}`}>
             {unit.title}
           </Link>
           {lesson && (
             <>
               {" "}
               ›{" "}
-              <Link component={RouterLink} to={`/training?lesson=${lesson.id}`}>
+              <Link
+                component={RouterLink}
+                to={`${basePath()}?lesson=${lesson.id}`}
+              >
                 {lesson.title}
               </Link>
             </>

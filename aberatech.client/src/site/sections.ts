@@ -129,7 +129,10 @@ export const ownerGroups: { heading: string; pages: OwnerPage[] }[] = [
   },
   {
     heading: "Study",
-    pages: [{ label: "Math and programming", to: "/training" }],
+    pages: [
+      { label: "Math and programming", to: "/training" },
+      { label: "Math degree", to: "/math-degree" },
+    ],
   },
   {
     heading: "Army",

@@ -23,10 +23,13 @@ import {
   syllabus,
   type Track,
   type Unit,
-  unitsOf,
 } from "./syllabus";
 
 export const trainingDocumentKey = "training";
+
+/** The progress document of a syllabus: a key of /api/progress. */
+export const documentKeyOf = (from: Syllabus = syllabus): string =>
+  from.documentKey ?? trainingDocumentKey;
 
 export interface ItemRecord {
   /** When it was ticked, an ISO date and time. */
@@ -77,6 +80,8 @@ export interface TrainingDocument {
   speed?: SpeedDrill;
   /** Saad's weekly checklist, by the Monday of the week: yes or no per line. */
   weekly: Record<string, boolean[]>;
+  /** Books he has, by book id: when he marked it, an ISO date and time. */
+  library: Record<string, string>;
 }
 
 /**
@@ -116,6 +121,7 @@ export const emptyTraining = (from: Syllabus = syllabus): TrainingDocument => ({
   external: {},
   log: [],
   weekly: {},
+  library: {},
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -225,6 +231,7 @@ export function normalizeTraining(
         ? { at: entry.at, score: entry.score }
         : { at: entry.at };
     }),
+    library: entries(value.library, (entry) => (isIso(entry) ? entry : null)),
   };
 }
 
@@ -623,51 +630,70 @@ export function unitStates(
   from: Syllabus = syllabus,
 ): Map<string, UnitState> {
   const states = new Map<string, UnitState>();
-  const tracks: Track[] = ["math", "programming"];
-  for (const track of tracks) {
-    let previous: Unit | null = null;
-    let previousFinished = true;
-    for (const unit of unitsOf(track, from)) {
-      let state: UnitState;
-      if (unit.locked) state = { state: "locked", reason: unit.locked };
-      else {
-        const placed = checkpointState(unit, document, solves, now);
-        const placement = placementState(unit, document, from);
-        const mastery = masteryState(unit, document, from);
-        const mastered = mastery.state === "passed";
-        const needsMastery =
-          (unit.mastery?.length ?? 0) > 0 || !!unit.externalMastery;
-        if (placed.state === "passed")
-          state = {
-            state: "placed",
-            at: placed.at,
-            started: placed.started,
-            by: "checkpoint",
-          };
-        else if (placement.state === "passed")
-          state = {
-            state: "placed",
-            at: placement.at,
-            started: placement.at,
-            by: placement.by === "outside" ? "placement" : "pretest",
-          };
-        else if (mastered) state = { state: "done", by: "mastery" };
-        else if (
-          !needsMastery &&
-          unit.lessons.every((lesson) => lessonDone(lesson, document, solves))
-        )
-          state = { state: "done", by: "lessons" };
-        else if (!previousFinished && previous && !unit.slot)
-          state = { state: "waiting", after: previous };
-        else state = { state: "open" };
-      }
-      states.set(unit.id, state);
-      if (unit.slot) continue;
-      previousFinished = finished(state);
-      previous = unit;
+  // Each track's last unit, in syllabus order, for units with no `requires`.
+  const last = new Map<Track, { unit: Unit; finished: boolean }>();
+  for (const unit of from.units) {
+    let state: UnitState;
+    if (unit.locked) state = { state: "locked", reason: unit.locked };
+    else {
+      const placed = checkpointState(unit, document, solves, now);
+      const placement = placementState(unit, document, from);
+      const mastery = masteryState(unit, document, from);
+      const mastered = mastery.state === "passed";
+      const needsMastery =
+        (unit.mastery?.length ?? 0) > 0 || !!unit.externalMastery;
+      const blocker = waitsOn(unit, states, last, from);
+      if (placed.state === "passed")
+        state = {
+          state: "placed",
+          at: placed.at,
+          started: placed.started,
+          by: "checkpoint",
+        };
+      else if (placement.state === "passed")
+        state = {
+          state: "placed",
+          at: placement.at,
+          started: placement.at,
+          by: placement.by === "outside" ? "placement" : "pretest",
+        };
+      else if (mastered) state = { state: "done", by: "mastery" };
+      else if (
+        !needsMastery &&
+        unit.lessons.every((lesson) => lessonDone(lesson, document, solves))
+      )
+        state = { state: "done", by: "lessons" };
+      else if (blocker && !unit.slot)
+        state = { state: "waiting", after: blocker };
+      else state = { state: "open" };
     }
+    states.set(unit.id, state);
+    if (unit.slot) continue;
+    last.set(unit.track, { unit, finished: finished(state) });
   }
   return states;
+}
+
+/**
+ * The unit this one waits on, if any: the first of its `requires` not yet
+ * finished, or without `requires`, the unit before it in its track.
+ */
+function waitsOn(
+  unit: Unit,
+  states: Map<string, UnitState>,
+  last: Map<Track, { unit: Unit; finished: boolean }>,
+  from: Syllabus,
+): Unit | null {
+  if (unit.requires) {
+    for (const id of unit.requires) {
+      const state = states.get(id);
+      if (!state || !finished(state))
+        return from.units.find((each) => each.id === id) ?? null;
+    }
+    return null;
+  }
+  const before = last.get(unit.track);
+  return before && !before.finished ? before.unit : null;
 }
 
 /** Progress over everything written so far, with placed-out units counted whole. */

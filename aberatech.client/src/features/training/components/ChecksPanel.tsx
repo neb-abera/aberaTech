@@ -18,7 +18,7 @@ import {
 } from "../core/assessment";
 import { localDate, localDateOf, longDate } from "../core/dates";
 import type { TrainingDocument } from "../core/progress";
-import { countOf, type Unit } from "../core/syllabus";
+import { basePath, countOf, type Unit } from "../core/syllabus";
 
 function stateLine(state: CheckState): string {
   switch (state.state) {
@@ -93,7 +93,7 @@ export default function ChecksPanel({
                 {stateLine(placement)}{" "}
                 <Link
                   component={RouterLink}
-                  to={`/training?check=pretest:${unit.id}`}
+                  to={`${basePath()}?check=pretest:${unit.id}`}
                 >
                   {placement.state === "none"
                     ? "Take the pretest"
@@ -133,7 +133,7 @@ export default function ChecksPanel({
                 ) : (
                   <Link
                     component={RouterLink}
-                    to={`/training?check=mastery:${unit.id}`}
+                    to={`${basePath()}?check=mastery:${unit.id}`}
                   >
                     {mastered.state === "none"
                       ? "Take the mastery check"

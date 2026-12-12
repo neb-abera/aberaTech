@@ -14,6 +14,7 @@ import {
   type poolStart,
   tableSource,
 } from "../core/saad";
+import { basePath } from "../core/syllabus";
 import type { BandAnswer } from "../hooks/useBand";
 import type { PoolAnswer } from "../hooks/usePool";
 
@@ -228,7 +229,7 @@ function LogIt({ problem }: { problem: string }) {
   return (
     <Link
       component={RouterLink}
-      to={`/training?view=log&problem=${encodeURIComponent(problem)}`}
+      to={`${basePath()}?view=log&problem=${encodeURIComponent(problem)}`}
     >
       Log it
     </Link>

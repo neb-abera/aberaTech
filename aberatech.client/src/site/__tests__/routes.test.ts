@@ -111,6 +111,7 @@ describe("the app bar", () => {
         "/marksmanship",
         "/training-plan",
         "/training",
+        "/math-degree",
       ]),
     );
   });
