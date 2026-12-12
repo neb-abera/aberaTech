@@ -147,6 +147,29 @@ public sealed class DigestTests
         var text = DigestReports.Compose(Summary(), Goals(), Today).Text;
         Assert.DoesNotMatch(@"\bnow\b", text);
     }
+
+    [Fact]
+    public void A_phone_quiet_for_two_days_is_flagged_and_a_recent_one_is_not()
+    {
+        var now = Instant.FromUtc(2026, 12, 9, 12, 0);
+        var state = new aberaTech.Fitness.Data.SyncState
+        {
+            Source = HealthWeights.SyncSource,
+            LastRunAt = Instant.FromUtc(2026, 11, 21, 13, 0),
+            LastOutcome = "1 new, 29 already here. Newest weigh-in 2026-11-21.",
+        };
+
+        var line = DigestReports.PhoneQuiet(state, now);
+        Assert.Equal(
+            "Weigh-ins: the iPhone app last reported 17 days ago (2026-11-21). Open aberaTech on the iPhone: the Apple Health section of the Me tab says what it last did. Last report: 1 new, 29 already here. Newest weigh-in 2026-11-21.",
+            line);
+        var text = DigestReports.Compose(Summary(), Goals(), Today, line).Text;
+        Assert.Contains("  - Weigh-ins: the iPhone app last reported 17 days ago", text);
+
+        state.LastRunAt = now - Duration.FromHours(47);
+        Assert.Null(DigestReports.PhoneQuiet(state, now));
+        Assert.Null(DigestReports.PhoneQuiet(null, now));
+    }
 }
 
 public sealed class DailyVolumeTests

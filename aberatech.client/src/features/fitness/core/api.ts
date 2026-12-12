@@ -613,6 +613,8 @@ export interface SourceStatus {
 export interface IngestStatus {
   hevy: SourceStatus;
   intervalsIcu: SourceStatus;
+  /** Weigh-ins the iPhone app sends from Apple Health. */
+  appleHealth: SourceStatus;
 }
 
 export const fetchIngestStatus = () => get<IngestStatus>("/api/fitness/ingest");

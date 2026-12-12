@@ -11,6 +11,9 @@ public sealed record HealthWeight(string Date, double WeightKg);
 /// <summary>What the phone sends: the weigh-ins of its recent days.</summary>
 public sealed record HealthWeightsUpload(IReadOnlyList<HealthWeight>? Weights);
 
+/// <summary>What one run on the phone did when it had nothing to send or could not send.</summary>
+public sealed record HealthSyncReport(string? Outcome);
+
 /// <summary>How many days were stored or changed, and how many already matched.</summary>
 public sealed record HealthWeightsResult(int Saved, int Unchanged);
 
@@ -54,6 +57,46 @@ public static class HealthWeights
         }
 
         return weights.Select(w => Parse(w.Date)).Distinct().Count() == weights.Count ? null : "One weigh-in a day.";
+    }
+
+    /// <summary>The longest outcome the phone may report.</summary>
+    public const int MaxOutcomeLength = 300;
+
+    /// <summary>Checks a phone's report; null when it is good, the reason when it is not.</summary>
+    public static string? Problem(HealthSyncReport report) =>
+        string.IsNullOrWhiteSpace(report.Outcome) ? "No outcome sent."
+        : report.Outcome.Length > MaxOutcomeLength ? $"At most {MaxOutcomeLength} characters."
+        : null;
+
+    /// <summary>
+    /// Records what the phone's last run did, so a sync that stops shows on
+    /// the Data tab. Until 2026-12-09 nothing recorded it: the phone sent
+    /// nothing after 21 November, and the forecast went 18 days on old
+    /// weigh-ins before anyone saw.
+    /// </summary>
+    public static async Task RecordAsync(
+        FitnessDbContext database, string outcome, Instant now, CancellationToken cancellationToken)
+    {
+        var state = await database.SyncStates.FindAsync([SyncSource], cancellationToken);
+        if (state is null)
+        {
+            state = new SyncState { Source = SyncSource };
+            database.SyncStates.Add(state);
+        }
+
+        state.LastRunAt = now;
+        state.LastOutcome = outcome.Trim();
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The SyncState row for weigh-ins from the phone.</summary>
+    public const string SyncSource = "apple-health";
+
+    /// <summary>What a stored upload says on the Data tab.</summary>
+    public static string Describe(HealthWeightsUpload upload, HealthWeightsResult result)
+    {
+        var newest = upload.Weights!.Select(w => w.Date.Trim()).Max();
+        return $"{result.Saved} new, {result.Unchanged} already here. Newest weigh-in {newest}.";
     }
 
     /// <summary>Stores the upload, which <see cref="Problem"/> passed.</summary>
