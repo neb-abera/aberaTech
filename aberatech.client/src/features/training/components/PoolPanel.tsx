@@ -1,3 +1,4 @@
+import { basePath } from "../core/syllabus";
 import Alert from "@mui/material/Alert";
 import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
@@ -228,7 +229,7 @@ function LogIt({ problem }: { problem: string }) {
   return (
     <Link
       component={RouterLink}
-      to={`/training?view=log&problem=${encodeURIComponent(problem)}`}
+      to={`${basePath()}?view=log&problem=${encodeURIComponent(problem)}`}
     >
       Log it
     </Link>

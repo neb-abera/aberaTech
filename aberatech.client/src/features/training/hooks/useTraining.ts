@@ -4,26 +4,32 @@ import { useOwnerDocument } from "../../progress/hooks/useOwnerDocument";
 import {
   normalizeTraining,
   type TrainingDocument,
-  trainingDocumentKey,
+  documentKeyOf,
 } from "../core/progress";
+import type { Syllabus } from "../core/syllabus";
 
 /**
  * The owner's training document: loaded once the account answers, saved a
  * beat after each change. A visitor's browser asks only whether anyone is
  * signed in, and never for the document.
  */
-export function useTraining() {
+export function useTraining(from: Syllabus) {
   const owner = useOwnerDocument<TrainingDocument>(
-    trainingDocumentKey,
+    documentKeyOf(from),
     800,
     accountSignedIn,
   );
   const { set } = owner;
-  const document = useMemo(() => normalizeTraining(owner.value), [owner.value]);
+  const document = useMemo(
+    () => normalizeTraining(owner.value, from),
+    [owner.value, from],
+  );
   const change = useCallback(
     (fn: (current: TrainingDocument) => TrainingDocument) =>
-      set((current: TrainingDocument | null) => fn(normalizeTraining(current))),
-    [set],
+      set((current: TrainingDocument | null) =>
+        fn(normalizeTraining(current, from)),
+      ),
+    [set, from],
   );
   return {
     status: owner.status,

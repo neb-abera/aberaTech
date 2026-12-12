@@ -21,7 +21,7 @@ import {
   type Scheduled,
   schedulerSource,
 } from "../core/reviews";
-import { countOf, formatMinutes, trackLabel } from "../core/syllabus";
+import { basePath, countOf, formatMinutes, labelOf } from "../core/syllabus";
 import QuestionCard from "./QuestionCard";
 
 const grades: { rating: Grade; label: string; meaning: string }[] = [
@@ -106,7 +106,7 @@ export default function ReviewView({
                 />
               )}
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {trackLabel[current.source.track]} · {current.source.unit.title}{" "}
+                {labelOf(current.source.track)} · {current.source.unit.title}{" "}
                 · {formatMinutes(current.source.minutes)} · due{" "}
                 {longDate(current.due)}
               </Typography>
@@ -132,7 +132,7 @@ export default function ReviewView({
                 {current.source.lesson && (
                   <Link
                     component={RouterLink}
-                    to={`/training?lesson=${current.source.lesson.id}`}
+                    to={`${basePath()}?lesson=${current.source.lesson.id}`}
                   >
                     Open the lesson
                   </Link>

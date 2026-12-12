@@ -67,6 +67,8 @@ export interface Item {
   score?: boolean;
   /** A drill coded on the page and checked against its tests. */
   drill?: Drill;
+  /** The book it reads from: a key into the syllabus's `books`. */
+  book?: string;
 }
 
 export interface Drill {
@@ -159,6 +161,12 @@ export interface Unit {
   lessons: Lesson[];
   /** Set for a unit whose lessons are not written yet, with when they will be. */
   locked?: string;
+  /**
+   * Units that must be finished before this one opens, by id, each earlier
+   * in the syllabus. Without it, the unit waits on the one before it in its
+   * track.
+   */
+  requires?: string[];
   checkpoint?: Checkpoint;
   /**
    * "contest": worked on contest days rather than in its track's turn, and
@@ -239,23 +247,75 @@ export interface System {
   records: string;
 }
 
+/**
+ * A book the syllabus uses: what it costs, where it is free, and why it was
+ * chosen. Whether the owner has it is his record, kept in his document.
+ */
+export interface Book {
+  id: string;
+  title: string;
+  author: string;
+  edition?: string;
+  /** What it is for here. */
+  role: string;
+  /** Where to buy it, with the price seen there and when. */
+  buy?: { url: string; price: string; seen: string };
+  /** A legal free copy from the author or publisher. */
+  free?: string;
+  /** Who adopts it, or why it was picked: a syllabus or a page, cited. */
+  evidence: { label: string; url: string }[];
+  /** Already bought, from an order record. */
+  owned?: string;
+}
+
 export interface Syllabus {
   source: string;
   builtOn: string;
+  /** The page the player runs on: "/training", "/math-degree". */
+  base?: string;
+  /** The owner's progress document: a key of /api/progress. */
+  documentKey?: string;
+  /** Whether the player reads Codeforces and AtCoder. */
+  judges?: boolean;
+  /** What each track is called here. */
+  trackLabels?: Partial<Record<Track, string>>;
+  books?: Book[];
   codeforcesHandle: string;
   phases: Phase[];
   systems: System[];
   units: Unit[];
 }
 
-export const syllabus = raw as unknown as Syllabus;
+/** Competitive math and programming, at /training. */
+export const trainingSyllabus = raw as unknown as Syllabus;
+
+/**
+ * The syllabus the core reads when a call names none: the one the page on
+ * screen runs. A page sets it with `activate` as it renders, before it reads
+ * anything, so every default below follows it. One player page is on screen
+ * at a time, and the build renders pages one after another.
+ */
+// biome-ignore lint/style/useConst: reassigned by activate.
+export let syllabus: Syllabus = trainingSyllabus;
+
+export function activate(next: Syllabus): void {
+  syllabus = next;
+}
+
+/** The page the active syllabus runs on. */
+export const basePath = (from: Syllabus = syllabus): string =>
+  from.base ?? "/training";
 
 export const tracks: Track[] = ["math", "programming"];
 
-export const trackLabel: Record<Track, string> = {
+const defaultTrackLabel: Record<Track, string> = {
   math: "Math",
   programming: "Programming",
 };
+
+/** What a track is called in the active syllabus. */
+export const labelOf = (track: Track, from: Syllabus = syllabus): string =>
+  from.trackLabels?.[track] ?? defaultTrackLabel[track];
 
 export const kindLabel: Record<ItemKind, string> = {
   read: "Read",

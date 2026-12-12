@@ -11,12 +11,12 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { clock, localDateOf, longDate } from "../core/dates";
 import type { Pace } from "../core/pace";
-import {
+import { basePath,
   checkpointLabel,
   formatMinutes,
   kindLabel,
   systemOf,
-  trackLabel,
+  labelOf,
 } from "../core/syllabus";
 import type { Entry, NextUp } from "../core/today";
 
@@ -59,17 +59,17 @@ function EntryRow({ entry, index }: { entry: Entry; index: number }) {
     case "item":
       kind = kindLabel[entry.item.kind];
       title = entry.item.title;
-      detail = `${trackLabel[entry.unit.track]} · ${systemOf(entry.item).name} · ${entry.unit.title} › ${entry.lesson.title}`;
-      open = { to: `/training?lesson=${entry.lesson.id}`, label: "Open" };
+      detail = `${labelOf(entry.unit.track)} · ${systemOf(entry.item).name} · ${entry.unit.title} › ${entry.lesson.title}`;
+      open = { to: `${basePath()}?lesson=${entry.lesson.id}`, label: "Open" };
       break;
     case "checkpoint":
       kind = "Checkpoint";
       title = `${entry.unit.title}: ${checkpointLabel(entry.unit)}`;
       detail = entry.running
         ? `Running. Time is up at ${clock(entry.running.ends)}.`
-        : `${trackLabel[entry.unit.track]}. Pass it to place out of the unit. Its lessons stay open for reference.`;
+        : `${labelOf(entry.unit.track)}. Pass it to place out of the unit. Its lessons stay open for reference.`;
       open = {
-        to: `/training?unit=${entry.unit.id}`,
+        to: `${basePath()}?unit=${entry.unit.id}`,
         label: entry.running ? "Continue" : "Start",
       };
       break;
@@ -79,28 +79,28 @@ function EntryRow({ entry, index }: { entry: Entry; index: number }) {
       title = `${kind}: ${of}`;
       const page =
         entry.check === "quiz"
-          ? `/training?check=quiz:${entry.lesson?.id}`
+          ? `${basePath()}?check=quiz:${entry.lesson?.id}`
           : entry.check === "pretest" || entry.check === "mastery"
-            ? `/training?check=${entry.check}:${entry.unit.id}`
-            : `/training?unit=${entry.unit.id}`;
+            ? `${basePath()}?check=${entry.check}:${entry.unit.id}`
+            : `${basePath()}?unit=${entry.unit.id}`;
       detail =
         entry.check === "pretest"
-          ? `${trackLabel[entry.unit.track]}. Before the unit. 90% or more places you out of it.`
+          ? `${labelOf(entry.unit.track)}. Before the unit. 90% or more places you out of it.`
           : entry.check === "placement"
-            ? `${trackLabel[entry.unit.track]}. ${entry.unit.placement?.label}, scored by hand.`
+            ? `${labelOf(entry.unit.track)}. ${entry.unit.placement?.label}, scored by hand.`
             : entry.check === "quiz"
-              ? `${trackLabel[entry.unit.track]} · ${entry.unit.title}. Ends the lesson.`
+              ? `${labelOf(entry.unit.track)} · ${entry.unit.title}. Ends the lesson.`
               : entry.check === "mastery"
-                ? `${trackLabel[entry.unit.track]}. 90% or more closes the unit.`
-                : `${trackLabel[entry.unit.track]}. ${entry.unit.externalMastery?.label}, ticked by hand.`;
+                ? `${labelOf(entry.unit.track)}. 90% or more closes the unit.`
+                : `${labelOf(entry.unit.track)}. ${entry.unit.externalMastery?.label}, ticked by hand.`;
       open = { to: page, label: "Start" };
       break;
     }
     case "review":
       kind = "Review";
       title = entry.review.title;
-      detail = `${trackLabel[entry.review.track]} · ${entry.review.unit.title} · in review since ${longDate(entry.review.from)}, due ${longDate(entry.review.due)}`;
-      open = { to: "/training?view=review", label: "Review" };
+      detail = `${labelOf(entry.review.track)} · ${entry.review.unit.title} · in review since ${longDate(entry.review.from)}, due ${longDate(entry.review.due)}`;
+      open = { to: `${basePath()}?view=review`, label: "Review" };
       break;
   }
 
@@ -304,6 +304,7 @@ function ScheduledPanel({
 export default function TodayView({
   next,
   pace,
+  judges = true,
   contests,
   rating,
   firstContest,
@@ -314,6 +315,11 @@ export default function TodayView({
 }: {
   next: NextUp;
   pace: Pace;
+  /**
+   * Whether the syllabus runs on judges and a dated plan. Without them the
+   * page shows no phase week, pace, or contests.
+   */
+  judges?: boolean;
   contests: Contest[];
   /** The Codeforces line, with its source and time. */
   rating: ReactNode;
@@ -332,13 +338,15 @@ export default function TodayView({
           Next up
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {longDate(next.date)}. Phase {next.phase.phase}, week {next.week} of{" "}
-          {next.weeks} by its target dates. Work ahead whenever you have time.
-          Nothing waits for a date.
+          {judges
+            ? `${longDate(next.date)}. Phase ${next.phase.phase}, week ${next.week} of ${next.weeks} by its target dates. Work ahead whenever you have time. Nothing waits for a date.`
+            : `${longDate(next.date)}. Self-paced: no date opens or holds back a unit.`}
         </Typography>
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {rating}
-        </Typography>
+        {rating && (
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            {rating}
+          </Typography>
+        )}
       </Box>
       <Stack
         direction={{ xs: "column", sm: "row" }}
@@ -353,7 +361,7 @@ export default function TodayView({
       </Stack>
       {next.lastWritten.map((track) => (
         <Alert key={track} severity="info">
-          {trackLabel[track]}: this is the last unit written so far. The next
+          {labelOf(track)}: this is the last unit written so far. The next
           lessons are written before you reach them.
         </Alert>
       ))}
@@ -396,8 +404,10 @@ export default function TodayView({
         )}
       </Stack>
       {pool}
-      <PacePanel pace={pace} next={next} />
-      <ScheduledPanel contests={contests} firstContest={firstContest} />
+      {judges && <PacePanel pace={pace} next={next} />}
+      {judges && (
+        <ScheduledPanel contests={contests} firstContest={firstContest} />
+      )}
     </Stack>
   );
 }

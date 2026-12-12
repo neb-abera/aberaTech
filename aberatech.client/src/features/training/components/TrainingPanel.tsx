@@ -17,13 +17,22 @@ import { pace as measurePace } from "../core/pace";
 import { itemStatus, overall, type Solves, unitStates } from "../core/progress";
 import { asDue, dueOn, upcoming } from "../core/reviews";
 import { currentBand, levelOf, pickMix, poolStart } from "../core/saad";
-import { formatMinutes, locate, syllabus } from "../core/syllabus";
+import {
+  activate,
+  basePath,
+  formatMinutes,
+  locate,
+  type Syllabus,
+  syllabus,
+  trainingSyllabus,
+} from "../core/syllabus";
 import { nextUp } from "../core/today";
 import { useBand } from "../hooks/useBand";
 import { usePool } from "../hooks/usePool";
 import { type JudgeLine, useSolves } from "../hooks/useSolves";
 import { useTraining } from "../hooks/useTraining";
 import AssessmentView from "./AssessmentView";
+import BooksView from "./BooksView";
 import LessonView from "./LessonView";
 import LogView from "./LogView";
 import MapView from "./MapView";
@@ -35,8 +44,16 @@ import TodayView, { type Contest } from "./TodayView";
 import ToolsView from "./ToolsView";
 import UnitView from "./UnitView";
 
-type View = "today" | "review" | "log" | "map" | "notes" | "tools";
-const views: View[] = ["today", "review", "log", "map", "notes", "tools"];
+type View = "today" | "review" | "log" | "map" | "books" | "notes" | "tools";
+const views: View[] = [
+  "today",
+  "review",
+  "log",
+  "map",
+  "books",
+  "notes",
+  "tools",
+];
 /** Views only the owner has: his work, reviews, log, and notes. */
 const ownerViews: View[] = ["today", "review", "log", "notes"];
 
@@ -55,21 +72,30 @@ function judgeLine(
 }
 
 /**
- * /training: the syllabus as a course player. The address carries the
- * view (`?view=`), a unit (`?unit=`) or a lesson (`?lesson=`), so a reload
- * or a shared link lands on the same place.
+ * A syllabus as a course player: /training, and /math-degree with `from`.
+ * The address carries the view (`?view=`), a unit (`?unit=`) or a lesson
+ * (`?lesson=`), so a reload or a shared link lands on the same place.
  *
  * The first render is the same for everyone and for the build-time render:
  * the map, read-only. The owner's progress loads in an effect.
+ *
+ * A syllabus with `judges: false` reads no judge and keeps no solve log.
  */
-export default function TrainingPanel() {
-  const training = useTraining();
+export default function TrainingPanel({
+  from = trainingSyllabus,
+}: {
+  from?: Syllabus;
+}) {
+  // Every default in the core reads the active syllabus, so this comes first.
+  activate(from);
+  const judges = from.judges !== false;
+  const training = useTraining(from);
   const { status, document, change } = training;
   const [params] = useSearchParams();
   const location = useLocation();
   const owner = status === "owner";
   const answer = useSolves(
-    owner,
+    owner && judges,
     document.settings.codeforces,
     document.settings.atcoder,
   );
@@ -78,8 +104,8 @@ export default function TrainingPanel() {
   const solves: Solves = answer.solves;
   const now = new Date();
   const states = useMemo(
-    () => unitStates(document, solves, new Date()),
-    [document, solves],
+    () => unitStates(document, solves, new Date(), from),
+    [document, solves, from],
   );
 
   const checkParam = params.get("check");
@@ -90,8 +116,14 @@ export default function TrainingPanel() {
   const unitId = params.get("unit");
   const asked = params.get("view") as View | null;
   // The owner opens on Today. Everyone else, and the build-time render, on the map.
+  const offered = (candidate: View) =>
+    (candidate !== "log" || judges) &&
+    (candidate !== "books" || (from.books?.length ?? 0) > 0);
   const view: View =
-    asked && views.includes(asked) && (!ownerViews.includes(asked) || owner)
+    asked &&
+    views.includes(asked) &&
+    offered(asked) &&
+    (!ownerViews.includes(asked) || owner)
       ? asked
       : owner
         ? "today"
@@ -108,7 +140,7 @@ export default function TrainingPanel() {
     ? syllabus.units.findIndex((unit) => unit.id === place.unit.id) + 1
     : 0;
 
-  const pool = usePool(owner);
+  const pool = usePool(owner && judges);
   const band = currentBand(
     syllabus.units.filter(
       (unit) =>
@@ -122,7 +154,7 @@ export default function TrainingPanel() {
     ...Object.keys(answer.atcoder?.ok ? answer.atcoder.solved : {}),
     ...document.log.map((solve) => solve.problem),
   ]);
-  const bandList = useBand(owner, band.rating);
+  const bandList = useBand(owner && judges, band.rating);
   const picks = pickMix(
     pool.problems,
     level,
@@ -154,7 +186,7 @@ export default function TrainingPanel() {
         ? "entered."
         : "not entered yet. "}
       {!itemStatus(firstRated, document, solves).done && (
-        <Link component={RouterLink} to="/training?unit=first-contest">
+        <Link component={RouterLink} to={`${basePath()}?unit=first-contest`}>
           What to do
         </Link>
       )}
@@ -223,7 +255,7 @@ export default function TrainingPanel() {
             value="today"
             label="Next up"
             component={RouterLink}
-            to="/training?view=today"
+            to={`${basePath()}?view=today`}
           />
         )}
         {owner && (
@@ -231,21 +263,29 @@ export default function TrainingPanel() {
             value="review"
             label={due.length ? `Review (${due.length})` : "Review"}
             component={RouterLink}
-            to="/training?view=review"
+            to={`${basePath()}?view=review`}
           />
         )}
         <Tab
           value="map"
           label="Map"
           component={RouterLink}
-          to="/training?view=map"
+          to={`${basePath()}?view=map`}
         />
-        {owner && (
+        {owner && judges && (
           <Tab
             value="log"
             label="Log"
             component={RouterLink}
-            to="/training?view=log"
+            to={`${basePath()}?view=log`}
+          />
+        )}
+        {offered("books") && (
+          <Tab
+            value="books"
+            label="Books"
+            component={RouterLink}
+            to={`${basePath()}?view=books`}
           />
         )}
         {owner && (
@@ -253,14 +293,14 @@ export default function TrainingPanel() {
             value="notes"
             label="Notes"
             component={RouterLink}
-            to="/training?view=notes"
+            to={`${basePath()}?view=notes`}
           />
         )}
         <Tab
           value="tools"
           label="Tools"
           component={RouterLink}
-          to="/training?view=tools"
+          to={`${basePath()}?view=tools`}
         />
       </Tabs>
       {checkMatch && owner ? (
@@ -305,8 +345,9 @@ export default function TrainingPanel() {
         <TodayView
           next={next}
           pace={measurePace(date, next.phase, document, solves, states)}
-          contests={contests}
-          rating={rating}
+          judges={judges}
+          contests={judges ? contests : []}
+          rating={judges ? rating : null}
           firstContest={firstContest}
           session={document.settings.session}
           setSession={(minutes) =>
@@ -319,6 +360,7 @@ export default function TrainingPanel() {
           }
           keepGoing={() => setMore((count) => count + 1)}
           pool={
+            judges && (
             <PoolPanel
               pool={pool}
               picks={picks}
@@ -327,6 +369,7 @@ export default function TrainingPanel() {
               bandList={bandList}
               start={start}
             />
+            )
           }
         />
       ) : view === "review" && owner ? (
@@ -346,10 +389,19 @@ export default function TrainingPanel() {
           initial={params.get("problem") ?? ""}
           pool={pool.problems}
         />
+      ) : view === "books" ? (
+        <BooksView
+          books={from.books ?? []}
+          owner={owner}
+          document={document}
+          change={change}
+        />
       ) : view === "notes" && owner ? (
         <NotesView document={document} />
       ) : view === "tools" ? (
         <ToolsView
+          from={from}
+          judges={judges}
           settings={owner ? document.settings : undefined}
           change={change}
         />

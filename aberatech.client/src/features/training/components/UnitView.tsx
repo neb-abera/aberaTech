@@ -17,12 +17,12 @@ import {
   type TrainingDocument,
   type UnitState,
 } from "../core/progress";
-import {
+import { basePath,
   checkpointLabel,
   countOf,
   formatMinutes,
   lessonMinutes,
-  trackLabel,
+  labelOf,
   type Unit,
 } from "../core/syllabus";
 import ChecksPanel from "./ChecksPanel";
@@ -173,10 +173,10 @@ export default function UnitView({
     <Stack spacing={3} component="section" aria-label={unit.title}>
       <Box>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          <Link component={RouterLink} to="/training?view=map">
+          <Link component={RouterLink} to={`${basePath()}?view=map`}>
             Map
           </Link>{" "}
-          › {trackLabel[unit.track]} · unit {index} of {total}
+          › {labelOf(unit.track)} · unit {index} of {total}
           {owner && state ? ` · ${stateLabel(state)}` : ""}
         </Typography>
         <Typography variant="h2" sx={{ fontSize: "1.75rem" }}>
@@ -217,7 +217,7 @@ export default function UnitView({
                 {position + 1}.{" "}
                 <Link
                   component={RouterLink}
-                  to={`/training?lesson=${lesson.id}`}
+                  to={`${basePath()}?lesson=${lesson.id}`}
                 >
                   {lesson.title}
                 </Link>
