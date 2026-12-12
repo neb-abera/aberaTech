@@ -25,7 +25,7 @@ function icsTime(iso: string): string {
 function text(value: string): string {
   return value
     .replace(/\\/g, "\\\\")
-    .replace(/;/g, ";")
+    .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
     .replace(/\r?\n/g, "\\n");
 }

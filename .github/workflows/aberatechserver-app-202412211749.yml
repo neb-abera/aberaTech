@@ -51,7 +51,7 @@ jobs:
       attestations: write
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           # Audit, not block: this job builds and pushes containers, and container-side
           # DNS bypasses harden-runner's resolver, so blocked lookups surface
@@ -194,7 +194,7 @@ jobs:
       id-token: write
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           # Audit, not block: this job pulls and runs a container, and
           # container-side DNS bypasses harden-runner's resolver.
@@ -291,7 +291,7 @@ jobs:
       id-token: write
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           # Audit, not block: the Azure CLI reaches a set of management and identity
           # hosts that changes with the CLI version. Read this job's audit
@@ -442,7 +442,7 @@ jobs:
     needs: deploy
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           # Block: one curl to one host.
           egress-policy: block
@@ -477,7 +477,7 @@ jobs:
     needs: purge-edge-cache
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           # Block: one host, the site itself.
           egress-policy: block

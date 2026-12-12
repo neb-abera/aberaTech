@@ -9,3 +9,12 @@
 # Production runs the same image today. The expiry makes the scan fail again
 # if the rebuild has not landed by then.
 CVE-2026-84782 exp:2026-10-14
+
+# CVE-2026-136270, glibc 2.43-2ubuntu2.7 in
+# mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled. Ubuntu fixed it in
+# 2.43-2ubuntu2.8. On 2026-12-09 the tag resolved to sha256:c0ae9f8e and still
+# held 2.43-2ubuntu2.7. The flaw needs control of the OUTPUT_CHARSET
+# environment variable, which the container sets nowhere. The grader's
+# distroless base was rebuilt with the fix (sha256:14722696) and is scanned
+# clean. The expiry makes the scan fail again if Microsoft has not rebuilt.
+CVE-2026-136270 exp:2026-12-23

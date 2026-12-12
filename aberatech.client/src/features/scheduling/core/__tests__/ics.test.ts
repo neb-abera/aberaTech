@@ -36,4 +36,9 @@ describe("buildIcs", () => {
     const named = buildIcs({ ...booking, hostName: "Abera, Neb" });
     expect(named).toContain("SUMMARY:Meeting with Abera\\, Neb");
   });
+
+  it("escapes a semicolon and a backslash (RFC 5545, 3.3.11)", () => {
+    const named = buildIcs({ ...booking, hostName: "Neb; A\\B" });
+    expect(named).toContain("SUMMARY:Meeting with Neb\\; A\\\\B");
+  });
 });
