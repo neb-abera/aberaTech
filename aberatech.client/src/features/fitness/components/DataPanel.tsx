@@ -1,4 +1,5 @@
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -603,7 +604,14 @@ function IntegrationsCard({
             <Typography variant="body2" sx={{ minWidth: 200 }}>
               <strong>Apple Health</strong>{" "}
               {phoneQuiet(status?.appleHealth) ? (
-                <Chip size="small" color="warning" label="phone quiet" />
+                // The filled warning chip measures 3.59:1 in the dark scheme
+                // (e2e/toggle-contrast). The icon carries the warning and
+                // the default chip keeps the text at 4.5:1.
+                <Chip
+                  size="small"
+                  icon={<WarningAmberIcon color="warning" />}
+                  label="phone quiet"
+                />
               ) : (
                 <Chip size="small" color="success" label="from iPhone" />
               )}
