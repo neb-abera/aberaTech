@@ -419,7 +419,7 @@ jobs:
             exit 0
           fi
           changed=$(git diff --name-only "$BASE"...HEAD)
-          if printf '%s\n' "$changed" | grep -qE '^(grader/|\.github/workflows/client-checks\.yml$)'; then
+          if grep -qE '^(grader/|\.github/workflows/client-checks\.yml$)' <<<"$changed"; then
             echo "grader=true" >> "$GITHUB_OUTPUT"
           else
             echo "grader=false" >> "$GITHUB_OUTPUT"
