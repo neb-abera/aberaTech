@@ -157,7 +157,11 @@ impl CompilerExplorer {
     /// When the HTTP client cannot be built, such as when TLS cannot load.
     pub fn new(settings: Settings) -> Result<Self, reqwest::Error> {
         // ring is the one TLS provider in the build. A second call finds it
-        // installed already, which is fine.
+        // installed already, which is fine. rustls 0.23.48 deprecated this
+        // constructor because ring has no post-quantum key exchange. The
+        // aws-lc-rs provider has one, and adds crates cargo-vet has not
+        // audited, so moving to it waits on that audit.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let client = reqwest::Client::builder()
             .user_agent("abera.tech-grader (https://abera.tech)")
