@@ -99,7 +99,9 @@ public sealed class SummaryEndpointTests : IDisposable
     }
 
     [Theory]
-    [InlineData("/api/fitness/digest", 10)]
+    // The digest reads the summary's ten, plus when the iPhone last sent
+    // weigh-ins (since 2026-12-09).
+    [InlineData("/api/fitness/digest", 11)]
     public async Task The_pages_written_from_the_same_log_read_it_once_too(string path, int commands)
     {
         await _app.SeedAsync(FitnessSeed.AthleteAsync);

@@ -6,10 +6,13 @@ using NodaTime.Text;
 namespace aberaTech.Fitness.Api;
 
 /// <summary>One day's weigh-in as Apple Health holds it: the last sample of that day on the phone.</summary>
-public sealed record HealthWeight(string Date, double WeightKg);
+public sealed record HealthWeight(string Date, double WeightKg, double? BodyFatPercent = null);
 
 /// <summary>What the phone sends: the weigh-ins of its recent days.</summary>
 public sealed record HealthWeightsUpload(IReadOnlyList<HealthWeight>? Weights);
+
+/// <summary>What one run on the phone did when it had nothing to send or could not send.</summary>
+public sealed record HealthSyncReport(string? Outcome);
 
 /// <summary>How many days were stored or changed, and how many already matched.</summary>
 public sealed record HealthWeightsResult(int Saved, int Unchanged);
@@ -51,30 +54,80 @@ public static class HealthWeights
             // A day ahead allows for a phone in a zone east of the server's clock.
             if (date > today.PlusDays(1)) return $"A weigh-in from the future: {weight.Date}.";
             if (weight.WeightKg is <= MinKg or > MaxKg || double.IsNaN(weight.WeightKg)) return $"Implausible weigh-in on {weight.Date}.";
+            if (weight.BodyFatPercent is { } fat && (fat is < MinFatPercent or > MaxFatPercent || double.IsNaN(fat))) return $"Implausible body fat on {weight.Date}.";
         }
 
         return weights.Select(w => Parse(w.Date)).Distinct().Count() == weights.Count ? null : "One weigh-in a day.";
+    }
+
+    /// <summary>The longest outcome the phone may report.</summary>
+    public const int MaxOutcomeLength = 300;
+
+    /// <summary>The body fat a scale may report, in percent. Outside it is a misread.</summary>
+    public const double MinFatPercent = 2, MaxFatPercent = 60;
+
+    /// <summary>Checks a phone's report; null when it is good, the reason when it is not.</summary>
+    public static string? Problem(HealthSyncReport report) =>
+        string.IsNullOrWhiteSpace(report.Outcome) ? "No outcome sent."
+        : report.Outcome.Length > MaxOutcomeLength ? $"At most {MaxOutcomeLength} characters."
+        : null;
+
+    /// <summary>
+    /// Records what the phone's last run did, so a sync that stops shows on
+    /// the Data tab. Until 2026-12-09 nothing recorded it: the phone sent
+    /// nothing after 21 November, and the forecast went 18 days on old
+    /// weigh-ins before anyone saw.
+    /// </summary>
+    public static async Task RecordAsync(
+        FitnessDbContext database, string outcome, Instant now, CancellationToken cancellationToken)
+    {
+        var state = await database.SyncStates.FindAsync([SyncSource], cancellationToken);
+        if (state is null)
+        {
+            state = new SyncState { Source = SyncSource };
+            database.SyncStates.Add(state);
+        }
+
+        state.LastRunAt = now;
+        state.LastOutcome = outcome.Trim();
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The SyncState row for weigh-ins from the phone.</summary>
+    public const string SyncSource = "apple-health";
+
+    /// <summary>What a stored upload says on the Data tab.</summary>
+    public static string Describe(HealthWeightsUpload upload, HealthWeightsResult result)
+    {
+        var newest = upload.Weights!.Select(w => w.Date.Trim()).Max();
+        return $"{result.Saved} new, {result.Unchanged} already here. Newest weigh-in {newest}.";
     }
 
     /// <summary>Stores the upload, which <see cref="Problem"/> passed.</summary>
     public static async Task<HealthWeightsResult> ApplyAsync(
         FitnessDbContext database, HealthWeightsUpload upload, CancellationToken cancellationToken)
     {
-        var byDate = upload.Weights!.ToDictionary(w => Parse(w.Date)!.Value, w => w.WeightKg);
+        // Body fat comes from the Withings scale through Apple Health
+        // (2026-12-12). A day without one keeps what it held, so a body fat
+        // typed on the Log tab is never cleared by a weigh-in without one.
+        var byDate = upload.Weights!.ToDictionary(w => Parse(w.Date)!.Value, w => (Kg: w.WeightKg, Fat: w.BodyFatPercent));
         var dates = byDate.Keys.ToList();
         var held = await database.BodyMetrics.Where(m => dates.Contains(m.Date)).ToDictionaryAsync(m => m.Date, cancellationToken);
 
         var saved = 0;
-        foreach (var (date, kg) in byDate)
+        foreach (var (date, (kg, fat)) in byDate)
         {
             if (held.TryGetValue(date, out var existing))
             {
-                if (Math.Abs(existing.WeightKg - kg) < 0.005) continue;
+                var sameWeight = Math.Abs(existing.WeightKg - kg) < 0.005;
+                var sameFat = fat is null || (existing.BodyFatPercent is { } was && Math.Abs(was - fat.Value) < 0.05);
+                if (sameWeight && sameFat) continue;
                 existing.WeightKg = kg;
+                if (fat is not null) existing.BodyFatPercent = fat;
             }
             else
             {
-                database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = date, WeightKg = kg });
+                database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = date, WeightKg = kg, BodyFatPercent = fat });
             }
 
             saved++;

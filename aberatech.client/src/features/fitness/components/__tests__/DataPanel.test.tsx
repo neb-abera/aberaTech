@@ -61,6 +61,19 @@ function stubFetch(
     total: 0,
     limit: 50,
   },
+  appleHealth: {
+    configured: boolean;
+    connected: boolean;
+    lastRunAt: string | null;
+    lastSyncedAt: string | null;
+    lastOutcome: string | null;
+  } = {
+    configured: true,
+    connected: false,
+    lastRunAt: null,
+    lastSyncedAt: null,
+    lastOutcome: null,
+  },
 ) {
   const calls: Request[] = [];
   vi.stubGlobal(
@@ -91,6 +104,7 @@ function stubFetch(
               lastSyncedAt: null,
               lastOutcome: null,
             },
+            appleHealth: appleHealth,
           }),
         );
       }
@@ -126,6 +140,42 @@ beforeAll(() => {
   mount();
   cleanup();
 }, 30_000);
+
+describe("weigh-ins from the iPhone", () => {
+  const empty = { activities: [], total: 0, limit: 50 };
+
+  it("warns when the phone has not reported for two days", async () => {
+    const quiet = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    stubFetch(() => json({}), empty, {
+      configured: true,
+      connected: true,
+      lastRunAt: quiet,
+      lastSyncedAt: quiet,
+      lastOutcome: "1 new, 29 already here. Newest weigh-in 2026-11-21.",
+    });
+    mount();
+
+    expect(await screen.findByText("phone quiet")).toBeTruthy();
+    expect(
+      (await screen.findByTestId("apple-health-status")).textContent,
+    ).toContain("Newest weigh-in 2026-11-21");
+  });
+
+  it("shows a recent report as working", async () => {
+    const recent = new Date(Date.now() - 3_600_000).toISOString();
+    stubFetch(() => json({}), empty, {
+      configured: true,
+      connected: true,
+      lastRunAt: recent,
+      lastSyncedAt: recent,
+      lastOutcome: "Up to date.",
+    });
+    mount();
+
+    expect(await screen.findByText("from iPhone")).toBeTruthy();
+    expect(screen.queryByText("phone quiet")).toBeNull();
+  });
+});
 
 describe("bringing data in", () => {
   it("posts whatever file it is given to the one import route", async () => {

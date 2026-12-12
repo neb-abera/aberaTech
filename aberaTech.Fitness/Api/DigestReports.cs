@@ -33,11 +33,25 @@ internal static class DigestReports
 
         var summary = FitnessReports.Summary(history, evidence, predictions, now);
         var goals = GoalReports.Build(read, history, evidence, null, 1.0, today, now);
-        return Compose(summary, goals, today);
+        var phone = await database.SyncStates.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Source == HealthWeights.SyncSource, cancellationToken);
+        return Compose(summary, goals, today, PhoneQuiet(phone, now));
+    }
+
+    /// <summary>The iPhone app reports at least once a day. Two days of silence means its sync stopped.</summary>
+    internal static readonly Duration PhoneQuietAfter = Duration.FromHours(48);
+
+    /// <summary>The ATTENTION line for a phone that stopped sending weigh-ins, or null.</summary>
+    internal static string? PhoneQuiet(SyncState? phone, Instant now)
+    {
+        if (phone?.LastRunAt is not { } last) return null;
+        if (now - last <= PhoneQuietAfter) return null;
+        var days = (int)((now - last).TotalDays);
+        return Text($"Weigh-ins: the iPhone app last reported {days} days ago ({last.InUtc().Date:yyyy-MM-dd}). Open aberaTech on the iPhone: the Apple Health section of the Me tab says what it last did. Last report: {phone.LastOutcome}");
     }
 
     /// <summary>The page itself, from the two reports it is written from.</summary>
-    internal static DigestDto Compose(SummaryDto summary, GoalsDto goals, LocalDate today)
+    internal static DigestDto Compose(SummaryDto summary, GoalsDto goals, LocalDate today, string? phoneQuiet = null)
     {
         var weekStart = today.PlusDays(-(((int)today.DayOfWeek - 1 + 7) % 7));
 
@@ -114,7 +128,8 @@ internal static class DigestReports
         var actions = summary.Highlights.Where(h => !h.Positive).ToArray();
         var wins = summary.Highlights.Where(h => h.Positive).ToArray();
         lines.Add("ATTENTION");
-        if (actions.Length == 0) lines.Add("  Nothing flagged.");
+        if (phoneQuiet is not null) lines.Add($"  - {phoneQuiet}");
+        if (actions.Length == 0 && phoneQuiet is null) lines.Add("  Nothing flagged.");
         foreach (var h in actions) lines.Add(Text($"  - {h.Headline}. {h.Evidence}"));
         if (wins.Length > 0)
         {

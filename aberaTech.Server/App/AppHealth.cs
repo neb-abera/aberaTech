@@ -18,6 +18,7 @@ namespace aberaTech.Server.App;
 public static class AppHealth
 {
     public const string WeightsPath = "/api/app/health/weights";
+    public const string StatusPath = "/api/app/health/status";
 
     public static IEndpointRouteBuilder MapAppHealthEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -32,8 +33,26 @@ public static class AppHealth
                 }
 
                 var result = await HealthWeights.ApplyAsync(database, upload, cancellationToken);
+                await HealthWeights.RecordAsync(
+                    database, HealthWeights.Describe(upload, result), clock.GetCurrentInstant(), cancellationToken);
                 if (result.Saved > 0) await cache.EvictFitnessAsync();
                 return Results.Ok(result);
+            })
+            .RequireAuthorization(AppAuth.OwnerPolicy)
+            .RequireRateLimiting(AppRequests.WritePolicy);
+
+        // A run that sent nothing says why: no weigh-ins in Health, Health
+        // locked, or nothing new. The Data tab shows it beside the others.
+        routes.MapPost(StatusPath, async (
+                HealthSyncReport report, FitnessDbContext database, IClock clock, CancellationToken cancellationToken) =>
+            {
+                if (HealthWeights.Problem(report) is { } problem)
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["outcome"] = [problem] });
+                }
+
+                await HealthWeights.RecordAsync(database, report.Outcome!, clock.GetCurrentInstant(), cancellationToken);
+                return Results.NoContent();
             })
             .RequireAuthorization(AppAuth.OwnerPolicy)
             .RequireRateLimiting(AppRequests.WritePolicy);

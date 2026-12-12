@@ -105,6 +105,43 @@ public sealed class AppHealthRouteTests : IDisposable
         Assert.Equal(20, day.BodyFatPercent);
     }
 
+    [Fact]
+    public async Task Body_fat_from_the_scale_is_stored_and_a_day_without_one_keeps_what_it_held()
+    {
+        await _app.SeedAsync(database =>
+        {
+            database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = new LocalDate(2026, 6, 13), WeightKg = 77.5, BodyFatPercent = 18 });
+            return Task.CompletedTask;
+        });
+
+        using var phone = Phone(_token);
+        var upload = new HealthWeightsUpload([new HealthWeight("2026-06-13", 77.5), new HealthWeight("2026-06-15", 77.1, 17.4)]);
+        var response = await phone.PostAsJsonAsync(AppHealth.WeightsPath, upload);
+        Assert.Equal(new HealthWeightsResult(1, 1), await response.Content.ReadFromJsonAsync<HealthWeightsResult>());
+
+        var stored = await StoredAsync();
+        Assert.Equal(18, stored[new LocalDate(2026, 6, 13)].BodyFatPercent);
+        Assert.Equal(17.4, stored[new LocalDate(2026, 6, 15)].BodyFatPercent);
+
+        // A new body fat on a day already held is a change.
+        var again = await phone.PostAsJsonAsync(AppHealth.WeightsPath,
+            new HealthWeightsUpload([new HealthWeight("2026-06-15", 77.1, 17.0)]));
+        Assert.Equal(new HealthWeightsResult(1, 0), await again.Content.ReadFromJsonAsync<HealthWeightsResult>());
+        Assert.Equal(17.0, (await StoredAsync())[new LocalDate(2026, 6, 15)].BodyFatPercent);
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(61.0)]
+    public async Task An_implausible_body_fat_is_refused(double fat)
+    {
+        using var phone = Phone(_token);
+        var response = await phone.PostAsJsonAsync(AppHealth.WeightsPath,
+            new HealthWeightsUpload([new HealthWeight("2026-06-15", 77.1, fat)]));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(await StoredAsync());
+    }
+
     [Theory]
     [InlineData("2026-06-14", 29.0)]
     [InlineData("2026-06-14", 251.0)]
@@ -135,6 +172,66 @@ public sealed class AppHealthRouteTests : IDisposable
             (await revoked.PostAsJsonAsync(AppHealth.WeightsPath, Upload(("2026-06-13", 77.0)))).StatusCode);
 
         Assert.Empty(await StoredAsync());
+    }
+
+    private async Task<SyncState?> HealthStateAsync()
+    {
+        using var scope = _app.Factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<FitnessDbContext>();
+        return await database.SyncStates.AsNoTracking().SingleOrDefaultAsync(s => s.Source == HealthWeights.SyncSource);
+    }
+
+    [Fact]
+    public async Task An_upload_records_when_the_phone_last_sent_and_the_newest_day()
+    {
+        using var phone = Phone(_token);
+        await phone.PostAsJsonAsync(AppHealth.WeightsPath, Upload(("2026-06-15", 77.11), ("2026-06-13", 77.38)));
+
+        var state = await HealthStateAsync();
+        Assert.Equal<Instant?>(FitnessApp.Now, state!.LastRunAt);
+        Assert.Equal("2 new, 0 already here. Newest weigh-in 2026-06-15.", state.LastOutcome);
+    }
+
+    [Fact]
+    public async Task A_run_that_sent_nothing_records_why_and_the_Data_tab_shows_it()
+    {
+        using var phone = Phone(_token);
+        var response = await phone.PostAsJsonAsync(AppHealth.StatusPath, new HealthSyncReport("Apple Health could not be read: locked."));
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal("Apple Health could not be read: locked.", (await HealthStateAsync())!.LastOutcome);
+
+        using (var scope = _app.Factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<FitnessDbContext>();
+            var status = await IngestEndpoints.StatusAsync(database, false, false, CancellationToken.None);
+            Assert.True(status.AppleHealth.Connected);
+            Assert.Equal("Apple Health could not be read: locked.", status.AppleHealth.LastOutcome);
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task An_empty_report_is_refused(string outcome)
+    {
+        using var phone = Phone(_token);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await phone.PostAsJsonAsync(AppHealth.StatusPath, new HealthSyncReport(outcome))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await phone.PostAsJsonAsync(AppHealth.StatusPath, new HealthSyncReport(new string('x', HealthWeights.MaxOutcomeLength + 1)))).StatusCode);
+        Assert.Null(await HealthStateAsync());
+    }
+
+    [Fact]
+    public async Task Only_the_owners_app_may_report()
+    {
+        using var member = Phone(_memberToken);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await member.PostAsJsonAsync(AppHealth.StatusPath, new HealthSyncReport("Up to date."))).StatusCode);
+        using var stranger = Phone(null);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await stranger.PostAsJsonAsync(AppHealth.StatusPath, new HealthSyncReport("Up to date."))).StatusCode);
+        Assert.Null(await HealthStateAsync());
     }
 
     [Fact]
