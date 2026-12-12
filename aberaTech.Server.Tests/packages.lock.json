@@ -652,8 +652,8 @@
         "dependencies": {
           "Azure.Identity": "[1.21.0, )",
           "NodaTime": "[3.3.4, )",
-          "Npgsql": "[10.0.3, )",
-          "Npgsql.NodaTime": "[10.0.3, )"
+          "Npgsql": "[10.0.4, )",
+          "Npgsql.NodaTime": "[10.0.4, )"
         }
       },
       "aberatech.scheduling": {
@@ -790,7 +790,7 @@
       },
       "Npgsql": {
         "type": "CentralTransitive",
-        "requested": "[10.0.3, )",
+        "requested": "[10.0.4, )",
         "resolved": "11.0.0",
         "contentHash": "ozQ8GJcEAiW6XSKz2RUpdJDvM4l380BdHx/MRB7QJHL2cTH/0js7f/cisCaYMrZvVUj4/HIW80UjXxI+ikQQzQ=="
       },
@@ -817,7 +817,7 @@
       },
       "Npgsql.NodaTime": {
         "type": "CentralTransitive",
-        "requested": "[10.0.3, )",
+        "requested": "[10.0.4, )",
         "resolved": "11.0.0",
         "contentHash": "uWtA8F4G9SmbdNes4GuxwQ70v4xT3Q4aGXiYCjtNUPJUI4jMXpzV9DYBSUDw5vCHr6W+HABg2Pw+37GM/0/lPg==",
         "dependencies": {
