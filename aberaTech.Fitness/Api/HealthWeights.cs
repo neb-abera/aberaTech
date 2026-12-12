@@ -6,7 +6,7 @@ using NodaTime.Text;
 namespace aberaTech.Fitness.Api;
 
 /// <summary>One day's weigh-in as Apple Health holds it: the last sample of that day on the phone.</summary>
-public sealed record HealthWeight(string Date, double WeightKg);
+public sealed record HealthWeight(string Date, double WeightKg, double? BodyFatPercent = null);
 
 /// <summary>What the phone sends: the weigh-ins of its recent days.</summary>
 public sealed record HealthWeightsUpload(IReadOnlyList<HealthWeight>? Weights);
@@ -54,6 +54,7 @@ public static class HealthWeights
             // A day ahead allows for a phone in a zone east of the server's clock.
             if (date > today.PlusDays(1)) return $"A weigh-in from the future: {weight.Date}.";
             if (weight.WeightKg is <= MinKg or > MaxKg || double.IsNaN(weight.WeightKg)) return $"Implausible weigh-in on {weight.Date}.";
+            if (weight.BodyFatPercent is { } fat && (fat is < MinFatPercent or > MaxFatPercent || double.IsNaN(fat))) return $"Implausible body fat on {weight.Date}.";
         }
 
         return weights.Select(w => Parse(w.Date)).Distinct().Count() == weights.Count ? null : "One weigh-in a day.";
@@ -61,6 +62,9 @@ public static class HealthWeights
 
     /// <summary>The longest outcome the phone may report.</summary>
     public const int MaxOutcomeLength = 300;
+
+    /// <summary>The body fat a scale may report, in percent. Outside it is a misread.</summary>
+    public const double MinFatPercent = 2, MaxFatPercent = 60;
 
     /// <summary>Checks a phone's report; null when it is good, the reason when it is not.</summary>
     public static string? Problem(HealthSyncReport report) =>
@@ -103,21 +107,27 @@ public static class HealthWeights
     public static async Task<HealthWeightsResult> ApplyAsync(
         FitnessDbContext database, HealthWeightsUpload upload, CancellationToken cancellationToken)
     {
-        var byDate = upload.Weights!.ToDictionary(w => Parse(w.Date)!.Value, w => w.WeightKg);
+        // Body fat comes from the Withings scale through Apple Health
+        // (2026-12-12). A day without one keeps what it held, so a body fat
+        // typed on the Log tab is never cleared by a weigh-in without one.
+        var byDate = upload.Weights!.ToDictionary(w => Parse(w.Date)!.Value, w => (Kg: w.WeightKg, Fat: w.BodyFatPercent));
         var dates = byDate.Keys.ToList();
         var held = await database.BodyMetrics.Where(m => dates.Contains(m.Date)).ToDictionaryAsync(m => m.Date, cancellationToken);
 
         var saved = 0;
-        foreach (var (date, kg) in byDate)
+        foreach (var (date, (kg, fat)) in byDate)
         {
             if (held.TryGetValue(date, out var existing))
             {
-                if (Math.Abs(existing.WeightKg - kg) < 0.005) continue;
+                var sameWeight = Math.Abs(existing.WeightKg - kg) < 0.005;
+                var sameFat = fat is null || (existing.BodyFatPercent is { } was && Math.Abs(was - fat.Value) < 0.05);
+                if (sameWeight && sameFat) continue;
                 existing.WeightKg = kg;
+                if (fat is not null) existing.BodyFatPercent = fat;
             }
             else
             {
-                database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = date, WeightKg = kg });
+                database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = date, WeightKg = kg, BodyFatPercent = fat });
             }
 
             saved++;
