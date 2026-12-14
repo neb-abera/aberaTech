@@ -1,6 +1,7 @@
 import { useTheme } from "@mui/material/styles";
 import type { Sensitivity } from "../core/api";
 import { formatSeconds } from "../core/format";
+import HoverReadout from "../../../components/HoverReadout";
 
 const WIDTH = 720;
 const ROW = 34;
@@ -142,6 +143,24 @@ export default function Tornado({
       >
         {formatSeconds(hi)} (slower)
       </text>
+      <HoverReadout
+        axis="y"
+        width={WIDTH}
+        left={MARGIN.left}
+        top={MARGIN.top}
+        right={WIDTH - MARGIN.right}
+        bottom={height - MARGIN.bottom}
+        points={sensitivities.map((s, index) => ({
+          x: x(baselineSeconds),
+          y: MARGIN.top + index * ROW + (ROW - 12) / 2,
+          lines: [
+            s.label,
+            label(s),
+            `race time ${formatSeconds(s.lowSeconds)} to ${formatSeconds(s.highSeconds)}`,
+            `now ${formatSeconds(baselineSeconds)}, swing ${Math.round(s.swing)} s`,
+          ],
+        }))}
+      />
     </svg>
   );
 }

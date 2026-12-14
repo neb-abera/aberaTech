@@ -15,8 +15,9 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import type { Dose, PlanRequest, Prediction } from "../core/api";
 import type { MeasuredCompliance } from "../core/compliance";
-import { ATHLETIC, EVOKE, type WeekPreset } from "./doses";
+import { EVOKE, type WeekPreset, weekOptions } from "./doses";
 import { NumberInput } from "./NumberInput";
+import WeekSelect from "./WeekSelect";
 
 export type PlanMode = "total" | "zones";
 
@@ -81,6 +82,16 @@ export function planFromPreset(
     intervalHours: interval,
     strengthHours: preset.strengthHours,
     written: preset === EVOKE,
+  };
+}
+
+/** The logged week as a dropdown entry, matched on its rounded hours. */
+function loggedPreset(measured: Dose): WeekPreset {
+  return {
+    label: "Your log",
+    weeklyHours: Math.max(1, Number(measured.runningHours.toFixed(2))),
+    strengthHours: Number(measured.strengthHours.toFixed(2)),
+    source: "8-week average from your imports",
   };
 }
 
@@ -159,23 +170,30 @@ export default function PlanEditor({
             </ToggleButton>
             <ToggleButton value="zones">I'll set the hours</ToggleButton>
           </ToggleButtonGroup>
-          {[ATHLETIC, EVOKE].map((preset) => (
-            <Button
-              key={preset.label}
-              size="small"
-              title={preset.source}
-              onClick={() => onChange(planFromPreset(preset, plan.mode))}
-            >
-              {preset.label}: {preset.weeklyHours} h + {preset.strengthHours} h
-            </Button>
-          ))}
-          <Button
-            size="small"
-            onClick={() => onChange(planFromDose(measured, plan.mode))}
-            disabled={measured.runningHours <= 0}
-          >
-            Use my logged week
-          </Button>
+          <WeekSelect
+            options={weekOptions(loggedPreset(measured))}
+            weeklyHours={plan.totalHours}
+            strengthHours={plan.strengthHours}
+            onPick={(option) => {
+              if (option.key === "log") {
+                onChange(planFromDose(measured, plan.mode));
+              } else if (option.preset) {
+                onChange(planFromPreset(option.preset, plan.mode));
+              } else {
+                onChange(
+                  planFromPreset(
+                    {
+                      label: option.label,
+                      weeklyHours: option.weeklyHours,
+                      strengthHours: plan.strengthHours,
+                      source: option.label,
+                    },
+                    plan.mode,
+                  ),
+                );
+              }
+            }}
+          />
         </Stack>
 
         <Grid container spacing={3}>
@@ -188,7 +206,7 @@ export default function PlanEditor({
               <Slider
                 aria-label="Weekly running hours"
                 min={1}
-                max={20}
+                max={33}
                 step={0.25}
                 value={plan.totalHours}
                 onChange={(_, value) => edit({ totalHours: value as number })}

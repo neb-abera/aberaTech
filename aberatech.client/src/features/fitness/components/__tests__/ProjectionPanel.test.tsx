@@ -62,6 +62,12 @@ function stubPredictions(plan?: unknown): () => string | null {
   };
 }
 
+/** Picks an entry from the week dropdown. */
+function pickWeek(name: RegExp) {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Start from" }));
+  fireEvent.click(screen.getByRole("option", { name }));
+}
+
 describe("ProjectionPanel compliance", () => {
   it("applies no compliance to a week stated as hours", async () => {
     const compliance = stubPredictions();
@@ -75,7 +81,7 @@ describe("ProjectionPanel compliance", () => {
     const compliance = stubPredictions();
     render(<ProjectionPanel summary={summary} onGoalsChanged={() => {}} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Evoke plan/ }));
+    pickWeek(/Evoke plan/);
     expect(screen.getByText(/Compliance/).textContent).toContain("100%");
     await waitFor(() => expect(compliance()).toBe("1"));
 
@@ -124,7 +130,7 @@ describe("ProjectionPanel compliance", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Evoke plan/ }));
+    pickWeek(/Evoke plan/);
 
     expect(
       await screen.findByText(/your log holds 45 of the plan/),

@@ -5,7 +5,10 @@ import type {
   ProjectionPoint,
   WeekVolume,
 } from "../core/api";
-import { formatPace } from "../core/format";
+import { formatPace, formatSeconds } from "../core/format";
+import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
+
+const perMile = (secPerKm: number) => `${formatSeconds(secPerKm * 1.609344)}/mi`;
 
 /**
  * Hand-rolled SVG charts, themed from the MUI palette. Deliberately not a
@@ -140,6 +143,22 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
           </text>
         </g>
       ))}
+      <HoverReadout
+        width={WIDTH}
+        left={MARGIN.left}
+        top={MARGIN.top}
+        right={WIDTH - MARGIN.right}
+        bottom={HEIGHT - MARGIN.bottom}
+        points={points.map((p, i) => ({
+          x: x(i),
+          y: y(p.medianSecPerKm),
+          lines: [
+            p.month,
+            `${perMile(p.medianSecPerKm)} (${formatPace(p.medianSecPerKm)})`,
+            `median of ${p.runs} runs`,
+          ],
+        }))}
+      />
     </svg>
   );
 }
@@ -209,6 +228,22 @@ export function VolumeChart({
       >
         plan {Math.round(planMinutes)}m
       </text>
+      <HoverReadout
+        width={WIDTH}
+        left={MARGIN.left}
+        top={MARGIN.top}
+        right={WIDTH - MARGIN.right}
+        bottom={HEIGHT - MARGIN.bottom}
+        points={shown.map((week, i) => ({
+          x: MARGIN.left + (i + 0.5) * band,
+          y: y(week.minutes),
+          lines: [
+            `Week of ${week.weekStart}`,
+            `${Math.round(week.minutes)} min`,
+            `plan: ${Math.round(planMinutes)} min`,
+          ],
+        }))}
+      />
     </svg>
   );
 }
@@ -322,6 +357,23 @@ export function RollingVolumeChart({
           7 d {Math.round(seven[last] ?? 0)}m
         </text>
       )}
+      <HoverReadout
+        width={WIDTH}
+        left={MARGIN.left}
+        top={MARGIN.top}
+        right={WIDTH - MARGIN.right}
+        bottom={HEIGHT - MARGIN.bottom}
+        points={days.map((d, i) => ({
+          x: x(i),
+          y: seven[i] === null ? undefined : y(seven[i] ?? 0),
+          lines: [
+            d.date,
+            seven[i] === null ? "last 7 days: not enough days yet" : `last 7 days: ${Math.round(seven[i] ?? 0)} min`,
+            month[i] === null ? "28-day weekly average: not enough days yet" : `28-day weekly average: ${Math.round(month[i] ?? 0)} min`,
+            `plan: ${Math.round(planMinutes)} min a week`,
+          ],
+        }))}
+      />
     </svg>
   );
 }
@@ -469,6 +521,22 @@ export function ProjectionChart({
         fill="none"
         stroke={theme.palette.primary.main}
         strokeWidth={2.5}
+      />
+      <HoverReadout
+        width={WIDTH}
+        left={MARGIN.left}
+        top={MARGIN.top}
+        right={WIDTH - MARGIN.right}
+        bottom={HEIGHT - MARGIN.bottom}
+        points={curve.map((p) => ({
+          x: x(p.months),
+          y: y(p.vdot),
+          lines: [
+            monthsFromNow(p.months),
+            `VDOT ${p.vdot.toFixed(1)}`,
+            `80% range: ${p.low.toFixed(1)} to ${p.high.toFixed(1)}`,
+          ],
+        }))}
       />
     </svg>
   );

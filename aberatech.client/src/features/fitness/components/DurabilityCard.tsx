@@ -6,6 +6,7 @@ import Stack from "@mui/material/Stack";
 import { useTheme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import type { Durability } from "../core/api";
+import HoverReadout from "../../../components/HoverReadout";
 import MathPanel from "./MathPanel";
 
 const WIDTH = 720;
@@ -174,6 +175,22 @@ export default function DurabilityCard({
           >
             {durability.days[durability.days.length - 1]?.date ?? ""}
           </text>
+          <HoverReadout
+            width={WIDTH}
+            left={MARGIN.left}
+            top={MARGIN.top}
+            right={WIDTH - MARGIN.right}
+            bottom={y(0)}
+            points={durability.days.map((day, i) => ({
+              x: MARGIN.left + (i + 0.5) * band,
+              y: y(day.load),
+              lines: [
+                day.date,
+                `load ${day.load.toFixed(2)} easy-hour equivalents`,
+                day.impact ? "impact day" : "no impact",
+              ],
+            }))}
+          />
         </svg>
 
         <MathPanel title="How the load was read" steps={durability.steps} />

@@ -46,7 +46,8 @@ import {
   parseClock,
 } from "../core/format";
 import ContourPlot from "./ContourPlot";
-import { ATHLETIC, EVOKE, type WeekPreset } from "./doses";
+import { ATHLETIC, type WeekPreset, weekOptions } from "./doses";
+import WeekSelect from "./WeekSelect";
 import FanChart from "./FanChart";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
@@ -244,13 +245,6 @@ export default function Workbench({ summary }: { summary: Summary }) {
     strengthHours: Number(summary.measuredDose.strengthHours.toFixed(1)),
     source: "8-week average from your imports",
   };
-  const doses = [ATHLETIC, EVOKE, logged];
-  const applyDose = (dose: WeekPreset) =>
-    setState((previous) => ({
-      ...previous,
-      weeklyHours: dose.weeklyHours,
-      strengthHours: dose.strengthHours,
-    }));
 
   const signature = `${JSON.stringify(toRequest(state))}|${unknown}`;
   const locked = lockedSignature === signature;
@@ -449,23 +443,18 @@ export default function Workbench({ summary }: { summary: Summary }) {
             >
               Start from
             </Typography>
-            {doses.map((dose) => {
-              const on =
-                state.weeklyHours === dose.weeklyHours &&
-                state.strengthHours === dose.strengthHours;
-              return (
-                <Chip
-                  key={dose.label}
-                  size="small"
-                  label={`${dose.label}: ${dose.weeklyHours} h run, ${dose.strengthHours} h strength`}
-                  title={dose.source}
-                  variant={on ? "filled" : "outlined"}
-                  color={on ? "primary" : "default"}
-                  onClick={() => applyDose(dose)}
-                  sx={{ mr: 0.5, mb: 0.5 }}
-                />
-              );
-            })}
+            <WeekSelect
+              options={weekOptions(logged)}
+              weeklyHours={state.weeklyHours}
+              strengthHours={state.strengthHours}
+              onPick={(option) =>
+                setState((previous) => ({
+                  ...previous,
+                  weeklyHours: option.weeklyHours,
+                  strengthHours: option.strengthHours ?? previous.strengthHours,
+                }))
+              }
+            />
           </Stack>
 
           <Grid container spacing={2} sx={{ mt: 1 }}>

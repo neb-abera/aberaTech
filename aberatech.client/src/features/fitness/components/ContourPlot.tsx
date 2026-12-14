@@ -1,6 +1,7 @@
 import { useTheme } from "@mui/material/styles";
 import type { FactorName, SurfaceResult } from "../core/api";
 import { formatSeconds } from "../core/format";
+import HoverReadout from "../../../components/HoverReadout";
 
 const WIDTH = 720;
 const HEIGHT = 320;
@@ -280,6 +281,25 @@ export default function ContourPlot({
           target {formatSeconds(surface.targetSeconds)}
         </text>
       )}
+      <HoverReadout
+        axis="xy"
+        width={WIDTH}
+        left={MARGIN.left}
+        top={MARGIN.top}
+        right={WIDTH - MARGIN.right}
+        bottom={HEIGHT - MARGIN.bottom}
+        points={seconds.flatMap((row, rowIndex) =>
+          row.map((value, columnIndex) => ({
+            x: x(columnIndex),
+            y: y(rowIndex),
+            lines: [
+              `race time ${formatSeconds(value)}`,
+              `${surface.across}: ${axisLabel(surface.across, acrossValues[columnIndex])}`,
+              `${surface.down}: ${axisLabel(surface.down, downValues[rowIndex])}`,
+            ],
+          })),
+        )}
+      />
     </svg>
   );
 

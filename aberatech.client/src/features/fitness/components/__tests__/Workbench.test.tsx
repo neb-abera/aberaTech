@@ -57,10 +57,9 @@ describe("Workbench", () => {
     expect(screen.queryByText(/Compliance/)).toBeNull();
     // Every box names its unit; the date is months from now.
     expect(screen.getByLabelText("months from now")).toBeTruthy();
-    const athletic = screen.getByRole("button", {
-      name: "Athletic: 8 h run, 3 h strength",
-    });
-    expect(athletic.className).toContain("MuiChip-filled");
+    expect(
+      screen.getByRole("combobox", { name: "Start from" }).textContent,
+    ).toBe("Athletic: 8 h run, 3 h strength");
 
     const strength = screen
       .getByLabelText("Solve for Strength hours")
@@ -69,8 +68,9 @@ describe("Workbench", () => {
       (within(strength).getByRole("spinbutton") as HTMLInputElement).value,
     ).toBe("3");
 
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Start from" }));
     fireEvent.click(
-      screen.getByRole("button", {
+      screen.getByRole("option", {
         name: "Evoke plan: 4.2 h run, 2.5 h strength",
       }),
     );

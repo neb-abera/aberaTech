@@ -489,7 +489,9 @@ public static class FitnessReports
             mass,
             athlete.Row.HomeAltitudeMeters,
             LimitsFor(athlete),
-            athlete.Row.PastPeakWeightKg);
+            athlete.Row.PastPeakWeightKg,
+            AgeOf(athlete.Row, currentYear),
+            UntrainedVdotFrom(athlete.Row, currentYear, mass));
     }
 
     /// <summary>
