@@ -22,6 +22,7 @@ public static class ModelFactors
     public const string PastPeak = "past-peak";
     public const string RaceWeight = "race-weight";
     public const string TrackSpikes = "track-spikes";
+    public const string NaturalAbility = "natural-ability";
 
     /// <summary>
     /// Advanced spikes, PEBA foam with a carbon plate, ran a 3000 m time trial
@@ -56,7 +57,11 @@ public static class ModelFactors
         new(TrackSpikes, "Track spikes",
             "A track 3200 m is raced in advanced spikes, 2.4% faster than the VDOT tables, which predate them.",
             "The 3200 m is quoted at the VDOT tables' time, as in traditional spikes or flats.",
-            Citations.SpikesTimeTrial.Id)
+            Citations.SpikesTimeTrial.Id),
+        new(NaturalAbility, "Natural ability",
+            "Your untrained level comes from a result of your own on little training, carried to today's age and weight. Training gains are added on top.",
+            "Your untrained level is the population's, VDOT 38.",
+            Citations.HeritageResponse.Id)
     ];
 
     public static bool IsKnown(string id) => All.Any(f => f.Id == id);

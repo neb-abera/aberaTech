@@ -39,7 +39,12 @@ public sealed record SettingsUpdate(
     string? TreadmillGradeSince = null,
     string? WeightPlanStartedOn = null,
     double? WeightPlanKgPerWeek = null,
-    IReadOnlyList<string>? DisabledFactors = null);
+    IReadOnlyList<string>? DisabledFactors = null,
+    double? UntrainedDistanceMeters = null,
+    double? UntrainedSeconds = null,
+    int? UntrainedYear = null,
+    double? UntrainedWeightKg = null,
+    double UntrainedWeeklyHours = 0);
 
 public sealed record BodyMetricUpdate(string Date, double WeightKg, double? BodyFatPercent);
 
@@ -541,6 +546,14 @@ public static class FitnessEndpoints
                 return Fail("The weight plan's start date is yyyy-mm-dd.");
             }
 
+            if ((update.UntrainedSeconds is not null && update.UntrainedDistanceMeters is not (>= 400 and <= 100_000))
+                || update.UntrainedSeconds is <= 0
+                || update.UntrainedWeightKg is < 30 or > 250
+                || update.UntrainedWeeklyHours is < 0 or > 40)
+            {
+                return Fail("The untrained result needs a distance of 400 m to 100 km, a time, a weight of 30 to 250 kg, and 0 to 40 hours a week.");
+            }
+
             if (update.DisabledFactors?.FirstOrDefault(id => !ModelFactors.IsKnown(id)) is { } unknown)
             {
                 return Fail($"There is no model factor called {unknown}.");
@@ -575,6 +588,11 @@ public static class FitnessEndpoints
             row.WeightPlanStartedOn = ParseDate(update.WeightPlanStartedOn);
             row.WeightPlanKgPerWeek = update.WeightPlanKgPerWeek;
             row.DisabledFactors = (update.DisabledFactors ?? []).Distinct().Order(StringComparer.Ordinal).ToList();
+            row.UntrainedDistanceMeters = update.UntrainedSeconds is null ? null : update.UntrainedDistanceMeters;
+            row.UntrainedSeconds = update.UntrainedSeconds;
+            row.UntrainedYear = update.UntrainedYear;
+            row.UntrainedWeightKg = update.UntrainedWeightKg;
+            row.UntrainedWeeklyHours = update.UntrainedWeeklyHours;
 
             // Races are entered on their own log (/races), and the anchor is
             // worked out from every test when the log is read. A typed VDOT
@@ -776,7 +794,12 @@ public static class FitnessEndpoints
         row.TreadmillGradeSince?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         row.WeightPlanStartedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         row.WeightPlanKgPerWeek,
-        row.DisabledFactors);
+        row.DisabledFactors,
+        row.UntrainedDistanceMeters,
+        row.UntrainedSeconds,
+        row.UntrainedYear,
+        row.UntrainedWeightKg,
+        row.UntrainedWeeklyHours);
 
     /// <summary>The fastest weight plan the profile accepts, in kilograms a week.</summary>
     internal const double MaxWeightPlanKgPerWeek = 1.5;

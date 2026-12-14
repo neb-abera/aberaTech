@@ -45,6 +45,11 @@ export interface SettingsDto {
   /** The first day of the stated weight plan, and its loss in kilograms a week. */
   weightPlanStartedOn?: string | null;
   weightPlanKgPerWeek?: number | null;
+  untrainedDistanceMeters?: number | null;
+  untrainedSeconds?: number | null;
+  untrainedYear?: number | null;
+  untrainedWeightKg?: number | null;
+  untrainedWeeklyHours?: number;
   /** The race the anchor VDOT was scored from, when one was given. */
   anchorDistanceMeters?: number | null;
   anchorSeconds?: number | null;
@@ -119,6 +124,11 @@ export interface SettingsUpdate {
   weightPlanStartedOn: string | null;
   weightPlanKgPerWeek: number | null;
   disabledFactors?: string[];
+  untrainedDistanceMeters?: number | null;
+  untrainedSeconds?: number | null;
+  untrainedYear?: number | null;
+  untrainedWeightKg?: number | null;
+  untrainedWeeklyHours?: number;
 }
 
 export interface AerobicPoint {

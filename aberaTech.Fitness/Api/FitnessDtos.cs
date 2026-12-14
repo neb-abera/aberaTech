@@ -63,7 +63,13 @@ public sealed record SettingsDto(
     string? WeightPlanStartedOn = null,
     double? WeightPlanKgPerWeek = null,
     /// <summary>The model factors turned off, by id. The catalog is at /factors.</summary>
-    IReadOnlyList<string>? DisabledFactors = null);
+    IReadOnlyList<string>? DisabledFactors = null,
+    /// <summary>A result on little training, which sets the natural-ability factor.</summary>
+    double? UntrainedDistanceMeters = null,
+    double? UntrainedSeconds = null,
+    int? UntrainedYear = null,
+    double? UntrainedWeightKg = null,
+    double UntrainedWeeklyHours = 0);
 
 /// <summary>A model factor, and whether it is on for this athlete.</summary>
 public sealed record ModelFactorDto(

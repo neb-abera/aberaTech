@@ -210,4 +210,36 @@ public sealed class ModelFactorSwitchTests
         Assert.Equal(570 * 0.976, ModelFactors.InSpikes(570, []), precision: 9);
         Assert.Equal(570, ModelFactors.InSpikes(570, [ModelFactors.TrackSpikes]), precision: 9);
     }
+
+    [Fact]
+    public void Racing_lighter_raises_the_ceiling_and_not_only_the_start()
+    {
+        var schedule = DoseSchedule.Constant(DoseResponse.Allocate(12).Dose);
+        var now = new TrajectoryParameters(38);
+        var lighter = now with { MassFactor = 77.1 / 72.6 };
+        var far = Trajectory.VdotAt(now, schedule, 120);
+        Assert.Equal(far * 77.1 / 72.6, Trajectory.VdotAt(lighter, schedule, 120), precision: 1);
+    }
+
+    [Fact]
+    public void A_result_on_little_training_sets_the_natural_level_and_training_adds_on_top()
+    {
+        var row = Row();
+        row.UntrainedDistanceMeters = 2 * Vdot.MileMeters;
+        row.UntrainedSeconds = 13 * 60;
+        row.UntrainedYear = 2017;
+        row.UntrainedWeightKg = 70.3;
+
+        var natural = aberaTech.Fitness.Api.FitnessReports.UntrainedVdotFrom(row, 2026, 77.1)!.Value;
+        var asRun = Vdot.FromRace(2 * Vdot.MileMeters, 13);
+        // Heavier now and one year past the plateau: below the result as run.
+        Assert.InRange(natural, asRun * 70.3 / 77.1 * 0.99, asRun * 70.3 / 77.1 * 0.995);
+
+        var dose = DoseResponse.Allocate(7).Dose;
+        var p = new TrajectoryParameters(38, UntrainedVdot: natural);
+        Assert.Equal(natural + DoseResponse.Gain(dose), Trajectory.Ceiling(p, dose), precision: 9);
+
+        row.DisabledFactors = [ModelFactors.NaturalAbility];
+        Assert.Null(aberaTech.Fitness.Api.FitnessReports.UntrainedVdotFrom(row, 2026, 77.1));
+    }
 }

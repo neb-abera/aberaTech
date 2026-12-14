@@ -14,8 +14,8 @@ using aberaTech.Fitness.Data;
 namespace aberaTech.Fitness.Data.Migrations;
 
 [DbContext(typeof(FitnessDbContext))]
-[Migration("20261214195649_ModelFactors")]
-partial class _20261214195649_ModelFactors
+[Migration("20261214210042_ModelFactors")]
+partial class _20261214210042_ModelFactors
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -217,6 +217,21 @@ partial class _20261214195649_ModelFactors
 
                 b.Property<LocalDate?>("TreadmillGradeSince")
                     .HasColumnType("date");
+
+                b.Property<double?>("UntrainedDistanceMeters")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("UntrainedSeconds")
+                    .HasColumnType("double precision");
+
+                b.Property<double>("UntrainedWeeklyHours")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("UntrainedWeightKg")
+                    .HasColumnType("double precision");
+
+                b.Property<int?>("UntrainedYear")
+                    .HasColumnType("integer");
 
                 b.Property<LocalDate?>("VdotMeasuredOn")
                     .HasColumnType("date");

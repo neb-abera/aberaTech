@@ -55,7 +55,13 @@ internal static class OutlookReports
 
         var p = new TrajectoryParameters(
             athlete.AnchorVdot, athlete.ReclaimVdot, athlete.Fit.RatePerMonth.Value, athlete.Fit.Responsiveness.Value,
-            FitnessReports.AgeOf(row, today.Year));
+            FitnessReports.AgeOf(row, today.Year),
+            // Goals are raced at the goal weight the plan is heading to.
+            ModelFactors.IsOn(row.DisabledFactors, ModelFactors.RaceWeight)
+            && weight?.WeightKg is { } nowKg && row.GoalWeightKg is { } raceKg
+                ? BodyMass.AdjustVdot(1, nowKg, raceKg)
+                : 1,
+            FitnessReports.UntrainedVdotFrom(row, today.Year, weight?.WeightKg));
         var limits = FitnessReports.LimitsFor(athlete, athlete.Fit.Responsiveness.Value);
 
         var measured = athlete.MeasuredDose.RunningHours;

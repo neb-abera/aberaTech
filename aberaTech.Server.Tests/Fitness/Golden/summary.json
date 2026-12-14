@@ -24,7 +24,12 @@
     "anchorSeconds": null,
     "weightPlanStartedOn": null,
     "weightPlanKgPerWeek": null,
-    "disabledFactors": []
+    "disabledFactors": [],
+    "untrainedDistanceMeters": null,
+    "untrainedSeconds": null,
+    "untrainedYear": null,
+    "untrainedWeightKg": null,
+    "untrainedWeeklyHours": 0
   },
   "aerobicTrend": [
     {

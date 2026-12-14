@@ -29,8 +29,22 @@ public sealed record TrajectoryParameters(
     double? ReclaimVdot = null,
     double RatePerMonth = 0.0676,
     double Responsiveness = 1.0,
-    double? AgeYears = null)
+    double? AgeYears = null,
+    double MassFactor = 1.0,
+    double? UntrainedVdot = null)
 {
+    // UntrainedVdot: this athlete's level on no training, at today's age and
+    // weight, from a result of his own. HERITAGE found the trained response
+    // unrelated to the starting level, so the gain a week buys is added to
+    // this level rather than to the population's.
+
+    // MassFactor: current weight over race weight. VDOT is oxygen per
+    // kilogram, so racing lighter at the same absolute VO2 raises every
+    // ceiling a dose supports by that ratio, not only the starting point
+    // (Cureton and Sparling 1980). Without it the trajectory converged on
+    // the ceiling at today's weight and a planned loss vanished from any
+    // forecast more than a few months out.
+
     /// <summary>
     /// How much of today's ceiling a dose still supports <paramref name="months"/>
     /// from now: 1 until the plateau ends, then down by the World Masters
@@ -195,7 +209,7 @@ public static class Trajectory
     /// stopping.
     /// </remarks>
     public static double Ceiling(TrajectoryParameters p, TrainingDose dose) =>
-        DoseResponse.Ceiling(dose, p.Responsiveness);
+        (p.UntrainedVdot ?? DoseResponse.UntrainedCeiling) + DoseResponse.Gain(dose, p.Responsiveness);
 
     /// <summary>The VDOT a sustained total of running hours supports, split optimally.</summary>
     public static double Ceiling(TrajectoryParameters p, double effectiveHours) =>
@@ -254,7 +268,7 @@ public static class Trajectory
                 seen[week] = ceiling;
             }
 
-            return ceiling * p.AgeFactor(time);
+            return ceiling * p.AgeFactor(time) * p.MassFactor;
         };
     }
 
