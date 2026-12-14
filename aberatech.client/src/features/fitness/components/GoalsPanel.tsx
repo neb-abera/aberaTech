@@ -30,7 +30,6 @@ import {
 import { formatChance, formatSeconds } from "../core/format";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
-import ModelFactorsCard from "./ModelFactorsCard";
 
 /** A goal's number in the unit the athlete wrote it in. */
 export function formatGoalValue(unit: string, value: number): string {
@@ -741,9 +740,12 @@ function SourceLine({
  */
 export default function GoalsPanel({
   refresh = 0,
+  onOpenFactors,
 }: {
   /** Changes when a setting the forecasts read was saved elsewhere on the page. */
   refresh?: number;
+  /** Opens the Forecast tab, where the model factors are set. */
+  onOpenFactors?: () => void;
 } = {}) {
   const [goals, setGoals] = React.useState<Goals | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -776,7 +778,17 @@ export default function GoalsPanel({
   return (
     <Stack spacing={2}>
       <SourceLine goals={goals} onHoursSaved={() => setVersion((v) => v + 1)} />
-      <ModelFactorsCard onChanged={() => setVersion((v) => v + 1)} />
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        The forecasts here use the model factors set on the{" "}
+        {onOpenFactors ? (
+          <Link component="button" variant="body2" onClick={onOpenFactors}>
+            Forecast tab
+          </Link>
+        ) : (
+          "Forecast tab"
+        )}
+        .
+      </Typography>
       {/* Two columns split by row count, in the sheet's order: the first
           sections down the left until it holds half the rows, the rest down
           the right. Every engine lays this out the same way, which CSS

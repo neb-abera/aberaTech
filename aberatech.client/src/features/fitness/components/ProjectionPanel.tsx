@@ -38,6 +38,7 @@ import {
 import { ProjectionChart } from "./charts";
 import { ATHLETIC } from "./doses";
 import MathPanel from "./MathPanel";
+import ModelFactorsCard from "./ModelFactorsCard";
 import NumberChips from "./NumberChips";
 import { NumberInput } from "./NumberInput";
 import PlanEditor, {
@@ -70,9 +71,14 @@ export function runningHours(plan: PlanState): number {
 export default function ProjectionPanel({
   summary,
   onGoalsChanged,
+  modelVersion = 0,
+  onFactorsChanged,
 }: {
   summary: Summary;
   onGoalsChanged: () => void;
+  /** Changes when a model factor is saved, so every forecast recomputes. */
+  modelVersion?: number;
+  onFactorsChanged?: () => void;
 }) {
   const currentWeightLb = summary.settings.currentWeightKg
     ? Math.round(kgToLb(summary.settings.currentWeightKg))
@@ -135,6 +141,7 @@ export default function ProjectionPanel({
   React.useEffect(() => {
     let canceled = false;
     const stop = new AbortController();
+    void modelVersion;
     const handle = window.setTimeout(() => {
       const weightKg =
         targetWeightLb !== null && targetWeightLb !== currentWeightLb
@@ -165,7 +172,15 @@ export default function ProjectionPanel({
       window.clearTimeout(handle);
       stop.abort();
     };
-  }, [plan, kept, targetWeightLb, currentWeightLb, distances, horizons]);
+  }, [
+    plan,
+    kept,
+    targetWeightLb,
+    currentWeightLb,
+    distances,
+    horizons,
+    modelVersion,
+  ]);
 
   const inputs: ForecastInputs = React.useMemo(
     () => ({
@@ -220,6 +235,8 @@ export default function ProjectionPanel({
   return (
     <Stack spacing={3}>
       <Anchor summary={summary} prediction={prediction} />
+
+      <ModelFactorsCard onChanged={() => onFactorsChanged?.()} />
 
       <Card variant="outlined">
         <CardContent>
@@ -369,7 +386,12 @@ export default function ProjectionPanel({
 
       {error && <Alert severity="error">{error}</Alert>}
 
-      <Workbench summary={summary} inputs={inputs} onFactor={onFactor}>
+      <Workbench
+        summary={summary}
+        inputs={inputs}
+        onFactor={onFactor}
+        modelVersion={modelVersion}
+      >
       {unknown === "RaceTime" && prediction && (
         <>
           <Card variant="outlined">

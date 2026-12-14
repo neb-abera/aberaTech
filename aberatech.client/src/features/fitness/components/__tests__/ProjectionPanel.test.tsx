@@ -195,3 +195,31 @@ describe("One forecast", () => {
     expect(screen.getByText(/Weekly hours is the unknown/)).toBeTruthy();
   });
 });
+
+describe("Model factors on the forecast", () => {
+  it("sit on the Forecast, beside what they change, and name what is off", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation((url: string) =>
+        url.includes("/api/fitness/factors")
+          ? Promise.resolve(
+              Response.json([
+                {
+                  id: "natural-ability",
+                  name: "Natural beast mode",
+                  effect: "Not scientific.",
+                  whenOff: "VDOT 38.",
+                  source: "HERITAGE (2001)",
+                  sourceUrl: null,
+                  on: false,
+                },
+              ]),
+            )
+          : new Promise(() => undefined),
+      ),
+    );
+    render(<ProjectionPanel summary={summary} onGoalsChanged={() => {}} />);
+
+    expect(await screen.findByText("off: Natural beast mode")).toBeTruthy();
+  });
+});

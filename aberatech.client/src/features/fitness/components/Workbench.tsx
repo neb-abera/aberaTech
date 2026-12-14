@@ -206,8 +206,11 @@ export default function Workbench({
   summary,
   inputs,
   onFactor,
+  modelVersion = 0,
   children,
 }: {
+  /** Changes when a model factor is saved, so the answer recomputes. */
+  modelVersion?: number;
   summary: Summary;
   /** What the forecast shows right under the answer: the projection. */
   children?: React.ReactNode;
@@ -311,7 +314,7 @@ export default function Workbench({
       window.clearTimeout(handle);
       stop.abort();
     };
-  }, [state, unknown]);
+  }, [state, unknown, modelVersion]);
 
   React.useEffect(() => {
     let canceled = false;
@@ -332,7 +335,7 @@ export default function Workbench({
       window.clearTimeout(handle);
       stop.abort();
     };
-  }, [state, plotAcross, plotDown, unknown]);
+  }, [state, plotAcross, plotDown, unknown, modelVersion]);
 
   React.useEffect(() => {
     let canceled = false;
@@ -347,7 +350,7 @@ export default function Workbench({
       window.clearTimeout(handle);
       stop.abort();
     };
-  }, [state]);
+  }, [state, modelVersion]);
 
   const factorValue = (factor: FactorName): number => {
     switch (factor) {

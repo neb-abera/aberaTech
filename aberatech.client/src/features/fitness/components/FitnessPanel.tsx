@@ -209,6 +209,13 @@ export default function FitnessPanel() {
    * all, with "the service did not answer".
    */
   const [goalsVersion, setGoalsVersion] = React.useState(0);
+  // Bumped when a model factor is saved, so the forecast and the goals both
+  // recompute. The factors live on the Forecast tab, beside what they change.
+  const [modelVersion, setModelVersion] = React.useState(0);
+  const onFactorsChanged = () => {
+    setModelVersion((v) => v + 1);
+    setGoalsVersion((v) => v + 1);
+  };
   const reloadSummary = React.useCallback(() => {
     fetchSummary()
       .then((next) => {
@@ -308,7 +315,10 @@ export default function FitnessPanel() {
       </Tabs>
 
       <Section index={0} tab={tab} visited={visited}>
-        <GoalsPanel refresh={goalsVersion} />
+        <GoalsPanel
+          refresh={goalsVersion}
+          onOpenFactors={() => showTab(3)}
+        />
       </Section>
       <Section index={1} tab={tab} visited={visited}>
         <Stack spacing={2}>
@@ -357,7 +367,12 @@ export default function FitnessPanel() {
       <Section index={3} tab={tab} visited={visited}>
         <Stack spacing={2}>
           <Part title="Forecast" {...part("forecast", "projection")}>
-            <ProjectionPanel summary={summary} onGoalsChanged={reloadSummary} />
+            <ProjectionPanel
+              summary={summary}
+              onGoalsChanged={reloadSummary}
+              modelVersion={modelVersion}
+              onFactorsChanged={onFactorsChanged}
+            />
           </Part>
         </Stack>
       </Section>
