@@ -306,3 +306,33 @@ describe("the owner", () => {
     expect(screen.getByText("Planned IF 0.68")).toBeTruthy();
   });
 });
+
+describe("the plan's own sections", () => {
+  it("opens the only section and keeps several closed", async () => {
+    mount("/training-plan", owner);
+    await settle();
+    const lone = screen.getByRole("button", { name: "About the plan" });
+    expect(lone.getAttribute("aria-expanded")).toBe("true");
+    screen.getByText("Two weeks.");
+    cleanup();
+    vi.unstubAllGlobals();
+
+    const two: TrainingPlan = {
+      ...plan,
+      sections: [
+        { heading: "About the plan", paragraphs: ["Two weeks."] },
+        { heading: "Equipment", paragraphs: ["A heart rate strap."] },
+      ],
+    };
+    mount("/training-plan", () =>
+      respond(200, { configured: true, plan: two }),
+    );
+    await settle();
+    for (const name of ["About the plan", "Equipment"]) {
+      expect(
+        screen.getByRole("button", { name }).getAttribute("aria-expanded"),
+      ).toBe("false");
+    }
+    expect(screen.queryByText("Two weeks.")).toBeNull();
+  });
+});

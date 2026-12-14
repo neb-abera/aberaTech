@@ -225,6 +225,7 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
             <Accordion
               key={section.heading}
               disableGutters
+              defaultExpanded={p.sections.length === 1}
               slotProps={{ transition: { unmountOnExit: true } }}
             >
               <AccordionSummary>
