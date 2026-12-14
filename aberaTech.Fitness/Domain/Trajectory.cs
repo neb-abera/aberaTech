@@ -34,9 +34,11 @@ public sealed record TrajectoryParameters(
     double? UntrainedVdot = null)
 {
     // UntrainedVdot: this athlete's level on no training, at today's age and
-    // weight, from a result of his own. HERITAGE found the trained response
-    // unrelated to the starting level, so the gain a week buys is added to
-    // this level rather than to the population's.
+    // weight, from a result of his own. The gain a week buys is added to this
+    // level rather than to the population's. That rule is this site's
+    // assumption: no study fitted it. HERITAGE (Bouchard 1999) shows only
+    // that people differ widely, and its abstract says nothing on whether the
+    // gain depends on the starting level.
 
     // MassFactor: current weight over race weight. VDOT is oxygen per
     // kilogram, so racing lighter at the same absolute VO2 raises every

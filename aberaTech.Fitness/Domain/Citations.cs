@@ -60,9 +60,9 @@ public static class Citations
         "cureton-added-mass",
         "Relative VO2max and distance-running performance scale with the inverse of body mass: ~1% added (or shed) fat mass moves relative VO2max ~1%.",
         "Kirk Cureton, PhD, and Phillip Sparling, PhD, are exercise physiologists whose added-load experiments isolated body mass's effect on running.",
-        "Distance running performance and metabolic responses to running with excess weight (Med Sci Sports Exerc 12)",
+        "Distance running performance and metabolic responses to running in men and women with excess weight experimentally equated (Med Sci Sports Exerc 12(4):288-294)",
         1980,
-        "https://pubmed.ncbi.nlm.nih.gov/7392900/");
+        "https://pubmed.ncbi.nlm.nih.gov/7421479/");
 
     public static readonly Citation Epley = new(
         "epley-1rm",

@@ -51,7 +51,7 @@ public static class ModelFactors
             "Every gain is built new, at the rate for fitness you never had.",
             Citations.MujikaRetraining.Id),
         new(RaceWeight, "Race weight",
-            "Times are quoted at your goal weight and your weight plan, with absolute VO2 held as weight changes.",
+            "Times are quoted at your goal weight and your weight plan, with absolute VO2 held as weight changes. The study added 7.5% external weight to men for one test. Holding absolute VO2 through years of fat loss is this site's assumption.",
             "Times are quoted at your current weight.",
             Citations.CuretonSparling.Id),
         new(TrackSpikes, "Track spikes",
@@ -59,7 +59,7 @@ public static class ModelFactors
             "The 3200 m is quoted at the VDOT tables' time, as in traditional spikes or flats.",
             Citations.SpikesTimeTrial.Id),
         new(NaturalAbility, "Natural ability",
-            "Your untrained level comes from a result of your own on little training, carried to today's age and weight. Training gains are added on top.",
+            "Your untrained level comes from a result of your own on little training, carried to today's age and weight. Training gains are added on top. This rule is this site's assumption. No study or coaching text prescribes it. HERITAGE shows only that people differ widely.",
             "Your untrained level is the population's, VDOT 38.",
             Citations.HeritageResponse.Id)
     ];
