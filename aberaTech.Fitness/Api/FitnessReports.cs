@@ -404,13 +404,21 @@ public static class FitnessReports
         CancellationToken cancellationToken)
     {
         var athlete = await SnapshotAsync(database, currentYear, cancellationToken);
+        var currentWeight = (await database.BodyMetrics.AsNoTracking().OrderByDescending(m => m.Date)
+            .FirstOrDefaultAsync(cancellationToken))?.WeightKg;
+
+        // A goal is raced at the goal weight, as on the Goals tab.
         var p = new TrajectoryParameters(
             athlete.AnchorVdot,
             athlete.ReclaimVdot,
             athlete.Fit.RatePerMonth.Value,
             athlete.Fit.Responsiveness.Value,
             AgeOf(athlete.Row, currentYear),
-            UntrainedVdot: UntrainedVdotFrom(athlete.Row, currentYear, null));
+            ModelFactors.IsOn(athlete.Row.DisabledFactors, ModelFactors.RaceWeight)
+            && currentWeight is { } nowKg && athlete.Row.GoalWeightKg is { } raceKg
+                ? BodyMass.AdjustVdot(1, nowKg, raceKg)
+                : 1,
+            UntrainedVdotFrom(athlete.Row, currentYear, currentWeight));
 
         var report = Feasibility.Assess(
             Context(athlete, p, availableHours),
