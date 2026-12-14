@@ -10,7 +10,7 @@ import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
-import { Link as RouterLink, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import Blocks from "../../playbook/components/Blocks";
 import SignInToSee from "../../progress/components/SignInToSee";
 import {
@@ -38,19 +38,13 @@ const busy = "Notion is busy. Reload in a minute.";
 export const planHome = "/fitness?tab=plan&open=evoke";
 
 /**
- * The address with one plan parameter set or removed, every other one kept.
- * The plan sits inside the fitness console, whose tab and open section are
- * in the same address.
+ * The address with the week set, every other parameter kept. The plan sits
+ * inside the fitness console, whose tab and open section are in the same
+ * address.
  */
-function withParam(
-  params: URLSearchParams,
-  name: "week" | "page",
-  value: string | null,
-): URLSearchParams {
+function withWeek(params: URLSearchParams, week: number): URLSearchParams {
   const next = new URLSearchParams(params);
-  if (value === null) next.delete(name);
-  else next.set(name, value);
-  if (name === "week") next.delete("page");
+  next.set("week", String(week));
   return next;
 }
 const failed = "Notion did not answer. Reload to try again.";
@@ -59,8 +53,9 @@ const failed = "Notion did not answer. Reload to try again.";
  * The owner's training plan, read live from Notion, one week at a time:
  * each day's notes and workouts with their full text, the week's totals,
  * and every file. It is the first section of the fitness Plan tab. The
- * week is in the address, so a reload or Back keeps it. Edits are made in
- * Notion and show on the next load.
+ * week is in the address, so a reload or Back keeps it. Each related page
+ * is a row that opens in place. Edits are made in Notion and show on the
+ * next load.
  */
 export default function TrainingPlanPanel({ today }: { today?: string }) {
   const [result, setResult] = React.useState<
@@ -106,17 +101,7 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
   }
 
   const { plan: p } = result;
-  const openPage = params.get("page");
   const pages = p.pages ?? [];
-  if (openPage) {
-    return (
-      <LinkedPage
-        id={openPage}
-        back={`?${withParam(params, "page", null)}`}
-        title={pages.find((page) => page.id === openPage)?.title}
-      />
-    );
-  }
   if (weeks.length === 0) {
     return (
       <Alert severity="info">
@@ -131,8 +116,7 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
     weeks.find((w) => w.week === currentWeek(weeks, today ?? todayIso())) ??
     weeks[0];
   const at = weeks.indexOf(shown);
-  const go = (week: number) =>
-    setParams(withParam(params, "week", String(week)));
+  const go = (week: number) => setParams(withWeek(params, week));
 
   return (
     <Stack spacing={4}>
@@ -159,22 +143,29 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
       </Box>
 
       {pages.length > 0 && (
-        <Box component="nav" aria-label="Related pages">
+        <Box component="section" aria-label="Related pages">
           <Typography variant="h6" component="h4" sx={{ mb: 1 }}>
             Related pages
           </Typography>
-          <Box component="ul" sx={{ pl: 2.5, my: 0 }}>
-            {pages.map((page) => (
-              <li key={page.id}>
-                <Link
-                  component={RouterLink}
-                  to={`?${withParam(params, "page", page.id)}`}
-                >
+          {pages.map((page) => (
+            <Accordion
+              key={page.id}
+              disableGutters
+              slotProps={{
+                heading: { component: "h5" },
+                transition: { unmountOnExit: true },
+              }}
+            >
+              <AccordionSummary>
+                <Typography sx={{ fontWeight: 600 }}>
                   {page.title || "Untitled"}
-                </Link>
-              </li>
-            ))}
-          </Box>
+                </Typography>
+              </AccordionSummary>
+              <AccordionDetails>
+                <LinkedPage id={page.id} />
+              </AccordionDetails>
+            </Accordion>
+          ))}
         </Box>
       )}
 
@@ -248,16 +239,11 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
   );
 }
 
-/** A page the plan links, read live and drawn the way /playbook draws a page. */
-function LinkedPage({
-  id,
-  back,
-  title,
-}: {
-  id: string;
-  back: string;
-  title?: string;
-}) {
+/**
+ * A page the plan links, read live when its row opens and drawn the way
+ * /playbook draws a page.
+ */
+function LinkedPage({ id }: { id: string }) {
   const [page, setPage] = React.useState<
     PlanPageResult | { status: "loading" }
   >({ status: "loading" });
@@ -273,13 +259,6 @@ function LinkedPage({
 
   return (
     <Box component="article" aria-label="Linked page">
-      <Link
-        component={RouterLink}
-        to={back}
-        sx={{ mb: 2, display: "inline-block" }}
-      >
-        Back to the plan
-      </Link>
       {page.status === "loading" && (
         <CircularProgress size={24} aria-label="Loading page" />
       )}
@@ -294,14 +273,7 @@ function LinkedPage({
       {page.status === "error" && (
         <Alert severity="error">{page.busy ? busy : failed}</Alert>
       )}
-      {page.status === "owner" && (
-        <>
-          <Typography variant="h5" component="h3" sx={{ mb: 2 }}>
-            {page.page.title || title}
-          </Typography>
-          <Blocks blocks={page.page.blocks} />
-        </>
-      )}
+      {page.status === "owner" && <Blocks blocks={page.page.blocks} />}
     </Box>
   );
 }

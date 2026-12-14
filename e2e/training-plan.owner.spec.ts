@@ -83,33 +83,22 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
   ).toBeVisible();
 });
 
-test("the owner opens a page the plan links and comes back", async ({
-  page,
-}) => {
+test("the owner opens a page the plan links in place", async ({ page }) => {
   await openAsOwner(page, home, ready);
-  const related = page.getByRole("navigation", { name: "Related pages" });
-  await related.getByRole("link", { name: "Sample guide" }).click();
-  await expect(page).toHaveURL(/\?tab=plan&open=evoke&page=/);
-  const article = page.getByRole("article", { name: "Linked page" });
+  const related = page.getByRole("region", { name: "Related pages" });
+  await related.getByRole("button", { name: "Sample guide" }).click();
   await expect(
-    article.getByRole("heading", { level: 3, name: "Sample guide" }),
+    related.getByText("Start with four easy runs a week."),
   ).toBeVisible();
-  await expect(
-    article.getByText("Start with four easy runs a week."),
-  ).toBeVisible();
-
-  await page.reload();
-  await expect(
-    article.getByText("Start with four easy runs a week."),
-  ).toBeVisible();
-
-  await article.getByRole("link", { name: "Back to the plan" }).click();
+  await expect(page).toHaveURL(/\?tab=plan&open=evoke$/);
   await expect(page.locator(ready)).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Related pages" })
-    .getByRole("link", { name: "Sample analysis" })
-    .click();
+
+  await related.getByRole("button", { name: "Sample analysis" }).click();
   await expect(
-    page.getByText("Three build weeks, then a deload."),
+    related.getByText("Three build weeks, then a deload."),
   ).toBeVisible();
+  await related.getByRole("button", { name: "Sample guide" }).click();
+  await expect(
+    related.getByText("Start with four easy runs a week."),
+  ).toBeHidden();
 });
