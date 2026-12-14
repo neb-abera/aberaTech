@@ -262,28 +262,27 @@ describe("the owner", () => {
         : owner(),
     );
     await settle();
-    const nav = screen.getByRole("navigation", { name: "Related pages" });
-    fireEvent.click(within(nav).getByRole("link", { name: "Plan analysis" }));
+    const related = screen.getByRole("region", { name: "Related pages" });
+    expect(
+      within(related).getByRole("heading", { level: 5, name: "Plan analysis" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("article", { name: "Linked page" })).toBeNull();
+    fireEvent.click(
+      within(related).getByRole("button", { name: "Plan analysis" }),
+    );
     await settle();
     expect(screen.getByRole("status", { name: "Address" }).textContent).toBe(
-      "?tab=plan&open=evoke&page=page-id",
+      "?tab=plan&open=evoke",
     );
     const article = screen.getByRole("article", { name: "Linked page" });
-    expect(
-      within(article).getByRole("heading", { name: "Plan analysis" }),
-    ).toBeTruthy();
     expect(within(article).getByText("Three build weeks.")).toBeTruthy();
-    expect(
-      within(article)
-        .getByRole("link", { name: "Back to the plan" })
-        .getAttribute("href"),
-    ).toBe("/fitness?tab=plan&open=evoke");
+    expect(screen.getByRole("region", { name: /^Week / })).toBeTruthy();
   });
 
   it("says so when a linked page is gone", async () => {
-    mount(`${home}&page=gone`, (url) =>
-      url.includes("/pages/") ? respond(404) : owner(),
-    );
+    mount(home, (url) => (url.includes("/pages/") ? respond(404) : owner()));
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Plan analysis" }));
     await settle();
     expect(screen.getByText("The plan does not link that page.")).toBeTruthy();
   });
