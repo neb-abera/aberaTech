@@ -3134,7 +3134,8 @@
     "seconds": null,
     "altitudeMeters": null,
     "floor": false,
-    "why": "the VDOT typed into your profile, newer than any race or time trial"
+    "why": "the VDOT typed into your profile, newer than any race or time trial",
+    "link": null
   },
   "efforts": [
     {

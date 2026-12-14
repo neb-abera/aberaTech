@@ -24,6 +24,7 @@ import {
 } from "../core/api";
 import { formatPace, kgToLb } from "../core/format";
 import BenchmarksCard from "./BenchmarksCard";
+import BuildWeekCard from "./BuildWeekCard";
 import { AerobicTrendChart } from "./charts";
 import DataPanel from "./DataPanel";
 import DigestCard from "./DigestCard";
@@ -35,6 +36,7 @@ import OutlookCard from "./OutlookCard";
 import PaceCalculatorCard from "./PaceCalculatorCard";
 import Part from "./Part";
 import PlacesCard from "./PlacesCard";
+import PlanResearchCard from "./PlanResearchCard";
 import ProjectionPanel from "./ProjectionPanel";
 import ReadinessPanel from "./ReadinessPanel";
 import SourcesPanel from "./SourcesPanel";
@@ -60,7 +62,7 @@ const TAB_SLUGS: readonly string[] = [
  * The slug goes in the address as `open`, so a link lands on a section.
  */
 const PARTS: Readonly<Record<string, readonly string[]>> = {
-  plan: ["evoke", "outlook", "weight", "tests", "lessons"],
+  plan: ["evoke", "outlook", "weight", "build", "research", "tests", "lessons"],
   pace: ["scale", "benchmarks", "paces", "calculator"],
   forecast: ["projection"],
   log: ["training", "body", "data"],
@@ -333,6 +335,18 @@ export default function FitnessPanel() {
                 setGoalsVersion((v) => v + 1);
               }}
             />
+          </Part>
+          <Part
+            title="Mileage build toward a Daniels plan"
+            {...part("plan", "build")}
+          >
+            <BuildWeekCard summary={summary} />
+          </Part>
+          <Part
+            title="Plan research: 2-mile and 5K"
+            {...part("plan", "research")}
+          >
+            <PlanResearchCard />
           </Part>
           <Part title="Threshold tests" {...part("plan", "tests")}>
             <TestProtocolCard />

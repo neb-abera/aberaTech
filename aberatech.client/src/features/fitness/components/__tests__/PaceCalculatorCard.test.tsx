@@ -14,7 +14,10 @@ import type {
   IntervalOption,
   IntervalTargets,
 } from "../../core/calculator";
-import PaceCalculatorCard, { parseRepDistance } from "../PaceCalculatorCard";
+import PaceCalculatorCard, {
+  gap,
+  parseRepDistance,
+} from "../PaceCalculatorCard";
 
 const daniels = {
   id: "daniels-vdot",
@@ -165,13 +168,49 @@ describe("PaceCalculatorCard", () => {
     expect(asked[1].searchParams.get("reps")).toBe("8");
     expect(asked[1].searchParams.has("weeklyMeters")).toBe(false);
     expect(
-      screen.getByText(/your current VDOT on file, measured 2026-11-01/),
+      screen.getByText(/your current fitness: the profile's starting VDOT/),
     ).toBeTruthy();
     // No race was entered, so Riegel has nothing to scale.
     expect(screen.queryByRole("columnheader", { name: "Riegel" })).toBeNull();
     expect(
       screen.getByText(/its column shows once you enter one/),
     ).toBeTruthy();
+  });
+
+  it("sets a what-if race beside current fitness, and resets to it", async () => {
+    const asked = stubCalculator();
+    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    await screen.findByText(/VDOT 57.3/);
+    expect(screen.queryByRole("columnheader", { name: "You now" })).toBeNull();
+    asked.length = 0;
+
+    fireEvent.click(screen.getByRole("button", { name: "Marathon" }));
+    fireEvent.change(screen.getByLabelText("Race time"), {
+      target: { value: "2:50:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+
+    await screen.findByRole("columnheader", { name: "You now" });
+    expect(screen.getByRole("columnheader", { name: "What-if" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Gap" })).toBeTruthy();
+    expect(screen.getByLabelText("What-if against now").textContent).toMatch(
+      /You now: VDOT 57.3/,
+    );
+    // The what-if race, then current fitness at VDOT 41 for the same reps.
+    expect(asked.map((u) => u.searchParams.get("vdot"))).toContain("41");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reset to my fitness" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("columnheader", { name: "You now" }),
+      ).toBeNull(),
+    );
+    expect((screen.getByLabelText("Race time") as HTMLInputElement).value).toBe(
+      "",
+    );
+    expect((screen.getByLabelText("Reps") as HTMLInputElement).value).toBe("8");
   });
 
   it("sends a typed race, reps, and weekly distance in base units", async () => {
@@ -302,5 +341,13 @@ describe("PaceCalculatorCard", () => {
       ).toBeTruthy(),
     );
     expect(asked.length).toBe(0);
+  });
+});
+
+describe("gap", () => {
+  it("says how much faster or slower the what-if is than now", () => {
+    expect(gap(1200, 1260)).toBe("1:00 faster (4.8%)");
+    expect(gap(1300, 1260)).toBe("0:40 slower (3.2%)");
+    expect(gap(1260, 1260)).toBe("same");
   });
 });
