@@ -135,3 +135,43 @@ public sealed class TrajectoryTests
         Assert.True(Trajectory.VdotAt(P, schedule, 24) > 44);
     }
 }
+
+/// <summary>The ceiling ages with the athlete (Neb, 2026-12-14: use the model for a lifetime goal).</summary>
+public sealed class TrajectoryAgeingTests
+{
+    [Fact]
+    public void The_ceiling_holds_through_the_plateau_and_falls_after_it()
+    {
+        var young = new TrajectoryParameters(40, AgeYears: 30);
+        Assert.Equal(1, young.AgeFactor(48), precision: 9);
+
+        var neb = new TrajectoryParameters(38, AgeYears: 35);
+        Assert.Equal(Math.Pow(1 - Retraining.DeclinePerYear, 10), neb.AgeFactor(120), precision: 9);
+        Assert.Equal(1, new TrajectoryParameters(38).AgeFactor(120), precision: 9);
+    }
+
+    [Fact]
+    public void An_ageing_curve_peaks_then_falls_and_no_age_never_falls()
+    {
+        var schedule = DoseSchedule.Constant(DoseResponse.Allocate(7).Dose);
+        var ageing = new TrajectoryParameters(38, AgeYears: 35);
+        var (peak, at) = Trajectory.Peak(ageing, schedule);
+        Assert.InRange(at, 1, 599);
+        Assert.True(Trajectory.VdotAt(ageing, schedule, 600) < peak);
+
+        var ageless = new TrajectoryParameters(38);
+        Assert.True(Trajectory.Peak(ageless, schedule).Vdot >= peak);
+    }
+
+    [Fact]
+    public void A_goal_reached_before_the_decline_is_reached_once_on_the_way_up()
+    {
+        var schedule = DoseSchedule.Constant(DoseResponse.Allocate(7).Dose);
+        var p = new TrajectoryParameters(38, AgeYears: 35);
+        var (peak, at) = Trajectory.Peak(p, schedule);
+        var reach = Trajectory.MonthsToReach(p, schedule, (38 + peak) / 2);
+        Assert.NotNull(reach);
+        Assert.InRange(reach!.Value, 0, at);
+        Assert.Null(Trajectory.MonthsToReach(p, schedule, peak + 0.5));
+    }
+}

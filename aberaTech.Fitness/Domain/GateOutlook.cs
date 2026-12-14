@@ -312,8 +312,10 @@ public static class GateOutlook
             + (hours is { } h ? Text($"; {h:0.0} h/week would put the central projection there on the date") : "; no sustainable week gets the central projection there in time")
             + ".";
 
+        var reach = Trajectory.MonthsToReach(context.P, context.Schedule, targetVdot);
+
         return new LineOutlook(requirement.Metric, requirement.Label, probability, OutlookMethod.Trajectory, evidence, projected, ready, hours,
-            requirement.Target, requirement.Unit, requirement.Comparison);
+            requirement.Target, requirement.Unit, requirement.Comparison, reach);
     }
 
     /// <summary>The line's own unit at a projected VDOT, for the reader who does not think in VDOT.</summary>

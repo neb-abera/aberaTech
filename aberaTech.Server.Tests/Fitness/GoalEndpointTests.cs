@@ -91,12 +91,15 @@ public sealed class GoalEndpointTests : IDisposable
         Assert.Equal("D", row.GetProperty("goalColumn").GetString());
         Assert.Equal(570, row.GetProperty("goal").GetDouble(), precision: 1);
 
+        // The same trajectory, read over the years: the peak, the chance within
+        // ten years, and the hours that reach it in that time.
         var forecast = row.GetProperty("forecast");
-        Assert.Equal(JsonValueKind.Null, forecast.GetProperty("probability").ValueKind);
-        Assert.Equal(JsonValueKind.Null, forecast.GetProperty("hoursToReach").ValueKind);
+        Assert.Equal(JsonValueKind.Number, forecast.GetProperty("probability").ValueKind);
         Assert.NotEqual(JsonValueKind.Null, forecast.GetProperty("projected").ValueKind);
-        Assert.StartsWith("Needs VDOT 67.", forecast.GetProperty("evidence").GetString());
-        Assert.EndsWith("so it gives no date for the goal.", forecast.GetProperty("evidence").GetString());
+        var evidence = forecast.GetProperty("evidence").GetString()!;
+        Assert.StartsWith("Needs VDOT 67.", evidence);
+        Assert.Contains("the trajectory peaks at", evidence);
+        Assert.Contains("within 10 years", evidence);
 
         // Every other row keeps its due date and its chance.
         var fiveMile = goals.GetProperty("sections")[1].GetProperty("rows")[0];

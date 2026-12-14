@@ -205,6 +205,10 @@ public static class FitnessReports
             result.Weeks.Select(w => new WeekPaceDto(w.WeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), w.MedianSecPerKm, w.Runs)).ToArray(),
             result.Ahead.Select(a => new PacePointDto(a.WeeksAhead, a.SecPerKm, a.LowSecPerKm, a.HighSecPerKm)).ToArray());
 
+    /// <summary>The athlete's age this year, for the ageing in the trajectory; null when no birth year is recorded.</summary>
+    internal static double? AgeOf(AthleteSettings row, int currentYear) =>
+        row.BirthYear is { } born ? currentYear - born : null;
+
     public static async Task<PredictionDto> PredictionsAsync(
         FitnessDbContext database,
         TrainingDose plan,
@@ -265,7 +269,8 @@ public static class FitnessReports
         }
 
         var p = new TrajectoryParameters(
-            startVdot, reclaimVdot, athlete.Fit.RatePerMonth.Value, athlete.Fit.Responsiveness.Value);
+            startVdot, reclaimVdot, athlete.Fit.RatePerMonth.Value, athlete.Fit.Responsiveness.Value,
+            AgeOf(athlete.Row, currentYear));
 
         var limits = LimitsFor(athlete, athlete.Fit.Responsiveness.Value);
 
@@ -390,7 +395,8 @@ public static class FitnessReports
             athlete.AnchorVdot,
             athlete.ReclaimVdot,
             athlete.Fit.RatePerMonth.Value,
-            athlete.Fit.Responsiveness.Value);
+            athlete.Fit.Responsiveness.Value,
+            AgeOf(athlete.Row, currentYear));
 
         var report = Feasibility.Assess(
             Context(athlete, p, availableHours),

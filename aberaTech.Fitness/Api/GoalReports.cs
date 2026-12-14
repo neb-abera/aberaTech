@@ -277,10 +277,10 @@ internal static class GoalReports
                 Text($"FBI Physical Fitness Test, {sex}: the {Fbi.MaxPoints}-point row, the most one event scores.")));
         }
 
-        if (definition.Aft is { } aftStandard && Aft.RawFor(aftStandard, Aft.MaxPoints, ageThen, female) is { } aftMax)
+        if (definition.Aft is { } aftStandard && Aft.HardestRawFor(aftStandard, Aft.MaxPoints, female) is { } aftMax)
         {
-            standards.Add(new StandardDto("AFT", $"max ({Aft.MaxPoints} pts)", aftMax,
-                Text($"Army Fitness Test, {sex}, age {ageThen} at the due date: the {Aft.MaxPoints}-point row.")));
+            standards.Add(new StandardDto("AFT", $"max ({Aft.MaxPoints} pts)", aftMax.Raw,
+                Text($"Army Fitness Test, {sex}: the {Aft.MaxPoints}-point row on the hardest age band, {aftMax.Band}.")));
         }
 
         // Evoke's coaches' standards, attributed as verified word for word in
@@ -306,12 +306,7 @@ internal static class GoalReports
             // 9:30). The sheet's date is only a waypoint on the way, so a chance
             // of the goal by then, or the hours that reach it by then, answer a
             // question nobody asked.
-            if (lifetime)
-            {
-                var clauses = line.Evidence.TrimEnd('.').Split("; ");
-                var evidence = string.Join("; ", clauses.Take(2)) + ". The model reads no further than that, so it gives no date for the goal.";
-                line = line with { Probability = null, HoursToReach = null, Evidence = evidence };
-            }
+            if (lifetime) line = Lifetime(line, requirement, frame);
             LocalDate? On(double? ahead) => ahead is { } m ? today.PlusDays((int)Math.Round(m * 30.4375)) : null;
             forecast = new GoalForecastDto(line.Probability, line.Projected, line.Method, line.Evidence, line.HoursToReach,
                 Iso(made.Through), made.Needs, Iso(made.From), made.Sources, made.Model,
@@ -340,6 +335,51 @@ internal static class GoalReports
             lifetime), (pointsNow, pointsGoal));
     }
 
+    /// <summary>The years a lifetime goal is asked over: the chance, and the hours, are read at this horizon.</summary>
+    internal const int LifetimeHorizonYears = 10;
+
+    /// <summary>
+    /// A lifetime goal, read by the same trajectory over the athlete's years:
+    /// the peak the stated week reaches and when, the date it reaches the
+    /// goal, the chance of the goal within <see cref="LifetimeHorizonYears"/>
+    /// years, and the weekly hours that reach it in that time. The ceiling
+    /// ages with the athlete, so the curve rises, peaks, and falls.
+    /// </summary>
+    private static LineOutlook Lifetime(LineOutlook line, Requirement requirement, OutlookReports.Frame frame)
+    {
+        var context = frame.Context;
+        if (line.Method != OutlookMethod.Trajectory || GateOutlook.TargetVdot(requirement, context) is not { } target)
+        {
+            return line with { Probability = null, HoursToReach = null };
+        }
+
+        var horizon = LifetimeHorizonYears * 12.0;
+        var (peak, peakMonths) = Trajectory.Peak(context.P, context.Schedule);
+        var reach = Trajectory.MonthsToReach(context.P, context.Schedule, target);
+        var chance = Forecast.Probability(context.P, context.Fit, context.Schedule, target, horizon);
+        var hours = Trajectory.HoursToReach(context.P, target, horizon, null, context.Limits);
+        var week = context.Schedule.Target.RunningHours;
+        var age = context.P.AgeYears is { } a ? Text($" (age {a + peakMonths / 12:0})") : "";
+
+        var evidence = Text($"Needs VDOT {target:0.0}. From {context.P.StartVdot:0.0} at {week:0.0} h/week the trajectory peaks at {peak:0.0} in {peakMonths / 12:0.0} years{age}")
+            + (context.P.AgeYears is null ? ", with no ageing because no birth year is recorded" : Text($", its ceiling falling {Retraining.DeclinePerYear * 100:0.0}% a year past age {Retraining.PlateauEndAge}"))
+            + (reach is { } r ? Text($", and reaches the goal in {r / 12:0.0} years") : ", short of the goal")
+            + "; "
+            + (hours is { } h ? Text($"{h:0.0} h/week reaches it within {LifetimeHorizonYears} years") : Text($"no sustainable week reaches it within {LifetimeHorizonYears} years") + MostSustainable(context))
+            + ".";
+
+        return line with { Probability = chance, HoursToReach = hours, ReachMonths = reach, Evidence = evidence };
+    }
+
+    /// <summary>The peak of the most training the recovery budget allows, for a goal no sustainable week reaches.</summary>
+    private static string MostSustainable(OutlookContext context)
+    {
+        var most = context.Limits.MaxStrain / TrainingDose.StrainWeight(TrainingZone.Easy);
+        var schedule = DoseSchedule.Constant(DoseResponse.Allocate(most, context.Limits).Dose);
+        var (peak, at) = Trajectory.Peak(context.P, schedule);
+        return Text($". Even the model's elite limit, {most:0.0} h/week, peaks at {peak:0.0} in {at / 12:0.0} years");
+    }
+
     private static GoalSectionDto Section(
         string name, string? test, List<GoalRowDto> rows, List<(int? Now, int? Goal)> points, bool female, int ageNow, int ageThen)
     {
@@ -354,7 +394,9 @@ internal static class GoalReports
         var max = test == AftTest ? Aft.MaxPoints * events : Fbi.MaxPoints * events;
 
         var note = test == AftTest
-            ? Text($"Army Fitness Test tables, {(female ? "women" : "men")}, age band {Aft.AgeBands[Aft.AgeBandIndex(ageNow)]} today and {Aft.AgeBands[Aft.AgeBandIndex(ageThen)]} on the due date. Today's total adds each event's best current reading.")
+            ? ageNow <= 0
+                ? Text($"Army Fitness Test tables, {(female ? "women" : "men")}. No birth year is recorded, so points are read on the {Aft.AgeBands[0]} band. Today's total adds each event's best current reading.")
+                : Text($"Army Fitness Test tables, {(female ? "women" : "men")}, age band {Aft.AgeBands[Aft.AgeBandIndex(ageNow)]} today and {Aft.AgeBands[Aft.AgeBandIndex(ageThen)]} on the due date. Today's total adds each event's best current reading.")
             : Text($"FBI special agent PFT tables, {(female ? "women" : "men")}: -2 to 10 points an event. Today's total adds each event's best current reading.");
 
         return new GoalSectionDto(name, test, now, goal, max, note, rows);

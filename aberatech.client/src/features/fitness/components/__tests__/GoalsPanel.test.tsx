@@ -290,13 +290,16 @@ describe("GoalsPanel", () => {
     const lifetime = { ...base, label: "3200 m run", goal: 570, note: null, lifetime: true, goalColumn: "D" as const };
     const forecast = {
       ...(base.forecast as NonNullable<typeof base.forecast>),
-      probability: null,
-      hoursToReach: null,
+      probability: 0.02,
+      reachOn: null,
     };
     expect(goalTag(lifetime)).toBe("lifetime");
-    expect(reachLine(lifetime, forecast)).toBe(
-      "A lifetime goal, with no due date. The model forecasts to Fri, Dec 31, 2027 and no further, so that date is a waypoint toward 9:30.",
+    expect(reachLine({ ...lifetime, met: false }, forecast)).toBe(
+      "A lifetime goal, with no due date. At this week the trajectory peaks short of 9:30.",
     );
+    expect(
+      reachLine({ ...lifetime, met: false }, { ...forecast, reachOn: "2034-06-01", readyOn: null }),
+    ).toBe("A lifetime goal, with no due date. Projected to reach 9:30 on Thu, Jun 1, 2034.");
   });
 
   it("asks to connect OneDrive when the grant is missing", async () => {

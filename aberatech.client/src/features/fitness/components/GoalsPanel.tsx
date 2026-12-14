@@ -89,6 +89,9 @@ export function goalTag(row: GoalRow): string | null {
 
 const DAY_MS = 86_400_000;
 
+/** The years a lifetime goal's chance and hours are read over (the server's LifetimeHorizonYears). */
+export const LIFETIME_YEARS = 10;
+
 /** Whole days from an ISO date to today, in the viewer's calendar. */
 export function daysSince(on: string, today: Date = new Date()): number {
   const [y, m, d] = on.split("-").map(Number);
@@ -169,7 +172,16 @@ export function formatDue(on: string): string {
 /** When the central projection reaches the goal, or that the forecast cannot say. */
 export function reachLine(row: GoalRow, forecast: GoalForecast): string | null {
   if (row.lifetime && row.goal !== null) {
-    return `A lifetime goal, with no due date. The model forecasts to ${forecast.dueOn ? formatDue(forecast.dueOn) : "the sheet's date"} and no further, so that date is a waypoint toward ${formatGoalValue(row.unit, row.goal)}.`;
+    const goal = formatGoalValue(row.unit, row.goal);
+    if (row.met) return `You hold ${goal} today.`;
+    if (!forecast.reachOn) {
+      return `A lifetime goal, with no due date. At this week the trajectory peaks short of ${goal}.`;
+    }
+    const ready =
+      forecast.readyOn && forecast.readyOn !== forecast.reachOn
+        ? ` An 80% chance comes on ${formatDue(forecast.readyOn)}.`
+        : "";
+    return `A lifetime goal, with no due date. Projected to reach ${goal} on ${formatDue(forecast.reachOn)}.${ready}`;
   }
   if (forecast.probability === null || row.goal === null) return null;
   const goal = formatGoalValue(row.unit, row.goal);
@@ -419,10 +431,10 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
                     ? `On ${forecast.dueOn ? `${row.lifetime ? "" : "the due date, "}${formatDue(forecast.dueOn)}` : "the due date"}: ${formatGoalValue(row.unit, forecast.projected)}. `
                     : ""}
                   {forecast.probability !== null
-                    ? `Chance of ${row.goal !== null ? formatGoalValue(row.unit, row.goal) : "the goal"} by then: ${formatChance(forecast.probability)}. `
+                    ? `Chance of ${row.goal !== null ? formatGoalValue(row.unit, row.goal) : "the goal"} ${row.lifetime ? `within ${LIFETIME_YEARS} years` : "by then"}: ${formatChance(forecast.probability)}. `
                     : ""}
                   {forecast.hoursToReach !== null
-                    ? `Running hours a week that reach it: ${forecast.hoursToReach.toFixed(1)}.`
+                    ? `Running hours a week that reach it${row.lifetime ? ` within ${LIFETIME_YEARS} years` : ""}: ${forecast.hoursToReach.toFixed(1)}.`
                     : ""}
                 </Typography>
                 {reachLine(row, forecast) ? (

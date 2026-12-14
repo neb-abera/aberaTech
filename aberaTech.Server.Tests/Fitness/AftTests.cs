@@ -128,3 +128,21 @@ public sealed class AftTests
         Assert.Contains(steps, s => s.Label == "Combat standard" && s.Value == "met");
     }
 }
+
+/// <summary>Neb maxes the AFT on whichever band asks the most (2026-12-14).</summary>
+public sealed class AftHardestBandTests
+{
+    [Theory]
+    [InlineData(AftEvent.Deadlift, 350, "22-26")]
+    [InlineData(AftEvent.HandReleasePushUps, 62, "27-31")]
+    [InlineData(AftEvent.SprintDragCarry, 89, "17-21")]
+    [InlineData(AftEvent.Plank, 220, "17-21")]
+    [InlineData(AftEvent.TwoMileRun, 802, "17-21")]
+    public void The_hardest_men_s_maximum_is_the_one_asked(AftEvent aftEvent, double raw, string band)
+    {
+        var hardest = Aft.HardestRawFor(aftEvent, Aft.MaxPoints, female: false);
+        Assert.NotNull(hardest);
+        Assert.Equal(raw, hardest!.Value.Raw);
+        Assert.Equal(band, hardest.Value.Band);
+    }
+}

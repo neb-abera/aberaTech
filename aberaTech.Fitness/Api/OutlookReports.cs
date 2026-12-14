@@ -54,7 +54,8 @@ internal static class OutlookReports
         var weight = evidence.LatestWeight;
 
         var p = new TrajectoryParameters(
-            athlete.AnchorVdot, athlete.ReclaimVdot, athlete.Fit.RatePerMonth.Value, athlete.Fit.Responsiveness.Value);
+            athlete.AnchorVdot, athlete.ReclaimVdot, athlete.Fit.RatePerMonth.Value, athlete.Fit.Responsiveness.Value,
+            row.BirthYear is { } born ? today.Year - born : null);
         var limits = FitnessReports.LimitsFor(athlete, athlete.Fit.Responsiveness.Value);
 
         var measured = athlete.MeasuredDose.RunningHours;
