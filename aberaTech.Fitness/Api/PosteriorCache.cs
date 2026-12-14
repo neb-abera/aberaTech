@@ -70,6 +70,6 @@ public sealed class PosteriorCache
                 $"{o.Months:0.####}:{o.ObservedVdot:0.####}:{o.Kind}:{o.Dose.EasyHours:0.###}"
                 + $",{o.Dose.ThresholdHours:0.###},{o.Dose.IntervalHours:0.###},{o.Dose.StrengthHours:0.###}"));
 
-        return $"{text}#{priors.StartVdot:0.####}#{reclaimVdot:0.####}";
+        return $"{text}#{priors.StartVdot:0.####}#{priors.ResponsivenessSd:0.###}#{reclaimVdot:0.####}";
     }
 }

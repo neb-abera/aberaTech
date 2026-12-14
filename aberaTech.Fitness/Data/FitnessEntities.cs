@@ -433,6 +433,9 @@ public class AthleteSettings
     /// <summary>The plan's loss, in kilograms a week.</summary>
     public double? WeightPlanKgPerWeek { get; set; }
 
+    /// <summary>The model factors the athlete has turned off, by <see cref="Domain.ModelFactor.Id"/>.</summary>
+    public List<string> DisabledFactors { get; set; } = [];
+
     /// <summary>Where races happen; thin air slows aerobic times (~1% at El Paso).</summary>
     public double HomeAltitudeMeters { get; set; }
 

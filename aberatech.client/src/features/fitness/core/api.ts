@@ -118,6 +118,7 @@ export interface SettingsUpdate {
   treadmillGradeSince: string | null;
   weightPlanStartedOn: string | null;
   weightPlanKgPerWeek: number | null;
+  disabledFactors?: string[];
 }
 
 export interface AerobicPoint {
@@ -478,6 +479,19 @@ export async function fetchMe(): Promise<FitnessMe> {
 export const fetchSummary = () => get<Summary>("/api/fitness/summary");
 
 export const fetchCitations = () => get<Citation[]>("/api/fitness/citations");
+
+/** A part of the forecast the athlete can turn off, and whether it is on. */
+export interface ModelFactor {
+  id: string;
+  name: string;
+  effect: string;
+  whenOff: string;
+  source: string;
+  sourceUrl: string | null;
+  on: boolean;
+}
+
+export const fetchFactors = () => get<ModelFactor[]>("/api/fitness/factors");
 
 /** The newest rows, and how many there are in total. */
 export interface ActivityPage {

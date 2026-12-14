@@ -175,3 +175,39 @@ public sealed class TrajectoryAgeingTests
         Assert.Null(Trajectory.MonthsToReach(p, schedule, peak + 0.5));
     }
 }
+
+/// <summary>Each factor switch reaches the model (Neb, 2026-12-14: let me choose whether ageing applies).</summary>
+public sealed class ModelFactorSwitchTests
+{
+    private static aberaTech.Fitness.Data.AthleteSettings Row(params string[] off) => new()
+    {
+        Id = 1, BirthYear = 1991, PastPeakDistanceMeters = 3218.688, PastPeakSeconds = 765, PastPeakYear = 2018,
+        DisabledFactors = [.. off]
+    };
+
+    [Fact]
+    public void Ageing_off_leaves_no_age_for_the_trajectory_and_no_discount_on_a_past_peak()
+    {
+        Assert.Equal(35, aberaTech.Fitness.Api.FitnessReports.AgeOf(Row(), 2026));
+        Assert.Null(aberaTech.Fitness.Api.FitnessReports.AgeOf(Row(ModelFactors.Ageing), 2026));
+        var aged = aberaTech.Fitness.Api.FitnessReports.ReclaimVdotFrom(Row(), 2040)!.Value;
+        var ageless = aberaTech.Fitness.Api.FitnessReports.ReclaimVdotFrom(Row(ModelFactors.Ageing), 2040)!.Value;
+        Assert.True(ageless > aged);
+    }
+
+    [Fact]
+    public void Past_peak_off_drops_the_reclaim_and_trainability_off_narrows_the_prior()
+    {
+        Assert.Null(aberaTech.Fitness.Api.FitnessReports.ReclaimVdotFrom(Row(ModelFactors.PastPeak), 2026));
+        Assert.Equal(ModelFit.ResponsivenessPriorSd, ModelFit.ResponsivenessSdFor([]));
+        Assert.Equal(ModelFit.AverageResponderSd, ModelFit.ResponsivenessSdFor([ModelFactors.Trainability]));
+        Assert.True(ModelFit.ResponsivenessPriorSd > ModelFit.AverageResponderSd);
+    }
+
+    [Fact]
+    public void Spikes_take_2_4_percent_off_a_track_time_and_nothing_when_off()
+    {
+        Assert.Equal(570 * 0.976, ModelFactors.InSpikes(570, []), precision: 9);
+        Assert.Equal(570, ModelFactors.InSpikes(570, [ModelFactors.TrackSpikes]), precision: 9);
+    }
+}

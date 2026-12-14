@@ -207,7 +207,7 @@ public static class FitnessReports
 
     /// <summary>The athlete's age this year, for the ageing in the trajectory; null when no birth year is recorded.</summary>
     internal static double? AgeOf(AthleteSettings row, int currentYear) =>
-        row.BirthYear is { } born ? currentYear - born : null;
+        row.BirthYear is { } born && ModelFactors.IsOn(row.DisabledFactors, ModelFactors.Ageing) ? currentYear - born : null;
 
     public static async Task<PredictionDto> PredictionsAsync(
         FitnessDbContext database,
@@ -232,7 +232,9 @@ public static class FitnessReports
 
         // The weight every number below is quoted at: what the athlete asked
         // for, or what they weigh now.
-        var raceWeight = targetWeightKg ?? currentWeight;
+        var raceWeight = ModelFactors.IsOn(row.DisabledFactors, ModelFactors.RaceWeight)
+            ? targetWeightKg ?? currentWeight
+            : currentWeight;
 
         var startVdot = athlete.AnchorVdot;
         if (raceWeight is { } target && currentWeight is { } current && Math.Abs(target - current) > 0.01)
@@ -451,7 +453,8 @@ public static class FitnessReports
         var posterior = await cache.GetAsync(
             observations,
             new Posterior.Priors(
-                observations.Count > 0 ? observations[0].ObservedVdot : athlete.AnchorVdot),
+                observations.Count > 0 ? observations[0].ObservedVdot : athlete.AnchorVdot,
+                ResponsivenessSd: ModelFit.ResponsivenessSdFor(athlete.Row.DisabledFactors)),
             athlete.ReclaimVdot,
             cancellationToken);
 
@@ -487,7 +490,7 @@ public static class FitnessReports
             athlete.Fit,
             athlete.MeasuredDose,
             availableHours,
-            athlete.Row.BirthYear is { } year ? DateTime.UtcNow.Year - year : null,
+            AgeOf(athlete.Row, DateTime.UtcNow.Year) is { } age ? (int)age : null,
             athlete.Row.Female ?? false,
             athlete.Row.HomeAltitudeMeters);
 
@@ -526,7 +529,9 @@ public static class FitnessReports
 
         var fit = ModelFit.Fit(
             observations,
-            new ModelFit.Priors(observations.Count > 0 ? observations[0].ObservedVdot : row.StartVdot));
+            new ModelFit.Priors(
+                observations.Count > 0 ? observations[0].ObservedVdot : row.StartVdot,
+                ResponsivenessSd: ModelFit.ResponsivenessSdFor(row.DisabledFactors)));
 
         // How far the aerobic threshold lags the lactate threshold, which is
         // what decides how much of a week should be spent above easy.
@@ -742,14 +747,16 @@ public static class FitnessReports
     /// <summary>The age-adjusted reclaimable peak from stored settings, if any.</summary>
     internal static double? ReclaimVdotFrom(AthleteSettings row, int currentYear)
     {
-        if (row.PastPeakDistanceMeters is not { } distance || row.PastPeakSeconds is not { } seconds)
+        if (row.PastPeakDistanceMeters is not { } distance || row.PastPeakSeconds is not { } seconds
+            || !ModelFactors.IsOn(row.DisabledFactors, ModelFactors.PastPeak))
         {
             return null;
         }
 
         var peakVdot = Vdot.FromRace(distance, Altitude.ToSeaLevel(seconds, row.PastPeakAltitudeMeters ?? row.HomeAltitudeMeters) / 60.0);
 
-        if (row is { BirthYear: { } birthYear, PastPeakYear: { } peakYear })
+        if (row is { BirthYear: { } birthYear, PastPeakYear: { } peakYear }
+            && ModelFactors.IsOn(row.DisabledFactors, ModelFactors.Ageing))
         {
             return Retraining.AgeAdjustedPeak(
                 peakVdot,
@@ -886,7 +893,8 @@ public static class FitnessReports
             row.AnchorDistanceMeters,
             row.AnchorSeconds,
             row.WeightPlanStartedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            row.WeightPlanKgPerWeek);
+            row.WeightPlanKgPerWeek,
+            row.DisabledFactors);
     }
 
     /// <summary>Days kept for the rolling windows: 26 weeks, the span the weekly chart shows.</summary>

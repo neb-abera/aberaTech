@@ -96,6 +96,22 @@ public static class Citations
         2010,
         "https://pubmed.ncbi.nlm.nih.gov/20713720/");
 
+    public static readonly Citation SpikesTimeTrial = new(
+        "spikes-time-trial",
+        "In 16 trained men, a 3000 m time trial was 2.4% faster in PEBA spikes with a carbon plate than in traditional spikes, and running economy at 5 m/s was 4.0% better.",
+        "Victor Rodrigo-Carranza, Victor Muñoz de la Cruz, and Wouter Hoogkamer, of the University of Massachusetts Integrative Locomotion Laboratory.",
+        "Influence of Advanced-Footwear-Technology Spikes on Middle- and Long-Distance Running Performance Measures in Trained Runners (Int J Sports Physiol Perform 20(5):689-699)",
+        2025,
+        "https://pubmed.ncbi.nlm.nih.gov/40088898/");
+
+    public static readonly Citation HeritageResponse = new(
+        "heritage-response",
+        "Trained alike for 20 weeks, 481 sedentary adults gained about 400 ml/min of VO2max on average, but some gained little or nothing and others more than 1.0 l/min. Up to 47% of the response is heritable.",
+        "Claude Bouchard and the HERITAGE Family Study group, the largest controlled trial of how individuals differ in their response to the same training.",
+        "Familial aggregation of VO2max response to exercise training: results from the HERITAGE Family Study (J Appl Physiol 87(3):1003-1008)",
+        1999,
+        "https://pubmed.ncbi.nlm.nih.gov/10484570/");
+
     public static readonly Citation WmaAgeGrading = new(
         "wma-age-grading",
         "Distance-running capability holds essentially flat through the early thirties, then declines roughly 0.7% per year. A twenties peak is intact at 33.",
@@ -395,7 +411,7 @@ public static class Citations
     public static IReadOnlyList<Citation> All { get; } =
     [
         DanielsVdot, BanisterModel, MujikaRetraining, MuscleMemory,
-        WmaAgeGrading, PeronnetAltitude, SeilerPolarized, SanMillanBrooks,
+        WmaAgeGrading, HeritageResponse, SpikesTimeTrial, PeronnetAltitude, SeilerPolarized, SanMillanBrooks,
         UphillAthleteAet, CuretonSparling, Epley, Brzycki, CogganPmc,
         RonnestadStrength, GabbettWorkload, NonlinearRegression,
         PandolfLoadCarriage, FarinaSfasPredictors, FarinaSfasBody, ArmyAft,

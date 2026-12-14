@@ -30,6 +30,7 @@ import {
 import { formatChance, formatSeconds } from "../core/format";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
+import ModelFactorsCard from "./ModelFactorsCard";
 
 /** A goal's number in the unit the athlete wrote it in. */
 export function formatGoalValue(unit: string, value: number): string {
@@ -775,6 +776,7 @@ export default function GoalsPanel({
   return (
     <Stack spacing={2}>
       <SourceLine goals={goals} onHoursSaved={() => setVersion((v) => v + 1)} />
+      <ModelFactorsCard onChanged={() => setVersion((v) => v + 1)} />
       {/* Two columns split by row count, in the sheet's order: the first
           sections down the left until it holds half the rows, the rest down
           the right. Every engine lays this out the same way, which CSS

@@ -53,6 +53,7 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         ["GET", "/api/fitness/summary"],
         ["GET", "/api/fitness/digest"],
         ["GET", "/api/fitness/citations"],
+        ["GET", "/api/fitness/factors"],
         ["GET", "/api/fitness/goals"],
         ["GET", "/api/fitness/predictions?weeklyHours=6&compliance=0.9"],
         ["GET", "/api/fitness/predictions/goal?distanceMeters=3218.688&targetSeconds=840&monthsAvailable=6"],
@@ -236,6 +237,26 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
 
         Assert.True(citations.GetArrayLength() >= 8);
         Assert.All(citations.EnumerateArray(), citation => Assert.False(string.IsNullOrWhiteSpace(citation.GetProperty("work").GetString())));
+    }
+
+    [Fact]
+    public async Task Each_model_factor_is_a_switch_that_saves_and_refuses_a_name_it_does_not_know()
+    {
+        using var owner = Owner_();
+
+        var before = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/factors");
+        Assert.Equal(aberaTech.Fitness.Domain.ModelFactors.All.Count, before.GetArrayLength());
+        Assert.All(before.EnumerateArray(), f => Assert.True(f.GetProperty("on").GetBoolean()));
+        Assert.All(before.EnumerateArray(), f => Assert.False(string.IsNullOrWhiteSpace(f.GetProperty("source").GetString())));
+
+        using var off = await owner.PatchAsJsonAsync("/api/fitness/settings", new { disabledFactors = new[] { aberaTech.Fitness.Domain.ModelFactors.Ageing } });
+        Assert.Equal(HttpStatusCode.NoContent, off.StatusCode);
+        var after = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/factors");
+        Assert.False(after.EnumerateArray().Single(f => f.GetProperty("id").GetString() == aberaTech.Fitness.Domain.ModelFactors.Ageing).GetProperty("on").GetBoolean());
+        Assert.True(after.EnumerateArray().Single(f => f.GetProperty("id").GetString() == aberaTech.Fitness.Domain.ModelFactors.PastPeak).GetProperty("on").GetBoolean());
+
+        using var unknown = await owner.PatchAsJsonAsync("/api/fitness/settings", new { disabledFactors = new[] { "luck" } });
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
     }
 
     [Fact]

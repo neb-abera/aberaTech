@@ -55,7 +55,7 @@ internal static class OutlookReports
 
         var p = new TrajectoryParameters(
             athlete.AnchorVdot, athlete.ReclaimVdot, athlete.Fit.RatePerMonth.Value, athlete.Fit.Responsiveness.Value,
-            row.BirthYear is { } born ? today.Year - born : null);
+            FitnessReports.AgeOf(row, today.Year));
         var limits = FitnessReports.LimitsFor(athlete, athlete.Fit.Responsiveness.Value);
 
         var measured = athlete.MeasuredDose.RunningHours;
@@ -75,9 +75,11 @@ internal static class OutlookReports
             readings.Measurements,
             readings.Histories.ToDictionary(h => h.Key, h => (IReadOnlyList<DatedValue>)h.Value),
             today,
-            row is { WeightPlanStartedOn: { } started, WeightPlanKgPerWeek: { } perWeek, GoalWeightKg: { } goalKg }
+            ModelFactors.IsOn(row.DisabledFactors, ModelFactors.RaceWeight)
+            && row is { WeightPlanStartedOn: { } started, WeightPlanKgPerWeek: { } perWeek, GoalWeightKg: { } goalKg }
                 ? new WeightPlan(started, perWeek * BodyMass.PoundsPerKg, goalKg * BodyMass.PoundsPerKg)
-                : null);
+                : null,
+            row.DisabledFactors);
 
         return new Frame(athlete, p, measured, hours, basis, schedule, readings, context);
     }

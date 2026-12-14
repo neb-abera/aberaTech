@@ -97,7 +97,8 @@ public sealed class GoalEndpointTests : IDisposable
         Assert.Equal(JsonValueKind.Number, forecast.GetProperty("probability").ValueKind);
         Assert.NotEqual(JsonValueKind.Null, forecast.GetProperty("projected").ValueKind);
         var evidence = forecast.GetProperty("evidence").GetString()!;
-        Assert.StartsWith("Needs VDOT 67.", evidence);
+        // 9:30 in advanced spikes is 9:44 by the tables: VDOT 65.7, not 67.5.
+        Assert.StartsWith("Needs VDOT 65.7 in advanced spikes", evidence);
         Assert.Contains("the trajectory peaks at", evidence);
         Assert.Contains("within 10 years", evidence);
 

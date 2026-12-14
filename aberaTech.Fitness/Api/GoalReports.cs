@@ -361,8 +361,12 @@ internal static class GoalReports
         var week = context.Schedule.Target.RunningHours;
         var age = context.P.AgeYears is { } a ? Text($" (age {a + peakMonths / 12:0})") : "";
 
-        var evidence = Text($"Needs VDOT {target:0.0}. From {context.P.StartVdot:0.0} at {week:0.0} h/week the trajectory peaks at {peak:0.0} in {peakMonths / 12:0.0} years{age}")
-            + (context.P.AgeYears is null ? ", with no ageing because no birth year is recorded" : Text($", its ceiling falling {Retraining.DeclinePerYear * 100:0.0}% a year past age {Retraining.PlateauEndAge}"))
+        var spikes = requirement.Metric == SelectionReadiness.Metrics.Run3200m
+            && ModelFactors.IsOn(context.DisabledFactors, ModelFactors.TrackSpikes)
+            ? Text($" in advanced spikes, {(1 - ModelFactors.SpikeTimeFactor) * 100:0.0}% faster than the tables")
+            : "";
+        var evidence = Text($"Needs VDOT {target:0.0}{spikes}. From {context.P.StartVdot:0.0} at {week:0.0} h/week the trajectory peaks at {peak:0.0} in {peakMonths / 12:0.0} years{age}")
+            + (context.P.AgeYears is null ? ", with no ageing (turned off, or no birth year recorded)" : Text($", its ceiling falling {Retraining.DeclinePerYear * 100:0.0}% a year past age {Retraining.PlateauEndAge}"))
             + (reach is { } r ? Text($", and reaches the goal in {r / 12:0.0} years") : ", short of the goal")
             + "; "
             + (hours is { } h ? Text($"{h:0.0} h/week reaches it within {LifetimeHorizonYears} years") : Text($"no sustainable week reaches it within {LifetimeHorizonYears} years") + MostSustainable(context))

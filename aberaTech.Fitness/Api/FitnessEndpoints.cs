@@ -38,7 +38,8 @@ public sealed record SettingsUpdate(
     double? TreadmillGradePercent = null,
     string? TreadmillGradeSince = null,
     string? WeightPlanStartedOn = null,
-    double? WeightPlanKgPerWeek = null);
+    double? WeightPlanKgPerWeek = null,
+    IReadOnlyList<string>? DisabledFactors = null);
 
 public sealed record BodyMetricUpdate(string Date, double WeightKg, double? BodyFatPercent);
 
@@ -143,6 +144,18 @@ public static class FitnessEndpoints
             .CacheOutput(FitnessOutputCache.PolicyName);
 
         api.MapGet("/citations", () => Results.Ok(Citations.All));
+        api.MapGet("/factors", async (FitnessDbContext database, CancellationToken cancellationToken) =>
+        {
+            var row = await database.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Id == 1, cancellationToken);
+            return Results.Ok(ModelFactors.All.Select(factor =>
+            {
+                var source = Citations.All.Single(c => c.Id == factor.CitationId);
+                return new ModelFactorDto(
+                    factor.Id, factor.Name, factor.Effect, factor.WhenOff,
+                    $"{source.Work} ({source.Year})", source.Url,
+                    ModelFactors.IsOn(row?.DisabledFactors, factor.Id));
+            }));
+        });
 
         api.MapSolverEndpoints();
         api.MapPredictionLedger();
@@ -528,6 +541,11 @@ public static class FitnessEndpoints
                 return Fail("The weight plan's start date is yyyy-mm-dd.");
             }
 
+            if (update.DisabledFactors?.FirstOrDefault(id => !ModelFactors.IsKnown(id)) is { } unknown)
+            {
+                return Fail($"There is no model factor called {unknown}.");
+            }
+
             if (update.WeightPlanKgPerWeek is <= 0 or > MaxWeightPlanKgPerWeek)
             {
                 return Fail("A weight plan loses more than 0 and at most 1.5 kg (3.3 lb) a week.");
@@ -556,6 +574,7 @@ public static class FitnessEndpoints
             row.TreadmillGradeSince = ParseDate(update.TreadmillGradeSince);
             row.WeightPlanStartedOn = ParseDate(update.WeightPlanStartedOn);
             row.WeightPlanKgPerWeek = update.WeightPlanKgPerWeek;
+            row.DisabledFactors = (update.DisabledFactors ?? []).Distinct().Order(StringComparer.Ordinal).ToList();
 
             // Races are entered on their own log (/races), and the anchor is
             // worked out from every test when the log is read. A typed VDOT
@@ -756,7 +775,8 @@ public static class FitnessEndpoints
         row.TreadmillGradePercent,
         row.TreadmillGradeSince?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         row.WeightPlanStartedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        row.WeightPlanKgPerWeek);
+        row.WeightPlanKgPerWeek,
+        row.DisabledFactors);
 
     /// <summary>The fastest weight plan the profile accepts, in kilograms a week.</summary>
     internal const double MaxWeightPlanKgPerWeek = 1.5;

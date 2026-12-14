@@ -23,7 +23,8 @@
     "anchorDistanceMeters": null,
     "anchorSeconds": null,
     "weightPlanStartedOn": null,
-    "weightPlanKgPerWeek": null
+    "weightPlanKgPerWeek": null,
+    "disabledFactors": []
   },
   "aerobicTrend": [
     {

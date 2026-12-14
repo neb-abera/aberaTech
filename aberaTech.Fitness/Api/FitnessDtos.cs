@@ -61,7 +61,13 @@ public sealed record SettingsDto(
     double? AnchorSeconds = null,
     /// <summary>The first day of the stated weight plan, and its loss in kilograms a week.</summary>
     string? WeightPlanStartedOn = null,
-    double? WeightPlanKgPerWeek = null);
+    double? WeightPlanKgPerWeek = null,
+    /// <summary>The model factors turned off, by id. The catalog is at /factors.</summary>
+    IReadOnlyList<string>? DisabledFactors = null);
+
+/// <summary>A model factor, and whether it is on for this athlete.</summary>
+public sealed record ModelFactorDto(
+    string Id, string Name, string Effect, string WhenOff, string Source, string? SourceUrl, bool On);
 
 public sealed record TrainingPaceDto(
     string Zone,

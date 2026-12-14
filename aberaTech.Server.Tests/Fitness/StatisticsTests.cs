@@ -26,12 +26,14 @@ public sealed class ModelFitTests
         // The priors are deliberately wrong, so this tests the optimiser and
         // the shrinkage together: fourteen clean months pull every parameter
         // most of the way to the truth, and the prior keeps the last fraction.
+        // With the trainability prior as wide as HERITAGE, r absorbs part of
+        // the wrong start prior, so its band is the wider one.
         var data = Synthetic(startVdot: 39, rate: 0.09, responsiveness: 1.15, hours: 7, months: 14);
         var fit = ModelFit.Fit(data, new ModelFit.Priors(StartVdot: 37));
 
         Assert.InRange(fit.StartVdot.Value, 38.5, 39.1);
         Assert.InRange(fit.RatePerMonth.Value, 0.080, 0.098);
-        Assert.InRange(fit.Responsiveness.Value, 1.08, 1.20);
+        Assert.InRange(fit.Responsiveness.Value, 1.05, 1.25);
         Assert.True(fit.RSquared > 0.99);
         Assert.True(fit.ResidualSd < 0.3);
         Assert.True(fit.DataWeight > 0.9);
