@@ -166,6 +166,9 @@ public static class FitnessEndpoints
                     natural ? row?.NaturalAbilityShare ?? 1 : null,
                     natural && row is not null
                         ? FitnessReports.NaturalAbilitySteps(row, DateTime.UtcNow.Year, weightKg)
+                        : null,
+                    natural && row is not null
+                        ? FitnessReports.NaturalAbilityScale(row, DateTime.UtcNow.Year, weightKg)
                         : null);
             }));
         });

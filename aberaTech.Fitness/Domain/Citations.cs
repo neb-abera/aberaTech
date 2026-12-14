@@ -64,6 +64,14 @@ public static class Citations
         1980,
         "https://pubmed.ncbi.nlm.nih.gov/7421479/");
 
+    public static readonly Citation FriendNorms = new(
+        "friend-norms",
+        "Measured treadmill VO2max percentiles for men by decade of age, from 4,611 men with no known cardiovascular disease (Table 3).",
+        "Leonard Kaminsky, PhD, Ross Arena, PhD, and Jonathan Myers, PhD, run the Fitness Registry and the Importance of Exercise National Database (FRIEND).",
+        "Reference Standards for Cardiorespiratory Fitness Measured With Cardiopulmonary Exercise Testing: Data From FRIEND (Mayo Clin Proc 90(11):1515-1523)",
+        2015,
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4919021/");
+
     public static readonly Citation Epley = new(
         "epley-1rm",
         "One-rep max is estimable from a submaximal set: 1RM ≈ w·(1 + reps/30).",
@@ -412,7 +420,7 @@ public static class Citations
     [
         DanielsVdot, BanisterModel, MujikaRetraining, MuscleMemory,
         WmaAgeGrading, HeritageResponse, SpikesTimeTrial, PeronnetAltitude, SeilerPolarized, SanMillanBrooks,
-        UphillAthleteAet, CuretonSparling, Epley, Brzycki, CogganPmc,
+        UphillAthleteAet, CuretonSparling, FriendNorms, Epley, Brzycki, CogganPmc,
         RonnestadStrength, GabbettWorkload, NonlinearRegression,
         PandolfLoadCarriage, FarinaSfasPredictors, FarinaSfasBody, ArmyAft,
         SfasCompetitive,

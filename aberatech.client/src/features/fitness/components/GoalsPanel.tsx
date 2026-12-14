@@ -46,7 +46,7 @@ export function formatGoalValue(unit: string, value: number): string {
     case "s/mi":
       return `${formatSeconds(value)}/mi`;
     case "reps":
-      return String(Math.round(value));
+      return `${Math.round(value)} reps`;
     case "lb":
       return `${Number(value.toFixed(1))} lb`;
     case "%":
@@ -284,7 +284,7 @@ function Points({ value }: { value: number | null }) {
   return (
     <Typography component="span" variant="body2" color="text.secondary">
       {" "}
-      · {value}
+      · {value} pts
     </Typography>
   );
 }
@@ -352,6 +352,18 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
               <Chip
                 size="small"
                 label={tag}
+                variant="outlined"
+                tabIndex={0}
+                sx={{ ml: 0.75, height: 20 }}
+              />
+            </Tooltip>
+          ) : null}
+          {row.goalBasis ? (
+            <Tooltip title={row.goalBasis} placement="top" arrow>
+              <Chip
+                size="small"
+                label={row.goalBasisLabel ?? "set from another goal"}
+                color="primary"
                 variant="outlined"
                 tabIndex={0}
                 sx={{ ml: 0.75, height: 20 }}
@@ -800,8 +812,10 @@ export default function GoalsPanel({
           // minmax(0, …): a plain 1fr track grows to its widest table, which
           // pushed the page past a phone's edge.
           gridTemplateColumns: {
+            // Two columns only where each holds its widest table, about
+            // 700 px: below xl the tables scrolled sideways inside a column.
             xs: "minmax(0, 1fr)",
-            md: "minmax(0, 1fr) minmax(0, 1fr)",
+            xl: "minmax(0, 1fr) minmax(0, 1fr)",
           },
           alignItems: "start",
         }}

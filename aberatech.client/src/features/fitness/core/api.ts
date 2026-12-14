@@ -507,6 +507,8 @@ export interface ModelFactor {
   share?: number | null;
   /** The factor's arithmetic on the athlete's own record. */
   steps?: Step[] | null;
+  /** Where the factor's levels sit among men of the athlete's age. */
+  scale?: Step[] | null;
 }
 
 export const fetchFactors = () => get<ModelFactor[]>("/api/fitness/factors");
@@ -1155,6 +1157,10 @@ export interface GoalRow {
   goalColumn: "F" | "D";
   /** A row in the sheet's "Lifetime goal" group: no due date, and a forecast that is only a waypoint. */
   lifetime?: boolean;
+  /** Where the goal comes from when another goal sets it. */
+  goalBasis?: string | null;
+  /** Its short name, such as 3200 m goal pace. */
+  goalBasisLabel?: string | null;
   current: Standing | null;
   met: boolean | null;
   pointsNow: number | null;

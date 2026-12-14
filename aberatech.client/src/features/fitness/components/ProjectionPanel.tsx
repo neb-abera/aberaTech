@@ -23,6 +23,7 @@ import {
   fetchPrediction,
   type Prediction,
   type Summary,
+  saveAvailableHours,
 } from "../core/api";
 import { type MeasuredCompliance, measureCompliance } from "../core/compliance";
 import {
@@ -36,7 +37,8 @@ import {
   toMeters,
 } from "../core/format";
 import { ProjectionChart } from "./charts";
-import { ATHLETIC } from "./doses";
+import { goalsWeek } from "./doses";
+import Background from "./Background";
 import MathPanel from "./MathPanel";
 import ModelFactorsCard from "./ModelFactorsCard";
 import NumberChips from "./NumberChips";
@@ -84,10 +86,15 @@ export default function ProjectionPanel({
     ? Math.round(kgToLb(summary.settings.currentWeightKg))
     : null;
 
-  // Neb's week (2026-11-03): 8 h of running and 3 of strength. The log
-  // is one click away, and is no longer the default.
+  // The week the Goals tab forecasts with, so both tabs model one week
+  // (Neb, 2026-12-14). Athletic, his 8 h and 3 h of 2026-11-03, stays
+  // one pick away in the dropdown.
+  const goals = goalsWeek(
+    summary.settings.availableHoursPerWeek,
+    summary.measuredDose.strengthHours,
+  );
   const [plan, setPlan] = React.useState<PlanState>(() =>
-    planFromPreset(ATHLETIC, "total"),
+    planFromPreset(goals, "total"),
   );
   // Compliance applies to a written plan only. It opens on what the log
   // shows of the plan so far, and at 100% until that can be read.
@@ -335,6 +342,12 @@ export default function ProjectionPanel({
         measuredCompliance={measured === "unavailable" ? null : measured}
         prediction={prediction}
         measured={summary.measuredDose}
+        goals={goals}
+        onSaveForGoals={async (hours) => {
+          await saveAvailableHours(hours);
+          onGoalsChanged();
+          onFactorsChanged?.();
+        }}
       />
       {solvedHere("WeeklyHours")}
       {solvedHere("StrengthHours")}
@@ -570,11 +583,7 @@ export default function ProjectionPanel({
 
           <FitCard prediction={prediction} />
 
-          <Card variant="outlined">
-            <CardContent>
-              <Typography variant="h6" sx={{ mb: 0.5 }}>
-                Model assumptions
-              </Typography>
+          <Background title="Model assumptions">
               {prediction.assumptions.map((assumption) => (
                 <Typography
                   key={assumption}
@@ -587,8 +596,7 @@ export default function ProjectionPanel({
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 Bracketed keys are cited in full under Sources.
               </Typography>
-            </CardContent>
-          </Card>
+          </Background>
         </>
       )}
       </Workbench>
@@ -654,9 +662,10 @@ function Anchor({
   prediction: Prediction | null;
 }) {
   return (
-    <Card variant="outlined">
-      <CardContent>
-        <Typography variant="h6">Where you start</Typography>
+    <Background
+      title="Where you start"
+      summary={`VDOT ${summary.settings.startVdot.toFixed(1)}`}
+    >
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           Every projection below launches from your measured anchor:{" "}
           <strong>VDOT {summary.settings.startVdot.toFixed(1)}</strong>
@@ -681,8 +690,7 @@ function Anchor({
           steps={summary.measuredDoseSteps}
           title="How your current week was read out of the log"
         />
-      </CardContent>
-    </Card>
+    </Background>
   );
 }
 
@@ -691,11 +699,7 @@ function FitCard({ prediction }: { prediction: Prediction }) {
   const fitted = fit.observations >= 4;
 
   return (
-    <Card variant="outlined">
-      <CardContent>
-        <Typography variant="h6" sx={{ mb: 0.5 }}>
-          The model, fitted to you
-        </Typography>
+    <Background title="The model, fitted to you">
         {fitted ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Fitted to {fit.observations} months of your imported runs by
@@ -743,7 +747,6 @@ function FitCard({ prediction }: { prediction: Prediction }) {
           />
         </Stack>
         <MathPanel steps={fit.steps} title="Show the fit" />
-      </CardContent>
-    </Card>
+    </Background>
   );
 }

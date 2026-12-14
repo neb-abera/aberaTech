@@ -66,7 +66,12 @@ internal static class OutlookReports
 
         var measured = athlete.MeasuredDose.RunningHours;
         var (hours, basis) = DefaultWeek(weeklyHours, measured, row.AvailableHoursPerWeek, row.PlanMinutesPerWeek);
-        var plan = DoseResponse.Allocate(hours, limits).Dose;
+        // The lifting the log shows rides along with the running hours, as the
+        // Forecast tab's week does, so the two tabs model one week.
+        var plan = DoseResponse.Allocate(hours, limits).Dose with
+        {
+            StrengthHours = Math.Round(athlete.MeasuredDose.StrengthHours, 2),
+        };
         var schedule = DoseSchedule.Constant(plan.Scale(compliance));
 
         var readings = ReadinessReports.Gather(history, evidence, athlete.Trend, today);

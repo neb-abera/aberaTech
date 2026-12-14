@@ -814,6 +814,32 @@ public static class FitnessReports
     /// the factor's card. Every ceiling the forecast draws moves by the last
     /// line's offset.
     /// </summary>
+    internal static IReadOnlyList<StepDto> NaturalAbilityScale(AthleteSettings row, int currentYear, double? weightKgNow)
+    {
+        var age = row.BirthYear is { } born ? currentYear - born : 30;
+        var (decade, values) = FitnessNorms.RowFor(age);
+        static string Time(double vdot) => $"3200 m in {Format.Clock(Vdot.MinutesFor(3200, vdot) * 60)}";
+        string Where(double vdot) => FitnessNorms.Describe(vdot, age);
+        string[] names = ["5th percentile", "10th percentile", "25th percentile", "50th percentile: average",
+            "75th percentile: above average", "90th percentile: well above average", "95th percentile: top 5%"];
+
+        var rows = new List<StepDto>();
+        for (var i = 0; i < values.Length; i++)
+        {
+            rows.Add(new($"Men {decade} to {decade + 9}, {names[i]}", Text($"VO2max {values[i]:0.0}"), Time(values[i]), Citations.FriendNorms.Id));
+        }
+
+        var population = DoseResponse.UntrainedCeiling;
+        rows.Add(new("0%: the model's default untrained level", Text($"VDOT {population:0.0}"), Where(population), null));
+        if (NaturalAbility(row, currentYear, weightKgNow) is { } n)
+        {
+            rows.Add(new("100%: your own result, carried to today", Text($"VDOT {n.Weighted:0.0}"), Where(n.Weighted), null));
+            rows.Add(new(Text($"{Math.Clamp(row.NaturalAbilityShare, 0, 1) * 100:0}%: your setting"), Text($"VDOT {n.Applied:0.0}"), Where(n.Applied), null));
+        }
+
+        return rows;
+    }
+
     internal static IReadOnlyList<StepDto> NaturalAbilitySteps(AthleteSettings row, int currentYear, double? weightKgNow)
     {
         if (NaturalAbility(row, currentYear, weightKgNow) is not { } n)

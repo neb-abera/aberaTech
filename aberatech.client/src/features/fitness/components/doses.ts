@@ -34,6 +34,23 @@ export const EVOKE: WeekPreset = {
  */
 export const HOUR_TOTALS = [3, 5, 6, 7, 10, 12, 15, 20, 25, 33] as const;
 
+/**
+ * The week the Goals tab forecasts with: the running hours saved there, and
+ * the lifting the log shows. The Forecast opens on it, so both tabs model
+ * one week until a what-if moves it.
+ */
+export function goalsWeek(
+  savedHours: number,
+  loggedStrengthHours: number,
+): WeekPreset {
+  return {
+    label: "Goals tab week",
+    weeklyHours: savedHours,
+    strengthHours: Math.round(loggedStrengthHours * 100) / 100,
+    source: "running hours saved on the Goals tab, lifting from your log",
+  };
+}
+
 /** One entry of the week dropdown. Null strength keeps the current hours. */
 export interface WeekOption {
   key: string;
@@ -44,8 +61,11 @@ export interface WeekOption {
 }
 
 /** The named weeks first, then the log, then the hour totals. */
-export function weekOptions(logged: WeekPreset | null): WeekOption[] {
-  const named = [ATHLETIC, EVOKE].map((preset) => ({
+export function weekOptions(
+  logged: WeekPreset | null,
+  goals: WeekPreset | null = null,
+): WeekOption[] {
+  const named = [...(goals ? [goals] : []), ATHLETIC, EVOKE].map((preset) => ({
     key: preset.label,
     label: `${preset.label}: ${preset.weeklyHours} h run, ${preset.strengthHours} h strength`,
     weeklyHours: preset.weeklyHours,

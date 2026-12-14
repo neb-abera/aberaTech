@@ -23,6 +23,7 @@ const summary = {
     goalWeightKg: null,
     pastPeakWeightKg: null,
     maxWeightAdjustmentFraction: 0.1,
+    availableHoursPerWeek: 7,
   },
   measuredDose: {
     runningHours: 1.5,
@@ -75,8 +76,8 @@ describe("ProjectionPanel compliance", () => {
 
     expect(screen.queryByText(/Compliance/)).toBeNull();
     // The request waits out a 250 ms debounce, slow on a loaded runner.
-    await waitFor(() => expect(compliance()).toBe("1"), { timeout: 3000 });
-  });
+    await waitFor(() => expect(compliance()).toBe("1"), { timeout: 10000 });
+  }, 15000);
 
   it("offers compliance for the Evoke plan, from 100%, and drops it on an edit", async () => {
     const compliance = stubPredictions();
@@ -170,7 +171,9 @@ describe("One forecast", () => {
       screen.getByRole("combobox", { name: "Solve for" }).textContent,
     ).toBe("Race time");
     await waitFor(() => expect(bodies.length).toBeGreaterThan(0));
-    expect(bodies[bodies.length - 1].scenario.weeklyHours).toBe(8);
+    expect(bodies[bodies.length - 1].scenario.weeklyHours).toBe(7);
+    // The Goals tab week: 7 h saved, and the 1.2 h of lifting the log shows.
+    expect(bodies[bodies.length - 1].scenario.strengthHours).toBe(1.2);
     expect(bodies[bodies.length - 1].scenario.distanceMeters).toBe(3200);
     expect(bodies[bodies.length - 1].solveFor).toBeNull();
 

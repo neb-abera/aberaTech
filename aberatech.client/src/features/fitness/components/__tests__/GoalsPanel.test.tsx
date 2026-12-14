@@ -216,7 +216,7 @@ describe("GoalsPanel", () => {
     );
     expect(
       within(aft).getByLabelText(
-        /^44, Measured Apr 3, 2026 \(\d+ days ago\): AFT of 2026-04-03\.$/,
+        /^44 reps, Measured Apr 3, 2026 \(\d+ days ago\): AFT of 2026-04-03\.$/,
       ),
     ).toBeTruthy();
     expect(within(aft).queryByText("Push-ups")).toBeNull();
@@ -342,6 +342,7 @@ describe("goal values", () => {
     expect(formatGoalValue("lb", 247.5)).toBe("247.5 lb");
     expect(formatGoalValue("%", 10)).toBe("10%");
     expect(formatGoalValue("m", 100)).toBe("100 m");
+    expect(formatGoalValue("reps", 62)).toBe("62 reps");
   });
 
   it("tags a goal taken from the Ideal column", () => {
@@ -422,7 +423,7 @@ describe("columns", () => {
       unit: "reps",
     } as GoalRow;
     const fbi = { source: "FBI", level: "max (10 pts)", value: 20, note: "" };
-    expect(standardLabel(pullUps, fbi)).toBe("FBI max 20");
+    expect(standardLabel(pullUps, fbi)).toBe("FBI max 20 reps");
     expect(standardLabel({ ...pullUps, goal: 20 }, fbi)).toBe("FBI max");
   });
 

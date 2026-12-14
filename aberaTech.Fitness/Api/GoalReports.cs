@@ -54,6 +54,8 @@ public sealed record GoalForecastDto(
 /// <param name="PointsGoal">Test points the goal earns.</param>
 /// <param name="Note">Column I, the athlete's evidence note.</param>
 /// <param name="Lifetime">A row in the sheet's "Lifetime goal" group: it has no due date, so its forecast is a waypoint on the sheet's date, with no chance and no hours.</param>
+/// <param name="GoalBasisLabel">The short name of that source, such as 3200 m goal pace.</param>
+/// <param name="GoalBasis">Where the goal comes from when another goal sets it, such as a 2-mile time equal to the lifetime 3200 m.</param>
 /// <summary>An outside standard for the same event, labeled with who sets it and at what level.</summary>
 /// <param name="Source">FBI or AFT.</param>
 /// <param name="Level">The level, such as max (10 pts).</param>
@@ -79,7 +81,9 @@ public sealed record GoalRowDto(
     GoalForecastDto? Forecast,
     string? Note,
     IReadOnlyList<StandardDto>? Standards = null,
-    bool Lifetime = false);
+    bool Lifetime = false,
+    string? GoalBasis = null,
+    string? GoalBasisLabel = null);
 
 /// <summary>One group of rows: a section of the workbook, or a test scored the way its graders score it.</summary>
 /// <param name="Test">aft or fbi for a test, null otherwise.</param>
@@ -175,6 +179,7 @@ internal static class GoalReports
         var ageThen = row.BirthYear is { } b && dueOn is { } d ? Math.Max(0, d.Year - b) : ageNow;
 
         var sections = new List<(string Name, string? Test, List<GoalRowDto> Rows, List<(int? Now, int? Goal)> Points)>();
+        var lifetimeRun = LifetimeRun(sheet.Rows);
         foreach (var workbookRow in sheet.Rows)
         {
             var definition = GoalCatalog.Find(workbookRow.Label);
@@ -190,6 +195,11 @@ internal static class GoalReports
             }
 
             var (dto, points) = RowFor(workbookRow, definition, test, frame, months, female, ageNow, ageThen, runLog, today);
+            if (lifetimeRun is { } anchor && !dto.Lifetime && EqualTo(anchor, definition, dto.Goal) is { } basis)
+            {
+                dto = dto with { GoalBasis = basis, GoalBasisLabel = $"{anchor.Label.Replace(" run", "", StringComparison.Ordinal)} goal pace" };
+            }
+
             section.Rows.Add(dto);
             section.Points.Add(points);
         }
@@ -333,6 +343,46 @@ internal static class GoalReports
             workbookRow.Evidence,
             standards,
             lifetime), (pointsNow, pointsGoal));
+    }
+
+    /// <summary>The distance of each run the sheet sets a time for.</summary>
+    private static double? RunMeters(string metric) => metric switch
+    {
+        SelectionReadiness.Metrics.Run3200m => Vdot.Meters3200,
+        SelectionReadiness.Metrics.RunTwoMile => 2 * Vdot.MileMeters,
+        SelectionReadiness.Metrics.RunOneAndHalfMile => 1.5 * Vdot.MileMeters,
+        SelectionReadiness.Metrics.RunFiveMile => 5 * Vdot.MileMeters,
+        SelectionReadiness.Metrics.RunTenMile => 10 * Vdot.MileMeters,
+        _ => null,
+    };
+
+    /// <summary>The lifetime run goal, as its label, time, and Daniels VDOT, when the sheet has one.</summary>
+    private static (string Label, double Seconds, double Vdot)? LifetimeRun(IEnumerable<WorkbookRow> rows)
+    {
+        foreach (var row in rows)
+        {
+            if (!GoalCatalog.IsLifetime(row.Group) || GoalCatalog.Find(row.Label) is not { } definition) continue;
+            if (RunMeters(definition.Metric) is not { } meters) continue;
+            var cell = row.Goal.Number is null && row.Ideal.Number is not null ? row.Ideal : row.Goal;
+            if (GoalCatalog.Read(cell, definition.Unit) is not { } seconds) continue;
+            return (row.Label, seconds, Vdot.FromRace(meters, seconds / 60));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// "Equal to ..." when a run goal sits at the lifetime run goal's VDOT, so
+    /// a time set from it says so. Within 0.2 VDOT: a time rounded to the
+    /// second moves VDOT by about 0.1 at these speeds.
+    /// </summary>
+    private static string? EqualTo((string Label, double Seconds, double Vdot) anchor, GoalDefinition? definition, double? goal)
+    {
+        if (definition is null || goal is not { } seconds || RunMeters(definition.Metric) is not { } meters) return null;
+        var vdot = Vdot.FromRace(meters, seconds / 60);
+        return Math.Abs(vdot - anchor.Vdot) <= 0.2
+            ? Text($"Equal to the lifetime goal, {anchor.Label} in {Format.Clock(anchor.Seconds)}: both are VDOT {anchor.Vdot:0.0} on the Daniels tables.")
+            : null;
     }
 
     /// <summary>The years a lifetime goal is asked over: the chance, and the hours, are read at this horizon.</summary>

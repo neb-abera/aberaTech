@@ -165,8 +165,11 @@ export default function ModelFactorsCard({
                     variant="caption"
                     sx={{ color: "text.secondary" }}
                   >
-                    0% is the population's level. 100% is the full offset
-                    your result implies.
+                    The percent is not a score. It is how much of your own
+                    result to trust. 0% uses the model's default untrained
+                    level, VDOT 38. 100% uses your result on little training,
+                    carried to today. The table below says where each sits
+                    among men your age.
                   </Typography>
                 </Stack>
               )}
@@ -186,6 +189,42 @@ export default function ModelFactorsCard({
                     ))}
                   </TableBody>
                 </Table>
+              )}
+              {factor.scale && factor.scale.length > 0 && (
+                <Stack sx={{ ml: 6.5, mt: 1.5 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    Where these levels sit
+                  </Typography>
+                  <Table size="small" sx={{ width: "auto" }}>
+                    <TableBody>
+                      {factor.scale.map((row) => (
+                        <TableRow key={row.label}>
+                          <TableCell>{row.label}</TableCell>
+                          <TableCell sx={{ color: "text.secondary" }}>
+                            {row.expression}
+                          </TableCell>
+                          <TableCell align="right">{row.value}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  <Typography
+                    variant="caption"
+                    sx={{ color: "text.secondary", mt: 0.5 }}
+                  >
+                    Percentiles: measured treadmill VO2max of 4,611 men,{" "}
+                    <Link
+                      href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4919021/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      FRIEND, Kaminsky, Arena, and Myers 2015, Table 3
+                    </Link>
+                    . VDOT is VO2max read from race times at average running
+                    economy, so placing a VDOT on this table is an
+                    approximation.
+                  </Typography>
+                </Stack>
               )}
             </div>
           ))}

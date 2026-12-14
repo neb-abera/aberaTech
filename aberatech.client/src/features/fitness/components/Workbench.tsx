@@ -44,6 +44,7 @@ import {
 } from "../core/format";
 import ContourPlot from "./ContourPlot";
 import FanChart from "./FanChart";
+import Background from "./Background";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
 import PredictionLedger from "./PredictionLedger";
@@ -417,9 +418,7 @@ export default function Workbench({
 
           {children}
 
-          <Card variant="outlined">
-            <CardContent>
-              <Typography variant="h6">Where the time goes</Typography>
+          <Background title="Where the time goes">
               <Typography
                 variant="body2"
                 sx={{ color: "text.secondary", mb: 1 }}
@@ -472,19 +471,14 @@ export default function Workbench({
                 percent change in the factor. It is the derivative, made
                 comparable across hours, kilograms and percentage points.
               </Typography>
-            </CardContent>
-          </Card>
+          </Background>
 
-          <Card variant="outlined">
-            <CardContent>
+          <Background title="Two at once">
               <Stack
                 direction={{ xs: "column", sm: "row" }}
                 spacing={2}
                 sx={{ mb: 1 }}
               >
-                <Typography variant="h6" sx={{ flexGrow: 1 }}>
-                  Two at once
-                </Typography>
                 <TextField
                   select
                   size="small"
@@ -539,13 +533,10 @@ export default function Workbench({
                   }}
                 />
               )}
-            </CardContent>
-          </Card>
+          </Background>
 
           {unknown !== "RaceTime" && (
-          <Card variant="outlined">
-            <CardContent>
-              <Typography variant="h6">The approach</Typography>
+          <Background title="The approach">
               <Typography
                 variant="body2"
                 sx={{ color: "text.secondary", mb: 1 }}
@@ -557,14 +548,11 @@ export default function Workbench({
                 targetSeconds={state.targetSeconds}
                 atMonths={state.months}
               />
-            </CardContent>
-          </Card>
+          </Background>
           )}
 
           {plan && plan.options.length > 0 && (
-            <Card variant="outlined">
-              <CardContent>
-                <Typography variant="h6">What to measure next</Typography>
+            <Background title="What to measure next">
                 <Typography
                   variant="body2"
                   sx={{ color: "text.secondary", mb: 1 }}
@@ -615,15 +603,12 @@ export default function Workbench({
                   steps={plan.steps}
                   title="Show the information calculation"
                 />
-              </CardContent>
-            </Card>
+            </Background>
           )}
 
           <ModelCardView result={result} />
 
-          <Card variant="outlined">
-            <CardContent>
-              <Typography variant="h6">Where the plan starts</Typography>
+          <Background title="Where the plan starts">
               <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
                 Stated, not inferred. Nothing below is read off your imports. A
                 training log records what you have done, and a projection is of what
@@ -716,8 +701,7 @@ export default function Workbench({
                 literature and your starting fitness comes from the anchor you
                 entered.
               </Typography>
-            </CardContent>
-          </Card>
+          </Background>
 
           <PredictionLedger rows={ledger} onChanged={reloadLedger} />
         </>
@@ -836,11 +820,7 @@ function ModelCardView({ result }: { result: SolveResult }) {
   const model = result.model;
 
   return (
-    <Card variant="outlined">
-      <CardContent>
-        <Typography variant="h6" sx={{ mb: 0.5 }}>
-          The model behind it
-        </Typography>
+    <Background title="The model behind it">
         <Stack
           direction="row"
           spacing={1}
@@ -903,7 +883,6 @@ function ModelCardView({ result }: { result: SolveResult }) {
           are the number to trust rather than these.
         </Typography>
         <MathPanel steps={model.steps} title="Show the fit" />
-      </CardContent>
-    </Card>
+    </Background>
   );
 }
