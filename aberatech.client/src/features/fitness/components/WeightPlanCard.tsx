@@ -8,6 +8,7 @@ import Typography from "@mui/material/Typography";
 import * as React from "react";
 import { type SettingsDto, saveSettings } from "../core/api";
 import { kgToLb, lbToKg } from "../core/format";
+import { useInPart } from "./Part";
 
 /** The fastest plan the server accepts, in pounds a week (1.5 kg). */
 const MAX_LB_PER_WEEK = 3.3;
@@ -28,6 +29,7 @@ export default function WeightPlanCard({
   settings: SettingsDto;
   onSaved: () => void;
 }) {
+  const inPart = useInPart();
   const [rate, setRate] = React.useState(
     rateText(settings.weightPlanKgPerWeek),
   );
@@ -87,7 +89,7 @@ export default function WeightPlanCard({
   return (
     <Card variant="outlined">
       <CardContent>
-        <Typography variant="h6">Weight plan</Typography>
+        {!inPart && <Typography variant="h6">Weight plan</Typography>}
         <Typography variant="body2" sx={{ mb: 2 }}>
           The day your cut began and its pounds a week, as Lose It holds them.
           Lose It has no way to send its plan here, so it is entered once. The

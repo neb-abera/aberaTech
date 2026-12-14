@@ -5,6 +5,7 @@ import Typography from "@mui/material/Typography";
 import * as React from "react";
 import Blocks from "../../playbook/components/Blocks";
 import type { PlaybookPage } from "../../playbook/core/api";
+import { useInPart } from "./Part";
 
 type Lessons =
   | { configured: true; page: PlaybookPage | null }
@@ -15,6 +16,7 @@ type Lessons =
  * visit. Notion stays the record: nothing here is stored.
  */
 export default function LessonsCard() {
+  const inPart = useInPart();
   const [lessons, setLessons] = React.useState<Lessons | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -36,12 +38,14 @@ export default function LessonsCard() {
     <Card
       variant="outlined"
       component="section"
-      aria-labelledby="lessons-heading"
+      aria-label={inPart ? undefined : "Lessons learned"}
     >
       <CardContent>
-        <Typography variant="h6" component="h2" id="lessons-heading">
-          Lessons learned
-        </Typography>
+        {!inPart && (
+          <Typography variant="h6" component="h2" id="lessons-heading">
+            Lessons learned
+          </Typography>
+        )}
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           From your Notion page, read at each visit.
         </Typography>

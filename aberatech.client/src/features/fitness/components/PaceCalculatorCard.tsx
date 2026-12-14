@@ -25,6 +25,7 @@ import {
 } from "../core/calculator";
 import { formatSeconds, parseClock } from "../core/format";
 import MathPanel from "./MathPanel";
+import { useInPart } from "./Part";
 import { parseDistance } from "./ProjectionPanel";
 
 const MILE_METERS = 1609.344;
@@ -77,6 +78,7 @@ function km(meters: number): string {
  * and shows every output with its arithmetic, assumptions, and sources.
  */
 export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
+  const inPart = useInPart();
   const currentVdot = summary.settings.startVdot;
   const hasCurrent = currentVdot >= MIN_VDOT && currentVdot <= MAX_VDOT;
 
@@ -200,9 +202,13 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   ]);
 
   return (
-    <Card variant="outlined" component="section" aria-label="Pace calculator">
+    <Card
+      variant="outlined"
+      component="section"
+      aria-label={inPart ? undefined : "Pace calculator"}
+    >
       <CardContent>
-        <Typography variant="h6">Pace calculator</Typography>
+        {!inPart && <Typography variant="h6">Pace calculator</Typography>}
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
           Enter one race, run rested and all out. The calculator returns the
           equivalent time at other distances, and the target time, rest, and

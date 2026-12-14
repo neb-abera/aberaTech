@@ -1,16 +1,18 @@
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Typography from "@mui/material/Typography";
+import { useInPart } from "./Part";
 
 /**
  * How to run the two threshold tests, on the Plan tab with the rest of what
  * to do. The Log's Thresholds card holds the numbers the tests set.
  */
 export default function TestProtocolCard() {
+  const inPart = useInPart();
   return (
     <Card variant="outlined">
       <CardContent>
-        <Typography variant="h6">Threshold tests</Typography>
+        {!inPart && <Typography variant="h6">Threshold tests</Typography>}
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
           Your AeT and LT are set only by these tests, named as below so the
           site reads them.

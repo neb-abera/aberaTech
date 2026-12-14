@@ -21,6 +21,8 @@ test("the open tab is in the address and survives a reload", async ({
   await expect(tabs.getByRole("tab")).toHaveText([
     "Goals",
     "Plan",
+    "Pace",
+    "Forecast",
     "Log",
     "Sources",
   ]);
@@ -51,7 +53,7 @@ test("a Garmin export becomes an activity, and a wrong one can be removed", asyn
     `Running,${day} 03:17:00,${name},5.00,00:25:00,150,170`,
   ].join("\n");
 
-  await page.goto("/fitness?tab=log");
+  await page.goto("/fitness?tab=log&open=data");
   // Through the button, as the owner does. setInputFiles on the hidden
   // input passed while the button itself sent nothing in Chromium.
   const chooser = page.waitForEvent("filechooser");
@@ -144,7 +146,7 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
     `Treadmill Running,${day} 03:41:00,${name},5.00,00:31:20,150,160`,
   ].join("\n");
 
-  await page.goto("/fitness?tab=log");
+  await page.goto("/fitness?tab=log&open=data");
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Choose files" }).click();
   await (await chooser).setFiles({
@@ -208,10 +210,8 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     expect(logged.ok()).toBe(true);
   }
 
-  await page.goto("/fitness?tab=plan");
-  const card = page.locator(".MuiCard-root").filter({
-    has: page.getByRole("heading", { name: "Weight plan" }),
-  });
+  await page.goto("/fitness?tab=plan&open=weight");
+  const card = page.getByRole("region", { name: "Weight plan" });
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card).toContainText("stop at 165 lb");
 
@@ -262,7 +262,7 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
 test("the pace calculator turns a race into equivalents and rep targets, with its work shown", async ({
   page,
 }) => {
-  await page.goto("/fitness?tab=plan");
+  await page.goto("/fitness?tab=pace&open=calculator");
   const card = page.getByRole("region", { name: "Pace calculator" });
   await expect(card).toBeVisible({ timeout: 15_000 });
 
@@ -317,7 +317,7 @@ test("the pace calculator turns a race into equivalents and rep targets, with it
 test("the pace calculator says which number is out of range", async ({
   page,
 }) => {
-  await page.goto("/fitness?tab=plan");
+  await page.goto("/fitness?tab=pace&open=calculator");
   const card = page.getByRole("region", { name: "Pace calculator" });
   await expect(card).toBeVisible({ timeout: 15_000 });
 
@@ -327,4 +327,48 @@ test("the pace calculator says which number is out of range", async ({
   await card.getByRole("button", { name: "Calculate" }).click();
 
   await expect(card.getByText("Rep distance 100 m to 5 km.")).toBeVisible();
+});
+
+test("the Pace tab opens on the scale, in both systems, with every label inside it", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=pace");
+  const scale = page.locator('svg[aria-label^="Running pace scale"]');
+  await expect(scale).toBeVisible({ timeout: 15_000 });
+  await expect(scale.getByText("Marathon · 2:00:35 Kiptum")).toBeVisible();
+  await expect(scale.getByText("2:51 /km · 4:36 /mi")).toBeVisible();
+  await expect(scale.getByText("Highway · 100 km/h")).toBeVisible();
+  await expect(scale.getByText("62 mph")).toBeVisible();
+  await expect(
+    page.getByText("min/km = 60 ÷ km/h. min/mile = min/km × 1.61."),
+  ).toBeVisible();
+
+  // The other sections start closed, with their headings in view.
+  const calculator = page.getByRole("button", { name: "Pace calculator" });
+  await expect(calculator).toHaveAttribute("aria-expanded", "false");
+  await calculator.click();
+  await expect(page).toHaveURL(/[?&]open=calculator/);
+  await expect(
+    page
+      .getByRole("region", { name: "Pace calculator" })
+      .getByLabel("Race time"),
+  ).toBeVisible();
+
+  // A label past the viewBox is cut off. On 14 Dec 2026 two owner marks
+  // ran past the left edge.
+  const outside = await scale.evaluate((svg) => {
+    const box = (svg as SVGSVGElement).viewBox.baseVal;
+    return [...svg.querySelectorAll("text")]
+      .filter((text) => {
+        const b = (text as SVGTextElement).getBBox();
+        return (
+          b.x < box.x ||
+          b.y < box.y ||
+          b.x + b.width > box.x + box.width ||
+          b.y + b.height > box.y + box.height
+        );
+      })
+      .map((text) => text.textContent);
+  });
+  expect(outside).toEqual([]);
 });
