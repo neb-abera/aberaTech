@@ -4,8 +4,8 @@ import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import Alert from "@mui/material/Alert";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import Slider from "@mui/material/Slider";
 import Link from "@mui/material/Link";
+import Slider from "@mui/material/Slider";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Table from "@mui/material/Table";
@@ -125,7 +125,11 @@ export default function ModelFactorsCard({
               >
                 {factor.on ? factor.effect : factor.whenOff} Source:{" "}
                 {factor.sourceUrl ? (
-                  <Link href={factor.sourceUrl} target="_blank" rel="noreferrer">
+                  <Link
+                    href={factor.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     {factor.source}
                   </Link>
                 ) : (
@@ -168,8 +172,8 @@ export default function ModelFactorsCard({
                     The percent is not a score. It is how much of your own
                     result to trust. 0% uses the model's default untrained
                     level, VDOT 38. 100% uses your result on little training,
-                    carried to today. The table below says where each sits
-                    among men your age.
+                    carried to today. The table below says where each sits among
+                    men your age.
                   </Typography>
                 </Stack>
               )}

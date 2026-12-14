@@ -1,4 +1,5 @@
 import { useTheme } from "@mui/material/styles";
+import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
 import type {
   AerobicPoint,
   DayVolume,
@@ -6,9 +7,9 @@ import type {
   WeekVolume,
 } from "../core/api";
 import { formatPace, formatSeconds } from "../core/format";
-import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
 
-const perMile = (secPerKm: number) => `${formatSeconds(secPerKm * 1.609344)}/mi`;
+const perMile = (secPerKm: number) =>
+  `${formatSeconds(secPerKm * 1.609344)}/mi`;
 
 /**
  * Hand-rolled SVG charts, themed from the MUI palette. Deliberately not a
@@ -368,8 +369,12 @@ export function RollingVolumeChart({
           y: seven[i] === null ? undefined : y(seven[i] ?? 0),
           lines: [
             d.date,
-            seven[i] === null ? "last 7 days: not enough days yet" : `last 7 days: ${Math.round(seven[i] ?? 0)} min`,
-            month[i] === null ? "28-day weekly average: not enough days yet" : `28-day weekly average: ${Math.round(month[i] ?? 0)} min`,
+            seven[i] === null
+              ? "last 7 days: not enough days yet"
+              : `last 7 days: ${Math.round(seven[i] ?? 0)} min`,
+            month[i] === null
+              ? "28-day weekly average: not enough days yet"
+              : `28-day weekly average: ${Math.round(month[i] ?? 0)} min`,
             `plan: ${Math.round(planMinutes)} min a week`,
           ],
         }))}

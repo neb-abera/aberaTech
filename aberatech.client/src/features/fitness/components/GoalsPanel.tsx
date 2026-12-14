@@ -494,8 +494,8 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
                   {row.lifetime
                     ? ", goal from the Ideal column, which carries no date"
                     : row.goalColumn === "D"
-                    ? ", goal from the Ideal column because the 2027 column is blank"
-                    : ""}
+                      ? ", goal from the Ideal column because the 2027 column is blank"
+                      : ""}
                   .{row.note ? ` Your note: ${row.note}` : ""}
                 </Typography>
               </Box>

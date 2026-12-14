@@ -202,10 +202,7 @@ export default function PlanEditor({
             }}
           />
           {goals && onSaveForGoals && plan.totalHours !== goals.weeklyHours ? (
-            <SaveForGoals
-              hours={plan.totalHours}
-              onSave={onSaveForGoals}
-            />
+            <SaveForGoals hours={plan.totalHours} onSave={onSaveForGoals} />
           ) : null}
         </Stack>
 

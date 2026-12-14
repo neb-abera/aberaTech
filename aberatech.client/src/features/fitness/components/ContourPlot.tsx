@@ -1,7 +1,7 @@
 import { useTheme } from "@mui/material/styles";
+import HoverReadout from "../../../components/HoverReadout";
 import type { FactorName, SurfaceResult } from "../core/api";
 import { formatSeconds } from "../core/format";
-import HoverReadout from "../../../components/HoverReadout";
 
 const WIDTH = 720;
 const HEIGHT = 320;

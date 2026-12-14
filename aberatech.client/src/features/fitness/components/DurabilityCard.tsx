@@ -5,8 +5,8 @@ import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import { useTheme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
-import type { Durability } from "../core/api";
 import HoverReadout from "../../../components/HoverReadout";
+import type { Durability } from "../core/api";
 import MathPanel from "./MathPanel";
 
 const WIDTH = 720;

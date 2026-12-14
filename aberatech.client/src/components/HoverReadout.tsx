@@ -150,5 +150,7 @@ export function monthsFromNow(months: number, today = new Date()): string {
     month: "short",
     year: "numeric",
   });
-  return months === 0 ? `${label} (today)` : `${label} (+${months.toFixed(1)} months)`;
+  return months === 0
+    ? `${label} (today)`
+    : `${label} (+${months.toFixed(1)} months)`;
 }

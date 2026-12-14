@@ -36,9 +36,9 @@ import {
   parseClock,
   toMeters,
 } from "../core/format";
+import Background from "./Background";
 import { ProjectionChart } from "./charts";
 import { goalsWeek } from "./doses";
-import Background from "./Background";
 import MathPanel from "./MathPanel";
 import ModelFactorsCard from "./ModelFactorsCard";
 import NumberChips from "./NumberChips";
@@ -213,12 +213,14 @@ export default function ProjectionPanel({
 
   const onFactor = (factor: FactorName, value: number) => {
     if (factor === "Months") setMonths(value);
-    else if (factor === "RaceMassKg") setTargetWeightLb(Math.round(kgToLb(value)));
+    else if (factor === "RaceMassKg")
+      setTargetWeightLb(Math.round(kgToLb(value)));
     else if (factor === "StrengthHours")
       setPlan((p) => ({ ...p, strengthHours: value, written: false }));
     else if (factor === "WeeklyHours")
       setPlan((p) => {
-        if (p.mode === "total") return { ...p, totalHours: value, written: false };
+        if (p.mode === "total")
+          return { ...p, totalHours: value, written: false };
         const scale = value / Math.max(0.01, runningHours(p));
         return {
           ...p,
@@ -405,101 +407,90 @@ export default function ProjectionPanel({
         onFactor={onFactor}
         modelVersion={modelVersion}
       >
-      {unknown === "RaceTime" && prediction && (
-        <>
-          <Card variant="outlined">
-            <CardContent>
-              <Typography variant="h6">Projected fitness</Typography>
-              {targetWeightLb !== null &&
-                currentWeightLb !== null &&
-                targetWeightLb !== currentWeightLb && (
-                  <Alert severity="info" sx={{ my: 1 }}>
-                    Every number below assumes you race at {targetWeightLb} lb,
-                    not today's {currentWeightLb} lb
-                    {summary.settings.pastPeakWeightKg === null
-                      ? ". Only your current fitness is adjusted for it, because the weight your lifetime best was run at is not recorded."
-                      : "."}
-                  </Alert>
-                )}
-              <Typography
-                variant="body2"
-                sx={{ color: "text.secondary", mb: 1 }}
-              >
-                The shaded band is the 80% interval: the model's own
-                uncertainty, from fitting it to your history, not a decoration.
-              </Typography>
-              <ProjectionChart
-                curve={prediction.curve}
-                engineVdot={43}
-                reclaimVdot={prediction.reclaimVdot}
-                goals={prediction.goals.map((goal) => ({
-                  vdot: goal.targetVdot,
-                  label: `${goal.label}`,
-                }))}
-              />
-
-              <Stack spacing={1} sx={{ my: 2 }}>
-                <NumberChips
-                  label="Add distance"
-                  placeholder="e.g. 10 km"
-                  values={distances}
-                  format={formatDistance}
-                  parse={parseDistance}
-                  onChange={setDistances}
+        {unknown === "RaceTime" && prediction && (
+          <>
+            <Card variant="outlined">
+              <CardContent>
+                <Typography variant="h6">Projected fitness</Typography>
+                {targetWeightLb !== null &&
+                  currentWeightLb !== null &&
+                  targetWeightLb !== currentWeightLb && (
+                    <Alert severity="info" sx={{ my: 1 }}>
+                      Every number below assumes you race at {targetWeightLb}{" "}
+                      lb, not today's {currentWeightLb} lb
+                      {summary.settings.pastPeakWeightKg === null
+                        ? ". Only your current fitness is adjusted for it, because the weight your lifetime best was run at is not recorded."
+                        : "."}
+                    </Alert>
+                  )}
+                <Typography
+                  variant="body2"
+                  sx={{ color: "text.secondary", mb: 1 }}
+                >
+                  The shaded band is the 80% interval: the model's own
+                  uncertainty, from fitting it to your history, not a
+                  decoration.
+                </Typography>
+                <ProjectionChart
+                  curve={prediction.curve}
+                  engineVdot={43}
+                  reclaimVdot={prediction.reclaimVdot}
+                  goals={prediction.goals.map((goal) => ({
+                    vdot: goal.targetVdot,
+                    label: `${goal.label}`,
+                  }))}
                 />
-                <NumberChips
-                  label="Add horizon"
-                  placeholder="months"
-                  values={horizons}
-                  format={(m) => (m === 0 ? "now" : `+${m}mo`)}
-                  parse={(text) => {
-                    const value = Number(text);
-                    return Number.isFinite(value) && value >= 0 && value <= 120
-                      ? value
-                      : null;
-                  }}
-                  max={12}
-                  onChange={setHorizons}
-                />
-              </Stack>
 
-              <Box sx={{ overflowX: "auto" }}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Horizon</TableCell>
-                      <TableCell align="right">VDOT (80% range)</TableCell>
-                      {distances.map((meters) => (
-                        <TableCell key={meters} align="right">
-                          {formatDistance(meters)}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {prediction.checkpoints.map((point) => (
-                      <TableRow key={point.months}>
-                        <TableCell>
-                          {point.months === 0
-                            ? "Now"
-                            : monthsFromNow(point.months)}
-                        </TableCell>
-                        <TableCell align="right">
-                          {point.vdot.toFixed(1)}
-                          {point.months > 0 && (
-                            <Typography
-                              component="span"
-                              variant="caption"
-                              sx={{ color: "text.secondary" }}
-                            >
-                              {" "}
-                              ({point.low.toFixed(1)}–{point.high.toFixed(1)})
-                            </Typography>
-                          )}
-                        </TableCell>
-                        {point.races.map((race) => (
-                          <TableCell key={race.distanceMeters} align="right">
-                            {formatSeconds(race.seconds)}
+                <Stack spacing={1} sx={{ my: 2 }}>
+                  <NumberChips
+                    label="Add distance"
+                    placeholder="e.g. 10 km"
+                    values={distances}
+                    format={formatDistance}
+                    parse={parseDistance}
+                    onChange={setDistances}
+                  />
+                  <NumberChips
+                    label="Add horizon"
+                    placeholder="months"
+                    values={horizons}
+                    format={(m) => (m === 0 ? "now" : `+${m}mo`)}
+                    parse={(text) => {
+                      const value = Number(text);
+                      return Number.isFinite(value) &&
+                        value >= 0 &&
+                        value <= 120
+                        ? value
+                        : null;
+                    }}
+                    max={12}
+                    onChange={setHorizons}
+                  />
+                </Stack>
+
+                <Box sx={{ overflowX: "auto" }}>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Horizon</TableCell>
+                        <TableCell align="right">VDOT (80% range)</TableCell>
+                        {distances.map((meters) => (
+                          <TableCell key={meters} align="right">
+                            {formatDistance(meters)}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {prediction.checkpoints.map((point) => (
+                        <TableRow key={point.months}>
+                          <TableCell>
+                            {point.months === 0
+                              ? "Now"
+                              : monthsFromNow(point.months)}
+                          </TableCell>
+                          <TableCell align="right">
+                            {point.vdot.toFixed(1)}
                             {point.months > 0 && (
                               <Typography
                                 component="span"
@@ -507,83 +498,99 @@ export default function ProjectionPanel({
                                 sx={{ color: "text.secondary" }}
                               >
                                 {" "}
-                                ({formatSeconds(race.fastSeconds)}–
-                                {formatSeconds(race.slowSeconds)})
+                                ({point.low.toFixed(1)}–{point.high.toFixed(1)})
                               </Typography>
                             )}
                           </TableCell>
-                        ))}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Box>
-
-              <MathPanel steps={prediction.steps} />
-            </CardContent>
-          </Card>
-
-          {prediction.goals.length > 0 && (
-            <Card variant="outlined">
-              <CardContent>
-                <Typography variant="h6" sx={{ mb: 1 }}>
-                  Your goals at this week
-                </Typography>
-                <Box sx={{ overflowX: "auto" }}>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Goal</TableCell>
-                        <TableCell align="right">Target</TableCell>
-                        <TableCell align="right">Date</TableCell>
-                        <TableCell align="right">Arrives</TableCell>
-                        <TableCell align="right">Chance</TableCell>
-                        <TableCell>Verdict</TableCell>
-                        <TableCell />
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {prediction.goals.map((goal) => (
-                        <TableRow key={goal.metric}>
-                          <TableCell>{goal.label}</TableCell>
-                          <TableCell align="right">
-                            {formatSeconds(goal.targetValue)}
-                          </TableCell>
-                          <TableCell align="right">{goal.targetDate}</TableCell>
-                          <TableCell align="right">
-                            {goal.monthsToReach === null
-                              ? "not at this week"
-                              : monthsFromNow(goal.monthsToReach)}
-                          </TableCell>
-                          <TableCell align="right">
-                            {formatChance(goal.probability)}
-                          </TableCell>
-                          <TableCell sx={{ color: "text.secondary" }}>
-                            {goal.headline}
-                          </TableCell>
-                          <TableCell align="right">
-                            <IconButton
-                              size="small"
-                              aria-label={`Delete ${goal.label}`}
-                              onClick={() =>
-                                deleteGoal(goal.metric).then(onGoalsChanged)
-                              }
-                            >
-                              ×
-                            </IconButton>
-                          </TableCell>
+                          {point.races.map((race) => (
+                            <TableCell key={race.distanceMeters} align="right">
+                              {formatSeconds(race.seconds)}
+                              {point.months > 0 && (
+                                <Typography
+                                  component="span"
+                                  variant="caption"
+                                  sx={{ color: "text.secondary" }}
+                                >
+                                  {" "}
+                                  ({formatSeconds(race.fastSeconds)}–
+                                  {formatSeconds(race.slowSeconds)})
+                                </Typography>
+                              )}
+                            </TableCell>
+                          ))}
                         </TableRow>
                       ))}
                     </TableBody>
                   </Table>
                 </Box>
+
+                <MathPanel steps={prediction.steps} />
               </CardContent>
             </Card>
-          )}
 
-          <FitCard prediction={prediction} />
+            {prediction.goals.length > 0 && (
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="h6" sx={{ mb: 1 }}>
+                    Your goals at this week
+                  </Typography>
+                  <Box sx={{ overflowX: "auto" }}>
+                    <Table size="small">
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>Goal</TableCell>
+                          <TableCell align="right">Target</TableCell>
+                          <TableCell align="right">Date</TableCell>
+                          <TableCell align="right">Arrives</TableCell>
+                          <TableCell align="right">Chance</TableCell>
+                          <TableCell>Verdict</TableCell>
+                          <TableCell />
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {prediction.goals.map((goal) => (
+                          <TableRow key={goal.metric}>
+                            <TableCell>{goal.label}</TableCell>
+                            <TableCell align="right">
+                              {formatSeconds(goal.targetValue)}
+                            </TableCell>
+                            <TableCell align="right">
+                              {goal.targetDate}
+                            </TableCell>
+                            <TableCell align="right">
+                              {goal.monthsToReach === null
+                                ? "not at this week"
+                                : monthsFromNow(goal.monthsToReach)}
+                            </TableCell>
+                            <TableCell align="right">
+                              {formatChance(goal.probability)}
+                            </TableCell>
+                            <TableCell sx={{ color: "text.secondary" }}>
+                              {goal.headline}
+                            </TableCell>
+                            <TableCell align="right">
+                              <IconButton
+                                size="small"
+                                aria-label={`Delete ${goal.label}`}
+                                onClick={() =>
+                                  deleteGoal(goal.metric).then(onGoalsChanged)
+                                }
+                              >
+                                ×
+                              </IconButton>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </Box>
+                </CardContent>
+              </Card>
+            )}
 
-          <Background title="Model assumptions">
+            <FitCard prediction={prediction} />
+
+            <Background title="Model assumptions">
               {prediction.assumptions.map((assumption) => (
                 <Typography
                   key={assumption}
@@ -596,9 +603,9 @@ export default function ProjectionPanel({
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 Bracketed keys are cited in full under Sources.
               </Typography>
-          </Background>
-        </>
-      )}
+            </Background>
+          </>
+        )}
       </Workbench>
     </Stack>
   );
@@ -638,7 +645,7 @@ export function anchorSource(
   summary: Pick<Summary, "anchor" | "settings">,
 ): string {
   const anchor = summary.anchor;
-  if (anchor && anchor.distanceMeters && anchor.seconds) {
+  if (anchor?.distanceMeters && anchor.seconds) {
     const where =
       anchor.altitudeMeters !== null
         ? ` at ${formatAltitude(anchor.altitudeMeters)}`
@@ -666,30 +673,30 @@ function Anchor({
       title="Where you start"
       summary={`VDOT ${summary.settings.startVdot.toFixed(1)}`}
     >
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Every projection below launches from your measured anchor:{" "}
-          <strong>VDOT {summary.settings.startVdot.toFixed(1)}</strong>
-          {anchorSource(summary)}
-          {prediction?.reclaimVdot != null && (
-            <>
-              . You have held{" "}
-              <strong>VDOT {prediction.reclaimVdot.toFixed(1)}</strong> before.
-              Everything below that line comes back at the retraining rate, not
-              the beginner rate
-            </>
-          )}
-          {prediction && prediction.altitudePenaltyPercent > 0 && (
-            <>
-              . Times shown for your home altitude (+
-              {prediction.altitudePenaltyPercent.toFixed(1)}% vs sea level)
-            </>
-          )}
-          .
-        </Typography>
-        <MathPanel
-          steps={summary.measuredDoseSteps}
-          title="How your current week was read out of the log"
-        />
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        Every projection below launches from your measured anchor:{" "}
+        <strong>VDOT {summary.settings.startVdot.toFixed(1)}</strong>
+        {anchorSource(summary)}
+        {prediction?.reclaimVdot != null && (
+          <>
+            . You have held{" "}
+            <strong>VDOT {prediction.reclaimVdot.toFixed(1)}</strong> before.
+            Everything below that line comes back at the retraining rate, not
+            the beginner rate
+          </>
+        )}
+        {prediction && prediction.altitudePenaltyPercent > 0 && (
+          <>
+            . Times shown for your home altitude (+
+            {prediction.altitudePenaltyPercent.toFixed(1)}% vs sea level)
+          </>
+        )}
+        .
+      </Typography>
+      <MathPanel
+        steps={summary.measuredDoseSteps}
+        title="How your current week was read out of the log"
+      />
     </Background>
   );
 }
@@ -700,53 +707,52 @@ function FitCard({ prediction }: { prediction: Prediction }) {
 
   return (
     <Background title="The model, fitted to you">
-        {fitted ? (
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Fitted to {fit.observations} months of your imported runs by
-            penalised least squares. It explains{" "}
-            <strong>{(fit.rSquared * 100).toFixed(0)}%</strong> of the variance
-            in your measured fitness, with a residual spread of{" "}
-            {fit.residualSd.toFixed(1)} VDOT. Your approach rate is{" "}
-            <strong>
-              {fit.ratePerMonth.toFixed(3)} ± {fit.rateStandardError.toFixed(3)}
-            </strong>{" "}
-            per month and your responsiveness{" "}
-            <strong>
-              {fit.responsiveness.toFixed(2)} ±{" "}
-              {fit.responsivenessStandardError.toFixed(2)}
-            </strong>{" "}
-            times the reference athlete, with{" "}
-            {(fit.dataWeight * 100).toFixed(0)}% of that from your own data
-            rather than the literature priors.
-          </Typography>
-        ) : (
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Only {fit.observations} month
-            {fit.observations === 1 ? "" : "s"} of imported runs, fewer than the
-            four a three-parameter fit needs, so the rate and responsiveness
-            above are the literature's rather than yours. Import more history
-            and every band on this page narrows.
-          </Typography>
-        )}
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ mt: 1, flexWrap: "wrap", rowGap: 1 }}
-        >
-          <Chip
-            size="small"
-            label={`Measured improvement: ${
-              prediction.realityCheck.measuredPacePercent === null
-                ? "not enough history"
-                : `${prediction.realityCheck.measuredPacePercent.toFixed(1)}% over ${prediction.realityCheck.measuredOverDays} days`
-            }`}
-          />
-          <Chip
-            size="small"
-            label={`Model over the next 90 days: ${prediction.realityCheck.modelPacePercentNext90Days.toFixed(1)}%`}
-          />
-        </Stack>
-        <MathPanel steps={fit.steps} title="Show the fit" />
+      {fitted ? (
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Fitted to {fit.observations} months of your imported runs by penalised
+          least squares. It explains{" "}
+          <strong>{(fit.rSquared * 100).toFixed(0)}%</strong> of the variance in
+          your measured fitness, with a residual spread of{" "}
+          {fit.residualSd.toFixed(1)} VDOT. Your approach rate is{" "}
+          <strong>
+            {fit.ratePerMonth.toFixed(3)} ± {fit.rateStandardError.toFixed(3)}
+          </strong>{" "}
+          per month and your responsiveness{" "}
+          <strong>
+            {fit.responsiveness.toFixed(2)} ±{" "}
+            {fit.responsivenessStandardError.toFixed(2)}
+          </strong>{" "}
+          times the reference athlete, with {(fit.dataWeight * 100).toFixed(0)}%
+          of that from your own data rather than the literature priors.
+        </Typography>
+      ) : (
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Only {fit.observations} month
+          {fit.observations === 1 ? "" : "s"} of imported runs, fewer than the
+          four a three-parameter fit needs, so the rate and responsiveness above
+          are the literature's rather than yours. Import more history and every
+          band on this page narrows.
+        </Typography>
+      )}
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ mt: 1, flexWrap: "wrap", rowGap: 1 }}
+      >
+        <Chip
+          size="small"
+          label={`Measured improvement: ${
+            prediction.realityCheck.measuredPacePercent === null
+              ? "not enough history"
+              : `${prediction.realityCheck.measuredPacePercent.toFixed(1)}% over ${prediction.realityCheck.measuredOverDays} days`
+          }`}
+        />
+        <Chip
+          size="small"
+          label={`Model over the next 90 days: ${prediction.realityCheck.modelPacePercentNext90Days.toFixed(1)}%`}
+        />
+      </Stack>
+      <MathPanel steps={fit.steps} title="Show the fit" />
     </Background>
   );
 }

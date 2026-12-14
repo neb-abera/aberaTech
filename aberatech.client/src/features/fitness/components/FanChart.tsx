@@ -1,7 +1,7 @@
 import { useTheme } from "@mui/material/styles";
+import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
 import type { ProjectionPoint } from "../core/api";
 import { formatSeconds } from "../core/format";
-import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
 
 const WIDTH = 720;
 const HEIGHT = 260;

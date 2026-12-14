@@ -146,7 +146,11 @@ describe("One forecast", () => {
   /** Every solve request's body, newest last. */
   function stubSolves() {
     const bodies: {
-      scenario: { weeklyHours: number; strengthHours: number; distanceMeters: number };
+      scenario: {
+        weeklyHours: number;
+        strengthHours: number;
+        distanceMeters: number;
+      };
       solveFor: string | null;
       targetSeconds: number | null;
     }[] = [];
@@ -166,7 +170,9 @@ describe("One forecast", () => {
     const bodies = stubSolves();
     render(<ProjectionPanel summary={summary} onGoalsChanged={() => {}} />);
 
-    expect(screen.getAllByRole("combobox", { name: "Start from" })).toHaveLength(1);
+    expect(
+      screen.getAllByRole("combobox", { name: "Start from" }),
+    ).toHaveLength(1);
     expect(
       screen.getByRole("combobox", { name: "Solve for" }).textContent,
     ).toBe("Race time");

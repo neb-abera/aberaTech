@@ -287,7 +287,14 @@ describe("GoalsPanel", () => {
     const base = connected.sections
       .flatMap((section) => section.rows)
       .find((r) => r.label === "10 mile run") as GoalRow;
-    const lifetime = { ...base, label: "3200 m run", goal: 570, note: null, lifetime: true, goalColumn: "D" as const };
+    const lifetime = {
+      ...base,
+      label: "3200 m run",
+      goal: 570,
+      note: null,
+      lifetime: true,
+      goalColumn: "D" as const,
+    };
     const forecast = {
       ...(base.forecast as NonNullable<typeof base.forecast>),
       probability: 0.02,
@@ -298,8 +305,13 @@ describe("GoalsPanel", () => {
       "A lifetime goal, with no due date. At this week the trajectory peaks short of 9:30.",
     );
     expect(
-      reachLine({ ...lifetime, met: false }, { ...forecast, reachOn: "2034-06-01", readyOn: null }),
-    ).toBe("A lifetime goal, with no due date. Projected to reach 9:30 on Thu, Jun 1, 2034.");
+      reachLine(
+        { ...lifetime, met: false },
+        { ...forecast, reachOn: "2034-06-01", readyOn: null },
+      ),
+    ).toBe(
+      "A lifetime goal, with no due date. Projected to reach 9:30 on Thu, Jun 1, 2034.",
+    );
   });
 
   it("asks to connect OneDrive when the grant is missing", async () => {

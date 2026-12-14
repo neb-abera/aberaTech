@@ -315,10 +315,7 @@ export default function FitnessPanel() {
       </Tabs>
 
       <Section index={0} tab={tab} visited={visited}>
-        <GoalsPanel
-          refresh={goalsVersion}
-          onOpenFactors={() => showTab(3)}
-        />
+        <GoalsPanel refresh={goalsVersion} onOpenFactors={() => showTab(3)} />
       </Section>
       <Section index={1} tab={tab} visited={visited}>
         <Stack spacing={2}>

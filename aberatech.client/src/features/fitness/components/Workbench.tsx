@@ -42,9 +42,9 @@ import {
   lbToKg,
   monthsFromNow,
 } from "../core/format";
+import Background from "./Background";
 import ContourPlot from "./ContourPlot";
 import FanChart from "./FanChart";
-import Background from "./Background";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
 import PredictionLedger from "./PredictionLedger";
@@ -290,6 +290,7 @@ export default function Workbench({
   // answer on arrival still made the box compute every superseded one, and
   // they queue against the ones the reader is waiting for.
   React.useEffect(() => {
+    void modelVersion; // a saved model factor re-runs this
     let canceled = false;
     const stop = new AbortController();
     const handle = window.setTimeout(() => {
@@ -318,6 +319,7 @@ export default function Workbench({
   }, [state, unknown, modelVersion]);
 
   React.useEffect(() => {
+    void modelVersion; // a saved model factor re-runs this
     let canceled = false;
     const stop = new AbortController();
     const handle = window.setTimeout(() => {
@@ -339,6 +341,7 @@ export default function Workbench({
   }, [state, plotAcross, plotDown, unknown, modelVersion]);
 
   React.useEffect(() => {
+    void modelVersion; // a saved model factor re-runs this
     let canceled = false;
     const stop = new AbortController();
     const handle = window.setTimeout(() => {
@@ -375,7 +378,8 @@ export default function Workbench({
     const round = (x: number, places: number) =>
       Math.round(x * 10 ** places) / 10 ** places;
 
-    if (factor === "WeeklyHours") onFactor(factor, Math.max(0, round(value, 1)));
+    if (factor === "WeeklyHours")
+      onFactor(factor, Math.max(0, round(value, 1)));
     else if (factor === "Months")
       onFactor(factor, Math.max(0.5, round(value, 1)));
     else if (factor === "RaceMassKg") onFactor(factor, value);
@@ -419,124 +423,116 @@ export default function Workbench({
           {children}
 
           <Background title="Where the time goes">
-              <Typography
-                variant="body2"
-                sx={{ color: "text.secondary", mb: 1 }}
-              >
-                Each factor swung across the range it could plausibly take, with
-                everything else held. Longest bar first. That is the one worth
-                moving.
-              </Typography>
-              <Tornado
-                sensitivities={sensitivities}
-                baselineSeconds={result.predicted.median}
-              />
-              <Box sx={{ overflowX: "auto" }}>
-                <Table size="small" sx={{ mt: 1 }}>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Factor</TableCell>
-                      <TableCell align="right">Now</TableCell>
-                      <TableCell align="right">Per unit</TableCell>
-                      <TableCell align="right">Elasticity</TableCell>
-                      <TableCell align="right">Swing</TableCell>
+            <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
+              Each factor swung across the range it could plausibly take, with
+              everything else held. Longest bar first. That is the one worth
+              moving.
+            </Typography>
+            <Tornado
+              sensitivities={sensitivities}
+              baselineSeconds={result.predicted.median}
+            />
+            <Box sx={{ overflowX: "auto" }}>
+              <Table size="small" sx={{ mt: 1 }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Factor</TableCell>
+                    <TableCell align="right">Now</TableCell>
+                    <TableCell align="right">Per unit</TableCell>
+                    <TableCell align="right">Elasticity</TableCell>
+                    <TableCell align="right">Swing</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {sensitivities.map((s) => (
+                    <TableRow key={s.factor}>
+                      <TableCell>{s.label}</TableCell>
+                      <TableCell align="right">
+                        {s.factor === "Compliance"
+                          ? `${Math.round(s.value * 100)}%`
+                          : s.value.toFixed(1)}
+                      </TableCell>
+                      <TableCell align="right">
+                        {s.perUnitSeconds >= 0 ? "+" : ""}
+                        {s.perUnitSeconds.toFixed(1)} s
+                      </TableCell>
+                      <TableCell align="right">
+                        {s.elasticity.toFixed(3)}
+                      </TableCell>
+                      <TableCell align="right">
+                        {Math.round(s.swing)} s
+                      </TableCell>
                     </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {sensitivities.map((s) => (
-                      <TableRow key={s.factor}>
-                        <TableCell>{s.label}</TableCell>
-                        <TableCell align="right">
-                          {s.factor === "Compliance"
-                            ? `${Math.round(s.value * 100)}%`
-                            : s.value.toFixed(1)}
-                        </TableCell>
-                        <TableCell align="right">
-                          {s.perUnitSeconds >= 0 ? "+" : ""}
-                          {s.perUnitSeconds.toFixed(1)} s
-                        </TableCell>
-                        <TableCell align="right">
-                          {s.elasticity.toFixed(3)}
-                        </TableCell>
-                        <TableCell align="right">
-                          {Math.round(s.swing)} s
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Box>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                Elasticity is the percentage change in race time from a one
-                percent change in the factor. It is the derivative, made
-                comparable across hours, kilograms and percentage points.
-              </Typography>
+                  ))}
+                </TableBody>
+              </Table>
+            </Box>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Elasticity is the percentage change in race time from a one
+              percent change in the factor. It is the derivative, made
+              comparable across hours, kilograms and percentage points.
+            </Typography>
           </Background>
 
           <Background title="Two at once">
-              <Stack
-                direction={{ xs: "column", sm: "row" }}
-                spacing={2}
-                sx={{ mb: 1 }}
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              spacing={2}
+              sx={{ mb: 1 }}
+            >
+              <TextField
+                select
+                size="small"
+                label="Across"
+                value={plotAcross}
+                onChange={(event) =>
+                  setAcross(event.target.value as FactorName)
+                }
+                sx={{ minWidth: 150 }}
               >
-                <TextField
-                  select
-                  size="small"
-                  label="Across"
-                  value={plotAcross}
-                  onChange={(event) =>
-                    setAcross(event.target.value as FactorName)
-                  }
-                  sx={{ minWidth: 150 }}
-                >
-                  {axes.acrossOptions.map((o) => (
-                    <MenuItem key={o.key} value={o.key}>
-                      {o.label}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <TextField
-                  select
-                  size="small"
-                  label="Down"
-                  value={plotDown}
-                  onChange={(event) =>
-                    setDown(event.target.value as FactorName)
-                  }
-                  sx={{ minWidth: 150 }}
-                >
-                  {axes.downOptions.map((o) => (
-                    <MenuItem key={o.key} value={o.key}>
-                      {o.label}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Stack>
-              <Typography
-                variant="body2"
-                sx={{ color: "text.secondary", mb: 1 }}
+                {axes.acrossOptions.map((o) => (
+                  <MenuItem key={o.key} value={o.key}>
+                    {o.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                size="small"
+                label="Down"
+                value={plotDown}
+                onChange={(event) => setDown(event.target.value as FactorName)}
+                sx={{ minWidth: 150 }}
               >
-                {/* The ramp mixes the theme's blue into the card, so a faster
+                {axes.downOptions.map((o) => (
+                  <MenuItem key={o.key} value={o.key}>
+                    {o.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Stack>
+            <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
+              {/* The ramp mixes the theme's blue into the card, so a faster
                     cell is darker on a light card and brighter on a dark one. */}
-                {theme.palette.mode === "dark" ? "Brighter" : "Darker"} is
-                faster. The orange line is every combination that hits your
-                target exactly. Click the field to move both factors there.
-              </Typography>
-              {surface && (
-                <ContourPlot
-                  surface={surface}
-                  currentAcross={factorValue(plotAcross)}
-                  currentDown={factorValue(plotDown)}
-                  onPick={(a, d) => {
-                    setFactor(plotAcross, a);
-                    setFactor(plotDown, d);
-                  }}
-                />
-              )}
+              {theme.palette.mode === "dark" ? "Brighter" : "Darker"} is faster.
+              The orange line is every combination that hits your target
+              exactly. Click the field to move both factors there.
+            </Typography>
+            {surface && (
+              <ContourPlot
+                surface={surface}
+                currentAcross={factorValue(plotAcross)}
+                currentDown={factorValue(plotDown)}
+                onPick={(a, d) => {
+                  setFactor(plotAcross, a);
+                  setFactor(plotDown, d);
+                }}
+              />
+            )}
           </Background>
 
           {unknown !== "RaceTime" && (
-          <Background title="The approach">
+            <Background title="The approach">
               <Typography
                 variant="body2"
                 sx={{ color: "text.secondary", mb: 1 }}
@@ -548,159 +544,159 @@ export default function Workbench({
                 targetSeconds={state.targetSeconds}
                 atMonths={state.months}
               />
-          </Background>
+            </Background>
           )}
 
           {plan && plan.options.length > 0 && (
             <Background title="What to measure next">
-                <Typography
-                  variant="body2"
-                  sx={{ color: "text.secondary", mb: 1 }}
-                >
-                  The model's real limit is how thin the record is, not its
-                  mathematics. This is what each measurement would be worth,
-                  before the effort is spent.
-                </Typography>
-                <Box sx={{ overflowX: "auto" }}>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Measurement</TableCell>
-                        <TableCell align="right">When</TableCell>
-                        <TableCell align="right">Interval now</TableCell>
-                        <TableCell align="right">After</TableCell>
-                        <TableCell align="right">Cuts</TableCell>
+              <Typography
+                variant="body2"
+                sx={{ color: "text.secondary", mb: 1 }}
+              >
+                The model's real limit is how thin the record is, not its
+                mathematics. This is what each measurement would be worth,
+                before the effort is spent.
+              </Typography>
+              <Box sx={{ overflowX: "auto" }}>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Measurement</TableCell>
+                      <TableCell align="right">When</TableCell>
+                      <TableCell align="right">Interval now</TableCell>
+                      <TableCell align="right">After</TableCell>
+                      <TableCell align="right">Cuts</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {plan.options.slice(0, 6).map((option) => (
+                      <TableRow key={`${option.kind}-${option.atMonths}`}>
+                        <TableCell>
+                          {option.kind === "TimeTrial"
+                            ? "A race or time trial, any distance"
+                            : "A month of logged runs"}
+                        </TableCell>
+                        <TableCell align="right">
+                          {option.atMonths < 0.05
+                            ? "now"
+                            : `+${option.atMonths.toFixed(0)}mo`}
+                        </TableCell>
+                        <TableCell align="right">
+                          {formatSeconds(option.widthBeforeSeconds)}
+                        </TableCell>
+                        <TableCell align="right">
+                          {formatSeconds(option.widthAfterSeconds)}
+                        </TableCell>
+                        <TableCell align="right">
+                          <strong>{formatChance(option.reduction)}</strong>
+                        </TableCell>
                       </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {plan.options.slice(0, 6).map((option) => (
-                        <TableRow key={`${option.kind}-${option.atMonths}`}>
-                          <TableCell>
-                            {option.kind === "TimeTrial"
-                              ? "A race or time trial, any distance"
-                              : "A month of logged runs"}
-                          </TableCell>
-                          <TableCell align="right">
-                            {option.atMonths < 0.05
-                              ? "now"
-                              : `+${option.atMonths.toFixed(0)}mo`}
-                          </TableCell>
-                          <TableCell align="right">
-                            {formatSeconds(option.widthBeforeSeconds)}
-                          </TableCell>
-                          <TableCell align="right">
-                            {formatSeconds(option.widthAfterSeconds)}
-                          </TableCell>
-                          <TableCell align="right">
-                            <strong>{formatChance(option.reduction)}</strong>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </Box>
-                <MathPanel
-                  steps={plan.steps}
-                  title="Show the information calculation"
-                />
+                    ))}
+                  </TableBody>
+                </Table>
+              </Box>
+              <MathPanel
+                steps={plan.steps}
+                title="Show the information calculation"
+              />
             </Background>
           )}
 
           <ModelCardView result={result} />
 
           <Background title="Where the plan starts">
-              <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-                Stated, not inferred. Nothing below is read off your imports. A
-                training log records what you have done, and a projection is of what
-                you are going to do.
-              </Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
+              Stated, not inferred. Nothing below is read off your imports. A
+              training log records what you have done, and a projection is of
+              what you are going to do.
+            </Typography>
 
-              <Stack direction="row" sx={{ flexWrap: "wrap", mb: 2 }}>
-                <Chip
-                  size="small"
-                  label="Start the plan as written"
-                  variant={state.rampPercent === 0 ? "filled" : "outlined"}
-                  color={state.rampPercent === 0 ? "primary" : "default"}
-                  onClick={() => setStart((p) => ({ ...p, rampPercent: 0 }))}
-                  sx={{ mr: 0.5, mb: 0.5 }}
-                />
-                <Chip
-                  size="small"
-                  label="Build up to it"
-                  variant={state.rampPercent > 0 ? "filled" : "outlined"}
-                  color={state.rampPercent > 0 ? "primary" : "default"}
-                  onClick={() =>
-                    setStart((p) => ({
-                      ...p,
-                      rampPercent: p.rampPercent > 0 ? p.rampPercent : 8,
-                      startHours: p.startHours ?? 2,
-                    }))
+            <Stack direction="row" sx={{ flexWrap: "wrap", mb: 2 }}>
+              <Chip
+                size="small"
+                label="Start the plan as written"
+                variant={state.rampPercent === 0 ? "filled" : "outlined"}
+                color={state.rampPercent === 0 ? "primary" : "default"}
+                onClick={() => setStart((p) => ({ ...p, rampPercent: 0 }))}
+                sx={{ mr: 0.5, mb: 0.5 }}
+              />
+              <Chip
+                size="small"
+                label="Build up to it"
+                variant={state.rampPercent > 0 ? "filled" : "outlined"}
+                color={state.rampPercent > 0 ? "primary" : "default"}
+                onClick={() =>
+                  setStart((p) => ({
+                    ...p,
+                    rampPercent: p.rampPercent > 0 ? p.rampPercent : 8,
+                    startHours: p.startHours ?? 2,
+                  }))
+                }
+                sx={{ mr: 0.5, mb: 0.5 }}
+              />
+            </Stack>
+
+            {state.rampPercent > 0 && (
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                spacing={2}
+                sx={{ mb: 2 }}
+              >
+                <NumberInput
+                  label="Starting at (h/week)"
+                  value={state.startHours ?? 0}
+                  min={0}
+                  max={40}
+                  step={0.5}
+                  onCommit={(value) => set("startHours", value)}
+                  helperText={
+                    summary.measuredDose.runningHours > 0
+                      ? `Your log shows ${summary.measuredDose.runningHours.toFixed(1)} h/week. That is a suggestion, not the answer`
+                      : "What you are on now, in your own estimation"
                   }
-                  sx={{ mr: 0.5, mb: 0.5 }}
+                  sx={{ width: 240 }}
+                />
+                <NumberInput
+                  label="Build at (% a week)"
+                  value={state.rampPercent}
+                  min={1}
+                  max={50}
+                  step={1}
+                  onCommit={(value) => set("rampPercent", value)}
+                  helperText="10% a week is the usual caution"
+                  sx={{ width: 200 }}
                 />
               </Stack>
+            )}
 
-              {state.rampPercent > 0 && (
-                <Stack
-                  direction={{ xs: "column", sm: "row" }}
-                  spacing={2}
-                  sx={{ mb: 2 }}
-                >
-                  <NumberInput
-                    label="Starting at (h/week)"
-                    value={state.startHours ?? 0}
-                    min={0}
-                    max={40}
-                    step={0.5}
-                    onCommit={(value) => set("startHours", value)}
-                    helperText={
-                      summary.measuredDose.runningHours > 0
-                        ? `Your log shows ${summary.measuredDose.runningHours.toFixed(1)} h/week. That is a suggestion, not the answer`
-                        : "What you are on now, in your own estimation"
-                    }
-                    sx={{ width: 240 }}
-                  />
-                  <NumberInput
-                    label="Build at (% a week)"
-                    value={state.rampPercent}
-                    min={1}
-                    max={50}
-                    step={1}
-                    onCommit={(value) => set("rampPercent", value)}
-                    helperText="10% a week is the usual caution"
-                    sx={{ width: 200 }}
-                  />
-                </Stack>
-              )}
-
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={state.useHistory}
-                    disabled={!historyReady && !state.useHistory}
-                    onChange={(event) => set("useHistory", event.target.checked)}
-                  />
-                }
-                label={
-                  <Typography variant="body2">
-                    Fit the model to my imported months
-                  </Typography>
-                }
-              />
-              <Typography
-                variant="caption"
-                sx={{ display: "block", color: "text.secondary" }}
-              >
-                {historyReady
-                  ? ""
-                  : `Needs more data: ${HISTORY_WEEKS} of the last 12 weeks with ${HISTORY_RUNS} or more runs. ${consistentWeeks} so far. `}
-                Off by default. Months with almost no training carry almost no
-                information about how you respond to training, and improvement
-                during a return is detraining unwinding rather than a training
-                response. Left off, the rate and responsiveness come from the
-                literature and your starting fitness comes from the anchor you
-                entered.
-              </Typography>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={state.useHistory}
+                  disabled={!historyReady && !state.useHistory}
+                  onChange={(event) => set("useHistory", event.target.checked)}
+                />
+              }
+              label={
+                <Typography variant="body2">
+                  Fit the model to my imported months
+                </Typography>
+              }
+            />
+            <Typography
+              variant="caption"
+              sx={{ display: "block", color: "text.secondary" }}
+            >
+              {historyReady
+                ? ""
+                : `Needs more data: ${HISTORY_WEEKS} of the last 12 weeks with ${HISTORY_RUNS} or more runs. ${consistentWeeks} so far. `}
+              Off by default. Months with almost no training carry almost no
+              information about how you respond to training, and improvement
+              during a return is detraining unwinding rather than a training
+              response. Left off, the rate and responsiveness come from the
+              literature and your starting fitness comes from the anchor you
+              entered.
+            </Typography>
           </Background>
 
           <PredictionLedger rows={ledger} onChanged={reloadLedger} />
@@ -821,68 +817,68 @@ function ModelCardView({ result }: { result: SolveResult }) {
 
   return (
     <Background title="The model behind it">
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ flexWrap: "wrap", rowGap: 1, mb: 1 }}
-        >
-          <Chip
-            size="small"
-            color={model.converged ? "success" : "warning"}
-            label={
-              model.converged ? "Sampler converged" : "Sampler did not converge"
-            }
-          />
-          <Chip
-            size="small"
-            variant="outlined"
-            label={`R̂ ${model.rHat.toFixed(3)}`}
-          />
-          <Chip
-            size="small"
-            variant="outlined"
-            label={`Effective draws ${Math.round(model.effectiveSampleSize)}`}
-          />
-          <Chip
-            size="small"
-            variant="outlined"
-            label={`${model.observations} months, ${model.timeTrials} time trial${model.timeTrials === 1 ? "" : "s"}`}
-          />
-        </Stack>
-        <Box sx={{ overflowX: "auto" }}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Parameter</TableCell>
-                <TableCell align="right">Median</TableCell>
-                <TableCell align="right">80% range</TableCell>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ flexWrap: "wrap", rowGap: 1, mb: 1 }}
+      >
+        <Chip
+          size="small"
+          color={model.converged ? "success" : "warning"}
+          label={
+            model.converged ? "Sampler converged" : "Sampler did not converge"
+          }
+        />
+        <Chip
+          size="small"
+          variant="outlined"
+          label={`R̂ ${model.rHat.toFixed(3)}`}
+        />
+        <Chip
+          size="small"
+          variant="outlined"
+          label={`Effective draws ${Math.round(model.effectiveSampleSize)}`}
+        />
+        <Chip
+          size="small"
+          variant="outlined"
+          label={`${model.observations} months, ${model.timeTrials} time trial${model.timeTrials === 1 ? "" : "s"}`}
+        />
+      </Stack>
+      <Box sx={{ overflowX: "auto" }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>Parameter</TableCell>
+              <TableCell align="right">Median</TableCell>
+              <TableCell align="right">80% range</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {model.parameters.map((parameter) => (
+              <TableRow key={parameter.name}>
+                <TableCell>{parameter.name}</TableCell>
+                <TableCell align="right">
+                  {parameter.median.toFixed(parameter.median < 1 ? 3 : 2)}{" "}
+                  {parameter.unit}
+                </TableCell>
+                <TableCell align="right">
+                  {parameter.low.toFixed(parameter.low < 1 ? 3 : 2)} to{" "}
+                  {parameter.high.toFixed(parameter.high < 1 ? 3 : 2)}
+                </TableCell>
               </TableRow>
-            </TableHead>
-            <TableBody>
-              {model.parameters.map((parameter) => (
-                <TableRow key={parameter.name}>
-                  <TableCell>{parameter.name}</TableCell>
-                  <TableCell align="right">
-                    {parameter.median.toFixed(parameter.median < 1 ? 3 : 2)}{" "}
-                    {parameter.unit}
-                  </TableCell>
-                  <TableCell align="right">
-                    {parameter.low.toFixed(parameter.low < 1 ? 3 : 2)} to{" "}
-                    {parameter.high.toFixed(parameter.high < 1 ? 3 : 2)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Box>
-        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          The parameters sit on a ridge. A proxy read low, from a low start,
-          approached slowly fits about as well as an accurate one from a high
-          start approached fast, so these marginals lean on their priors. What
-          survives the ridge is the prediction, which is why the intervals above
-          are the number to trust rather than these.
-        </Typography>
-        <MathPanel steps={model.steps} title="Show the fit" />
+            ))}
+          </TableBody>
+        </Table>
+      </Box>
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+        The parameters sit on a ridge. A proxy read low, from a low start,
+        approached slowly fits about as well as an accurate one from a high
+        start approached fast, so these marginals lean on their priors. What
+        survives the ridge is the prediction, which is why the intervals above
+        are the number to trust rather than these.
+      </Typography>
+      <MathPanel steps={model.steps} title="Show the fit" />
     </Background>
   );
 }
