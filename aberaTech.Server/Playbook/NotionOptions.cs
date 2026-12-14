@@ -34,7 +34,7 @@ public sealed class NotionOptions
     public string? MarksmanshipPlanPageId { get; init; }
 
     /// <summary>
-    /// The page /training-plan shows: "Military Athlete Foundational Plan
+    /// The page the Evoke plan on the /fitness Plan tab shows: "Military Athlete Foundational Plan
     /// v1.1 (Evoke Endurance)" in Notes, with its Workouts and Plan notes
     /// databases. The integration has to be shared with it. Optional.
     /// </summary>

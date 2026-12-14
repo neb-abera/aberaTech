@@ -1,0 +1,20 @@
+# `make up-live`: the local site reads the owner's real Notion, as
+# production does. Laid over compose.yaml, it turns the in-memory Notion
+# off and takes the token and page ids from the environment, which
+# scripts/up-live.sh fills: the token of the read-only "abera.tech local
+# preview" Notion connection, and the page ids of production. Nothing
+# here is a secret.
+#
+# The Notion pages are read only: every Notion route on the site is a GET.
+# Neb asked on 2026-12-14 to preview a change on his real plan, after a
+# local preview of the Evoke plan showed the made-up sample.
+services:
+  app:
+    environment:
+      Notion__Fake: "false"
+      Notion__Token: ${LIVE_NOTION_TOKEN:?run make up-live}
+      Notion__PlaybookPageId: ${LIVE_NOTION_PLAYBOOK:?run make up-live}
+      Notion__FitnessLessonsPageId: ${LIVE_NOTION_FITNESS_LESSONS:?run make up-live}
+      Notion__MarksmanshipPlanPageId: ${LIVE_NOTION_MARKSMANSHIP:?run make up-live}
+      Notion__TrainingPlanPageId: ${LIVE_NOTION_TRAINING_PLAN:?run make up-live}
+      Notion__CareerPlanPageId: ${LIVE_NOTION_CAREER_PLAN:?run make up-live}

@@ -150,7 +150,7 @@ describe("the account controls", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
     // Flat in the bar no longer: nothing but the menu button until it opens.
     expect(screen.queryByRole("link", { name: "Bookmarks" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Evoke plan" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Marksmanship" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
 
     fireEvent.click(button);
@@ -165,9 +165,9 @@ describe("the account controls", () => {
     }
     expect(
       within(menu)
-        .getByRole("menuitem", { name: "Evoke plan" })
+        .getByRole("menuitem", { name: "Marksmanship" })
         .getAttribute("href"),
-    ).toBe("/training-plan");
+    ).toBe("/marksmanship");
     // Grouped under headings, which are not entries.
     for (const group of ownerGroups) {
       expect(within(menu).getByText(group.heading)).toBeTruthy();

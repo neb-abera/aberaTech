@@ -59,7 +59,6 @@ describe("build-time rendering", () => {
     ["/network", "Network"],
     ["/playbook", "Leadership playbook"],
     ["/marksmanship", "Marksmanship"],
-    ["/training-plan", "Evoke plan"],
   ]) {
     it(`renders the frame of ${path} around its spinner, and nothing of the owner's`, async () => {
       const html = await render(path);

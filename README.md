@@ -603,8 +603,9 @@ add the integration to the page the same way.
 `GET /api/career-plan/files/{id}` answers a file block on that page: an
 image for the page to draw, any other file as a download.
 
-`/training-plan` reads the training plan page and the rows of its
-Workouts and Plan notes databases by column. It never opens a row, so
+The Evoke plan, the first section of the `/fitness` Plan tab, reads the
+training plan page and the rows of its Workouts and Plan notes databases
+by column. It never opens a row, so
 749 workouts and 99 notes cost about ten calls. Set its id and add the
 integration to the page the same way.
 
@@ -674,7 +675,7 @@ only reads.
 | `POST /api/app/requests`             | the app             | adds one to Tasks as theirs                                                               |
 | `PUT /api/app/requests/{id}`         | the app             | changes the title, details, date or link. 404 for a task that is not theirs, 409 finished |
 | `POST /api/app/requests/{id}/remove` | the app             | Archived, with "Reason: Removed by" and the name. Never deleted                           |
-| `POST /api/app/requests/{id}/status` | the owner's app     | `{status, reason}`: Not started, In progress, Done, or Archived with "Reason:" in Notes    |
+| `POST /api/app/requests/{id}/status` | the owner's app     | `{status, reason}`: Not started, In progress, Done, or Archived with "Reason:" in Notes   |
 | `GET /api/app/wishlist`              | the app             | items still wanted, best score first                                                      |
 | `GET /api/app/fitness`               | the app             | the goals with standing and forecast, and 120 days of weigh-ins                           |
 | `POST /api/app/health/weights`       | the owner's app     | Apple Health weigh-ins, one a day                                                         |

@@ -33,13 +33,34 @@ import {
 } from "../core/weeks";
 
 const busy = "Notion is busy. Reload in a minute.";
+
+/** Where the plan lives: the first section of the fitness Plan tab. */
+export const planHome = "/fitness?tab=plan&open=evoke";
+
+/**
+ * The address with one plan parameter set or removed, every other one kept.
+ * The plan sits inside the fitness console, whose tab and open section are
+ * in the same address.
+ */
+function withParam(
+  params: URLSearchParams,
+  name: "week" | "page",
+  value: string | null,
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  if (value === null) next.delete(name);
+  else next.set(name, value);
+  if (name === "week") next.delete("page");
+  return next;
+}
 const failed = "Notion did not answer. Reload to try again.";
 
 /**
  * The owner's training plan, read live from Notion, one week at a time:
  * each day's notes and workouts with their full text, the week's totals,
- * and every file. The week is in the address, so a reload or Back keeps
- * it. Edits are made in Notion and show on the next load.
+ * and every file. It is the first section of the fitness Plan tab. The
+ * week is in the address, so a reload or Back keeps it. Edits are made in
+ * Notion and show on the next load.
  */
 export default function TrainingPlanPanel({ today }: { today?: string }) {
   const [result, setResult] = React.useState<
@@ -66,8 +87,9 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
   if (result.status === "visitor") {
     return (
       <SignInToSee
-        message="This page is the owner's. Sign in to see it."
-        returnUrl="/training-plan"
+        message="The plan is the owner's. Sign in to see it."
+        // Encoded, because the address carries its own ? and &.
+        returnUrl={encodeURIComponent(planHome)}
       />
     );
   }
@@ -90,6 +112,7 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
     return (
       <LinkedPage
         id={openPage}
+        back={`?${withParam(params, "page", null)}`}
         title={pages.find((page) => page.id === openPage)?.title}
       />
     );
@@ -108,12 +131,13 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
     weeks.find((w) => w.week === currentWeek(weeks, today ?? todayIso())) ??
     weeks[0];
   const at = weeks.indexOf(shown);
-  const go = (week: number) => setParams({ week: String(week) });
+  const go = (week: number) =>
+    setParams(withParam(params, "week", String(week)));
 
   return (
     <Stack spacing={4}>
       <Box>
-        <Typography variant="h3" component="h2" sx={{ mb: 1 }}>
+        <Typography variant="h5" component="h3" sx={{ mb: 1 }}>
           {p.title}
         </Typography>
         <Typography sx={{ color: "text.secondary" }}>
@@ -136,7 +160,7 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
 
       {pages.length > 0 && (
         <Box component="nav" aria-label="Related pages">
-          <Typography variant="h4" component="h3" sx={{ mb: 1 }}>
+          <Typography variant="h6" component="h4" sx={{ mb: 1 }}>
             Related pages
           </Typography>
           <Box component="ul" sx={{ pl: 2.5, my: 0 }}>
@@ -144,7 +168,7 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
               <li key={page.id}>
                 <Link
                   component={RouterLink}
-                  to={`/training-plan?page=${page.id}`}
+                  to={`?${withParam(params, "page", page.id)}`}
                 >
                   {page.title || "Untitled"}
                 </Link>
@@ -193,7 +217,7 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
 
       {(p.sections.length > 0 || p.files.length > 0) && (
         <Box component="section" aria-label="About the plan">
-          <Typography variant="h4" component="h3" sx={{ mb: 1 }}>
+          <Typography variant="h6" component="h4" sx={{ mb: 1 }}>
             About the plan
           </Typography>
           {p.files.length > 0 && <Files files={p.files} />}
@@ -224,7 +248,15 @@ export default function TrainingPlanPanel({ today }: { today?: string }) {
 }
 
 /** A page the plan links, read live and drawn the way /playbook draws a page. */
-function LinkedPage({ id, title }: { id: string; title?: string }) {
+function LinkedPage({
+  id,
+  back,
+  title,
+}: {
+  id: string;
+  back: string;
+  title?: string;
+}) {
   const [page, setPage] = React.useState<
     PlanPageResult | { status: "loading" }
   >({ status: "loading" });
@@ -242,7 +274,7 @@ function LinkedPage({ id, title }: { id: string; title?: string }) {
     <Box component="article" aria-label="Linked page">
       <Link
         component={RouterLink}
-        to="/training-plan"
+        to={back}
         sx={{ mb: 2, display: "inline-block" }}
       >
         Back to the plan
@@ -263,7 +295,7 @@ function LinkedPage({ id, title }: { id: string; title?: string }) {
       )}
       {page.status === "owner" && (
         <>
-          <Typography variant="h3" component="h2" sx={{ mb: 2 }}>
+          <Typography variant="h5" component="h3" sx={{ mb: 2 }}>
             {page.page.title || title}
           </Typography>
           <Blocks blocks={page.page.blocks} />
@@ -276,7 +308,7 @@ function LinkedPage({ id, title }: { id: string; title?: string }) {
 function WeekView({ week, total }: { week: PlanWeek; total: number }) {
   return (
     <Box component="section" aria-label={`Week ${week.week}`}>
-      <Typography variant="h4" component="h3">
+      <Typography variant="h6" component="h4">
         Week {week.week} of {total}
       </Typography>
       <Typography sx={{ color: "text.secondary", mb: 1 }}>
@@ -308,7 +340,11 @@ function WeekView({ week, total }: { week: PlanWeek; total: number }) {
             component="section"
             aria-label={`${day.weekday} ${formatDate(day.date)}`}
           >
-            <Typography variant="h5" component="h4" sx={{ mb: 1 }}>
+            <Typography
+              variant="subtitle1"
+              component="h5"
+              sx={{ mb: 1, fontWeight: 600 }}
+            >
               {day.weekday} {formatDate(day.date)}
             </Typography>
             {day.notes.map((note) => (
@@ -386,7 +422,7 @@ function WorkoutItem({ workout }: { workout: PlanWorkout }) {
         {workout.description && <Text text={workout.description} />}
         {workout.comments && (
           <>
-            <Typography variant="subtitle2" component="h5" sx={{ mt: 2 }}>
+            <Typography variant="subtitle2" component="h6" sx={{ mt: 2 }}>
               Pre-activity comments
             </Typography>
             <Text text={workout.comments} />
@@ -394,7 +430,7 @@ function WorkoutItem({ workout }: { workout: PlanWorkout }) {
         )}
         {workout.structure && (
           <>
-            <Typography variant="subtitle2" component="h5" sx={{ mt: 2 }}>
+            <Typography variant="subtitle2" component="h6" sx={{ mt: 2 }}>
               Structure
             </Typography>
             <Text text={workout.structure} />

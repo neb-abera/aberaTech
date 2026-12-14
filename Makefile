@@ -49,7 +49,7 @@ export HOST_GID
 IMAGE        := abera-tech:$(shell printf '%s' '$(notdir $(CURDIR))' | tr 'A-Z' 'a-z')
 
 .DEFAULT_GOAL := help
-.PHONY: help ports up dev db queue-open queue-close test test-watch servertest dbtest lint lint-ci fmt budget prose e2e e2e-pass lighthouse lighthouse-live grader-verify grader-fuzz check image run clean
+.PHONY: help ports up up-live dev db queue-open queue-close test test-watch servertest dbtest lint lint-ci fmt budget prose e2e e2e-pass lighthouse lighthouse-live grader-verify grader-fuzz check image run clean
 
 help: ## List the available targets
 	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -66,6 +66,10 @@ ports: ## Which compose project and host ports this worktree uses
 up: ## The whole site and its database; `make ports` says where
 	@printf 'this worktree serves on http://localhost:%s\n' '$(APP_PORT)'
 	$(COMPOSE) up --build app
+
+up-live: ## The site on the owner's real Notion, read only, for a preview that matches production
+	@printf 'this worktree serves on http://localhost:%s, reading the real Notion\n' '$(APP_PORT)'
+	./scripts/up-live.sh
 
 dev: ## Hot reloading dev server; `make ports` says where
 	@printf 'this worktree serves on http://localhost:%s\n' '$(DEV_PORT)'

@@ -13,7 +13,7 @@ using Xunit;
 namespace aberaTech.Server.Tests.Playbook;
 
 /// <summary>
-/// /training-plan from three chairs, against the sample plan in
+/// The Evoke plan API from three chairs, against the sample plan in
 /// <see cref="FakeNotion"/>, which pages every list two results at a time.
 /// A visitor is told to sign in, a stranger is refused, and the owner reads
 /// the plan's page, workouts and notes by column and downloads its files.

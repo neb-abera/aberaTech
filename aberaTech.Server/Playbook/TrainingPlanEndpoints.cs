@@ -3,7 +3,7 @@ using aberaTech.Scheduling.Admin;
 namespace aberaTech.Server.Playbook;
 
 /// <summary>
-/// The owner's training plan for /training-plan, read live from one Notion
+/// The owner's Evoke plan for the /fitness Plan tab, read live from one Notion
 /// page and its Workouts and Plan notes databases, and a download for each
 /// of its files. Read only, and nothing is stored.
 /// </summary>
