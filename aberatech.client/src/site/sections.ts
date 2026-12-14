@@ -115,7 +115,7 @@ export const ownerGroups: { heading: string; pages: OwnerPage[] }[] = [
   {
     heading: "Fitness",
     pages: [
-      { label: "Military athlete console", to: "/fitness" },
+      { label: "Athlete console", to: "/fitness" },
       { label: "Evoke plan", to: "/training-plan", under: "/fitness" },
       { label: "Pace scale", to: "/pace", under: "/fitness" },
       { label: "Marksmanship", to: "/marksmanship" },

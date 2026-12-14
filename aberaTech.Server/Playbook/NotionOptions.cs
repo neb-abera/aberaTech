@@ -21,7 +21,7 @@ public sealed class NotionOptions
 
     /// <summary>
     /// The page the fitness console's Plan tab shows as lessons learned:
-    /// "Military athlete: fitness plan lessons learned" in Notes. The
+    /// "Athlete: fitness plan lessons learned" in Notes. The
     /// integration has to be shared with it. Optional.
     /// </summary>
     public string? FitnessLessonsPageId { get; init; }

@@ -231,7 +231,7 @@ public sealed class PlaybookRouteTests : IDisposable
 
         Assert.True(lessons.GetProperty("configured").GetBoolean());
         var page = lessons.GetProperty("page");
-        Assert.Equal("Military athlete: fitness plan lessons learned", page.GetProperty("title").GetString());
+        Assert.Equal("Athlete: fitness plan lessons learned", page.GetProperty("title").GetString());
         var first = page.GetProperty("blocks")[0];
         Assert.Equal("heading", first.GetProperty("type").GetString());
         Assert.Equal(1, first.GetProperty("level").GetInt32());

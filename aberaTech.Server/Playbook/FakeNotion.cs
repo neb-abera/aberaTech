@@ -323,7 +323,7 @@ public sealed class FakeNotion : HttpMessageHandler
         notion.Row(database, source, "Meeting template");
 
         // The fitness lessons page, a root of its own, as it sits in Notes.
-        var lessons = notion.Page("Military athlete: fitness plan lessons learned", id: SampleLessons);
+        var lessons = notion.Page("Athlete: fitness plan lessons learned", id: SampleLessons);
         notion.Text(lessons, "heading_1", Run("Running"));
         notion.Text(lessons, "heading_2", Run("Treadmill or outdoors"));
         notion.Text(lessons, "paragraph", Run("Set the treadmill to 1% incline for outdoor-equivalent effort."));

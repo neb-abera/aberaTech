@@ -134,7 +134,7 @@ const structuralMeta: Record<string, PageMeta> = {
     description: "The scheduling queue, for its owner.",
   },
   "/fitness": {
-    title: "Military athlete console",
+    title: "Athlete console",
     description: "The owner's fitness console: goals, plan, and training log.",
   },
   "/links": {

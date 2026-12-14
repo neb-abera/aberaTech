@@ -51,7 +51,7 @@ describe("build-time rendering", () => {
   for (const [path, title] of [
     ["/schedule", "Schedule time with me"],
     ["/schedule/admin", "Run the queue"],
-    ["/fitness", "Military athlete console"],
+    ["/fitness", "Athlete console"],
     ["/plan", "Career plan"],
     ["/devbox", "Dev box"],
     ["/alerts", "Calendar alerts"],
