@@ -6,9 +6,7 @@ import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import Grid from "@mui/material/Grid";
 import MenuItem from "@mui/material/MenuItem";
-import Radio from "@mui/material/Radio";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import { useTheme } from "@mui/material/styles";
@@ -43,20 +41,16 @@ import {
   kgToLb,
   lbToKg,
   monthsFromNow,
-  parseClock,
 } from "../core/format";
 import ContourPlot from "./ContourPlot";
-import { ATHLETIC, type WeekPreset, weekOptions } from "./doses";
-import WeekSelect from "./WeekSelect";
 import FanChart from "./FanChart";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
 import PredictionLedger from "./PredictionLedger";
-import { parseDistance } from "./ProjectionPanel";
 import Tornado from "./Tornado";
 
 /** What the workbench can be asked to work out. */
-const UNKNOWNS: {
+export const UNKNOWNS: {
   key: FactorName | "RaceTime";
   label: string;
   hint: string;
@@ -122,6 +116,23 @@ export const FACTOR_UNITS: Partial<Record<FactorName, string>> = {
   RaceMassKg: "lb",
   StrengthHours: "hours a week",
 };
+
+/**
+ * What the forecast's one input block sets. The week, the race weight, the
+ * distance, the date, and the target are shared with the projection, so the
+ * two can never disagree about the question. Neb, 2026-12-14: one forecast,
+ * not two panels with their own inputs.
+ */
+export interface ForecastInputs {
+  unknown: FactorName | "RaceTime";
+  distanceMeters: number;
+  months: number;
+  targetSeconds: number;
+  weeklyHours: number;
+  strengthHours: number;
+  compliance: number;
+  raceMassLb: number | null;
+}
 
 interface WorkbenchState {
   distanceMeters: number;
@@ -191,7 +202,19 @@ export function consistentWeeksOf(summary: Summary): number {
   return count;
 }
 
-export default function Workbench({ summary }: { summary: Summary }) {
+export default function Workbench({
+  summary,
+  inputs,
+  onFactor,
+  children,
+}: {
+  summary: Summary;
+  /** What the forecast shows right under the answer: the projection. */
+  children?: React.ReactNode;
+  inputs: ForecastInputs;
+  /** A factor picked off the field, rounded to what its input offers. */
+  onFactor: (factor: FactorName, value: number) => void;
+}) {
   const consistentWeeks = consistentWeeksOf(summary);
   const historyReady = consistentWeeks >= HISTORY_WEEKS;
   const currentMassLb = summary.settings.currentWeightKg
@@ -199,28 +222,27 @@ export default function Workbench({ summary }: { summary: Summary }) {
     : null;
 
   const theme = useTheme();
-  const [unknown, setUnknown] = React.useState<FactorName | "RaceTime">(
-    "WeeklyHours",
-  );
-  const [state, setState] = React.useState<WorkbenchState>({
-    distanceMeters: 5 * 1609.344,
-    months: 18,
-    weeklyHours: ATHLETIC.weeklyHours,
-    // The hours here are the hours trained, so every one of them counts.
-    // Keeping to a written plan is the plan editor's compliance, not this.
-    compliance: 1,
-    raceMassLb:
-      (summary.settings.goalWeightKg
-        ? Math.round(kgToLb(summary.settings.goalWeightKg))
-        : null) ?? currentMassLb,
-    strengthHours: ATHLETIC.strengthHours,
-    targetSeconds: 34 * 60,
-    // Nothing here is read off the log. A projection is of a plan, and the
-    // plan starts when it starts.
-    startHours: null,
+  const unknown = inputs.unknown;
+  // Nothing here is read off the log. A projection is of a plan, and the
+  // plan starts when it starts.
+  const [start, setStart] = React.useState({
+    startHours: null as number | null,
     rampPercent: 0,
     useHistory: false,
   });
+  const state: WorkbenchState = React.useMemo(
+    () => ({
+      distanceMeters: inputs.distanceMeters,
+      months: inputs.months,
+      weeklyHours: inputs.weeklyHours,
+      compliance: inputs.compliance,
+      raceMassLb: inputs.raceMassLb,
+      strengthHours: inputs.strengthHours,
+      targetSeconds: inputs.targetSeconds,
+      ...start,
+    }),
+    [inputs, start],
+  );
 
   const [result, setResult] = React.useState<SolveResult | null>(null);
   const [surface, setSurface] = React.useState<SurfaceResult | null>(null);
@@ -239,13 +261,6 @@ export default function Workbench({ summary }: { summary: Summary }) {
 
   const sensitivities =
     result?.sensitivities.filter((x) => x.factor !== "Compliance") ?? [];
-  const logged: WeekPreset = {
-    label: "Your log",
-    weeklyHours: Number(summary.measuredDose.runningHours.toFixed(1)),
-    strengthHours: Number(summary.measuredDose.strengthHours.toFixed(1)),
-    source: "8-week average from your imports",
-  };
-
   const signature = `${JSON.stringify(toRequest(state))}|${unknown}`;
   const locked = lockedSignature === signature;
 
@@ -257,10 +272,10 @@ export default function Workbench({ summary }: { summary: Summary }) {
 
   React.useEffect(reloadLedger, [reloadLedger]);
 
-  const set = <K extends keyof WorkbenchState>(
+  const set = <K extends "startHours" | "rampPercent" | "useHistory">(
     key: K,
     value: WorkbenchState[K],
-  ) => setState((previous) => ({ ...previous, [key]: value }));
+  ) => setStart((previous) => ({ ...previous, [key]: value }));
 
   const axes = plotAxes(unknown, across, down, currentMassLb !== null);
   const plotAcross = axes.across;
@@ -356,293 +371,16 @@ export default function Workbench({ summary }: { summary: Summary }) {
     const round = (x: number, places: number) =>
       Math.round(x * 10 ** places) / 10 ** places;
 
-    if (factor === "WeeklyHours")
-      set("weeklyHours", Math.max(0, round(value, 1)));
-    else if (factor === "Compliance")
-      set("compliance", Math.min(1, Math.max(0.05, round(value, 2))));
-    else if (factor === "Months") set("months", Math.max(0.5, round(value, 1)));
-    else if (factor === "RaceMassKg")
-      set("raceMassLb", Math.round(kgToLb(value)));
-    else set("strengthHours", Math.max(0, round(value, 1)));
+    if (factor === "WeeklyHours") onFactor(factor, Math.max(0, round(value, 1)));
+    else if (factor === "Months")
+      onFactor(factor, Math.max(0.5, round(value, 1)));
+    else if (factor === "RaceMassKg") onFactor(factor, value);
+    else if (factor === "StrengthHours")
+      onFactor(factor, Math.max(0, round(value, 1)));
   };
 
   return (
     <Stack spacing={3}>
-      <Card variant="outlined">
-        <CardContent>
-          <Typography variant="h6">What do you want to work out?</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-            Set every factor, then mark the one to solve for. The answer comes
-            back as a range because it is solved once for each of{" "}
-            {result?.model.draws ?? "several thousand"} posterior draws. That
-            range is the model's own uncertainty, not a decoration.
-          </Typography>
-
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Distance"
-                defaultValue={formatDistance(state.distanceMeters)}
-                helperText="any distance, e.g. 5 mi or 10 km"
-                onBlur={(event) => {
-                  const parsed = parseDistance(event.target.value);
-                  if (parsed !== null) set("distanceMeters", parsed);
-                }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Target time"
-                defaultValue={formatSeconds(state.targetSeconds)}
-                disabled={unknown === "RaceTime"}
-                helperText={
-                  unknown === "RaceTime"
-                    ? "not needed: this is the answer"
-                    : "e.g. 34:00"
-                }
-                onBlur={(event) => {
-                  const parsed = parseClock(event.target.value);
-                  if (parsed !== null) set("targetSeconds", parsed);
-                }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                Solve for
-              </Typography>
-              <Stack direction="row" sx={{ flexWrap: "wrap" }}>
-                {UNKNOWNS.map((option) => (
-                  <Chip
-                    key={option.key}
-                    size="small"
-                    label={option.label}
-                    variant={unknown === option.key ? "filled" : "outlined"}
-                    color={unknown === option.key ? "primary" : "default"}
-                    onClick={() => setUnknown(option.key)}
-                    sx={{ mr: 0.5, mb: 0.5 }}
-                    disabled={
-                      option.key === "RaceMassKg" && currentMassLb === null
-                    }
-                  />
-                ))}
-              </Stack>
-            </Grid>
-          </Grid>
-
-          <Stack
-            direction="row"
-            sx={{ flexWrap: "wrap", alignItems: "center", mt: 2 }}
-          >
-            <Typography
-              variant="caption"
-              sx={{ color: "text.secondary", mr: 1 }}
-            >
-              Start from
-            </Typography>
-            <WeekSelect
-              options={weekOptions(logged)}
-              weeklyHours={state.weeklyHours}
-              strengthHours={state.strengthHours}
-              onPick={(option) =>
-                setState((previous) => ({
-                  ...previous,
-                  weeklyHours: option.weeklyHours,
-                  strengthHours: option.strengthHours ?? previous.strengthHours,
-                }))
-              }
-            />
-          </Stack>
-
-          <Grid container spacing={2} sx={{ mt: 1 }}>
-            {UNKNOWNS.filter((o) => o.key !== "RaceTime").map((option) => {
-              const factor = option.key as FactorName;
-              const solving = unknown === factor;
-              const disabled =
-                factor === "RaceMassKg" && currentMassLb === null;
-
-              return (
-                <Grid size={{ xs: 12, sm: 6, md: 3 }} key={factor}>
-                  <Card
-                    variant="outlined"
-                    sx={{
-                      borderColor: solving ? "primary.main" : undefined,
-                      opacity: disabled ? 0.5 : 1,
-                    }}
-                  >
-                    <CardContent sx={{ pb: 1.5 }}>
-                      <Stack
-                        direction="row"
-                        sx={{ alignItems: "center", mb: 0.5 }}
-                      >
-                        <Radio
-                          size="small"
-                          checked={solving}
-                          disabled={disabled}
-                          onChange={() => setUnknown(factor)}
-                          slotProps={{
-                            input: {
-                              "aria-label": `Solve for ${option.label}`,
-                            },
-                          }}
-                        />
-                        <Typography variant="body2">{option.label}</Typography>
-                      </Stack>
-                      {solving ? (
-                        <Typography
-                          variant="body2"
-                          sx={{ color: "primary.main", minHeight: 40 }}
-                        >
-                          <strong>
-                            {result?.solved ? show(factor, result.solved) : "…"}
-                          </strong>
-                        </Typography>
-                      ) : (
-                        <NumberInput
-                          disabled={disabled}
-                          label={FACTOR_UNITS[factor]}
-                          helperText={
-                            factor === "Months"
-                              ? monthsFromNow(state.months)
-                              : undefined
-                          }
-                          value={
-                            factor === "RaceMassKg"
-                              ? state.raceMassLb
-                              : factorValue(factor)
-                          }
-                          min={factor === "RaceMassKg" ? 80 : 0}
-                          max={
-                            factor === "RaceMassKg"
-                              ? 400
-                              : factor === "Months"
-                                ? 120
-                                : 40
-                          }
-                          step={0.5}
-                          onCommit={(value) =>
-                            factor === "RaceMassKg"
-                              ? set("raceMassLb", Math.round(value))
-                              : setFactor(factor, value)
-                          }
-                        />
-                      )}
-                      <Typography
-                        variant="caption"
-                        sx={{ color: "text.secondary" }}
-                      >
-                        {solving ? option.hint : ""}
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                </Grid>
-              );
-            })}
-          </Grid>
-        </CardContent>
-      </Card>
-
-      <Card variant="outlined">
-        <CardContent>
-          <Typography variant="h6">Where the plan starts</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-            Stated, not inferred. Nothing below is read off your imports. A
-            training log records what you have done, and a projection is of what
-            you are going to do.
-          </Typography>
-
-          <Stack direction="row" sx={{ flexWrap: "wrap", mb: 2 }}>
-            <Chip
-              size="small"
-              label="Start the plan as written"
-              variant={state.rampPercent === 0 ? "filled" : "outlined"}
-              color={state.rampPercent === 0 ? "primary" : "default"}
-              onClick={() => setState((p) => ({ ...p, rampPercent: 0 }))}
-              sx={{ mr: 0.5, mb: 0.5 }}
-            />
-            <Chip
-              size="small"
-              label="Build up to it"
-              variant={state.rampPercent > 0 ? "filled" : "outlined"}
-              color={state.rampPercent > 0 ? "primary" : "default"}
-              onClick={() =>
-                setState((p) => ({
-                  ...p,
-                  rampPercent: p.rampPercent > 0 ? p.rampPercent : 8,
-                  startHours: p.startHours ?? 2,
-                }))
-              }
-              sx={{ mr: 0.5, mb: 0.5 }}
-            />
-          </Stack>
-
-          {state.rampPercent > 0 && (
-            <Stack
-              direction={{ xs: "column", sm: "row" }}
-              spacing={2}
-              sx={{ mb: 2 }}
-            >
-              <NumberInput
-                label="Starting at (h/week)"
-                value={state.startHours ?? 0}
-                min={0}
-                max={40}
-                step={0.5}
-                onCommit={(value) => set("startHours", value)}
-                helperText={
-                  summary.measuredDose.runningHours > 0
-                    ? `Your log shows ${summary.measuredDose.runningHours.toFixed(1)} h/week. That is a suggestion, not the answer`
-                    : "What you are on now, in your own estimation"
-                }
-                sx={{ width: 240 }}
-              />
-              <NumberInput
-                label="Build at (% a week)"
-                value={state.rampPercent}
-                min={1}
-                max={50}
-                step={1}
-                onCommit={(value) => set("rampPercent", value)}
-                helperText="10% a week is the usual caution"
-                sx={{ width: 200 }}
-              />
-            </Stack>
-          )}
-
-          <FormControlLabel
-            control={
-              <Switch
-                checked={state.useHistory}
-                disabled={!historyReady && !state.useHistory}
-                onChange={(event) => set("useHistory", event.target.checked)}
-              />
-            }
-            label={
-              <Typography variant="body2">
-                Fit the model to my imported months
-              </Typography>
-            }
-          />
-          <Typography
-            variant="caption"
-            sx={{ display: "block", color: "text.secondary" }}
-          >
-            {historyReady
-              ? ""
-              : `Needs more data: ${HISTORY_WEEKS} of the last 12 weeks with ${HISTORY_RUNS} or more runs. ${consistentWeeks} so far. `}
-            Off by default. Months with almost no training carry almost no
-            information about how you respond to training, and improvement
-            during a return is detraining unwinding rather than a training
-            response. Left off, the rate and responsiveness come from the
-            literature and your starting fitness comes from the anchor you
-            entered.
-          </Typography>
-        </CardContent>
-      </Card>
-
       {error && <Alert severity="error">{error}</Alert>}
       {busy && !result && (
         <CircularProgress size={24} aria-label="Working it out" />
@@ -673,6 +411,8 @@ export default function Workbench({ summary }: { summary: Summary }) {
               reloadLedger();
             }}
           />
+
+          {children}
 
           <Card variant="outlined">
             <CardContent>
@@ -799,6 +539,7 @@ export default function Workbench({ summary }: { summary: Summary }) {
             </CardContent>
           </Card>
 
+          {unknown !== "RaceTime" && (
           <Card variant="outlined">
             <CardContent>
               <Typography variant="h6">The approach</Typography>
@@ -810,13 +551,12 @@ export default function Workbench({ summary }: { summary: Summary }) {
               </Typography>
               <FanChart
                 fan={result.fan}
-                targetSeconds={
-                  unknown === "RaceTime" ? null : state.targetSeconds
-                }
+                targetSeconds={state.targetSeconds}
                 atMonths={state.months}
               />
             </CardContent>
           </Card>
+          )}
 
           {plan && plan.options.length > 0 && (
             <Card variant="outlined">
@@ -877,6 +617,104 @@ export default function Workbench({ summary }: { summary: Summary }) {
           )}
 
           <ModelCardView result={result} />
+
+          <Card variant="outlined">
+            <CardContent>
+              <Typography variant="h6">Where the plan starts</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
+                Stated, not inferred. Nothing below is read off your imports. A
+                training log records what you have done, and a projection is of what
+                you are going to do.
+              </Typography>
+
+              <Stack direction="row" sx={{ flexWrap: "wrap", mb: 2 }}>
+                <Chip
+                  size="small"
+                  label="Start the plan as written"
+                  variant={state.rampPercent === 0 ? "filled" : "outlined"}
+                  color={state.rampPercent === 0 ? "primary" : "default"}
+                  onClick={() => setStart((p) => ({ ...p, rampPercent: 0 }))}
+                  sx={{ mr: 0.5, mb: 0.5 }}
+                />
+                <Chip
+                  size="small"
+                  label="Build up to it"
+                  variant={state.rampPercent > 0 ? "filled" : "outlined"}
+                  color={state.rampPercent > 0 ? "primary" : "default"}
+                  onClick={() =>
+                    setStart((p) => ({
+                      ...p,
+                      rampPercent: p.rampPercent > 0 ? p.rampPercent : 8,
+                      startHours: p.startHours ?? 2,
+                    }))
+                  }
+                  sx={{ mr: 0.5, mb: 0.5 }}
+                />
+              </Stack>
+
+              {state.rampPercent > 0 && (
+                <Stack
+                  direction={{ xs: "column", sm: "row" }}
+                  spacing={2}
+                  sx={{ mb: 2 }}
+                >
+                  <NumberInput
+                    label="Starting at (h/week)"
+                    value={state.startHours ?? 0}
+                    min={0}
+                    max={40}
+                    step={0.5}
+                    onCommit={(value) => set("startHours", value)}
+                    helperText={
+                      summary.measuredDose.runningHours > 0
+                        ? `Your log shows ${summary.measuredDose.runningHours.toFixed(1)} h/week. That is a suggestion, not the answer`
+                        : "What you are on now, in your own estimation"
+                    }
+                    sx={{ width: 240 }}
+                  />
+                  <NumberInput
+                    label="Build at (% a week)"
+                    value={state.rampPercent}
+                    min={1}
+                    max={50}
+                    step={1}
+                    onCommit={(value) => set("rampPercent", value)}
+                    helperText="10% a week is the usual caution"
+                    sx={{ width: 200 }}
+                  />
+                </Stack>
+              )}
+
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={state.useHistory}
+                    disabled={!historyReady && !state.useHistory}
+                    onChange={(event) => set("useHistory", event.target.checked)}
+                  />
+                }
+                label={
+                  <Typography variant="body2">
+                    Fit the model to my imported months
+                  </Typography>
+                }
+              />
+              <Typography
+                variant="caption"
+                sx={{ display: "block", color: "text.secondary" }}
+              >
+                {historyReady
+                  ? ""
+                  : `Needs more data: ${HISTORY_WEEKS} of the last 12 weeks with ${HISTORY_RUNS} or more runs. ${consistentWeeks} so far. `}
+                Off by default. Months with almost no training carry almost no
+                information about how you respond to training, and improvement
+                during a return is detraining unwinding rather than a training
+                response. Left off, the rate and responsiveness come from the
+                literature and your starting fitness comes from the anchor you
+                entered.
+              </Typography>
+            </CardContent>
+          </Card>
 
           <PredictionLedger rows={ledger} onChanged={reloadLedger} />
         </>

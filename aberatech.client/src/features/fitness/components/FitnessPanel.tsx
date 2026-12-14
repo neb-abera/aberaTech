@@ -44,7 +44,6 @@ import TrainingDoseCard from "./TrainingDoseCard";
 import TrainingPacesCard from "./TrainingPacesCard";
 import TreadmillGradeCard from "./TreadmillGradeCard";
 import WeightPlanCard from "./WeightPlanCard";
-import Workbench from "./Workbench";
 
 /** The tabs, in order. The slug is what goes in the URL. */
 const TAB_SLUGS: readonly string[] = [
@@ -63,7 +62,7 @@ const TAB_SLUGS: readonly string[] = [
 const PARTS: Readonly<Record<string, readonly string[]>> = {
   plan: ["evoke", "outlook", "weight", "tests", "lessons"],
   pace: ["scale", "benchmarks", "paces", "calculator"],
-  forecast: ["projection", "workbench"],
+  forecast: ["projection"],
   log: ["training", "body", "data"],
 };
 
@@ -357,11 +356,8 @@ export default function FitnessPanel() {
       </Section>
       <Section index={3} tab={tab} visited={visited}>
         <Stack spacing={2}>
-          <Part title="Projection" {...part("forecast", "projection")}>
+          <Part title="Forecast" {...part("forecast", "projection")}>
             <ProjectionPanel summary={summary} onGoalsChanged={reloadSummary} />
-          </Part>
-          <Part title="Work it out" {...part("forecast", "workbench")}>
-            <Workbench summary={summary} />
           </Part>
         </Stack>
       </Section>

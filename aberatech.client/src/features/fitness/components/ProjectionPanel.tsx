@@ -3,7 +3,9 @@ import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
+import Grid from "@mui/material/Grid";
 import IconButton from "@mui/material/IconButton";
+import MenuItem from "@mui/material/MenuItem";
 import Slider from "@mui/material/Slider";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
@@ -11,11 +13,13 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import { fetchPlan } from "../../training-plan/core/api";
 import {
   deleteGoal,
+  type FactorName,
   fetchPrediction,
   type Prediction,
   type Summary,
@@ -28,27 +32,40 @@ import {
   kgToLb,
   lbToKg,
   monthsFromNow,
+  parseClock,
   toMeters,
 } from "../core/format";
 import { ProjectionChart } from "./charts";
 import { ATHLETIC } from "./doses";
 import MathPanel from "./MathPanel";
 import NumberChips from "./NumberChips";
+import { NumberInput } from "./NumberInput";
 import PlanEditor, {
   type PlanState,
   planFromPreset,
   toRequest,
 } from "./PlanEditor";
 import { distanceLabel, formatAltitude } from "./raceDistances";
+import Workbench, { type ForecastInputs, UNKNOWNS } from "./Workbench";
 
 const MILE = 1609.344;
 const DEFAULT_DISTANCES = [1.5 * MILE, 2 * MILE, 5 * MILE];
 const DEFAULT_HORIZONS = [0, 3, 6, 12, 18, 24];
 
+/** Running hours in a week, however it was stated. */
+export function runningHours(plan: PlanState): number {
+  return plan.mode === "total"
+    ? plan.totalHours
+    : plan.easyHours + plan.thresholdHours + plan.intervalHours;
+}
+
 /**
- * The prediction console: a training week in, projected performance with its
- * uncertainty out. It also does the inverse: a goal in, the week it needs out. All of
- * the arithmetic happens server-side; this renders it, including the workings.
+ * The forecast: one set of inputs, then one question asked of them. Race
+ * time draws the projection. Any other unknown is solved for. The analysis
+ * below (what moves the time, two factors at once, what to measure next)
+ * reads the same inputs. Until 2026-12-14 this was two panels, Projection
+ * and Work it out, each with its own week, weight, and dates. Neb called
+ * that a design flaw. All of the arithmetic happens server-side.
  */
 export default function ProjectionPanel({
   summary,
@@ -104,6 +121,12 @@ export default function ProjectionPanel({
   const [targetWeightLb, setTargetWeightLb] = React.useState<number | null>(
     goalWeightLb ?? currentWeightLb,
   );
+  const [unknown, setUnknown] = React.useState<FactorName | "RaceTime">(
+    "RaceTime",
+  );
+  const [distanceMeters, setDistanceMeters] = React.useState(3200);
+  const [months, setMonths] = React.useState(24);
+  const [targetSeconds, setTargetSeconds] = React.useState(9 * 60 + 30);
   const [distances, setDistances] = React.useState(DEFAULT_DISTANCES);
   const [horizons, setHorizons] = React.useState(DEFAULT_HORIZONS);
   const [prediction, setPrediction] = React.useState<Prediction | null>(null);
@@ -144,9 +167,148 @@ export default function ProjectionPanel({
     };
   }, [plan, kept, targetWeightLb, currentWeightLb, distances, horizons]);
 
+  const inputs: ForecastInputs = React.useMemo(
+    () => ({
+      unknown,
+      distanceMeters,
+      months,
+      targetSeconds,
+      weeklyHours: runningHours(plan),
+      strengthHours: plan.strengthHours,
+      compliance: kept,
+      raceMassLb: targetWeightLb,
+    }),
+    [
+      unknown,
+      distanceMeters,
+      months,
+      targetSeconds,
+      plan,
+      kept,
+      targetWeightLb,
+    ],
+  );
+
+  const onFactor = (factor: FactorName, value: number) => {
+    if (factor === "Months") setMonths(value);
+    else if (factor === "RaceMassKg") setTargetWeightLb(Math.round(kgToLb(value)));
+    else if (factor === "StrengthHours")
+      setPlan((p) => ({ ...p, strengthHours: value, written: false }));
+    else if (factor === "WeeklyHours")
+      setPlan((p) => {
+        if (p.mode === "total") return { ...p, totalHours: value, written: false };
+        const scale = value / Math.max(0.01, runningHours(p));
+        return {
+          ...p,
+          easyHours: p.easyHours * scale,
+          thresholdHours: p.thresholdHours * scale,
+          intervalHours: p.intervalHours * scale,
+          written: false,
+        };
+      });
+  };
+
+  const solving = UNKNOWNS.find((u) => u.key === unknown);
+  const solvedHere = (factor: FactorName) =>
+    unknown === factor ? (
+      <Alert severity="info" sx={{ mt: 1 }}>
+        {solving?.label} is the unknown. The answer below replaces what is set
+        here.
+      </Alert>
+    ) : null;
+
   return (
     <Stack spacing={3}>
       <Anchor summary={summary} prediction={prediction} />
+
+      <Card variant="outlined">
+        <CardContent>
+          <Typography variant="h6" sx={{ mb: 2 }}>
+            What do you want to know?
+          </Typography>
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label="Solve for"
+                value={unknown}
+                onChange={(event) =>
+                  setUnknown(event.target.value as FactorName | "RaceTime")
+                }
+                helperText={solving?.hint}
+              >
+                {UNKNOWNS.map((option) => (
+                  <MenuItem
+                    key={option.key}
+                    value={option.key}
+                    disabled={
+                      option.key === "RaceMassKg" && currentWeightLb === null
+                    }
+                  >
+                    {option.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Distance"
+                defaultValue={formatDistance(distanceMeters)}
+                helperText="any distance, e.g. 3200 m or 5 mi"
+                onBlur={(event) => {
+                  const parsed = parseDistance(event.target.value);
+                  if (parsed !== null) setDistanceMeters(parsed);
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              {unknown === "Months" ? (
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Date"
+                  value="the answer"
+                  disabled
+                  helperText="when the target arrives"
+                />
+              ) : (
+                <NumberInput
+                  label="Months from now"
+                  value={months}
+                  min={0.5}
+                  max={120}
+                  step={0.5}
+                  onCommit={setMonths}
+                  helperText={monthsFromNow(months)}
+                  sx={{ width: "100%" }}
+                />
+              )}
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Target time"
+                defaultValue={formatSeconds(targetSeconds)}
+                disabled={unknown === "RaceTime"}
+                helperText={
+                  unknown === "RaceTime"
+                    ? "not needed: race time is the answer"
+                    : "e.g. 9:30"
+                }
+                onBlur={(event) => {
+                  const parsed = parseClock(event.target.value);
+                  if (parsed !== null) setTargetSeconds(parsed);
+                }}
+              />
+            </Grid>
+          </Grid>
+        </CardContent>
+      </Card>
 
       <PlanEditor
         plan={plan}
@@ -157,6 +319,8 @@ export default function ProjectionPanel({
         prediction={prediction}
         measured={summary.measuredDose}
       />
+      {solvedHere("WeeklyHours")}
+      {solvedHere("StrengthHours")}
 
       {currentWeightLb !== null && (
         <Card variant="outlined">
@@ -198,13 +362,15 @@ export default function ProjectionPanel({
                 </>
               )}
             </Typography>
+            {solvedHere("RaceMassKg")}
           </CardContent>
         </Card>
       )}
 
       {error && <Alert severity="error">{error}</Alert>}
 
-      {prediction && (
+      <Workbench summary={summary} inputs={inputs} onFactor={onFactor}>
+      {unknown === "RaceTime" && prediction && (
         <>
           <Card variant="outlined">
             <CardContent>
@@ -403,6 +569,7 @@ export default function ProjectionPanel({
           </Card>
         </>
       )}
+      </Workbench>
     </Stack>
   );
 }
