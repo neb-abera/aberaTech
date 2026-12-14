@@ -222,6 +222,29 @@ public sealed class ModelFactorSwitchTests
     }
 
     [Fact]
+    public void The_natural_ability_share_scales_the_gap_to_the_population()
+    {
+        var row = Row();
+        row.UntrainedDistanceMeters = 2 * Vdot.MileMeters;
+        row.UntrainedSeconds = 13 * 60;
+        row.UntrainedYear = 2017;
+        row.UntrainedWeightKg = 70.3;
+        var full = aberaTech.Fitness.Api.FitnessReports.UntrainedVdotFrom(row, 2026, 77.1)!.Value;
+
+        row.NaturalAbilityShare = 0;
+        Assert.Equal(DoseResponse.UntrainedCeiling,
+            aberaTech.Fitness.Api.FitnessReports.UntrainedVdotFrom(row, 2026, 77.1)!.Value, precision: 9);
+
+        row.NaturalAbilityShare = 0.5;
+        Assert.Equal((full + DoseResponse.UntrainedCeiling) / 2,
+            aberaTech.Fitness.Api.FitnessReports.UntrainedVdotFrom(row, 2026, 77.1)!.Value, precision: 9);
+
+        var steps = aberaTech.Fitness.Api.FitnessReports.NaturalAbilitySteps(row, 2026, 77.1);
+        Assert.Equal("Every ceiling moves by", steps[^1].Label);
+        Assert.Contains("50%", steps[^2].Expression);
+    }
+
+    [Fact]
     public void A_result_on_little_training_sets_the_natural_level_and_training_adds_on_top()
     {
         var row = Row();

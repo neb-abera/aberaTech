@@ -59,4 +59,51 @@ describe("ModelFactorsCard", () => {
     });
     expect(await screen.findByText("off: Ageing, Track spikes")).toBeTruthy();
   });
+
+  it("shows natural ability's arithmetic and saves how much applies", async () => {
+    const natural = {
+      id: "natural-ability",
+      name: "Natural ability",
+      effect: "Your untrained level comes from your own result.",
+      whenOff: "VDOT 38.",
+      source: "HERITAGE (2001)",
+      sourceUrl: null,
+      on: true,
+      share: 1,
+      steps: [
+        {
+          label: "Every ceiling moves by",
+          expression: "untrained level minus 38",
+          value: "+6.1 VDOT",
+          citationId: null,
+        },
+      ],
+    };
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH")
+        return Promise.resolve(new Response(null, { status: 204 }));
+      return Promise.resolve(Response.json([natural]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const onChanged = vi.fn();
+
+    render(<ModelFactorsCard onChanged={onChanged} />);
+    fireEvent.click(await screen.findByText("Model factors"));
+
+    expect(await screen.findByText("+6.1 VDOT")).toBeTruthy();
+    const slider = screen.getByRole("slider");
+    expect(slider.getAttribute("aria-valuenow")).toBe("100");
+    fireEvent.keyDown(slider, { key: "End" });
+    fireEvent.keyDown(slider, { key: "Home" });
+
+    // The slider moves at once, before anything is saved.
+    expect(slider.getAttribute("aria-valuenow")).toBe("0");
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    const patches = fetchMock.mock.calls.filter(
+      ([, i]) => i?.method === "PATCH",
+    );
+    expect(JSON.parse(String(patches[patches.length - 1]?.[1]?.body))).toEqual({
+      naturalAbilityShare: 0,
+    });
+  });
 });

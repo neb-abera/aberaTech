@@ -44,7 +44,8 @@ public sealed record SettingsUpdate(
     double? UntrainedSeconds = null,
     int? UntrainedYear = null,
     double? UntrainedWeightKg = null,
-    double UntrainedWeeklyHours = 0);
+    double UntrainedWeeklyHours = 0,
+    double NaturalAbilityShare = 1);
 
 public sealed record BodyMetricUpdate(string Date, double WeightKg, double? BodyFatPercent);
 
@@ -152,13 +153,20 @@ public static class FitnessEndpoints
         api.MapGet("/factors", async (FitnessDbContext database, CancellationToken cancellationToken) =>
         {
             var row = await database.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Id == 1, cancellationToken);
+            var weightKg = (await database.BodyMetrics.AsNoTracking().OrderByDescending(m => m.Date)
+                .FirstOrDefaultAsync(cancellationToken))?.WeightKg;
             return Results.Ok(ModelFactors.All.Select(factor =>
             {
                 var source = Citations.All.Single(c => c.Id == factor.CitationId);
+                var natural = factor.Id == ModelFactors.NaturalAbility;
                 return new ModelFactorDto(
                     factor.Id, factor.Name, factor.Effect, factor.WhenOff,
                     $"{source.Work} ({source.Year})", source.Url,
-                    ModelFactors.IsOn(row?.DisabledFactors, factor.Id));
+                    ModelFactors.IsOn(row?.DisabledFactors, factor.Id),
+                    natural ? row?.NaturalAbilityShare ?? 1 : null,
+                    natural && row is not null
+                        ? FitnessReports.NaturalAbilitySteps(row, DateTime.UtcNow.Year, weightKg)
+                        : null);
             }));
         });
 
@@ -554,6 +562,11 @@ public static class FitnessEndpoints
                 return Fail("The untrained result needs a distance of 400 m to 100 km, a time, a weight of 30 to 250 kg, and 0 to 40 hours a week.");
             }
 
+            if (update.NaturalAbilityShare is < 0 or > 1)
+            {
+                return Fail("Natural ability applies from 0% to 100%.");
+            }
+
             if (update.DisabledFactors?.FirstOrDefault(id => !ModelFactors.IsKnown(id)) is { } unknown)
             {
                 return Fail($"There is no model factor called {unknown}.");
@@ -593,6 +606,7 @@ public static class FitnessEndpoints
             row.UntrainedYear = update.UntrainedYear;
             row.UntrainedWeightKg = update.UntrainedWeightKg;
             row.UntrainedWeeklyHours = update.UntrainedWeeklyHours;
+            row.NaturalAbilityShare = update.NaturalAbilityShare;
 
             // Races are entered on their own log (/races), and the anchor is
             // worked out from every test when the log is read. A typed VDOT
@@ -799,7 +813,8 @@ public static class FitnessEndpoints
         row.UntrainedSeconds,
         row.UntrainedYear,
         row.UntrainedWeightKg,
-        row.UntrainedWeeklyHours);
+        row.UntrainedWeeklyHours,
+        row.NaturalAbilityShare);
 
     /// <summary>The fastest weight plan the profile accepts, in kilograms a week.</summary>
     internal const double MaxWeightPlanKgPerWeek = 1.5;

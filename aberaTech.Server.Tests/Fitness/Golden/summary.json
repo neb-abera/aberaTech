@@ -29,7 +29,8 @@
     "untrainedSeconds": null,
     "untrainedYear": null,
     "untrainedWeightKg": null,
-    "untrainedWeeklyHours": 0
+    "untrainedWeeklyHours": 0,
+    "naturalAbilityShare": 1
   },
   "aerobicTrend": [
     {

@@ -452,6 +452,12 @@ public class AthleteSettings
     /// <summary>The running hours a week behind that result; 0 when he says none.</summary>
     public double UntrainedWeeklyHours { get; set; }
 
+    /// <summary>
+    /// How much of the natural-ability offset the forecast applies, 0 to 1.
+    /// The rule is this site's assumption, so the athlete sets its weight.
+    /// </summary>
+    public double NaturalAbilityShare { get; set; } = 1;
+
     /// <summary>Where races happen; thin air slows aerobic times (~1% at El Paso).</summary>
     public double HomeAltitudeMeters { get; set; }
 

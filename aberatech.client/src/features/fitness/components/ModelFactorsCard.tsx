@@ -4,9 +4,14 @@ import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import Alert from "@mui/material/Alert";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import Slider from "@mui/material/Slider";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import { fetchFactors, type ModelFactor, saveSettings } from "../core/api";
@@ -26,11 +31,32 @@ export default function ModelFactorsCard({
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
 
-  React.useEffect(() => {
+  const reload = React.useCallback(() => {
     fetchFactors()
       .then((list) => setFactors(Array.isArray(list) ? list : []))
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e: unknown) =>
+        setError(e instanceof Error ? e.message : String(e)),
+      );
   }, []);
+
+  React.useEffect(reload, [reload]);
+
+  // The slider moves at once. The share saves when the drag ends, then the
+  // card's arithmetic and the forecasts reload.
+  const saveShare = async (share: number) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await saveSettings({ naturalAbilityShare: share });
+      reload();
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      reload();
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const toggle = async (id: string, on: boolean) => {
     if (!factors) return;
@@ -107,6 +133,60 @@ export default function ModelFactorsCard({
                 )}
                 .
               </Typography>
+              {factor.on && typeof factor.share === "number" && (
+                <Stack sx={{ ml: 6.5, mt: 1, maxWidth: 420 }}>
+                  <Typography variant="body2" id={`${factor.id}-share`}>
+                    How much applies:{" "}
+                    <strong>{Math.round(factor.share * 100)}%</strong>
+                  </Typography>
+                  <Slider
+                    aria-labelledby={`${factor.id}-share`}
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={Math.round(factor.share * 100)}
+                    valueLabelDisplay="auto"
+                    valueLabelFormat={(v) => `${v}%`}
+                    onChange={(_, v) =>
+                      setFactors(
+                        (list) =>
+                          list?.map((f) =>
+                            f.id === factor.id
+                              ? { ...f, share: (v as number) / 100 }
+                              : f,
+                          ) ?? null,
+                      )
+                    }
+                    onChangeCommitted={(_, v) =>
+                      void saveShare((v as number) / 100)
+                    }
+                  />
+                  <Typography
+                    variant="caption"
+                    sx={{ color: "text.secondary" }}
+                  >
+                    0% is the population's level. 100% is the full offset
+                    your result implies.
+                  </Typography>
+                </Stack>
+              )}
+              {factor.steps && factor.steps.length > 0 && (
+                <Table size="small" sx={{ ml: 6.5, mt: 1, width: "auto" }}>
+                  <TableBody>
+                    {factor.steps.map((step) => (
+                      <TableRow key={step.label}>
+                        <TableCell>{step.label}</TableCell>
+                        <TableCell sx={{ color: "text.secondary" }}>
+                          {step.expression}
+                        </TableCell>
+                        <TableCell align="right">
+                          <strong>{step.value}</strong>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
             </div>
           ))}
         </Stack>

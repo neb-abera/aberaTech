@@ -69,11 +69,16 @@ public sealed record SettingsDto(
     double? UntrainedSeconds = null,
     int? UntrainedYear = null,
     double? UntrainedWeightKg = null,
-    double UntrainedWeeklyHours = 0);
+    double UntrainedWeeklyHours = 0,
+    /// <summary>How much of the natural-ability offset applies, 0 to 1.</summary>
+    double NaturalAbilityShare = 1);
 
 /// <summary>A model factor, and whether it is on for this athlete.</summary>
+/// <param name="Share">For a factor with a strength setting, how much of it applies, 0 to 1.</param>
+/// <param name="Steps">The factor's arithmetic on this athlete's own record.</param>
 public sealed record ModelFactorDto(
-    string Id, string Name, string Effect, string WhenOff, string Source, string? SourceUrl, bool On);
+    string Id, string Name, string Effect, string WhenOff, string Source, string? SourceUrl, bool On,
+    double? Share = null, IReadOnlyList<StepDto>? Steps = null);
 
 public sealed record TrainingPaceDto(
     string Zone,

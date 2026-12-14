@@ -50,6 +50,8 @@ export interface SettingsDto {
   untrainedYear?: number | null;
   untrainedWeightKg?: number | null;
   untrainedWeeklyHours?: number;
+  /** How much of the natural-ability offset applies, 0 to 1. */
+  naturalAbilityShare?: number;
   /** The race the anchor VDOT was scored from, when one was given. */
   anchorDistanceMeters?: number | null;
   anchorSeconds?: number | null;
@@ -129,6 +131,8 @@ export interface SettingsUpdate {
   untrainedYear?: number | null;
   untrainedWeightKg?: number | null;
   untrainedWeeklyHours?: number;
+  /** How much of the natural-ability offset applies, 0 to 1. */
+  naturalAbilityShare?: number;
 }
 
 export interface AerobicPoint {
@@ -499,6 +503,10 @@ export interface ModelFactor {
   source: string;
   sourceUrl: string | null;
   on: boolean;
+  /** For a factor with a strength setting, how much of it applies, 0 to 1. */
+  share?: number | null;
+  /** The factor's arithmetic on the athlete's own record. */
+  steps?: Step[] | null;
 }
 
 export const fetchFactors = () => get<ModelFactor[]>("/api/fitness/factors");
