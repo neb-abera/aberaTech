@@ -11,12 +11,17 @@ import { openAsOwner } from "./owner-session";
 const ready = 'nav[aria-label="Weeks"]';
 const home = "/fitness?tab=plan&open=evoke";
 
-test("the Plan tab opens on the Evoke plan", async ({ page }) => {
+test("the Evoke plan starts collapsed on the Plan tab, and opens from its heading", async ({
+  page,
+}) => {
   await openAsOwner(page, home, ready);
   await page.goto("/fitness");
   await page.getByRole("tab", { name: "Plan" }).click();
+  // The Plan tab holds several sections, so each starts collapsed.
   const section = page.getByRole("button", { name: "Evoke plan" });
-  await expect(section).toHaveAttribute("aria-expanded", "true");
+  await expect(section).toHaveAttribute("aria-expanded", "false");
+  await section.click();
+  await expect(page).toHaveURL(/[?&]open=evoke/);
   await expect(page.locator(ready)).toBeVisible();
 });
 
