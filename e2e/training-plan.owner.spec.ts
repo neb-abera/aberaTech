@@ -64,7 +64,10 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
       .getByRole("link", { name: "Download Read before you start.pdf" })
       .click(),
   ]);
-  expect(intro.suggestedFilename()).toBe("Read before you start.pdf");
+  // WebKit writes a download's spaces as underscores.
+  expect(intro.suggestedFilename()).toMatch(
+    /^Read[ _]before[ _]you[ _]start\.pdf$/,
+  );
   expect(await readFile(await intro.path(), "utf8")).toMatch(/^%PDF-1\.4/);
 
   await page.getByRole("button", { name: "Next week" }).click();
@@ -100,8 +103,8 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
       })
       .click(),
   ]);
-  expect(archive.suggestedFilename()).toBe(
-    "Sample structured workouts, 41 weeks.zip",
+  expect(archive.suggestedFilename()).toMatch(
+    /^Sample[ _]structured[ _]workouts,[ _]41[ _]weeks\.zip$/,
   );
   await expect(
     about.getByRole("link", { name: "Download Block 3 introduction" }),
