@@ -2,11 +2,13 @@ import { expect, test } from "@playwright/test";
 import { openAsOwner, openFromBar } from "./owner-session";
 
 // /plan as the owner, against the compose app and its Notion in memory
-// (FakeNotion.cs, made-up content): reach it from the app bar, see the
-// long-term plan's slide drawn in the page, follow the link to Network,
-// and find the document edited here under it.
+// (FakeNotion.cs, made up in the shape of production's plan): reach it from
+// the app bar, see the long-term plan's slide, a 2000 by 1500 PNG of half a
+// megabyte as production's are, drawn in the page, follow the link to
+// Network, and find the document edited here under it.
 
 const ready = 'article[aria-label="Plan"]';
+const title = "Sample career plan, 2026 to 2028";
 
 test("the owner reaches the career plan from the app bar", async ({ page }) => {
   await openAsOwner(page, "/plan", ready);
@@ -23,7 +25,7 @@ test("the owner sees the slide drawn, the goals, and the document edited here", 
   const plan = page.getByRole("article", { name: "Plan" });
 
   await expect(
-    plan.getByRole("heading", { name: "Career plan 2026 to 2028" }),
+    plan.getByRole("heading", { name: title, exact: true }),
   ).toBeVisible();
   const slide = plan.getByRole("img", { name: "long-term-plan.png" });
   await expect(slide).toBeVisible();
@@ -45,12 +47,15 @@ test("the owner sees the slide drawn, the goals, and the document edited here", 
   expect(drawn).toBeGreaterThan(width * 0.9);
   expect(drawn).toBeLessThanOrEqual(width + 1);
 
-  await expect(plan.getByText("Finish the common core by 2028.")).toBeVisible();
+  await expect(plan.getByRole("img")).toHaveCount(3);
+  await expect(
+    plan.getByRole("heading", { name: "Near-term goals", exact: true }),
+  ).toBeVisible();
   await expect(
     plan.getByRole("link", { name: "Download long-term-plan.pptx" }),
   ).toHaveAttribute("href", /^\/api\/career-plan\/files\/[0-9a-f-]{36}$/);
   await expect(
-    plan.getByRole("link", { name: "Open Career plan 2026 to 2028 in Notion" }),
+    plan.getByRole("link", { name: `Open ${title} in Notion` }),
   ).toHaveAttribute(
     "href",
     "https://www.notion.so/0000ca2e000000000000000000000000",

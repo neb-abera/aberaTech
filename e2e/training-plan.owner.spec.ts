@@ -3,13 +3,17 @@ import { expect, test } from "@playwright/test";
 import { openAsOwner } from "./owner-session";
 
 // The Evoke plan as the owner, the first section of the /fitness Plan tab,
-// against the compose app and its Notion in memory (FakeNotion.cs, a
-// made-up two-week plan): open it from the tab, move between weeks, open a
-// workout and a note, and download a note's attachment and the plan's file
-// with their own names.
+// against the compose app and its Notion in memory (FakeNotion.cs, made up
+// in the shape of production's plan: 749 workouts over weeks 1 to 41, with
+// 14 and 29 empty, 99 notes): open it from the tab, move between weeks,
+// open a workout and a note, and download a note's attachment and the
+// plan's archive with their own names.
 
 const ready = 'nav[aria-label="Weeks"]';
 const home = "/fitness?tab=plan&open=evoke";
+const guide =
+  "Sample guide: aerobic base training for new runners, with a primer";
+const analysis = "Sample analysis: how the three training blocks build";
 
 test("the Evoke plan starts collapsed on the Plan tab, and opens from its heading", async ({
   page,
@@ -29,19 +33,17 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
   page,
 }) => {
   await openAsOwner(page, home, ready);
+  await expect(
+    page.getByText(/749 workouts and 99 notes\. Week 1 starts 2 Nov 2026\./),
+  ).toBeVisible();
   await page.goto(`${home}&week=1`);
   const week = page.getByRole("region", { name: "Week 1" });
 
   await expect(
-    week.getByRole("heading", { name: "Week 1 of 2" }),
+    week.getByRole("heading", { name: /^Week 1 of / }),
   ).toBeVisible();
-  await expect(week.getByText("Block 1. Block 1 Week 1 Notes")).toBeVisible();
-  // 5 + 45 + 60 minutes, 33 TSS, by sport largest first.
-  await expect(
-    week.getByText(
-      "1 h 50 min, 33 TSS. Strength 1 h, Run 45 min, Other 5 min.",
-    ),
-  ).toBeVisible();
+  // Minutes and TSS for the week, then minutes by sport.
+  await expect(week.getByText(/^\d+ h( \d+ min)?, \d+ TSS\. /)).toBeVisible();
   const monday = week.getByRole("region", { name: "Mon 2 Nov 2026" });
   await expect(monday.getByText("Aerobic base run")).toBeVisible();
 
@@ -51,54 +53,73 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
     monday.getByRole("link", { name: "https://example.com/maf" }),
   ).toHaveAttribute("target", "_blank");
 
-  await monday.getByText("Intro to block one").click();
+  await monday.getByText("Read before you start", { exact: true }).click();
   const [intro] = await Promise.all([
     page.waitForEvent("download"),
-    monday.getByRole("link", { name: "Download intro.pdf" }).click(),
+    monday
+      .getByRole("link", { name: "Download Read before you start.pdf" })
+      .click(),
   ]);
-  expect(intro.suggestedFilename()).toBe("intro.pdf");
-  expect(await readFile(await intro.path(), "utf8")).toContain("%intro");
+  expect(intro.suggestedFilename()).toBe("Read before you start.pdf");
+  expect(await readFile(await intro.path(), "utf8")).toMatch(/^%PDF-1\.4/);
 
   await page.getByRole("button", { name: "Next week" }).click();
   await expect(page).toHaveURL(/\?tab=plan&open=evoke&week=2$/);
   const second = page.getByRole("region", { name: "Week 2" });
+  await expect(second.getByText("Block 1. Block 1 Week 2 Notes")).toBeVisible();
   await second.getByText("Heart rate drift test").click();
   await expect(second.getByText("Active: 1:00:00 at 3-4 RPE")).toBeVisible();
+
+  // The weeks with no rows have no button, and the last week ends the plan.
+  const weeks = page.getByRole("navigation", { name: "Weeks" });
+  await expect(
+    weeks.getByRole("button", { name: "Week 13", exact: true }),
+  ).toBeVisible();
+  await expect(
+    weeks.getByRole("button", { name: "Week 14", exact: true }),
+  ).toHaveCount(0);
+  await weeks.getByRole("button", { name: "Week 41", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Week 41" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next week" })).toBeDisabled();
 
   await page.reload();
-  await expect(page.getByRole("region", { name: "Week 2" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Week 41" })).toBeVisible();
   await page.getByRole("button", { name: "Week 1", exact: true }).click();
   await expect(page.getByRole("region", { name: "Week 1" })).toBeVisible();
 
   const about = page.getByRole("region", { name: "About the plan" });
-  const [guide] = await Promise.all([
+  const [archive] = await Promise.all([
     page.waitForEvent("download"),
-    about.getByRole("link", { name: "Download plan-guide.pdf" }).click(),
+    about
+      .getByRole("link", {
+        name: "Download Sample structured workouts, 41 weeks.zip",
+      })
+      .click(),
   ]);
-  expect(guide.suggestedFilename()).toBe("plan-guide.pdf");
-  await about.getByText("About the plan", { exact: true }).last().click();
+  expect(archive.suggestedFilename()).toBe(
+    "Sample structured workouts, 41 weeks.zip",
+  );
   await expect(
-    about.getByText("Two made-up weeks of base training."),
+    about.getByRole("link", { name: "Download Block 3 introduction" }),
   ).toBeVisible();
+  await about.getByText("About the plan", { exact: true }).last().click();
+  await expect(about.locator(".MuiAccordionDetails-root p")).toHaveCount(4);
 });
 
 test("the owner opens a page the plan links in place", async ({ page }) => {
   await openAsOwner(page, home, ready);
   const related = page.getByRole("region", { name: "Related pages" });
-  await related.getByRole("button", { name: "Sample guide" }).click();
-  await expect(
-    related.getByText("Start with four easy runs a week."),
-  ).toBeVisible();
+  await related.getByRole("button", { name: guide }).click();
+  // Production's guide holds two callouts and two tables.
+  await expect(related.getByRole("table")).toHaveCount(2);
   await expect(page).toHaveURL(/\?tab=plan&open=evoke$/);
   await expect(page.locator(ready)).toBeVisible();
 
-  await related.getByRole("button", { name: "Sample analysis" }).click();
+  await related.getByRole("button", { name: analysis }).click();
   await expect(
-    related.getByText("Three build weeks, then a deload."),
+    related.getByRole("heading", { name: "Progression" }),
   ).toBeVisible();
-  await related.getByRole("button", { name: "Sample guide" }).click();
-  await expect(
-    related.getByText("Start with four easy runs a week."),
-  ).toBeHidden();
+  await expect(related.getByRole("table")).toHaveCount(5);
+  await related.getByRole("button", { name: guide }).click();
+  await expect(related.getByRole("table")).toHaveCount(3);
 });

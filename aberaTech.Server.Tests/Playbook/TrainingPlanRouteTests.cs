@@ -14,7 +14,8 @@ namespace aberaTech.Server.Tests.Playbook;
 
 /// <summary>
 /// The Evoke plan API from three chairs, against the sample plan in
-/// <see cref="FakeNotion"/>, which pages every list two results at a time.
+/// <see cref="FakeNotion"/>, in production's shape: 749 workouts and 99
+/// notes, paged 100 at a time as Notion pages them.
 /// A visitor is told to sign in, a stranger is refused, and the owner reads
 /// the plan's page, workouts and notes by column and downloads its files.
 /// No file is served from outside the plan page and its notes database.
@@ -94,26 +95,32 @@ public sealed class TrainingPlanRouteTests : IDisposable
         var plan = await PlanAsync(owner);
 
         Assert.Equal(FakeNotion.SamplePlan, plan.GetProperty("id").GetString());
-        Assert.Equal("Sample training plan", plan.GetProperty("title").GetString());
-        var section = plan.GetProperty("sections").EnumerateArray().Single();
-        Assert.Equal("About the plan", section.GetProperty("heading").GetString());
-        Assert.Equal(["Two made-up weeks of base training.", "Sample guide. A guide for beginners."],
-            section.GetProperty("paragraphs").EnumerateArray().Select(p => p.GetString()));
+        Assert.Equal(FakeNotion.SamplePlanTitle, plan.GetProperty("title").GetString());
+        var sections = plan.GetProperty("sections").EnumerateArray().ToList();
+        Assert.Equal(6, sections.Count);
+        Assert.Equal("About the plan", sections[0].GetProperty("heading").GetString());
+        Assert.Equal(4, sections[0].GetProperty("paragraphs").GetArrayLength());
+        // The bullets that mention the linked pages read as text, the mention's title first.
+        Assert.StartsWith(FakeNotion.SamplePlanGuideTitle, sections[1].GetProperty("paragraphs")[0].GetString());
         // A file inside a toggle is named by the toggle, so two files with one name stay apart.
-        Assert.Equal(["plan-guide.pdf", "Block 1 introduction", "Block 3 introduction"],
-            plan.GetProperty("files").EnumerateArray().Select(f => f.GetProperty("name").GetString()));
+        var files = plan.GetProperty("files").EnumerateArray().Select(f => f.GetProperty("name").GetString()).ToList();
+        Assert.Equal(10, files.Count);
+        Assert.Equal("Block 1 introduction", files[3]);
+        Assert.Equal("Block 3 introduction", files[5]);
+        Assert.Equal(FakeNotion.SamplePlanArchive, files[^1]);
 
-        // Five workouts across three pages of results, in date and day order.
+        // 749 workouts across eight pages of results, in date and day order.
         var workouts = plan.GetProperty("workouts").EnumerateArray().ToList();
-        Assert.Equal(["Dynamic warmup", "Aerobic base run", "Push strength", "Rest day", "Heart rate drift test"],
-            workouts.Select(w => w.GetProperty("title").GetString()));
+        Assert.Equal(749, workouts.Count);
+        Assert.Equal(["Dynamic warmup", "Aerobic base run"], workouts.Take(2).Select(w => w.GetProperty("title").GetString()));
         var run = workouts[1];
         Assert.Equal("2026-11-02", run.GetProperty("place").GetProperty("date").GetString());
         Assert.Equal(1, run.GetProperty("place").GetProperty("week").GetInt32());
         Assert.Equal(1, run.GetProperty("place").GetProperty("planDay").GetInt32());
         Assert.Equal("Mon", run.GetProperty("place").GetProperty("weekday").GetString());
-        Assert.Equal("Block 1", run.GetProperty("place").GetProperty("block").GetString());
-        Assert.Equal("Block 1 Week 1 Notes", run.GetProperty("place").GetProperty("weekLabel").GetString());
+        // Week 1 sits outside any block, as production's does.
+        Assert.False(run.GetProperty("place").TryGetProperty("block", out _));
+        Assert.False(run.GetProperty("place").TryGetProperty("weekLabel", out _));
         Assert.Equal("Run", run.GetProperty("sport").GetString());
         Assert.Equal(45, run.GetProperty("minutes").GetDouble());
         Assert.Equal(33, run.GetProperty("tss").GetDouble());
@@ -121,17 +128,25 @@ public sealed class TrainingPlanRouteTests : IDisposable
         Assert.Equal("Nose breathe the whole run.", run.GetProperty("comments").GetString());
         Assert.False(run.GetProperty("changed").GetBoolean());
         Assert.StartsWith("https://www.notion.so/", run.GetProperty("url").GetString());
-        Assert.Equal("Warm up: 15:00 at 1-3 RPE\nActive: 1:00:00 at 3-4 RPE", workouts[4].GetProperty("structure").GetString());
+
+        var test = workouts.Single(w => w.GetProperty("title").GetString() == "Heart rate drift test");
+        Assert.Equal("Block 1", test.GetProperty("place").GetProperty("block").GetString());
+        Assert.Equal("Block 1 Week 2 Notes", test.GetProperty("place").GetProperty("weekLabel").GetString());
+        Assert.Equal("Warm up: 15:00 at 1-3 RPE\nActive: 1:00:00 at 3-4 RPE", test.GetProperty("structure").GetString());
         // A column a row leaves empty is absent, never zero.
-        Assert.False(workouts[3].TryGetProperty("minutes", out _));
+        var rest = workouts.First(w => w.GetProperty("sport").GetString() == "Day Off");
+        Assert.False(rest.TryGetProperty("minutes", out _));
+        Assert.Equal("2027-08-15", workouts[^1].GetProperty("place").GetProperty("date").GetString());
 
         var notes = plan.GetProperty("notes").EnumerateArray().ToList();
-        Assert.Equal(["Intro to block one", "Week two recap"], notes.Select(n => n.GetProperty("title").GetString()));
+        Assert.Equal(99, notes.Count);
+        Assert.Equal(FakeNotion.SampleNote, notes[0].GetProperty("title").GetString());
         var file = notes[0].GetProperty("files").EnumerateArray().Single();
-        Assert.Equal("intro.pdf", file.GetProperty("name").GetString());
+        Assert.Equal(FakeNotion.SampleNoteFile, file.GetProperty("name").GetString());
         Assert.Equal($"{notes[0].GetProperty("id").GetString()}:0", file.GetProperty("id").GetString());
         // A note with no Block column set reads without one.
-        Assert.False(notes[1].GetProperty("place").TryGetProperty("block", out _));
+        Assert.False(notes[0].GetProperty("place").TryGetProperty("block", out _));
+        Assert.Equal(11, notes.Sum(n => n.TryGetProperty("files", out var attached) ? attached.GetArrayLength() : 0));
     }
 
     [Fact]
@@ -145,10 +160,10 @@ public sealed class TrainingPlanRouteTests : IDisposable
             .Select(row => row.GetProperty("id").GetString()!).ToList();
         var requests = _notion.Requests.Select(seen => seen.Request).ToList();
         Assert.DoesNotContain(requests, request => rows.Any(row => request.Contains(row, StringComparison.Ordinal)));
-        // The page, its blocks (five lists of two), each toggle's blocks (one
-        // list each), two databases, and the queries (three pages of
-        // workouts, one of notes).
-        Assert.Equal(1 + 5 + 2 + 2 + 3 + 1, requests.Count);
+        // The page, its blocks (one list of 39), each of the nine toggles'
+        // blocks, two databases, and the queries (eight pages of workouts,
+        // one of notes).
+        Assert.Equal(1 + 1 + 9 + 2 + 8 + 1, requests.Count);
 
         // A second read within the cache window asks Notion nothing.
         await PlanAsync(owner);
@@ -160,24 +175,36 @@ public sealed class TrainingPlanRouteTests : IDisposable
     {
         using var owner = Owner();
         var plan = await PlanAsync(owner);
-        var planFile = plan.GetProperty("files")[0].GetProperty("id").GetString();
+        var files = plan.GetProperty("files");
+        var planFile = files[files.GetArrayLength() - 1].GetProperty("id").GetString();
         var noteFile = plan.GetProperty("notes")[0].GetProperty("files")[0].GetProperty("id").GetString();
 
-        var toggled = plan.GetProperty("files")[2].GetProperty("id").GetString();
-        foreach (var (id, name, start) in new[]
-                 {
-                     (planFile, "plan-guide.pdf", "%PDF-1.4\n%guide"), (noteFile, "intro.pdf", "%PDF-1.4\n%intro"),
-                     (toggled, "For best results.pdf", "%PDF-1.4\n%block3")
-                 })
+        using (var archive = await owner.GetAsync($"/api/training-plan/files/{planFile}"))
         {
-            using var response = await owner.GetAsync($"/api/training-plan/files/{Uri.EscapeDataString(id!)}");
-
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
-            Assert.Equal("attachment", response.Content.Headers.ContentDisposition?.DispositionType);
-            Assert.Equal(name, response.Content.Headers.ContentDisposition?.FileName);
-            Assert.StartsWith(start, await response.Content.ReadAsStringAsync());
+            Assert.Equal(HttpStatusCode.OK, archive.StatusCode);
+            Assert.Equal("application/zip", archive.Content.Headers.ContentType?.MediaType);
+            Assert.Equal(FakeNotion.SamplePlanArchive, archive.Content.Headers.ContentDisposition?.FileName);
+            Assert.Equal(1_088_969, (await archive.Content.ReadAsByteArrayAsync()).Length);
         }
+
+        using (var attachment = await owner.GetAsync($"/api/training-plan/files/{Uri.EscapeDataString(noteFile!)}"))
+        {
+            Assert.Equal(HttpStatusCode.OK, attachment.StatusCode);
+            Assert.Equal("application/pdf", attachment.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("attachment", attachment.Content.Headers.ContentDisposition?.DispositionType);
+            Assert.Equal(FakeNotion.SampleNoteFile, attachment.Content.Headers.ContentDisposition?.FileName);
+            Assert.StartsWith("%PDF-1.4", await attachment.Content.ReadAsStringAsync());
+        }
+
+        // Block 1's and Block 3's toggles hold two files of one name and download apart.
+        using var block1 = await owner.GetAsync($"/api/training-plan/files/{files[3].GetProperty("id").GetString()}");
+        using var block3 = await owner.GetAsync($"/api/training-plan/files/{files[5].GetProperty("id").GetString()}");
+        Assert.Equal(block1.Content.Headers.ContentDisposition?.FileName, block3.Content.Headers.ContentDisposition?.FileName);
+        Assert.NotEqual(await block1.Content.ReadAsByteArrayAsync(), await block3.Content.ReadAsByteArrayAsync());
+        // A PDF block with no name takes the name its address holds.
+        using var unnamed = await owner.GetAsync($"/api/training-plan/files/{files[7].GetProperty("id").GetString()}");
+        Assert.Equal(HttpStatusCode.OK, unnamed.StatusCode);
+        Assert.EndsWith(".pdf", unnamed.Content.Headers.ContentDisposition?.FileName);
 
         // Each address was asked fresh, and the signed address never got the token.
         var noteRow = noteFile!.Split(':')[0];
@@ -225,16 +252,19 @@ public sealed class TrainingPlanRouteTests : IDisposable
         var plan = await PlanAsync(owner);
 
         var pages = plan.GetProperty("pages").EnumerateArray().ToList();
-        Assert.Equal(["Sample guide", "Sample analysis"], pages.Select(p => p.GetProperty("title").GetString()));
+        // The subpage is mentioned too, and listed once.
+        Assert.Equal([FakeNotion.SamplePlanGuideTitle, FakeNotion.SamplePlanAnalysis], pages.Select(p => p.GetProperty("title").GetString()));
         Assert.Equal(FakeNotion.SamplePlanGuide, pages[0].GetProperty("id").GetString());
 
         var guide = await owner.GetFromJsonAsync<JsonElement>($"/api/training-plan/pages/{FakeNotion.SamplePlanGuide.Replace("-", "")}");
-        Assert.Equal("Sample guide", guide.GetProperty("title").GetString());
-        Assert.Contains("Start with four easy runs a week.", guide.GetProperty("blocks").GetRawText());
+        Assert.Equal(FakeNotion.SamplePlanGuideTitle, guide.GetProperty("title").GetString());
+        var kinds = guide.GetProperty("blocks").EnumerateArray().Select(b => b.GetProperty("type").GetString()).ToList();
+        Assert.Equal(2, kinds.Count(kind => kind == "callout"));
+        Assert.Equal(2, kinds.Count(kind => kind == "table"));
 
         var analysis = await owner.GetFromJsonAsync<JsonElement>($"/api/training-plan/pages/{pages[1].GetProperty("id").GetString()}");
-        Assert.Equal("Sample analysis", analysis.GetProperty("title").GetString());
-        Assert.Contains("Three build weeks, then a deload.", analysis.GetProperty("blocks").GetRawText());
+        Assert.Equal(FakeNotion.SamplePlanAnalysis, analysis.GetProperty("title").GetString());
+        Assert.Equal("Progression", analysis.GetProperty("blocks")[0].GetProperty("text")[0].GetProperty("text").GetString());
     }
 
     [Fact]
@@ -346,7 +376,8 @@ public sealed class TrainingPlanRouteTests : IDisposable
 
         using var read = await owner.GetAsync("/api/training-plan");
         Assert.True(read.StatusCode == HttpStatusCode.OK, $"seed {seed}: {(int)read.StatusCode}");
-        foreach (var id in rows.SelectMany(row => new[] { $"{row}:0", $"{row}:1" }))
+        // Thirty rows a seed: 848 rows each time would ask 1,700 files.
+        foreach (var id in rows.OrderBy(_ => random.Next()).Take(30).SelectMany(row => new[] { $"{row}:0", $"{row}:1" }))
         {
             using var response = await owner.GetAsync($"/api/training-plan/files/{id}");
             Assert.True(
