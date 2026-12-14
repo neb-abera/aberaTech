@@ -4,6 +4,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { AerobicOutlook } from "../core/api";
 import { formatSeconds } from "../core/format";
+import { useInPart } from "./Part";
 
 const MILE_KM = 1.609344;
 
@@ -31,13 +32,16 @@ export default function OutlookCard({
 }: {
   outlook: AerobicOutlook | null | undefined;
 }) {
+  const inPart = useInPart();
   if (!outlook) return null;
   const anchor = outlook.anchor;
 
   return (
     <Card variant="outlined">
       <CardContent>
-        <Typography variant="h6">Next 8 weeks: AeT pace</Typography>
+        {!inPart && (
+          <Typography variant="h6">Next 8 weeks: AeT pace</Typography>
+        )}
         {anchor ? (
           <Typography
             variant="body2"

@@ -18,6 +18,40 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import FitnessPanel from "../FitnessPanel";
 
 /** The panel reads the open tab from the URL, so it needs a router. */
+/** The signed-in owner with an empty summary. */
+function mockOwner() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation((url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.includes("/api/fitness/me")) {
+        return Promise.resolve(
+          json({
+            configured: true,
+            signedIn: true,
+            hevyApi: false,
+            intervalsIcu: false,
+          }),
+        );
+      }
+      if (path.includes("/api/fitness/summary")) {
+        return Promise.resolve(json(emptySummary));
+      }
+      if (path.includes("/api/fitness/digest")) {
+        return Promise.resolve(
+          json({
+            date: "2026-09-07",
+            weekStart: "2026-09-07",
+            text: "abera.tech/fitness: week of 2026-09-07",
+            lines: [],
+          }),
+        );
+      }
+      return Promise.reject(new Error(`unexpected ${path}`));
+    }),
+  );
+}
+
 function mount(entry = "/fitness") {
   return render(
     <MemoryRouter initialEntries={[entry]}>
@@ -232,24 +266,50 @@ describe("FitnessPanel", () => {
 
     await screen.findByText(/aerobic base up 8%/i);
     await screen.findByText(/over the 10% deficiency line/i);
-    // The paces are a prescription, so they moved to the Plan tab.
+    // The paces are a prescription. They sit in the Pace tab, beside the
+    // pace scale and the calculator.
     expect(screen.queryByText(/training paces \(daniels\)/i)).toBeNull();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Plan" }));
-    await screen.findByText(/training paces \(daniels\)/i);
+    fireEvent.click(screen.getByRole("tab", { name: "Pace" }));
+    // Each tab's first section is open, the rest closed with their
+    // headings in view.
+    await screen.findByRole("region", { name: "Pace scale" });
+    const paces = screen.getByRole("button", {
+      name: "Today's training paces (Daniels)",
+    });
+    expect(paces.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(paces);
     await screen.findByText(/7:26\/km to 6:13\/km/);
-    await screen.findByText(/Threshold tests/);
+    expect(paces.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Plan" }));
+    expect(
+      screen
+        .getByRole("button", { name: "Threshold tests" })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
 
     await waitFor(() => {
-      // Four tabs: the goals, the plan and its solver, the log, the sources.
       expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
         "Goals",
         "Plan",
+        "Pace",
+        "Forecast",
         "Log",
         "Sources",
       ]);
     });
   });
+
+  it("opens the section named in the address", async () => {
+    mockOwner();
+    mount("/fitness?tab=plan&open=tests");
+    const tests = await screen.findByRole("button", {
+      name: "Threshold tests",
+    });
+    expect(tests.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("keeps the console standing when a refresh fails", async () => {
     // The bug: one latch, checked before everything, meant a single failed
     // summary fetch replaced the whole console (tabs, charts, the lot) with

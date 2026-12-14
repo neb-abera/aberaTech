@@ -114,7 +114,6 @@ describe("the prerendered head", () => {
       "/devbox": earlyRequestScript("/api/devbox/status"),
       "/alerts": earlyRequestScript("/api/alerts/status"),
       "/fitness": earlyRequestScript("/api/fitness/me"),
-      "/pace": earlyRequestScript("/api/fitness/me"),
       "/schedule/admin": earlyRequestScript("/api/scheduling/admin/me"),
       "/planner": earlyRequestScript("/api/scheduling/admin/me"),
       "/dates": earlyRequestScript("/api/scheduling/admin/me"),

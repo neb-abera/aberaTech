@@ -4,16 +4,20 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { Summary } from "../core/api";
 import { formatPace } from "../core/format";
+import { useInPart } from "./Part";
 
 /** The pace each kind of session should be run at: a prescription, so it lives on the Plan tab. */
 export default function TrainingPacesCard({ summary }: { summary: Summary }) {
+  const inPart = useInPart();
   if (summary.trainingPaces.length === 0) return null;
   return (
     <Card variant="outlined">
       <CardContent>
-        <Typography variant="h6">
-          Today&apos;s training paces (Daniels)
-        </Typography>
+        {!inPart && (
+          <Typography variant="h6">
+            Today&apos;s training paces (Daniels)
+          </Typography>
+        )}
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
           Prescriptions, not predictions: the pace each kind of session should
           happen at, from your current VDOT{" "}

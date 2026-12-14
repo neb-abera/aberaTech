@@ -88,7 +88,6 @@ export const pageRequests: Record<string, { url: string; zone?: boolean }> = {
   "/devbox": { url: devBoxStatusUrl },
   "/alerts": { url: alertsStatusUrl },
   "/fitness": { url: fitnessMeUrl },
-  "/pace": { url: fitnessMeUrl },
   "/schedule/admin": { url: accountUrl },
   // Who is asking comes first on /planner: a visitor never asks for the plan.
   "/planner": { url: accountUrl },
@@ -166,10 +165,6 @@ const structuralMeta: Record<string, PageMeta> = {
     title: "Marksmanship",
     description:
       "The owner's President's Hundred plan and training log, read live.",
-  },
-  "/pace": {
-    title: "Pace scale",
-    description: "The owner's pace scale: min/km and km/h beside min/mile.",
   },
   "/training-plan": {
     title: "Evoke plan",

@@ -12,6 +12,7 @@ import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import { useSearchParams } from "react-router";
+import PaceScaleCard from "../../pace/components/PaceScaleCard";
 import SignInToSee from "../../progress/components/SignInToSee";
 import {
   ApiError,
@@ -30,6 +31,7 @@ import GoalsPanel from "./GoalsPanel";
 import LessonsCard from "./LessonsCard";
 import OutlookCard from "./OutlookCard";
 import PaceCalculatorCard from "./PaceCalculatorCard";
+import Part from "./Part";
 import PlacesCard from "./PlacesCard";
 import ProjectionPanel from "./ProjectionPanel";
 import ReadinessPanel from "./ReadinessPanel";
@@ -43,14 +45,55 @@ import WeightPlanCard from "./WeightPlanCard";
 import Workbench from "./Workbench";
 
 /** The tabs, in order. The slug is what goes in the URL. */
-const TAB_SLUGS: readonly string[] = ["goals", "plan", "log", "sources"];
+const TAB_SLUGS: readonly string[] = [
+  "goals",
+  "plan",
+  "pace",
+  "forecast",
+  "log",
+  "sources",
+];
+
+/**
+ * Each tab's collapsible sections, in order. The first is open by default.
+ * The slug goes in the address as `open`, so a link lands on a section.
+ */
+const PARTS: Readonly<Record<string, readonly string[]>> = {
+  plan: ["outlook", "weight", "tests", "lessons"],
+  pace: ["scale", "paces", "calculator"],
+  forecast: ["projection", "workbench"],
+  log: ["training", "body", "data"],
+};
+
+const PARTS_KEY = "fitness.openParts";
+
+/** Which sections are open: the first of each tab, then the owner's choices. */
+function initialParts(): Record<string, boolean> {
+  const open: Record<string, boolean> = {};
+  for (const [tab, parts] of Object.entries(PARTS)) {
+    parts.forEach((part, i) => {
+      open[`${tab}/${part}`] = i === 0;
+    });
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(PARTS_KEY) ?? "{}");
+    if (saved && typeof saved === "object") {
+      for (const [key, value] of Object.entries(saved)) {
+        if (key in open && typeof value === "boolean") open[key] = value;
+      }
+    }
+  } catch {
+    // A bad saved value falls back to the defaults.
+  }
+  return open;
+}
 
 /** Slugs from before the four tabs, so an old link lands where its content went. */
 const FORMER_SLUGS: Readonly<Record<string, string>> = {
   dashboard: "log",
   readiness: "log",
   data: "log",
-  solve: "plan",
+  solve: "forecast",
 };
 
 /**
@@ -103,9 +146,42 @@ export default function FitnessPanel() {
     TAB_SLUGS.indexOf(FORMER_SLUGS[requested] ?? requested),
   );
 
+  const [openParts, setOpenParts] =
+    React.useState<Record<string, boolean>>(initialParts);
+  const linked = params.get("open");
+  const slug = TAB_SLUGS[tab];
+
+  /** Open or close one section, remember it, and put an opened one in the address. */
+  const togglePart = (key: string, open: boolean) => {
+    setOpenParts((current) => {
+      const next = { ...current, [key]: open };
+      try {
+        localStorage.setItem(PARTS_KEY, JSON.stringify(next));
+      } catch {
+        // Storage off: the choice lasts for this visit.
+      }
+      return next;
+    });
+    const updated = new URLSearchParams(params);
+    if (open) updated.set("open", key.split("/")[1]);
+    else if (updated.get("open") === key.split("/")[1]) updated.delete("open");
+    setParams(updated, { replace: true });
+  };
+
+  /** Props for one section of the open tab's layout. */
+  const part = (tabSlug: string, id: string) => {
+    const key = `${tabSlug}/${id}`;
+    return {
+      id: `${tabSlug}-${id}`,
+      open: (slug === tabSlug && linked === id) || (openParts[key] ?? false),
+      onToggle: (open: boolean) => togglePart(key, open),
+    };
+  };
+
   const showTab = (next: number) => {
     const updated = new URLSearchParams(params);
     updated.set("tab", TAB_SLUGS[next]);
+    updated.delete("open");
     setParams(updated, { replace: false });
   };
 
@@ -211,6 +287,8 @@ export default function FitnessPanel() {
       >
         <Tab label="Goals" />
         <Tab label="Plan" />
+        <Tab label="Pace" />
+        <Tab label="Forecast" />
         <Tab label="Log" />
         <Tab label="Sources" />
       </Tabs>
@@ -219,29 +297,59 @@ export default function FitnessPanel() {
         <GoalsPanel refresh={goalsVersion} />
       </Section>
       <Section index={1} tab={tab} visited={visited}>
-        <Stack spacing={3}>
-          <OutlookCard outlook={summary.aerobicOutlook} />
-          <WeightPlanCard
-            settings={summary.settings}
-            onSaved={() => {
-              reloadSummary();
-              setGoalsVersion((v) => v + 1);
-            }}
-          />
-          <TrainingPacesCard summary={summary} />
-          <PaceCalculatorCard summary={summary} />
-          <TestProtocolCard />
-          <ProjectionPanel summary={summary} onGoalsChanged={reloadSummary} />
-          <Workbench summary={summary} />
-          <LessonsCard />
+        <Stack spacing={2}>
+          <Part title="Next 8 weeks: AeT pace" {...part("plan", "outlook")}>
+            <OutlookCard outlook={summary.aerobicOutlook} />
+          </Part>
+          <Part title="Weight plan" {...part("plan", "weight")}>
+            <WeightPlanCard
+              settings={summary.settings}
+              onSaved={() => {
+                reloadSummary();
+                setGoalsVersion((v) => v + 1);
+              }}
+            />
+          </Part>
+          <Part title="Threshold tests" {...part("plan", "tests")}>
+            <TestProtocolCard />
+          </Part>
+          <Part title="Lessons learned" {...part("plan", "lessons")}>
+            <LessonsCard />
+          </Part>
         </Stack>
       </Section>
       <Section index={2} tab={tab} visited={visited}>
-        <Stack spacing={4}>
-          <LogPart title="Training">
+        <Stack spacing={2}>
+          <Part title="Pace scale" {...part("pace", "scale")}>
+            <PaceScaleCard summary={summary} />
+          </Part>
+          <Part
+            title="Today's training paces (Daniels)"
+            {...part("pace", "paces")}
+          >
+            <TrainingPacesCard summary={summary} />
+          </Part>
+          <Part title="Pace calculator" {...part("pace", "calculator")}>
+            <PaceCalculatorCard summary={summary} />
+          </Part>
+        </Stack>
+      </Section>
+      <Section index={3} tab={tab} visited={visited}>
+        <Stack spacing={2}>
+          <Part title="Projection" {...part("forecast", "projection")}>
+            <ProjectionPanel summary={summary} onGoalsChanged={reloadSummary} />
+          </Part>
+          <Part title="Work it out" {...part("forecast", "workbench")}>
+            <Workbench summary={summary} />
+          </Part>
+        </Stack>
+      </Section>
+      <Section index={4} tab={tab} visited={visited}>
+        <Stack spacing={2}>
+          <Part title="Training" {...part("log", "training")}>
             <Dashboard summary={summary} onSettingsChanged={reloadSummary} />
-          </LogPart>
-          <LogPart title="Tests and body">
+          </Part>
+          <Part title="Tests and body" {...part("log", "body")}>
             <Stack spacing={3}>
               <EffortsCard summary={summary} onChanged={reloadSummary} />
               <PlacesCard
@@ -250,18 +358,18 @@ export default function FitnessPanel() {
               />
               <ReadinessPanel readiness={summary.readiness} />
             </Stack>
-          </LogPart>
-          <LogPart title="Bring data in">
+          </Part>
+          <Part title="Bring data in" {...part("log", "data")}>
             <DataPanel
               hevyApi={me.hevyApi}
               intervalsIcu={me.intervalsIcu}
               settings={summary.settings}
               onDataChanged={reloadSummary}
             />
-          </LogPart>
+          </Part>
         </Stack>
       </Section>
-      <Section index={3} tab={tab} visited={visited}>
+      <Section index={5} tab={tab} visited={visited}>
         <SourcesPanel />
       </Section>
     </Stack>
@@ -295,24 +403,6 @@ function GatedTrend({ points }: { points: Summary["aerobicTrend"] }) {
       Needs more data: {TREND_MONTHS} months with {TREND_RUNS} or more easy runs
       each. {enough} so far.
     </Alert>
-  );
-}
-
-/** One part of the Log tab, under its own heading. */
-function LogPart({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Box component="section" aria-label={title}>
-      <Typography variant="h5" component="h2" sx={{ mb: 2 }}>
-        {title}
-      </Typography>
-      {children}
-    </Box>
   );
 }
 
