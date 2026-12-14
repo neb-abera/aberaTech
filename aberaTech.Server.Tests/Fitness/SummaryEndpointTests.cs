@@ -80,6 +80,29 @@ public sealed class SummaryEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_quiet_source_reaches_the_digest()
+    {
+        await _app.SeedAsync(FitnessSeed.AthleteAsync);
+        await _app.SeedAsync(database =>
+        {
+            database.SyncStates.Add(new aberaTech.Fitness.Data.SyncState
+            {
+                Source = aberaTech.Fitness.Sync.SyncSchedule.HevySource,
+                LastRunAt = FitnessApp.Now,
+                LastSuccessAt = FitnessApp.Now - NodaTime.Duration.FromDays(3),
+                LastOutcome = "Hevy refused the API key; replace it."
+            });
+            return database.SaveChangesAsync();
+        });
+        using var client = _app.Factory.CreateClient();
+
+        var body = await client.GetStringAsync("/api/fitness/digest");
+
+        Assert.Contains("Hevy has not synced since 2026-06-12", body);
+        Assert.Contains("refused the API key", body);
+    }
+
+    [Fact]
     public async Task One_summary_costs_a_fixed_handful_of_commands_however_long_the_log()
     {
         await _app.SeedAsync(FitnessSeed.AthleteAsync);
@@ -94,8 +117,9 @@ public sealed class SummaryEndpointTests : IDisposable
         // strength sets, the AFT results, the FBI results and the ledger:
         // one each. Since 2026-11-13 the anchor reads the races, the place
         // log and the AFT results again, three more. It was eighteen, most of
-        // them re-reading the same activities.
-        Assert.Equal(10, _app.Commands.Count);
+        // them re-reading the same activities. The sync states are one more,
+        // for a source that stopped syncing.
+        Assert.Equal(11, _app.Commands.Count);
     }
 
     [Theory]
