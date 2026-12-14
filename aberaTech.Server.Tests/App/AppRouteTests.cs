@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using aberaTech.Scheduling.AppAccess;
 using aberaTech.Server.App;
 using aberaTech.Server.Playbook;
@@ -240,6 +241,90 @@ public sealed class AppRouteTests : IDisposable
         Assert.Equal("Not started", _notion.Status(his));
         var list = await Client(token).GetFromJsonAsync<List<AppRequestDto>>("/api/app/requests");
         Assert.DoesNotContain(list!, r => r.Id == hers);
+    }
+
+    private static string? Told(JsonObject page) => page["properties"]!["Requester told"]?["select"]?["name"]?.GetValue<string>();
+
+    private static string? Notes(JsonObject page) =>
+        string.Concat(page["properties"]!["Notes"]!["rich_text"]!.AsArray().Select(part => part!["plain_text"]!.GetValue<string>()));
+
+    [Fact]
+    public async Task Owner_marks_her_request_in_progress_then_done_and_Notion_holds_it()
+    {
+        var neb = await TokenFor("Neb");
+        var rake = _notion.AddTask("Rake leaves", "Sam", notes: "Front yard");
+
+        var started = await Client(neb).PostAsJsonAsync($"/api/app/requests/{rake}/status", new AppRequestStatusInput("in-progress", null));
+        Assert.Equal(HttpStatusCode.OK, started.StatusCode);
+        Assert.Equal("in-progress", (await started.Content.ReadFromJsonAsync<AppRequestDto>())!.Status);
+        Assert.Equal("In progress", _notion.Status(rake));
+
+        var done = await Client(neb).PostAsJsonAsync($"/api/app/requests/{rake}/status", new AppRequestStatusInput("done", null));
+        var dto = await done.Content.ReadFromJsonAsync<AppRequestDto>();
+        Assert.Equal("done", dto!.Status);
+        Assert.False(dto.Editable);
+        Assert.Equal("Done", _notion.Status(rake));
+        Assert.Equal("Front yard", Notes(_notion.Page(rake)));
+        // The routine tells her, as it does for a change made in Notion.
+        Assert.Null(Told(_notion.Page(rake)));
+
+        var list = await Client(await TokenFor("Sam")).GetFromJsonAsync<List<AppRequestDto>>("/api/app/requests");
+        Assert.Equal("done", list!.Single(r => r.Id == rake).Status);
+    }
+
+    [Fact]
+    public async Task Owner_declines_with_a_reason_and_reopening_clears_it()
+    {
+        var neb = await TokenFor("Neb");
+        var fence = _notion.AddTask("Paint the fence", "Sam", notes: "White");
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await Client(neb).PostAsJsonAsync($"/api/app/requests/{fence}/status", new AppRequestStatusInput("not-doing", " "))).StatusCode);
+        Assert.Equal("Not started", _notion.Status(fence));
+
+        var declined = await Client(neb).PostAsJsonAsync($"/api/app/requests/{fence}/status", new AppRequestStatusInput("not-doing", "Hiring it out"));
+        var dto = await declined.Content.ReadFromJsonAsync<AppRequestDto>();
+        Assert.Equal("not-doing", dto!.Status);
+        Assert.Equal("Hiring it out", dto.Reason);
+        Assert.Equal("White", dto.Details);
+        Assert.Equal("Archived", _notion.Status(fence));
+        Assert.Equal("White\nReason: Hiring it out", Notes(_notion.Page(fence)));
+
+        var reopened = await Client(neb).PostAsJsonAsync($"/api/app/requests/{fence}/status", new AppRequestStatusInput("received", null));
+        dto = await reopened.Content.ReadFromJsonAsync<AppRequestDto>();
+        Assert.Equal("received", dto!.Status);
+        Assert.Null(dto.Reason);
+        Assert.True(dto.Editable);
+        Assert.Equal("Not started", _notion.Status(fence));
+        Assert.Equal("White", Notes(_notion.Page(fence)));
+        Assert.Equal("Got it", Told(_notion.Page(fence)));
+    }
+
+    [Theory]
+    [InlineData("finished", null)]
+    [InlineData("not-doing", "Removed by Neb")]
+    [InlineData("not-doing", "Two\nlines")]
+    public async Task A_status_the_tasks_do_not_hold_or_a_bad_reason_is_refused(string status, string? reason)
+    {
+        var rake = _notion.AddTask("Rake leaves", "Sam");
+        var response = await Client(await TokenFor("Neb")).PostAsJsonAsync($"/api/app/requests/{rake}/status", new AppRequestStatusInput(status, reason));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Not started", _notion.Status(rake));
+    }
+
+    [Fact]
+    public async Task Only_the_owner_sets_a_status_and_only_on_her_requests()
+    {
+        var rake = _notion.AddTask("Rake leaves", "Sam");
+        var his = _notion.AddTask("DEMOB validation brief", null);
+
+        var member = await Client(await TokenFor("Sam")).PostAsJsonAsync($"/api/app/requests/{rake}/status", new AppRequestStatusInput("done", null));
+        Assert.Equal(HttpStatusCode.Forbidden, member.StatusCode);
+        Assert.Equal("Not started", _notion.Status(rake));
+
+        var other = await Client(await TokenFor("Neb")).PostAsJsonAsync($"/api/app/requests/{his}/status", new AppRequestStatusInput("done", null));
+        Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
+        Assert.Equal("Not started", _notion.Status(his));
     }
 
     [Theory]

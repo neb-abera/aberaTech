@@ -27,6 +27,11 @@ public sealed record AppRequestDto(
 /// <summary>What the app sends to add or change a request.</summary>
 public sealed record AppRequestInput(string? Title, string? Details, string? Due, string? Link);
 
+/// <summary>What the owner sends to set a request's status.</summary>
+/// <param name="Status">received, in-progress, done, or not-doing.</param>
+/// <param name="Reason">Why it is not being done. Required for not-doing.</param>
+public sealed record AppRequestStatusInput(string? Status, string? Reason);
+
 /// <summary>
 /// A household member's requests, read from and written to Neb's Notion
 /// Tasks, live. Nothing is kept here.
@@ -41,6 +46,12 @@ public sealed record AppRequestInput(string? Title, string? Details, string? Due
 /// it" in <see cref="AppOptions.ToldProperty"/>, so the routine does not
 /// email a receipt for something typed in by hand.
 /// Neb asked for this on 2026-11-21.
+/// The owner sets a request's status from the app, as he would in Notion:
+/// In progress, Done, or Archived with a "Reason:" line in Notes. The
+/// heb-requests routine then emails the requester Done or Not doing, as it
+/// does for a change made in Notion. Reopening a finished request sets the
+/// told property back to "Got it", so a later finish is told again. Neb
+/// asked for this on 2026-12-14.
 /// </remarks>
 public static class AppRequests
 {
@@ -50,6 +61,7 @@ public static class AppRequests
     public const int MaxTitle = 200;
     public const int MaxDetails = 2000;
     public const int MaxLink = 2000;
+    public const int MaxReason = 300;
 
     /// <summary>Finished tasks stay on the list this long after their last change.</summary>
     public static readonly Duration FinishedShownFor = Duration.FromDays(30);
@@ -105,6 +117,27 @@ public static class AppRequests
             var page = await Call(() => notion.UpdatePageAsync(owned.Id, new Dictionary<string, object> { ["properties"] = Properties(input) }, cancellationToken));
             return page is null ? Unavailable() : Results.Ok(Read(page.Value));
         }).RequireRateLimiting(WritePolicy);
+
+        group.MapPost("/{id}/status", async (string id, AppRequestStatusInput input, HttpContext context, [FromKeyedServices(AppOptions.NotionKey)] NotionClient notion, AppOptions app, CancellationToken cancellationToken) =>
+        {
+            if (Setup(context, app) is not { } setup) return Results.Problem(statusCode: 503, title: "Tasks is not connected.");
+            if (StatusProblem(input) is { } problem) return Invalid(problem);
+            if (await Owned(notion, setup, id, cancellationToken) is not { } owned) return Results.NotFound();
+
+            var status = input.Status!.Trim();
+            var kept = KeptNotes(owned.Notes);
+            var notes = status == "not-doing" ? (kept is null ? "" : kept + "\n") + "Reason: " + input.Reason!.Trim() : kept;
+            var properties = new Dictionary<string, object>
+            {
+                ["Status"] = new { status = new { name = NotionStatus(status) } },
+                ["Notes"] = RichText(notes is null ? null : Trim(notes, MaxDetails + MaxReason + 20))
+            };
+            var reopened = status is "received" or "in-progress" && !owned.Request.Editable;
+            if (reopened && !string.IsNullOrWhiteSpace(app.ToldProperty)) properties[app.ToldProperty] = new { select = new { name = "Got it" } };
+
+            var page = await Call(() => notion.UpdatePageAsync(owned.Id, new Dictionary<string, object> { ["properties"] = properties }, cancellationToken));
+            return page is null ? Unavailable() : Results.Ok(Read(page.Value));
+        }).RequireAuthorization(AppAuth.OwnerPolicy).RequireRateLimiting(WritePolicy);
 
         group.MapPost("/{id}/remove", async (string id, HttpContext context, [FromKeyedServices(AppOptions.NotionKey)] NotionClient notion, AppOptions app, CancellationToken cancellationToken) =>
         {
@@ -215,6 +248,35 @@ public static class AppRequests
         }
 
         return null;
+    }
+
+    internal static string? StatusProblem(AppRequestStatusInput input)
+    {
+        var status = input.Status?.Trim();
+        if (status is not ("received" or "in-progress" or "done" or "not-doing")) return "The status is received, in-progress, done, or not-doing.";
+        if (status != "not-doing") return null;
+        var reason = input.Reason?.Trim();
+        if (string.IsNullOrEmpty(reason)) return "Say why it is not being done. The requester is told.";
+        if (reason.Length > MaxReason) return $"A reason holds at most {MaxReason} characters.";
+        if (reason.Contains('\n')) return "A reason is one line.";
+        if (reason.StartsWith(RemovedPrefix, StringComparison.Ordinal)) return $"A reason cannot start with \"{RemovedPrefix.Trim()}\".";
+        return null;
+    }
+
+    private static string NotionStatus(string status) => status switch
+    {
+        "in-progress" => "In progress",
+        "done" => "Done",
+        "not-doing" => "Archived",
+        _ => "Not started"
+    };
+
+    /// <summary>Notes without their "Reason:" lines, which only a not-doing status carries.</summary>
+    private static string? KeptNotes(string? notes)
+    {
+        if (notes is null) return null;
+        var kept = string.Join('\n', notes.Split('\n').Where(line => !line.StartsWith("Reason:", StringComparison.OrdinalIgnoreCase))).Trim();
+        return kept.Length == 0 ? null : kept;
     }
 
     private static Dictionary<string, object> Properties(AppRequestInput input)
