@@ -66,7 +66,10 @@ internal sealed record TrainingHistory(
 
         foreach (var activity in activities)
         {
-            if (activity.Sport != "run" || Domain.Efforts.NamedDistance(activity.Name) is not { } named) continue;
+            if (activity.Sport != "run") continue;
+            var step = Domain.TestSpans.Of(activity.Laps.OrderBy(l => l.Index)
+                .Select(l => new LoggedLap(l.DistanceMeters, l.Seconds, l.AverageHr, l.Intensity)).ToArray());
+            if (Domain.Efforts.TestDistance(activity.Name, step?.Meters ?? activity.DistanceMeters) is not { } named) continue;
 
             var date = activity.StartedAt.InUtc().Date;
             double? best = named.Meters switch
@@ -77,7 +80,9 @@ internal sealed record TrainingHistory(
                 var m when Math.Abs(m - 10 * Domain.Efforts.Mile) < 1 => activity.Best10MileSeconds,
                 _ => null,
             };
-            var (seconds, reason) = Domain.Efforts.TimeFor(named.Meters, activity.DistanceMeters, activity.DurationSeconds, best);
+            var (seconds, reason) = step is not null
+                ? Domain.Efforts.TimeForStep(named.Meters, step)
+                : Domain.Efforts.TimeFor(named.Meters, activity.DistanceMeters, activity.DurationSeconds, best);
             if (seconds is not { } time)
             {
                 skipped.Add(new SkippedTest(activity.Id, date, activity.Name, reason ?? "no time could be read"));

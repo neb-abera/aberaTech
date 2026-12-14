@@ -96,6 +96,48 @@ public static partial class Efforts
     }
 
     /// <summary>
+    /// The distance a test is for: the one its name says, else, for a run
+    /// named only as a race or time trial ("Time trial, any distance"), the
+    /// listed distance nearest what the watch measured over the test, when
+    /// it is within <see cref="DistanceTolerance"/> of it.
+    /// </summary>
+    public static (string Label, double Meters)? TestDistance(string? name, double? measuredMeters)
+    {
+        if (NamedDistance(name) is { } named) return named;
+        if (string.IsNullOrWhiteSpace(name) || !TestWord().IsMatch(name) || RacePace().IsMatch(name)) return null;
+        if (measuredMeters is not > 0) return null;
+
+        var nearest = Distances
+            .Select(d => (d.Label, d.Meters, Off: Math.Abs(measuredMeters.Value - d.Meters) / d.Meters))
+            .OrderBy(d => d.Off)
+            .First();
+        return nearest.Off <= DistanceTolerance ? (nearest.Label, nearest.Meters) : null;
+    }
+
+    /// <summary>
+    /// The test step's time, when the watch's laps mark the test: the time the
+    /// watch kept from the end of the warm-up to the start of the cool-down,
+    /// over the named distance. The time is not scaled by the measured
+    /// distance: on a measured course the lap is pressed at the finish, and
+    /// GPS reads a certified 5 mile as 4.91 (Neb, 2026-12-14). Null, with the
+    /// reason, when the step's distance is too far from the named one.
+    /// </summary>
+    public static (double? Seconds, string? Reason) TimeForStep(double namedMeters, TestSpan step)
+    {
+        if (step.Meters is not { } measured)
+        {
+            return (step.Seconds, "the test step by the watch's time, with no distance measured");
+        }
+
+        if (Math.Abs(measured - namedMeters) / namedMeters <= DistanceTolerance)
+        {
+            return (step.Seconds, "the test step, between the warm-up and the cool-down");
+        }
+
+        return (null, Text($"the test step covers {measured / 1000:0.00} km, not the {namedMeters / 1000:0.00} km its name says, so press lap at the finish"));
+    }
+
+    /// <summary>
     /// The named distance's time out of a recording: the whole recording when
     /// it covers the distance, else the fastest stretch of that length when
     /// the import kept one. Null, with the reason, when neither holds.

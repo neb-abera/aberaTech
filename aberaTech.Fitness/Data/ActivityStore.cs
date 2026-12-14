@@ -163,8 +163,12 @@ public static class ActivityStore
             stored.HalvesSeconds = richer.HalvesSeconds;
         }
 
+        // A newer reading of the file brings the laps as it reads them, with
+        // the intensity of each, so it replaces laps read before.
+        var newerLaps = richer.RecordsVersion > stored.RecordsVersion && richer.Laps.Count > 0;
         CopyBestEfforts(stored, richer);
 
+        if (newerLaps) stored.Laps.Clear();
         if (stored.Laps.Count == 0)
         {
             foreach (var lap in richer.Laps)
@@ -175,7 +179,8 @@ public static class ActivityStore
                     Index = lap.Index,
                     DistanceMeters = lap.DistanceMeters,
                     Seconds = lap.Seconds,
-                    AverageHr = lap.AverageHr
+                    AverageHr = lap.AverageHr,
+                    Intensity = lap.Intensity
                 });
             }
         }
@@ -216,7 +221,8 @@ public static class ActivityStore
                     Index = lap.Index,
                     DistanceMeters = lap.DistanceMeters,
                     Seconds = lap.Seconds,
-                    AverageHr = lap.AverageHr
+                    AverageHr = lap.AverageHr,
+                    Intensity = lap.Intensity
                 });
             }
         }

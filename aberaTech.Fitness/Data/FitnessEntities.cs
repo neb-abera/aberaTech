@@ -118,6 +118,12 @@ public class Lap
     public double Seconds { get; set; }
 
     public int? AverageHr { get; set; }
+
+    /// <summary>
+    /// The workout step's kind the watch wrote on the lap: warmup, active,
+    /// rest, recovery, cooldown or interval. Null when the file says nothing.
+    /// </summary>
+    public string? Intensity { get; set; }
 }
 
 /// <summary>
