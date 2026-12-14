@@ -246,7 +246,10 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
 
         var before = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/factors");
         Assert.Equal(aberaTech.Fitness.Domain.ModelFactors.All.Count, before.GetArrayLength());
-        Assert.All(before.EnumerateArray(), f => Assert.True(f.GetProperty("on").GetBoolean()));
+        // Every factor starts on except Natural beast mode, which is not science.
+        Assert.All(before.EnumerateArray(), f => Assert.Equal(
+            f.GetProperty("id").GetString() != aberaTech.Fitness.Domain.ModelFactors.NaturalAbility,
+            f.GetProperty("on").GetBoolean()));
         Assert.All(before.EnumerateArray(), f => Assert.False(string.IsNullOrWhiteSpace(f.GetProperty("source").GetString())));
 
         using var off = await owner.PatchAsJsonAsync("/api/fitness/settings", new { disabledFactors = new[] { aberaTech.Fitness.Domain.ModelFactors.Ageing } });

@@ -24,7 +24,9 @@
     "anchorSeconds": null,
     "weightPlanStartedOn": null,
     "weightPlanKgPerWeek": null,
-    "disabledFactors": [],
+    "disabledFactors": [
+      "natural-ability"
+    ],
     "untrainedDistanceMeters": null,
     "untrainedSeconds": null,
     "untrainedYear": null,

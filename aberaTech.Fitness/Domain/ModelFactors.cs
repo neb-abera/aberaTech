@@ -58,15 +58,22 @@ public static class ModelFactors
             "A track 3200 m is raced in advanced spikes, 2.4% faster than the VDOT tables, which predate them.",
             "The 3200 m is quoted at the VDOT tables' time, as in traditional spikes or flats.",
             Citations.SpikesTimeTrial.Id),
-        new(NaturalAbility, "Natural ability",
-            "Your untrained level comes from a result of your own on little training, carried to today's age and weight. Training gains are added on top. You set how much of the gap to the population's VDOT 38 applies, from 0% to 100%. This rule is this site's assumption. No study or coaching text prescribes it. HERITAGE shows only that people differ widely.",
+        new(NaturalAbility, "Natural beast mode",
+            "Not scientific, and off unless you turn it on. Your untrained level comes from a result of your own on little training, carried to today's age and weight. Training gains are added on top. You set how much of the gap to the population's VDOT 38 applies, from 0% to 100%. This rule is this site's assumption. No study or coaching text prescribes it. HERITAGE shows only that people differ widely.",
             "Your untrained level is the population's, VDOT 38.",
             Citations.HeritageResponse.Id)
     ];
 
     public static bool IsKnown(string id) => All.Any(f => f.Id == id);
 
+    /// <summary>
+    /// Factors that start off. Natural beast mode is this site's assumption,
+    /// with no study behind it. Neb, 2026-12-14: off by default, and a name
+    /// that says it is not science.
+    /// </summary>
+    public static IReadOnlyList<string> OffByDefault { get; } = [NaturalAbility];
+
     /// <summary>True unless the athlete has turned this factor off.</summary>
     public static bool IsOn(IEnumerable<string>? disabled, string id) =>
-        disabled is null || !disabled.Contains(id);
+        !(disabled ?? OffByDefault).Contains(id);
 }

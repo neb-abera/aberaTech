@@ -16,7 +16,9 @@ public partial class _20261214210042_ModelFactors : Migration
             table: "Settings",
             type: "text[]",
             nullable: false,
-            defaultValueSql: "'{}'::text[]");
+            // Natural beast mode starts off: it is this site's assumption,
+            // not a finding. Neb, 2026-12-14.
+            defaultValueSql: "'{natural-ability}'::text[]");
 
         migrationBuilder.AddColumn<double>(
             name: "UntrainedDistanceMeters",

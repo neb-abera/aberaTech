@@ -60,10 +60,10 @@ describe("ModelFactorsCard", () => {
     expect(await screen.findByText("off: Ageing, Track spikes")).toBeTruthy();
   });
 
-  it("shows natural ability's arithmetic and saves how much applies", async () => {
+  it("shows Natural beast mode's arithmetic and saves how much applies", async () => {
     const natural = {
       id: "natural-ability",
-      name: "Natural ability",
+      name: "Natural beast mode",
       effect: "Your untrained level comes from your own result.",
       whenOff: "VDOT 38.",
       source: "HERITAGE (2001)",

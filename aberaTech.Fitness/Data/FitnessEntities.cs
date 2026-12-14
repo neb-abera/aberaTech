@@ -434,7 +434,7 @@ public class AthleteSettings
     public double? WeightPlanKgPerWeek { get; set; }
 
     /// <summary>The model factors the athlete has turned off, by <see cref="Domain.ModelFactor.Id"/>.</summary>
-    public List<string> DisabledFactors { get; set; } = [];
+    public List<string> DisabledFactors { get; set; } = [.. aberaTech.Fitness.Domain.ModelFactors.OffByDefault];
 
     /// <summary>
     /// A race or test run on little training, which says where this athlete's

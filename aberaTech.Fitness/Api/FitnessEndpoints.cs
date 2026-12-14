@@ -564,7 +564,7 @@ public static class FitnessEndpoints
 
             if (update.NaturalAbilityShare is < 0 or > 1)
             {
-                return Fail("Natural ability applies from 0% to 100%.");
+                return Fail("Natural beast mode applies from 0% to 100%.");
             }
 
             if (update.DisabledFactors?.FirstOrDefault(id => !ModelFactors.IsKnown(id)) is { } unknown)
