@@ -74,7 +74,8 @@ describe("ProjectionPanel compliance", () => {
     render(<ProjectionPanel summary={summary} onGoalsChanged={() => {}} />);
 
     expect(screen.queryByText(/Compliance/)).toBeNull();
-    await waitFor(() => expect(compliance()).toBe("1"));
+    // The request waits out a 250 ms debounce, slow on a loaded runner.
+    await waitFor(() => expect(compliance()).toBe("1"), { timeout: 3000 });
   });
 
   it("offers compliance for the Evoke plan, from 100%, and drops it on an edit", async () => {
