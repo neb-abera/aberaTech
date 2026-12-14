@@ -1,8 +1,9 @@
 # `make up-live`: the local site reads the owner's real Notion, as
 # production does. Laid over compose.yaml, it turns the in-memory Notion
 # off and takes the token and page ids from the environment, which
-# scripts/up-live.sh fills from the production container app. Nothing
-# here is a secret, and the token is never written to disk.
+# scripts/up-live.sh fills: the token of the read-only "abera.tech local
+# preview" Notion connection, and the page ids of production. Nothing
+# here is a secret.
 #
 # The Notion pages are read only: every Notion route on the site is a GET.
 # Neb asked on 2026-12-14 to preview a change on his real plan, after a
