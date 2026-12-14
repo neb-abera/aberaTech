@@ -252,6 +252,8 @@ public static class GateOutlook
         {
             case SelectionReadiness.Metrics.RunTwoMile:
                 return RaceVdot(2 * Vdot.MileMeters, requirement.Target, context.HomeAltitudeMeters);
+            case SelectionReadiness.Metrics.Run3200m:
+                return RaceVdot(Vdot.Meters3200, requirement.Target, context.HomeAltitudeMeters);
             case SelectionReadiness.Metrics.RunFiveMile:
                 return RaceVdot(5 * Vdot.MileMeters, requirement.Target, context.HomeAltitudeMeters);
             case SelectionReadiness.Metrics.RunTenMile:
@@ -319,6 +321,7 @@ public static class GateOutlook
         requirement.Metric switch
         {
             SelectionReadiness.Metrics.RunTwoMile => Altitude.AtAltitude(Vdot.MinutesFor(2 * Vdot.MileMeters, vdot) * 60, context.HomeAltitudeMeters),
+            SelectionReadiness.Metrics.Run3200m => Altitude.AtAltitude(Vdot.MinutesFor(Vdot.Meters3200, vdot) * 60, context.HomeAltitudeMeters),
             SelectionReadiness.Metrics.RunFiveMile => Altitude.AtAltitude(Vdot.MinutesFor(5 * Vdot.MileMeters, vdot) * 60, context.HomeAltitudeMeters),
             SelectionReadiness.Metrics.RunTenMile => Altitude.AtAltitude(Vdot.MinutesFor(10 * Vdot.MileMeters, vdot) * 60, context.HomeAltitudeMeters),
             SelectionReadiness.Metrics.RunOneAndHalfMile => Altitude.AtAltitude(Vdot.MinutesFor(1.5 * Vdot.MileMeters, vdot) * 60, context.HomeAltitudeMeters),

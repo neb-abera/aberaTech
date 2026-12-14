@@ -82,6 +82,7 @@ export function goalTag(row: GoalRow): string | null {
   // Evoke is tagged from its published standards (the server's list),
   // never from a note that merely mentions it: the back squat note names
   // Evoke's 250 x5 beside a 315 goal that is not Evoke's.
+  if (row.lifetime) return "lifetime";
   if (row.goalColumn === "D") return "ideal";
   return null;
 }
@@ -167,6 +168,9 @@ export function formatDue(on: string): string {
 
 /** When the central projection reaches the goal, or that the forecast cannot say. */
 export function reachLine(row: GoalRow, forecast: GoalForecast): string | null {
+  if (row.lifetime && row.goal !== null) {
+    return `A lifetime goal, with no due date. The model forecasts to ${forecast.dueOn ? formatDue(forecast.dueOn) : "the sheet's date"} and no further, so that date is a waypoint toward ${formatGoalValue(row.unit, row.goal)}.`;
+  }
   if (forecast.probability === null || row.goal === null) return null;
   const goal = formatGoalValue(row.unit, row.goal);
   if (row.met) return `You hold ${goal} today.`;
@@ -412,7 +416,7 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
               <Box id={detailId} sx={{ py: 1.5 }}>
                 <Typography variant="body2">
                   {forecast.projected !== null
-                    ? `On ${forecast.dueOn ? `the due date, ${formatDue(forecast.dueOn)}` : "the due date"}: ${formatGoalValue(row.unit, forecast.projected)}. `
+                    ? `On ${forecast.dueOn ? `${row.lifetime ? "" : "the due date, "}${formatDue(forecast.dueOn)}` : "the due date"}: ${formatGoalValue(row.unit, forecast.projected)}. `
                     : ""}
                   {forecast.probability !== null
                     ? `Chance of ${row.goal !== null ? formatGoalValue(row.unit, row.goal) : "the goal"} by then: ${formatChance(forecast.probability)}. `
@@ -463,7 +467,9 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
                     : row.baselineText
                       ? `, baseline ${row.baselineText}`
                       : ""}
-                  {row.goalColumn === "D"
+                  {row.lifetime
+                    ? ", goal from the Ideal column, which carries no date"
+                    : row.goalColumn === "D"
                     ? ", goal from the Ideal column because the 2027 column is blank"
                     : ""}
                   .{row.note ? ` Your note: ${row.note}` : ""}
@@ -673,7 +679,7 @@ function SourceLine({
       >
         <Typography variant="body2" color="text.secondary">
           {goals.dueOn
-            ? `Every goal is due ${formatDue(goals.dueOn)}, the year in your sheet's column F header. They are`
+            ? `${goals.sections.some((s) => s.rows.some((r) => r.lifetime)) ? "Every goal but the lifetime goal" : "Every goal"} is due ${formatDue(goals.dueOn)}, the year in your sheet's column F header. They are`
             : "Goals"}{" "}
           read from{" "}
           {source.origin === "OneDrive"

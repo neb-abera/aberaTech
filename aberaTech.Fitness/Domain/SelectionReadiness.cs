@@ -54,6 +54,7 @@ public static class SelectionReadiness
     public static class Metrics
     {
         public const string RunTwoMile = "run-2mi";
+        public const string Run3200m = "run-3200m";
         public const string RunFiveMile = "run-5mi";
         public const string RuckTwelveMileAt45 = "ruck-12mi-45lb";
         public const string RuckTwelveMileAt35 = "ruck-12mi-35lb";

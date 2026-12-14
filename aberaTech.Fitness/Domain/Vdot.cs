@@ -104,4 +104,7 @@ public static class Vdot
     }
 
     public const double MileMeters = 1609.344;
+
+    /// <summary>The 3200 m, the track's two-mile, 18.7 m short of two miles.</summary>
+    public const double Meters3200 = 3200;
 }

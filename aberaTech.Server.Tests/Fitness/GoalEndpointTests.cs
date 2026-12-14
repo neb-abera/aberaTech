@@ -68,6 +68,42 @@ public sealed class GoalEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_lifetime_goal_has_no_due_date_and_its_forecast_is_a_waypoint()
+    {
+        // Neb, 2026-12-14: the 3200 m in 9:30 is his primary goal, for life.
+        var lines = WorkbookFixture.Standard()
+            .Select(l => l.Row >= 3 ? l with { Row = l.Row + 1 } : l)
+            .Append(new WorkbookFixture.Line(3, WorkbookFixture.Cells(
+                ("A", "Lifetime goal"), ("B", "3200 m run"), ("C", "untested"), ("D", WorkbookFixture.Time(0, 9, 30)))))
+            .OrderBy(l => l.Row)
+            .ToArray();
+        File.WriteAllBytes(WorkbookPath, WorkbookFixture.Build(lines));
+        using var app = new FitnessApp(builder => builder.UseSetting("OneDrive:LocalWorkbookPath", WorkbookPath));
+        await SeedAsync(app);
+
+        var goals = await GoalsAsync(app);
+        var first = goals.GetProperty("sections")[0];
+        Assert.Equal("Lifetime goal", first.GetProperty("name").GetString());
+
+        var row = first.GetProperty("rows")[0];
+        Assert.Equal("run-3200m", row.GetProperty("metric").GetString());
+        Assert.True(row.GetProperty("lifetime").GetBoolean());
+        Assert.Equal("D", row.GetProperty("goalColumn").GetString());
+        Assert.Equal(570, row.GetProperty("goal").GetDouble(), precision: 1);
+
+        var forecast = row.GetProperty("forecast");
+        Assert.Equal(JsonValueKind.Null, forecast.GetProperty("probability").ValueKind);
+        Assert.Equal(JsonValueKind.Null, forecast.GetProperty("hoursToReach").ValueKind);
+        Assert.NotEqual(JsonValueKind.Null, forecast.GetProperty("projected").ValueKind);
+        Assert.StartsWith("Needs VDOT 67.", forecast.GetProperty("evidence").GetString());
+        Assert.EndsWith("so it gives no date for the goal.", forecast.GetProperty("evidence").GetString());
+
+        // Every other row keeps its due date and its chance.
+        var fiveMile = goals.GetProperty("sections")[1].GetProperty("rows")[0];
+        Assert.False(fiveMile.GetProperty("lifetime").GetBoolean());
+    }
+
+    [Fact]
     public async Task Sections_follow_the_workbook_with_strength_split_out()
     {
         using var app = App();

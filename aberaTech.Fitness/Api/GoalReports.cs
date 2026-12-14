@@ -53,6 +53,7 @@ public sealed record GoalForecastDto(
 /// <param name="PointsNow">Test points the current value earns, on a test row.</param>
 /// <param name="PointsGoal">Test points the goal earns.</param>
 /// <param name="Note">Column I, the athlete's evidence note.</param>
+/// <param name="Lifetime">A row in the sheet's "Lifetime goal" group: it has no due date, so its forecast is a waypoint on the sheet's date, with no chance and no hours.</param>
 /// <summary>An outside standard for the same event, labeled with who sets it and at what level.</summary>
 /// <param name="Source">FBI or AFT.</param>
 /// <param name="Level">The level, such as max (10 pts).</param>
@@ -77,7 +78,8 @@ public sealed record GoalRowDto(
     int? PointsGoal,
     GoalForecastDto? Forecast,
     string? Note,
-    IReadOnlyList<StandardDto>? Standards = null);
+    IReadOnlyList<StandardDto>? Standards = null,
+    bool Lifetime = false);
 
 /// <summary>One group of rows: a section of the workbook, or a test scored the way its graders score it.</summary>
 /// <param name="Test">aft or fbi for a test, null otherwise.</param>
@@ -231,6 +233,7 @@ internal static class GoalReports
         LocalDate today)
     {
         var unit = definition?.Unit ?? GoalUnit.Reps;
+        var lifetime = GoalCatalog.IsLifetime(workbookRow.Group);
         var goalColumn = workbookRow.Goal.Number is null && workbookRow.Ideal.Number is not null ? "D" : "F";
         var goal = GoalCatalog.Read(goalColumn == "D" ? workbookRow.Ideal : workbookRow.Goal, unit);
         var baseline = GoalCatalog.Read(workbookRow.Baseline, unit);
@@ -241,7 +244,7 @@ internal static class GoalReports
                 workbookRow.Row, workbookRow.Label, null, "", false,
                 workbookRow.Baseline.Number, workbookRow.Baseline.Text,
                 (goalColumn == "D" ? workbookRow.Ideal : workbookRow.Goal).Number, goalColumn,
-                null, null, null, null, null, workbookRow.Evidence), (null, null));
+                null, null, null, null, null, workbookRow.Evidence, Lifetime: lifetime), (null, null));
         }
 
         var current = frame.Readings.Measurements.GetValueOrDefault(definition.Metric);
@@ -298,6 +301,17 @@ internal static class GoalReports
                 Citations.NebFitnessGoals.Id);
             var line = GateOutlook.Line(requirement, months, frame.Context);
             var made = Provenance(line, definition.Metric, frame, runLog, today);
+
+            // A lifetime goal has no due date (Neb, 2026-12-14, the 3200 m in
+            // 9:30). The sheet's date is only a waypoint on the way, so a chance
+            // of the goal by then, or the hours that reach it by then, answer a
+            // question nobody asked.
+            if (lifetime)
+            {
+                var clauses = line.Evidence.TrimEnd('.').Split("; ");
+                var evidence = string.Join("; ", clauses.Take(2)) + ". The model reads no further than that, so it gives no date for the goal.";
+                line = line with { Probability = null, HoursToReach = null, Evidence = evidence };
+            }
             LocalDate? On(double? ahead) => ahead is { } m ? today.PlusDays((int)Math.Round(m * 30.4375)) : null;
             forecast = new GoalForecastDto(line.Probability, line.Projected, line.Method, line.Evidence, line.HoursToReach,
                 Iso(made.Through), made.Needs, Iso(made.From), made.Sources, made.Model,
@@ -322,7 +336,8 @@ internal static class GoalReports
             pointsGoal,
             forecast,
             workbookRow.Evidence,
-            standards), (pointsNow, pointsGoal));
+            standards,
+            lifetime), (pointsNow, pointsGoal));
     }
 
     private static GoalSectionDto Section(

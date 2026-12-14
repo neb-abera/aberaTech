@@ -283,6 +283,22 @@ describe("GoalsPanel", () => {
     expect(reachLine(base, { ...forecast, probability: null })).toBeNull();
   });
 
+  it("reads a lifetime goal's forecast as a waypoint with no due date", () => {
+    const base = connected.sections
+      .flatMap((section) => section.rows)
+      .find((r) => r.label === "10 mile run") as GoalRow;
+    const lifetime = { ...base, label: "3200 m run", goal: 570, note: null, lifetime: true, goalColumn: "D" as const };
+    const forecast = {
+      ...(base.forecast as NonNullable<typeof base.forecast>),
+      probability: null,
+      hoursToReach: null,
+    };
+    expect(goalTag(lifetime)).toBe("lifetime");
+    expect(reachLine(lifetime, forecast)).toBe(
+      "A lifetime goal, with no due date. The model forecasts to Fri, Dec 31, 2027 and no further, so that date is a waypoint toward 9:30.",
+    );
+  });
+
   it("asks to connect OneDrive when the grant is missing", async () => {
     serve({
       ...connected,

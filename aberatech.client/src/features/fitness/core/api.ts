@@ -1121,6 +1121,8 @@ export interface GoalRow {
   baselineText: string | null;
   goal: number | null;
   goalColumn: "F" | "D";
+  /** A row in the sheet's "Lifetime goal" group: no due date, and a forecast that is only a waypoint. */
+  lifetime?: boolean;
   current: Standing | null;
   met: boolean | null;
   pointsNow: number | null;
