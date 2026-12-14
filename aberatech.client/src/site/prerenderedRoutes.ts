@@ -30,6 +30,7 @@ export const prerenderedRoutes: string[] = [
   "/playbook",
   "/marksmanship",
   "/training-plan",
+  "/pace",
   "/training",
   "/math-degree",
   ...guides.filter((entry) => !entry.external).map((entry) => entry.to),
