@@ -77,9 +77,7 @@ describe("PacePanel", () => {
     expect(
       screen.getByRole("img", { name: /Running pace scale/ }),
     ).toBeTruthy();
-    expect(
-      screen.getByText("Aerobic threshold test, Nov 23, 2026"),
-    ).toBeTruthy();
+    expect(screen.getByText("Aerobic threshold, Nov 23, 2026")).toBeTruthy();
     expect(screen.getByText("Marathon · 2:00:35 Kiptum")).toBeTruthy();
     expect(screen.getByText("Highway · 100 km/h")).toBeTruthy();
   });

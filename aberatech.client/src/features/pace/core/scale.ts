@@ -219,6 +219,12 @@ const dayLabel = (iso: string) =>
   });
 
 /**
+ * An effort's name without its notes in brackets, such as "(watch GPS
+ * read 4.91 mi)". The note pushed the label past the scale's left edge.
+ */
+const shortName = (name: string) => name.replace(/\s*\([^)]*\)/g, "").trim();
+
+/**
  * The owner's marks from the fitness console's own data: the newest
  * aerobic threshold test, the three newest races and AFT 2-miles, and the
  * training pace zones the console derives from his fitness. Nothing here
@@ -251,7 +257,7 @@ export function ownMarks(input: {
     const kmh = kmhFromSecPerKm(aet.secPerKm);
     marks.push({
       kmh,
-      title: `Aerobic threshold test, ${dayLabel(aet.date)}`,
+      title: `Aerobic threshold, ${dayLabel(aet.date)}`,
       detail: `${paces(kmh)} · ${Math.round(aet.averageHr)} bpm`,
     });
   }
@@ -263,7 +269,7 @@ export function ownMarks(input: {
     const kmh = raceKmh(effort.distanceMeters, effort.seconds);
     marks.push({
       kmh,
-      title: `${effort.name}, ${dayLabel(effort.date)}`,
+      title: `${shortName(effort.name)}, ${dayLabel(effort.date)}`,
       detail: paces(kmh),
     });
   }
