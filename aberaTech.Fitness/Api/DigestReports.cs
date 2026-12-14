@@ -31,10 +31,11 @@ internal static class DigestReports
         var predictions = await database.Predictions.AsNoTracking().ToListAsync(cancellationToken);
         var today = now.InUtc().Date;
 
-        var summary = FitnessReports.Summary(history, evidence, predictions, now);
+        var syncs = await database.SyncStates.AsNoTracking().ToListAsync(cancellationToken);
+
+        var summary = FitnessReports.Summary(history, evidence, predictions, now, syncs);
         var goals = GoalReports.Build(read, history, evidence, null, 1.0, today, now);
-        var phone = await database.SyncStates.AsNoTracking()
-            .SingleOrDefaultAsync(s => s.Source == HealthWeights.SyncSource, cancellationToken);
+        var phone = syncs.SingleOrDefault(s => s.Source == HealthWeights.SyncSource);
         return Compose(summary, goals, today, PhoneQuiet(phone, now));
     }
 

@@ -55,8 +55,8 @@ public static class IngestEndpoints
         var health = states.GetValueOrDefault(HealthWeights.SyncSource);
 
         return new IngestStatusDto(
-            new SourceStatusDto(hevyConfigured, hevyConfigured, Iso(hevy?.LastRunAt), Iso(hevy?.LastRunAt), hevy?.LastOutcome),
-            new SourceStatusDto(intervalsIcuConfigured, intervalsIcuConfigured, Iso(icu?.LastRunAt), Iso(icu?.LastRunAt), icu?.LastOutcome),
+            new SourceStatusDto(hevyConfigured, hevyConfigured, Iso(hevy?.LastRunAt), Iso(hevy?.LastSuccessAt), hevy?.LastOutcome),
+            new SourceStatusDto(intervalsIcuConfigured, intervalsIcuConfigured, Iso(icu?.LastRunAt), Iso(icu?.LastSuccessAt), icu?.LastOutcome),
             new SourceStatusDto(true, health is not null, Iso(health?.LastRunAt), Iso(health?.LastRunAt), health?.LastOutcome));
     }
 

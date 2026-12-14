@@ -17,13 +17,13 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261125010000_WeightPlan";
+    public override string LastMigrationId => "20261214034938_SyncLastSuccess";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0-rc.3.26522.148")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -504,6 +504,9 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(256)");
 
                 b.Property<Instant?>("LastRunAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Instant?>("LastSuccessAt")
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Source");
