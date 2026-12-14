@@ -56,7 +56,7 @@ test("the owner's menu works from the keyboard and names itself to a screen read
     menu.getByRole("menuitem", { name: "Dev box", exact: true }),
   ).toBeFocused();
   // The arrows pass over the group headings: from the first entry, one
-  // press reaches the Evoke plan, which sits indented under the console.
+  // press reaches Marksmanship, the next page in the Fitness group.
   await page.keyboard.press("Home");
   await expect(
     menu.getByRole("menuitem", { name: "Athlete console" }),
@@ -66,15 +66,15 @@ test("the owner's menu works from the keyboard and names itself to a screen read
   }
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/training-plan$/);
+  await expect(page).toHaveURL(/\/marksmanship$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Evoke plan" }),
+    page.getByRole("heading", { level: 1, name: "Marksmanship" }),
   ).toBeVisible();
 
   // The page you are on is marked in the menu.
   await button.click();
   await expect(byId).toHaveAttribute("aria-expanded", "true");
   await expect(
-    menu.getByRole("menuitem", { name: "Evoke plan", exact: true }),
+    menu.getByRole("menuitem", { name: "Marksmanship", exact: true }),
   ).toHaveAttribute("aria-current", "page");
 });

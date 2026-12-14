@@ -13,7 +13,6 @@ import {
   planDocumentKey,
   playbookTreeUrl,
   scheduleStateUrl,
-  trainingPlanUrl,
 } from "./firstRequests";
 import { guides, primaryAction, projects } from "./sections";
 
@@ -97,7 +96,6 @@ export const pageRequests: Record<string, { url: string; zone?: boolean }> = {
   "/network": { url: accountUrl },
   "/playbook": { url: playbookTreeUrl },
   "/marksmanship": { url: marksmanshipUrl },
-  "/training-plan": { url: trainingPlanUrl },
   // The schedule asks for its day in the viewer's zone.
   "/schedule": { url: scheduleStateUrl, zone: true },
 };
@@ -165,10 +163,6 @@ const structuralMeta: Record<string, PageMeta> = {
     title: "Marksmanship",
     description:
       "The owner's President's Hundred plan and training log, read live.",
-  },
-  "/training-plan": {
-    title: "Evoke plan",
-    description: "The owner's fitness plan, read live from Notion.",
   },
   "/training": {
     title: "Math and programming",

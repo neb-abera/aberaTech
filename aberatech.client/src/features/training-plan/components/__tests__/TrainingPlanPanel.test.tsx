@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * The training plan page from three chairs. A visitor gets a sign-in button
- * that returns here. A deployment without the plan says what to set. The
+ * The training plan, the first section of the fitness Plan tab, from three
+ * chairs. A visitor gets a sign-in button that returns to the section. A deployment without the plan says what to set. The
  * owner opens on the week that holds today, moves between weeks without a
  * reload, opens a workout and a note, and gets a download link per file.
  */
@@ -14,7 +14,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { respond } from "../../../../test/fakeFetch";
 import type { TrainingPlan } from "../../core/api";
@@ -92,15 +92,24 @@ function mount(
   render(
     <MemoryRouter initialEntries={[route]}>
       <TrainingPlanPanel today={today} />
+      <Address />
     </MemoryRouter>,
   );
+}
+
+const home = "/fitness?tab=plan&open=evoke";
+
+/** What the router's address reads now. */
+function Address() {
+  const location = useLocation();
+  return <output aria-label="Address">{location.search}</output>;
 }
 
 const owner = () => respond(200, { configured: true, plan });
 
 beforeAll(async () => {
   // The first MUI mount in a worker pays for the theme, once.
-  mount("/training-plan", owner);
+  mount(home, owner);
   await settle();
   cleanup();
   vi.unstubAllGlobals();
@@ -113,20 +122,22 @@ afterEach(() => {
 
 describe("a visitor", () => {
   it("is offered sign-in that comes back here", async () => {
-    mount("/training-plan", () => respond(401));
+    mount(home, () => respond(401));
     await settle();
     expect(
       screen
         .getByRole("link", { name: "Sign in with Google" })
         .getAttribute("href"),
-    ).toBe("/api/scheduling/admin/sign-in?returnUrl=/training-plan");
+    ).toBe(
+      `/api/scheduling/admin/sign-in?returnUrl=${encodeURIComponent(home)}`,
+    );
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("a deployment without the plan", () => {
   it("says what to set", async () => {
-    mount("/training-plan", () =>
+    mount(home, () =>
       respond(200, {
         configured: false,
         message: "Set Notion__TrainingPlanPageId.",
@@ -137,7 +148,7 @@ describe("a deployment without the plan", () => {
   });
 
   it("says Notion is busy on a 503", async () => {
-    mount("/training-plan", () => respond(503));
+    mount(home, () => respond(503));
     await settle();
     expect(
       screen.getByText("Notion is busy. Reload in a minute."),
@@ -147,7 +158,7 @@ describe("a deployment without the plan", () => {
 
 describe("the owner", () => {
   it("opens on the week that holds today, with its totals", async () => {
-    mount("/training-plan", owner, "2026-11-10");
+    mount(home, owner, "2026-11-10");
     await settle();
     const week = screen.getByRole("region", { name: "Week 2" });
     expect(
@@ -171,10 +182,14 @@ describe("the owner", () => {
   });
 
   it("moves between weeks and shows a workout's and a note's full text and files", async () => {
-    mount("/training-plan?week=2", owner);
+    mount(`${home}&week=2`, owner);
     await settle();
     fireEvent.click(screen.getByRole("button", { name: "Previous week" }));
     await settle();
+    // The tab and its open section stay in the address beside the week.
+    expect(screen.getByRole("status", { name: "Address" }).textContent).toBe(
+      "?tab=plan&open=evoke&week=1",
+    );
     const week = screen.getByRole("region", { name: "Week 1" });
     expect(
       within(week).getByText(
@@ -220,7 +235,7 @@ describe("the owner", () => {
         },
       ],
     };
-    mount("/training-plan?week=3", () =>
+    mount(`${home}&week=3`, () =>
       respond(200, { configured: true, plan: gap }),
     );
     await settle();
@@ -235,7 +250,7 @@ describe("the owner", () => {
   });
 
   it("lists the pages the plan links and opens one in place", async () => {
-    mount("/training-plan", (url) =>
+    mount(home, (url) =>
       url === "/api/training-plan/pages/page-id"
         ? respond(200, {
             id: "page-id",
@@ -250,6 +265,9 @@ describe("the owner", () => {
     const nav = screen.getByRole("navigation", { name: "Related pages" });
     fireEvent.click(within(nav).getByRole("link", { name: "Plan analysis" }));
     await settle();
+    expect(screen.getByRole("status", { name: "Address" }).textContent).toBe(
+      "?tab=plan&open=evoke&page=page-id",
+    );
     const article = screen.getByRole("article", { name: "Linked page" });
     expect(
       within(article).getByRole("heading", { name: "Plan analysis" }),
@@ -259,11 +277,11 @@ describe("the owner", () => {
       within(article)
         .getByRole("link", { name: "Back to the plan" })
         .getAttribute("href"),
-    ).toBe("/training-plan");
+    ).toBe("/fitness?tab=plan&open=evoke");
   });
 
   it("says so when a linked page is gone", async () => {
-    mount("/training-plan?page=gone", (url) =>
+    mount(`${home}&page=gone`, (url) =>
       url.includes("/pages/") ? respond(404) : owner(),
     );
     await settle();
@@ -271,7 +289,7 @@ describe("the owner", () => {
   });
 
   it("opens the first week before the plan starts", async () => {
-    mount("/training-plan", owner, "2026-01-01");
+    mount(home, owner, "2026-01-01");
     await settle();
     expect(screen.getByRole("region", { name: "Week 1" })).toBeTruthy();
     expect(
@@ -280,7 +298,7 @@ describe("the owner", () => {
   });
 
   it("shows the structure and planned IF of a workout", async () => {
-    mount("/training-plan?week=2", owner);
+    mount(`${home}&week=2`, owner);
     await settle();
     fireEvent.click(screen.getByText("Drift test"));
     await settle();

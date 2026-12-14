@@ -14,6 +14,7 @@ import * as React from "react";
 import { useSearchParams } from "react-router";
 import PaceScaleCard from "../../pace/components/PaceScaleCard";
 import SignInToSee from "../../progress/components/SignInToSee";
+import TrainingPlanPanel from "../../training-plan/components/TrainingPlanPanel";
 import {
   ApiError,
   type FitnessMe,
@@ -59,7 +60,7 @@ const TAB_SLUGS: readonly string[] = [
  * The slug goes in the address as `open`, so a link lands on a section.
  */
 const PARTS: Readonly<Record<string, readonly string[]>> = {
-  plan: ["outlook", "weight", "tests", "lessons"],
+  plan: ["evoke", "outlook", "weight", "tests", "lessons"],
   pace: ["scale", "paces", "calculator"],
   forecast: ["projection", "workbench"],
   log: ["training", "body", "data"],
@@ -298,6 +299,9 @@ export default function FitnessPanel() {
       </Section>
       <Section index={1} tab={tab} visited={visited}>
         <Stack spacing={2}>
+          <Part title="Evoke plan" {...part("plan", "evoke")}>
+            <TrainingPlanPanel />
+          </Part>
           <Part title="Next 8 weeks: AeT pace" {...part("plan", "outlook")}>
             <OutlookCard outlook={summary.aerobicOutlook} />
           </Part>

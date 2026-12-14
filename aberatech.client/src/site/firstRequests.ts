@@ -34,7 +34,7 @@ export const playbookTreeUrl = "/api/playbook";
 /** /schedule: the day's slots, asked with the viewer's zone. */
 export const scheduleStateUrl = "/api/scheduling/state";
 
-/** /training-plan: the plan's workouts and notes. */
+/** The Evoke plan on the /fitness Plan tab: its workouts and notes. */
 export const trainingPlanUrl = "/api/training-plan";
 
 /** Where one of the owner's saved documents lives. */

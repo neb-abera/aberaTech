@@ -46,7 +46,6 @@ const prerendered: Record<string, string> = {
   "/network": "Network",
   "/playbook": "Leadership playbook",
   "/marksmanship": "Marksmanship",
-  "/training-plan": "Evoke plan",
 };
 
 async function loadHome(page: Page) {
@@ -316,7 +315,6 @@ const firstRequest: Record<string, string> = {
   "/network": "/api/scheduling/admin/me",
   "/playbook": "/api/playbook",
   "/marksmanship": "/api/marksmanship",
-  "/training-plan": "/api/training-plan",
 };
 
 for (const [path, api] of Object.entries(firstRequest)) {
@@ -370,7 +368,7 @@ test("robots.txt is built from the route list", async ({ request }) => {
 
   expect(rules).toContain("User-agent: *");
   expect(rules).toContain("Disallow: /api/");
-  for (const path of ["/fitness", "/playbook", "/training-plan", "/plan"]) {
+  for (const path of ["/fitness", "/playbook", "/plan"]) {
     expect(rules).toContain(`Disallow: ${path}$`);
     expect(rules).toContain(`Disallow: ${path}/`);
   }

@@ -1,27 +1,30 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { openAsOwner, openFromBar } from "./owner-session";
+import { openAsOwner } from "./owner-session";
 
-// /training-plan as the owner, against the compose app and its Notion in
-// memory (FakeNotion.cs, a made-up two-week plan): reach it from the app
-// bar, move between weeks, open a workout and a note, and download a note's
-// attachment and the plan's file with their own names.
+// The Evoke plan as the owner, the first section of the /fitness Plan tab,
+// against the compose app and its Notion in memory (FakeNotion.cs, a
+// made-up two-week plan): open it from the tab, move between weeks, open a
+// workout and a note, and download a note's attachment and the plan's file
+// with their own names.
 
 const ready = 'nav[aria-label="Weeks"]';
+const home = "/fitness?tab=plan&open=evoke";
 
-test("the owner reaches /training-plan from the app bar", async ({ page }) => {
-  await openAsOwner(page, "/training-plan", ready);
-  await page.goto("/guides");
-  await openFromBar(page, "Evoke plan");
-  await expect(page).toHaveURL(/\/training-plan$/);
+test("the Plan tab opens on the Evoke plan", async ({ page }) => {
+  await openAsOwner(page, home, ready);
+  await page.goto("/fitness");
+  await page.getByRole("tab", { name: "Plan" }).click();
+  const section = page.getByRole("button", { name: "Evoke plan" });
+  await expect(section).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(ready)).toBeVisible();
 });
 
 test("the owner reads a week, moves to the next, and downloads files", async ({
   page,
 }) => {
-  await openAsOwner(page, "/training-plan", ready);
-  await page.goto("/training-plan?week=1");
+  await openAsOwner(page, home, ready);
+  await page.goto(`${home}&week=1`);
   const week = page.getByRole("region", { name: "Week 1" });
 
   await expect(
@@ -52,7 +55,7 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
   expect(await readFile(await intro.path(), "utf8")).toContain("%intro");
 
   await page.getByRole("button", { name: "Next week" }).click();
-  await expect(page).toHaveURL(/\/training-plan\?week=2$/);
+  await expect(page).toHaveURL(/\?tab=plan&open=evoke&week=2$/);
   const second = page.getByRole("region", { name: "Week 2" });
   await second.getByText("Heart rate drift test").click();
   await expect(second.getByText("Active: 1:00:00 at 3-4 RPE")).toBeVisible();
@@ -78,13 +81,13 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
 test("the owner opens a page the plan links and comes back", async ({
   page,
 }) => {
-  await openAsOwner(page, "/training-plan", ready);
+  await openAsOwner(page, home, ready);
   const related = page.getByRole("navigation", { name: "Related pages" });
   await related.getByRole("link", { name: "Sample guide" }).click();
-  await expect(page).toHaveURL(/\/training-plan\?page=/);
+  await expect(page).toHaveURL(/\?tab=plan&open=evoke&page=/);
   const article = page.getByRole("article", { name: "Linked page" });
   await expect(
-    article.getByRole("heading", { level: 2, name: "Sample guide" }),
+    article.getByRole("heading", { level: 3, name: "Sample guide" }),
   ).toBeVisible();
   await expect(
     article.getByText("Start with four easy runs a week."),

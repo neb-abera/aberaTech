@@ -109,7 +109,6 @@ describe("the app bar", () => {
         "/network",
         "/playbook",
         "/marksmanship",
-        "/training-plan",
         "/training",
         "/math-degree",
       ]),
