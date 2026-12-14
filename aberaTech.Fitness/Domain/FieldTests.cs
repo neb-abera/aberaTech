@@ -125,11 +125,31 @@ public static class FieldTests
     public static IReadOnlyList<FieldTest> Detect(IEnumerable<FieldTestRun> runs, HeartRateBands bands, double vdot)
     {
         return runs
+            .Select(TestPart)
             .Select(run => AsThresholdTest(run, bands, vdot) ?? AsAetTest(run, bands))
             .Where(test => test is not null)
             .Select(test => test!)
             .OrderBy(test => test.Date)
             .ToArray();
+    }
+
+    /// <summary>
+    /// The run as far as the test goes: when the watch marked warm-up or
+    /// cool-down laps, the laps between them, with their time, distance and
+    /// heart rate. The halves already cover only that part, since the import
+    /// reads them between the same laps.
+    /// </summary>
+    public static FieldTestRun TestPart(FieldTestRun run)
+    {
+        if (TestSpans.Of(run.Laps) is not { } span) return run;
+        var laps = run.Laps.Skip(span.First).Take(span.Last - span.First + 1).ToArray();
+        return run with
+        {
+            Seconds = span.Seconds,
+            DistanceMeters = span.Meters ?? run.DistanceMeters,
+            AverageHr = span.AverageHr ?? run.AverageHr,
+            Laps = laps
+        };
     }
 
     /// <summary>The newest drift test that held inside the 5% line, when it is recent enough to stand on.</summary>

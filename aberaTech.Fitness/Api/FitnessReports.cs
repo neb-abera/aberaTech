@@ -822,7 +822,7 @@ public static class FitnessReports
             activity.DurationSeconds,
             activity.Laps
                 .OrderBy(l => l.Index)
-                .Select(l => new LoggedLap(l.DistanceMeters, l.Seconds, l.AverageHr))
+                .Select(l => new LoggedLap(l.DistanceMeters, l.Seconds, l.AverageHr, l.Intensity))
                 .ToArray(),
             activity.Indoor,
             activity.AverageHr);
@@ -843,7 +843,7 @@ public static class FitnessReports
             a.DurationSeconds,
             a.AverageHr,
             a.Indoor,
-            a.Laps.OrderBy(l => l.Index).Select(l => new LoggedLap(l.DistanceMeters, l.Seconds, l.AverageHr)).ToArray(),
+            a.Laps.OrderBy(l => l.Index).Select(l => new LoggedLap(l.DistanceMeters, l.Seconds, l.AverageHr, l.Intensity)).ToArray(),
             a.FirstHalfHr is { } first && a.SecondHalfHr is { } second
                 ? new RecordingHalves(first, second, a.FirstHalfMetersPerSecond, a.SecondHalfMetersPerSecond, a.HalvesSeconds)
                 : null,

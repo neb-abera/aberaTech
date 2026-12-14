@@ -1,7 +1,8 @@
 namespace aberaTech.Fitness.Domain;
 
 /// <summary>One lap of a logged session, reduced to what classifying it needs.</summary>
-public sealed record LoggedLap(double? DistanceMeters, double Seconds, int? AverageHr);
+/// <param name="Intensity">The workout step's kind the watch wrote on the lap (warmup, active, cooldown and so on), when it wrote one.</param>
+public sealed record LoggedLap(double? DistanceMeters, double Seconds, int? AverageHr, string? Intensity = null);
 
 /// <summary>One logged session, reduced to what classifying it needs.</summary>
 /// <param name="Sport">run, ruck, strength or other.</param>

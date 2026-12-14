@@ -1,3 +1,4 @@
+using aberaTech.Fitness.Domain;
 using Dynastream.Fit;
 using NodaTime;
 using Activity = aberaTech.Fitness.Data.Activity;
@@ -52,6 +53,7 @@ public static class FitImport
         // The laps as the watch recorded them, in order. A lap that never
         // ran (the zero-length one a stop leaves behind) is not a lap.
         var index = 0;
+        var clock = new List<(double From, double To)>();
         foreach (var lap in messages.LapMesgs)
         {
             var seconds = lap.GetTotalTimerTime() ?? lap.GetTotalElapsedTime() ?? 0;
@@ -64,11 +66,16 @@ public static class FitImport
                 Index = index++,
                 DistanceMeters = lap.GetTotalDistance() is { } meters and > 0 ? meters : null,
                 Seconds = seconds,
-                AverageHr = lap.GetAvgHeartRate()
+                AverageHr = lap.GetAvgHeartRate(),
+                Intensity = IntensityName(lap.GetIntensity())
             });
+
+            var from = Epoch(lap.GetStartTime());
+            var to = Epoch(lap.GetTimestamp()) ?? from + (lap.GetTotalElapsedTime() ?? seconds);
+            clock.Add((from ?? double.NaN, to ?? double.NaN));
         }
 
-        Halves(messages.RecordMesgs, activity);
+        Halves(messages.RecordMesgs, activity, TestWindow(activity.Laps, clock));
 
         return activity;
     }
@@ -98,17 +105,28 @@ public static class FitImport
     /// seconds weighs each sample by how long it stood. Speed is distance
     /// over time, from the distance field the watch accumulates.
     /// </remarks>
-    internal static void Halves(IEnumerable<RecordMesg> records, Activity activity)
+    internal static void Halves(IEnumerable<RecordMesg> records, Activity activity, (double From, double To)? window = null)
     {
         // The file was read, whatever it held, so the sync need not read it again.
         activity.RecordsVersion = CurrentRecordsVersion;
 
-        var points = records
+        var all = records
             .Select(r => (Time: r.GetTimestamp()?.GetDateTime(), Hr: (double?)r.GetHeartRate(), Distance: (double?)r.GetDistance()))
             .Where(p => p.Time is not null)
             .Select(p => (Seconds: (p.Time!.Value - System.DateTime.UnixEpoch).TotalSeconds, p.Hr, p.Distance))
             .OrderBy(p => p.Seconds)
             .ToArray();
+        if (all.Length < 4) return;
+
+        // Best efforts read the whole recording: a fast stretch counts
+        // wherever it falls.
+        BestEfforts(all.Where(p => p.Distance is not null).Select(p => (p.Seconds, p.Distance!.Value)).ToArray(), activity);
+
+        // The halves read the test alone, when the laps say where it is: a
+        // warm-up or cool-down in the same recording is no part of a drift test.
+        var points = window is { } w
+            ? all.Where(p => p.Seconds >= w.From && p.Seconds <= w.To).ToArray()
+            : all;
         if (points.Length < 4) return;
 
         var start = points[0].Seconds;
@@ -120,8 +138,6 @@ public static class FitImport
             var before = points.LastOrDefault(p => p.Seconds <= at && p.Distance is not null);
             return before.Distance;
         }
-
-        BestEfforts(points.Where(p => p.Distance is not null).Select(p => (p.Seconds, p.Distance!.Value)).ToArray(), activity);
 
         var heartRates = points.Select(p => (p.Seconds, p.Hr)).ToArray();
         var settled = SettledStretches(heartRates);
@@ -260,8 +276,37 @@ public static class FitImport
         return (weighted, span);
     }
 
-    /// <summary>The reading of the records this importer writes: settled halves and best efforts.</summary>
-    public const int CurrentRecordsVersion = 3;
+    /// <summary>The reading of the records this importer writes: settled halves, best efforts, and lap intensity.</summary>
+    public const int CurrentRecordsVersion = 4;
+
+    /// <summary>The intensity Garmin writes on a lap, as stored: the workout step's kind.</summary>
+    internal static string? IntensityName(Intensity? intensity) => intensity switch
+    {
+        Intensity.Active => "active",
+        Intensity.Rest => "rest",
+        Intensity.Warmup => TestSpans.Warmup,
+        Intensity.Cooldown => TestSpans.Cooldown,
+        Intensity.Recovery => "recovery",
+        Intensity.Interval => "interval",
+        Intensity.Other => "other",
+        _ => null
+    };
+
+    private static double? Epoch(Dynastream.Fit.DateTime? time) =>
+        time?.GetDateTime() is { } t ? (t - System.DateTime.UnixEpoch).TotalSeconds : null;
+
+    /// <summary>
+    /// The clock time between the warm-up and cool-down laps, when the laps
+    /// mark either and carry their times.
+    /// </summary>
+    internal static (double From, double To)? TestWindow(IReadOnlyList<Lap> laps, IReadOnlyList<(double From, double To)> clock)
+    {
+        var span = TestSpans.Of(laps.Select(l => new LoggedLap(l.DistanceMeters, l.Seconds, l.AverageHr, l.Intensity)).ToArray());
+        if (span is null) return null;
+        var from = clock[span.First].From;
+        var to = clock[span.Last].To;
+        return double.IsNaN(from) || double.IsNaN(to) || to <= from ? null : (from, to);
+    }
 
     public const double Mile = 1609.344;
 

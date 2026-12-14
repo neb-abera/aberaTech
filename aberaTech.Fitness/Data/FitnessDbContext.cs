@@ -42,6 +42,7 @@ public class FitnessDbContext(DbContextOptions<FitnessDbContext> options) : DbCo
             .WithOne()
             .HasForeignKey(l => l.ActivityId)
             .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<Lap>().Property(l => l.Intensity).HasMaxLength(16);
 
         modelBuilder.Entity<OneDriveConnection>().Property(c => c.Id).ValueGeneratedNever();
         modelBuilder.Entity<OneDriveConnection>().Property(c => c.ProtectedRefreshToken).HasMaxLength(8192);
