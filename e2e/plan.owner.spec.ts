@@ -27,7 +27,8 @@ test("the owner sees the slide drawn, the goals, and the document edited here", 
   await expect(
     plan.getByRole("heading", { name: title, exact: true }),
   ).toBeVisible();
-  const slide = plan.getByRole("img", { name: "long-term-plan.png" });
+  // Production's slides carry a caption, which names the image.
+  const slide = plan.getByRole("img").first();
   await expect(slide).toBeVisible();
   // The image came through this site and decoded.
   await expect

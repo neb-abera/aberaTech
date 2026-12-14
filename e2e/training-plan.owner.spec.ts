@@ -34,16 +34,20 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
 }) => {
   await openAsOwner(page, home, ready);
   await expect(
-    page.getByText(/749 workouts and 99 notes\. Week 1 starts 2 Nov 2026\./),
+    page.getByText(
+      "41 weeks, 749 workouts and 99 notes. Week 1 starts 2 Nov 2026.",
+    ),
   ).toBeVisible();
   await page.goto(`${home}&week=1`);
   const week = page.getByRole("region", { name: "Week 1" });
 
   await expect(
-    week.getByRole("heading", { name: /^Week 1 of / }),
+    week.getByRole("heading", { name: "Week 1 of 41" }),
   ).toBeVisible();
   // Minutes and TSS for the week, then minutes by sport.
-  await expect(week.getByText(/^\d+ h( \d+ min)?, \d+ TSS\. /)).toBeVisible();
+  await expect(
+    week.getByText(/^\d+ h( \d+ min)?, [\d.]+ TSS\. /),
+  ).toBeVisible();
   const monday = week.getByRole("region", { name: "Mon 2 Nov 2026" });
   await expect(monday.getByText("Aerobic base run")).toBeVisible();
 
@@ -70,14 +74,14 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
   await second.getByText("Heart rate drift test").click();
   await expect(second.getByText("Active: 1:00:00 at 3-4 RPE")).toBeVisible();
 
-  // The weeks with no rows have no button, and the last week ends the plan.
+  // Weeks 14 and 29 hold no rows. They keep their place and say so.
   const weeks = page.getByRole("navigation", { name: "Weeks" });
+  await weeks.getByRole("button", { name: "Week 14", exact: true }).click();
   await expect(
-    weeks.getByRole("button", { name: "Week 13", exact: true }),
+    page
+      .getByRole("region", { name: "Week 14" })
+      .getByText("Nothing is planned this week."),
   ).toBeVisible();
-  await expect(
-    weeks.getByRole("button", { name: "Week 14", exact: true }),
-  ).toHaveCount(0);
   await weeks.getByRole("button", { name: "Week 41", exact: true }).click();
   await expect(page.getByRole("region", { name: "Week 41" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next week" })).toBeDisabled();
