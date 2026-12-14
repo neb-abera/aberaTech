@@ -32,3 +32,26 @@ test("the scale shows the anchors, records, and cars in both systems", async ({
     page.getByText("min/km = 60 ÷ km/h. min/mile = min/km × 1.61."),
   ).toBeVisible();
 });
+
+test("every label sits inside the scale", async ({ page }) => {
+  await page.goto("/pace");
+  const scale = page.locator(ready);
+  await expect(scale).toBeVisible({ timeout: 15_000 });
+  // A label past the viewBox is cut off. On 14 Dec 2026 two owner marks
+  // ran past the left edge.
+  const outside = await scale.evaluate((svg) => {
+    const box = (svg as SVGSVGElement).viewBox.baseVal;
+    return [...svg.querySelectorAll("text")]
+      .filter((text) => {
+        const b = (text as SVGTextElement).getBBox();
+        return (
+          b.x < box.x ||
+          b.y < box.y ||
+          b.x + b.width > box.x + box.width ||
+          b.y + b.height > box.y + box.height
+        );
+      })
+      .map((text) => text.textContent);
+  });
+  expect(outside).toEqual([]);
+});

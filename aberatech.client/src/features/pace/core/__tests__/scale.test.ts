@@ -88,7 +88,7 @@ describe("ownMarks", () => {
           id: null,
           kind: "Aft2Mile",
           date: "2026-04-03",
-          name: "AFT 2-mile",
+          name: "AFT 2-mile (watch GPS read 2.01 mi)",
           distanceMeters: 2 * 1609.344,
           seconds: 1009,
           altitudeMeters: 1200,
@@ -112,7 +112,7 @@ describe("ownMarks", () => {
     expect(marks.map((m) => m.title)).toEqual([
       "AFT 2-mile, Apr 3, 2026",
       "Easy pace",
-      "Aerobic threshold test, Nov 23, 2026",
+      "Aerobic threshold, Nov 23, 2026",
     ]);
     // 1009 s over 2 miles is 504.5 s a mile, which rounds up.
     expect(marks[0].detail).toBe("5:13 /km · 8:25 /mi");
