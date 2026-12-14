@@ -22,7 +22,7 @@ describe("LessonsCard", () => {
       configured: true,
       page: {
         id: "p",
-        title: "Military athlete: fitness plan lessons learned",
+        title: "Athlete: fitness plan lessons learned",
         blocks: [
           { id: "1", type: "heading", level: 1, text: [{ text: "Running" }] },
           { id: "2", type: "paragraph", text: [{ text: "Set 1% incline." }] },

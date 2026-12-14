@@ -1,6 +1,6 @@
 # aberaTech.Fitness
 
-The military-athlete console behind `/fitness`: verified training data in,
+The athlete console behind `/fitness`: verified training data in,
 sourced predictions out.
 
 ## What it does

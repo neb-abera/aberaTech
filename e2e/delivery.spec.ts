@@ -40,7 +40,7 @@ const prerendered: Record<string, string> = {
   "/alerts": "Calendar alerts",
   "/schedule": "Schedule time with me",
   "/schedule/admin": "Run the queue",
-  "/fitness": "Military athlete console",
+  "/fitness": "Athlete console",
   "/planner": "Graduate course planner",
   "/dates": "Dates and countdowns",
   "/network": "Network",

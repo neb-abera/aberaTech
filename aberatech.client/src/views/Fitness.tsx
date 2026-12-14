@@ -10,7 +10,7 @@ export default function Fitness(props: { disableCustomTheme?: boolean }) {
   return (
     <PageShell
       {...props}
-      title="Military athlete console"
+      title="Athlete console"
       intro="Verified training data in, sourced predictions out. Adjust the hours and the bodyweight to see where the fitness lands. Or name the goal and the date, and see what it costs."
     >
       <FitnessPanel />

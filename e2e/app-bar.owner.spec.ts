@@ -59,7 +59,7 @@ test("the owner's menu works from the keyboard and names itself to a screen read
   // press reaches the Evoke plan, which sits indented under the console.
   await page.keyboard.press("Home");
   await expect(
-    menu.getByRole("menuitem", { name: "Military athlete console" }),
+    menu.getByRole("menuitem", { name: "Athlete console" }),
   ).toBeFocused();
   for (const heading of ["Fitness", "Career", "Study", "Army", "Tools"]) {
     await expect(menu.getByText(heading, { exact: true })).toBeVisible();
