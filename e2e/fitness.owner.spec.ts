@@ -158,6 +158,8 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
     page.getByRole("alert").filter({ hasText: "e2e-treadmill.csv" }),
   ).toContainText(/1 activities, 1 new/);
 
+  // The card sits in the Training section, which starts closed.
+  await page.getByRole("button", { name: "Training" }).click();
   const card = page.locator(".MuiCard-root").filter({
     has: page.getByRole("heading", { name: "Treadmill incline" }),
   });
@@ -178,6 +180,11 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
   await expect(card.getByRole("button", { name: "Clear" })).toHaveCount(0);
   await expect(card.getByLabel("Incline (%)")).toHaveValue("");
 
+  // The import list is in Bring data in, which the address no longer names.
+  const data = page.getByRole("button", { name: "Bring data in" });
+  if ((await data.getAttribute("aria-expanded")) === "false") {
+    await data.click();
+  }
   page.once("dialog", (dialog) => dialog.accept());
   const remove = page.getByRole("button", { name: `Remove ${name} of ${day}` });
   await remove.click();
@@ -329,10 +336,25 @@ test("the pace calculator says which number is out of range", async ({
   await expect(card.getByText("Rep distance 100 m to 5 km.")).toBeVisible();
 });
 
-test("the Pace tab opens on the scale, in both systems, with every label inside it", async ({
+test("the Pace tab opens with its sections closed, and the scale shows both systems with every label inside it", async ({
   page,
 }) => {
   await page.goto("/fitness?tab=pace");
+  // Every section on the tab starts closed, with its heading in view.
+  for (const name of [
+    "Pace scale",
+    "Good times",
+    "Today's training paces (Daniels)",
+    "Pace calculator",
+  ]) {
+    await expect(page.getByRole("button", { name })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+      { timeout: 15_000 },
+    );
+  }
+  await page.getByRole("button", { name: "Pace scale" }).click();
+  await expect(page).toHaveURL(/[?&]open=scale/);
   const scale = page.locator('svg[aria-label^="Running pace scale"]');
   await expect(scale).toBeVisible({ timeout: 15_000 });
   await expect(scale.getByText("Marathon · 2:00:35 Kiptum")).toBeVisible();
@@ -343,7 +365,6 @@ test("the Pace tab opens on the scale, in both systems, with every label inside 
     page.getByText("min/km = 60 ÷ km/h. min/mile = min/km × 1.61."),
   ).toBeVisible();
 
-  // The other sections start closed, with their headings in view.
   const calculator = page.getByRole("button", { name: "Pace calculator" });
   await expect(calculator).toHaveAttribute("aria-expanded", "false");
   await calculator.click();
@@ -371,4 +392,49 @@ test("the Pace tab opens on the scale, in both systems, with every label inside 
       .map((text) => text.textContent);
   });
   expect(outside).toEqual([]);
+});
+
+test("the Pace tab's good times open from their heading and fit the screen", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=pace");
+  const heading = page.getByRole("button", { name: "Good times" });
+  await expect(heading).toHaveAttribute("aria-expanded", "false", {
+    timeout: 15_000,
+  });
+  await heading.click();
+  await expect(page).toHaveURL(/open=benchmarks/);
+  const table = page.getByRole("region", { name: "Good times table" });
+  await expect(table.getByText("4:15.04")).toBeVisible();
+  const road = page.getByRole("region", { name: "Road times table" });
+  await expect(road.getByText("2:56:53")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "MPSSAA region results page" }),
+  ).toBeVisible();
+  // On a phone the table scrolls inside its own box. The page never does.
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  // The road rows compare within a race. The caveat's link opens the
+  // calculator, which gives one runner's equivalents, and brings it into view.
+  await page.getByRole("link", { name: "Pace calculator" }).click();
+  await expect(page).toHaveURL(/[?&]open=calculator/);
+  const calculator = page.getByRole("button", { name: "Pace calculator" });
+  await expect(calculator).toHaveAttribute("aria-expanded", "true");
+  // The heading lands below the floating app bar, not under it, and the
+  // section being read above stays open. On 14 Dec 2026 Good times folded
+  // up after the scroll and left the heading 63 px above the window.
+  await expect(heading).toHaveAttribute("aria-expanded", "true");
+  const barBottom = await page
+    .locator("header")
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().bottom);
+  await expect
+    .poll(() =>
+      calculator.evaluate((el) => Math.round(el.getBoundingClientRect().top)),
+    )
+    .toBeGreaterThanOrEqual(Math.floor(barBottom));
+  await expect(calculator).toBeInViewport({ ratio: 1 });
 });

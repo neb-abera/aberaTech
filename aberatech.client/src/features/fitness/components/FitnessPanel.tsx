@@ -23,6 +23,7 @@ import {
   type Summary,
 } from "../core/api";
 import { formatPace, kgToLb } from "../core/format";
+import BenchmarksCard from "./BenchmarksCard";
 import { AerobicTrendChart } from "./charts";
 import DataPanel from "./DataPanel";
 import DigestCard from "./DigestCard";
@@ -61,19 +62,22 @@ const TAB_SLUGS: readonly string[] = [
  */
 const PARTS: Readonly<Record<string, readonly string[]>> = {
   plan: ["evoke", "outlook", "weight", "tests", "lessons"],
-  pace: ["scale", "paces", "calculator"],
+  pace: ["scale", "benchmarks", "paces", "calculator"],
   forecast: ["projection", "workbench"],
   log: ["training", "body", "data"],
 };
 
 const PARTS_KEY = "fitness.openParts";
 
-/** Which sections are open: the first of each tab, then the owner's choices. */
+/**
+ * Which sections are open. Every section starts collapsed, except the only
+ * one on a tab. The owner's own choices, saved in this browser, come after.
+ */
 function initialParts(): Record<string, boolean> {
   const open: Record<string, boolean> = {};
   for (const [tab, parts] of Object.entries(PARTS)) {
-    parts.forEach((part, i) => {
-      open[`${tab}/${part}`] = i === 0;
+    parts.forEach((part) => {
+      open[`${tab}/${part}`] = parts.length === 1;
     });
   }
   try {
@@ -151,6 +155,16 @@ export default function FitnessPanel() {
     React.useState<Record<string, boolean>>(initialParts);
   const linked = params.get("open");
   const slug = TAB_SLUGS[tab];
+
+  // A section the address opens stays open when the address moves on, so a
+  // link to the next section does not fold up the one being read above it.
+  React.useEffect(() => {
+    if (!linked) return;
+    const key = `${slug}/${linked}`;
+    setOpenParts((current) =>
+      key in current && !current[key] ? { ...current, [key]: true } : current,
+    );
+  }, [slug, linked]);
 
   /** Open or close one section, remember it, and put an opened one in the address. */
   const togglePart = (key: string, open: boolean) => {
@@ -326,6 +340,9 @@ export default function FitnessPanel() {
         <Stack spacing={2}>
           <Part title="Pace scale" {...part("pace", "scale")}>
             <PaceScaleCard summary={summary} />
+          </Part>
+          <Part title="Good times" {...part("pace", "benchmarks")}>
+            <BenchmarksCard />
           </Part>
           <Part
             title="Today's training paces (Daniels)"

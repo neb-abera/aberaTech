@@ -264,6 +264,10 @@ describe("FitnessPanel", () => {
 
     mount("/fitness?tab=log");
 
+    // The Log tab's sections start closed. Its training section opens on a tap.
+    const training = await screen.findByRole("button", { name: "Training" });
+    expect(training.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(training);
     await screen.findByText(/aerobic base up 8%/i);
     await screen.findByText(/over the 10% deficiency line/i);
     // The paces are a prescription. They sit in the Pace tab, beside the
@@ -271,9 +275,17 @@ describe("FitnessPanel", () => {
     expect(screen.queryByText(/training paces \(daniels\)/i)).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "Pace" }));
-    // Each tab's first section is open, the rest closed with their
-    // headings in view.
-    await screen.findByRole("region", { name: "Pace scale" });
+    // Every section on a tab of several starts closed, its heading in view.
+    for (const name of [
+      "Pace scale",
+      "Good times",
+      "Today's training paces (Daniels)",
+      "Pace calculator",
+    ]) {
+      const heading = await screen.findByRole("button", { name });
+      expect(heading.getAttribute("aria-expanded")).toBe("false");
+    }
+    expect(screen.queryByRole("region", { name: "Pace scale" })).toBeNull();
     const paces = screen.getByRole("button", {
       name: "Today's training paces (Daniels)",
     });
@@ -308,6 +320,14 @@ describe("FitnessPanel", () => {
       name: "Threshold tests",
     });
     expect(tests.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("opens the good times on the Pace tab", async () => {
+    mockOwner();
+    mount("/fitness?tab=pace&open=benchmarks");
+    const good = await screen.findByRole("button", { name: "Good times" });
+    expect(good.getAttribute("aria-expanded")).toBe("true");
+    await screen.findByRole("region", { name: "Good times table" });
   });
 
   it("keeps the console standing when a refresh fails", async () => {

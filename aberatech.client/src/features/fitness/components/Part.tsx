@@ -36,18 +36,36 @@ export default function Part({
     if (open) setSeen(true);
   }, [open]);
 
+  // A link that names this section in the hash brings it into view as it
+  // opens, and again once it has opened and the layout has settled.
+  const showIfLinked = React.useCallback(() => {
+    if (window.location.hash === `#${id}`) {
+      document
+        .getElementById(`part-${id}-header`)
+        ?.scrollIntoView({ block: "start" });
+    }
+  }, [id]);
+  React.useEffect(() => {
+    if (open) showIfLinked();
+  }, [open, showIfLinked]);
+
   return (
     <Accordion
       expanded={open}
       onChange={(_, next) => onToggle(next)}
       disableGutters
       variant="outlined"
-      slotProps={{ heading: { component: "h2" } }}
+      slotProps={{
+        heading: { component: "h2" },
+        transition: { onEntered: showIfLinked },
+      }}
       sx={{ "&::before": { display: "none" } }}
     >
       <AccordionSummary
         expandIcon={<ExpandMoreIcon />}
         id={`part-${id}-header`}
+        // Lands below the floating app bar, 82 px tall, when scrolled to.
+        sx={{ scrollMarginTop: 96 }}
       >
         <Typography variant="h6" component="span">
           {title}
