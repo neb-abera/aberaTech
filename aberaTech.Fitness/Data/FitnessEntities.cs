@@ -436,28 +436,6 @@ public class AthleteSettings
     /// <summary>The model factors the athlete has turned off, by <see cref="Domain.ModelFactor.Id"/>.</summary>
     public List<string> DisabledFactors { get; set; } = [.. aberaTech.Fitness.Domain.ModelFactors.OffByDefault];
 
-    /// <summary>
-    /// A race or test run on little training, which says where this athlete's
-    /// untrained level sits. Neb: a maxed Army two-mile at 26 and 155 lb, on
-    /// little to no training.
-    /// </summary>
-    public double? UntrainedDistanceMeters { get; set; }
-
-    public double? UntrainedSeconds { get; set; }
-
-    public int? UntrainedYear { get; set; }
-
-    public double? UntrainedWeightKg { get; set; }
-
-    /// <summary>The running hours a week behind that result; 0 when he says none.</summary>
-    public double UntrainedWeeklyHours { get; set; }
-
-    /// <summary>
-    /// How much of the natural-ability offset the forecast applies, 0 to 1.
-    /// The rule is this site's assumption, so the athlete sets its weight.
-    /// </summary>
-    public double NaturalAbilityShare { get; set; } = 1;
-
     /// <summary>Where races happen; thin air slows aerobic times (~1% at El Paso).</summary>
     public double HomeAltitudeMeters { get; set; }
 

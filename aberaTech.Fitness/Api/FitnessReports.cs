@@ -278,7 +278,7 @@ public static class FitnessReports
             : 1;
         var p = new TrajectoryParameters(
             startVdot, reclaimVdot, athlete.Fit.RatePerMonth.Value, athlete.Fit.Responsiveness.Value,
-            AgeOf(athlete.Row, currentYear), massFactor, UntrainedVdotFrom(row, currentYear, currentWeight));
+            AgeOf(athlete.Row, currentYear), massFactor);
         if (Math.Abs(massFactor - 1) > 1e-6)
         {
             trace.Add(
@@ -420,8 +420,7 @@ public static class FitnessReports
             ModelFactors.IsOn(athlete.Row.DisabledFactors, ModelFactors.RaceWeight)
             && currentWeight is { } nowKg && athlete.Row.GoalWeightKg is { } raceKg
                 ? BodyMass.AdjustVdot(1, nowKg, raceKg)
-                : 1,
-            UntrainedVdotFrom(athlete.Row, currentYear, currentWeight));
+                : 1);
 
         var report = Feasibility.Assess(
             Context(athlete, p, availableHours),
@@ -493,8 +492,7 @@ public static class FitnessReports
             athlete.Row.HomeAltitudeMeters,
             LimitsFor(athlete),
             athlete.Row.PastPeakWeightKg,
-            AgeOf(athlete.Row, currentYear),
-            UntrainedVdotFrom(athlete.Row, currentYear, mass));
+            AgeOf(athlete.Row, currentYear));
     }
 
     /// <summary>
@@ -770,102 +768,60 @@ public static class FitnessReports
     };
 
     /// <summary>
-    /// The athlete's untrained level from his own low-training result, at his
-    /// age now and at <paramref name="weightKgNow"/>; null without a result or
-    /// with the factor off.
+    /// Genetic trainability on this athlete's record: the belief the model
+    /// started from, what his runs moved it to, and what each end of that
+    /// range buys on his saved week. The scale places those numbers in
+    /// HERITAGE, the study behind the belief.
     /// </summary>
-    internal static double? UntrainedVdotFrom(AthleteSettings row, int currentYear, double? weightKgNow)
+    internal static (IReadOnlyList<FactorRowDto> Steps, IReadOnlyList<FactorRowDto> Scale) Trainability(
+        AthleteSettings row, SolverContext context)
     {
-        if (!ModelFactors.IsOn(row.DisabledFactors, ModelFactors.NaturalAbility)) return null;
-        return NaturalAbility(row, currentYear, weightKgNow)?.Applied;
-    }
-
-    /// <summary>
-    /// The natural-ability arithmetic, each stage kept so the page can show it:
-    /// the result's VDOT at sea level, less what its training bought, carried
-    /// to today's age and weight, then the share of the gap to the population's
-    /// untrained level that the athlete chose to apply.
-    /// </summary>
-    private static (double Raw, double Bought, double Aged, double Weighted, double Applied)? NaturalAbility(
-        AthleteSettings row, int currentYear, double? weightKgNow)
-    {
-        if (row.UntrainedDistanceMeters is not { } distance || row.UntrainedSeconds is not { } seconds)
-        {
-            return null;
-        }
-
-        var raw = Vdot.FromRace(distance, Altitude.ToSeaLevel(seconds, row.HomeAltitudeMeters) / 60.0);
-
-        // What the training behind it bought is not natural ability.
-        var bought = row.UntrainedWeeklyHours > 0
-            ? DoseResponse.Gain(DoseResponse.Allocate(row.UntrainedWeeklyHours).Dose)
-            : 0;
-        var aged = raw - bought;
-        if (row is { BirthYear: { } born, UntrainedYear: { } year } && ModelFactors.IsOn(row.DisabledFactors, ModelFactors.Ageing))
-        {
-            aged = Retraining.AgeAdjustedPeak(aged, Math.Max(0, year - born), Math.Max(year - born, currentYear - born));
-        }
-
-        var weighted = BodyMass.AtRaceWeight(aged, row.UntrainedWeightKg, weightKgNow) ?? aged;
-        var share = Math.Clamp(row.NaturalAbilityShare, 0, 1);
-        var applied = DoseResponse.UntrainedCeiling + share * (weighted - DoseResponse.UntrainedCeiling);
-        return (raw, bought, aged, weighted, applied);
-    }
-
-    /// <summary>
-    /// The natural-ability factor on this athlete's record, line by line, for
-    /// the factor's card. Every ceiling the forecast draws moves by the last
-    /// line's offset.
-    /// </summary>
-    internal static IReadOnlyList<StepDto> NaturalAbilityScale(AthleteSettings row, int currentYear, double? weightKgNow)
-    {
-        var age = row.BirthYear is { } born ? currentYear - born : 30;
-        var (decade, values) = FitnessNorms.RowFor(age);
+        static FactorRowDto Line(string label, string expression, string value, Citation? cited = null) =>
+            new(label, expression, value, cited is null ? null : $"{cited.Work} ({cited.Year})", cited?.Url);
         static string Time(double vdot) => $"3200 m in {Format.Clock(Vdot.MinutesFor(3200, vdot) * 60)}";
-        string Where(double vdot) => FitnessNorms.Describe(vdot, age);
-        string[] names = ["5th percentile", "10th percentile", "25th percentile", "50th percentile: average",
-            "75th percentile: above average", "90th percentile: well above average", "95th percentile: top 5%"];
 
-        var rows = new List<StepDto>();
-        for (var i = 0; i < values.Length; i++)
+        var on = ModelFactors.IsOn(row.DisabledFactors, ModelFactors.Trainability);
+        var sd = ModelFit.ResponsivenessSdFor(row.DisabledFactors);
+        var (median, low, high) = context.Posterior.Summary(d => d.Responsiveness);
+        var hours = row.AvailableHoursPerWeek;
+
+        // The ceiling a week supports at a given trainability, the same
+        // arithmetic as the Forecast's training week.
+        double CeilingAt(double r) => DoseResponse.Ceiling(
+            DoseResponse.Allocate(hours, context.Limits with { Responsiveness = r }).Dose
+                with { StrengthHours = Math.Round(context.LoggedDose.StrengthHours, 2) },
+            r);
+
+        var steps = new List<FactorRowDto>
         {
-            rows.Add(new($"Men {decade} to {decade + 9}, {names[i]}", Text($"VO2max {values[i]:0.0}"), Time(values[i]), Citations.FriendNorms.Id));
+            Line("Starting belief",
+                on ? "switch on: HERITAGE's spread" : "switch off: near the average person",
+                Text($"{1.0:0.00} ± {sd:0.00}"),
+                on ? Citations.HeritageGenomic : null),
+            Line("What your runs say",
+                Text($"{context.Posterior.Observations} months of runs, middle 80%"),
+                Text($"{median:0.00} ({low:0.00} to {high:0.00})")),
+        };
+        foreach (var (label, r) in new[] { ("Low end", low), ("Middle", median), ("High end", high) })
+        {
+            var ceiling = CeilingAt(r);
+            steps.Add(Line(
+                Text($"{label}, {r:0.00}"),
+                Text($"your {hours:0.#} h week supports VDOT {ceiling:0.0}"),
+                Time(ceiling)));
         }
 
-        var population = DoseResponse.UntrainedCeiling;
-        rows.Add(new("0%: the model's default untrained level", Text($"VDOT {population:0.0}"), Where(population), null));
-        if (NaturalAbility(row, currentYear, weightKgNow) is { } n)
-        {
-            rows.Add(new("100%: your own result, carried to today", Text($"VDOT {n.Weighted:0.0}"), Where(n.Weighted), null));
-            rows.Add(new(Text($"{Math.Clamp(row.NaturalAbilityShare, 0, 1) * 100:0}%: your setting"), Text($"VDOT {n.Applied:0.0}"), Where(n.Applied), null));
-        }
-
-        return rows;
-    }
-
-    internal static IReadOnlyList<StepDto> NaturalAbilitySteps(AthleteSettings row, int currentYear, double? weightKgNow)
-    {
-        if (NaturalAbility(row, currentYear, weightKgNow) is not { } n)
-        {
-            return
-            [
-                new("Your result on little training", "none recorded", "the population's VDOT 38 is used", null),
-            ];
-        }
-
-        var population = DoseResponse.UntrainedCeiling;
-        static string Time(double vdot) => $"{Format.Clock(Vdot.MinutesFor(3200, vdot) * 60)} for 3200 m";
-        var on = ModelFactors.IsOn(row.DisabledFactors, ModelFactors.NaturalAbility);
-        var share = Math.Clamp(row.NaturalAbilityShare, 0, 1);
-        return
+        var heritage = Citations.HeritageGenomic;
+        IReadOnlyList<FactorRowDto> scale =
         [
-            new("Your result, at sea level", Text($"{row.UntrainedDistanceMeters:0} m in {Format.Clock(row.UntrainedSeconds ?? 0)}"), Text($"VDOT {n.Raw:0.0}"), null),
-            new("Less what its training bought", Text($"{row.UntrainedWeeklyHours:0.#} h a week"), Text($"−{n.Bought:0.0} VDOT"), null),
-            new("Carried to today's age and weight", "ageing and race weight, as those factors set", Text($"VDOT {n.Weighted:0.0} ({Time(n.Weighted)})"), null),
-            new("The population's untrained level", "this site's assumption", Text($"VDOT {population:0.0} ({Time(population)})"), null),
-            new("Share applied", Text($"{share * 100:0}% of the gap"), on ? Text($"VDOT {n.Applied:0.0}") : "off: VDOT 38.0", null),
-            new("Every ceiling moves by", "untrained level minus 38", on ? Text($"{n.Applied - population:+0.0;-0.0} VDOT") : "0 VDOT", null),
+            Line("Average gain", "about 400 ml/min of VO2max", "1.00", heritage),
+            Line("One SD below and above", "about 200 and 600 ml/min", "0.50 and 1.50", heritage),
+            Line("Fewest favorable gene variants", "9 or fewer of 21, gained 221 ml/min", "0.55", heritage),
+            Line("Most favorable gene variants", "19 or more of 21, gained 604 ml/min", "1.51", heritage),
+            Line("Whole range", "−114 to +1,097 ml/min", "−0.29 to 2.74", heritage),
+            Line("The model's limits", "a value outside is never used", "0.30 to 3.00"),
         ];
+        return (steps, scale);
     }
 
     /// <summary>The age-adjusted reclaimable peak from stored settings, if any.</summary>
@@ -1018,13 +974,7 @@ public static class FitnessReports
             row.AnchorSeconds,
             row.WeightPlanStartedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             row.WeightPlanKgPerWeek,
-            row.DisabledFactors,
-            row.UntrainedDistanceMeters,
-            row.UntrainedSeconds,
-            row.UntrainedYear,
-            row.UntrainedWeightKg,
-            row.UntrainedWeeklyHours,
-            row.NaturalAbilityShare);
+            row.DisabledFactors);
     }
 
     /// <summary>Days kept for the rolling windows: 26 weeks, the span the weekly chart shows.</summary>

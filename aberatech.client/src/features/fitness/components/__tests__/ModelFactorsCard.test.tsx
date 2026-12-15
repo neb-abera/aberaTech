@@ -60,50 +60,62 @@ describe("ModelFactorsCard", () => {
     expect(await screen.findByText("off: Ageing, Track spikes")).toBeTruthy();
   });
 
-  it("shows Natural beast mode's arithmetic and saves how much applies", async () => {
-    const natural = {
-      id: "natural-ability",
-      name: "Natural beast mode",
-      effect: "Your untrained level comes from your own result.",
-      whenOff: "VDOT 38.",
-      source: "HERITAGE (2001)",
+  it("explains trainability with his number first, then the study, each with its source", async () => {
+    const trainability = {
+      id: "trainability",
+      name: "Genetic trainability",
+      effect: "How much fitness a week buys you.",
+      whenOff: "Near the average.",
+      source: "HERITAGE (1999)",
       sourceUrl: null,
-      on: true,
-      share: 1,
+      on: false,
+      about: [
+        {
+          text: "At 1.00 a week buys the average gain.",
+          source: null,
+          sourceUrl: null,
+        },
+        {
+          text: "VO2max rose about 400 ml/min on average.",
+          source: "Genomic predictors (2011)",
+          sourceUrl: "https://example.org/heritage",
+        },
+      ],
       steps: [
         {
-          label: "Every ceiling moves by",
-          expression: "untrained level minus 38",
-          value: "+6.1 VDOT",
-          citationId: null,
+          label: "What your runs say",
+          expression: "9 months of runs, middle 80%",
+          value: "1.01 (0.76 to 1.26)",
+          source: null,
+          sourceUrl: null,
+        },
+      ],
+      scale: [
+        {
+          label: "Average gain",
+          expression: "about 400 ml/min of VO2max",
+          value: "1.00",
+          source: "Genomic predictors (2011)",
+          sourceUrl: "https://example.org/heritage",
         },
       ],
     };
-    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
-      if (init?.method === "PATCH")
-        return Promise.resolve(new Response(null, { status: 204 }));
-      return Promise.resolve(Response.json([natural]));
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    const onChanged = vi.fn();
-
-    render(<ModelFactorsCard onChanged={onChanged} />);
-    fireEvent.click(await screen.findByText("Model factors"));
-
-    expect(await screen.findByText("+6.1 VDOT")).toBeTruthy();
-    const slider = screen.getByRole("slider");
-    expect(slider.getAttribute("aria-valuenow")).toBe("100");
-    fireEvent.keyDown(slider, { key: "End" });
-    fireEvent.keyDown(slider, { key: "Home" });
-
-    // The slider moves at once, before anything is saved.
-    expect(slider.getAttribute("aria-valuenow")).toBe("0");
-    await waitFor(() => expect(onChanged).toHaveBeenCalled());
-    const patches = fetchMock.mock.calls.filter(
-      ([, i]) => i?.method === "PATCH",
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json([trainability]))),
     );
-    expect(JSON.parse(String(patches[patches.length - 1]?.[1]?.body))).toEqual({
-      naturalAbilityShare: 0,
+
+    render(<ModelFactorsCard onChanged={() => {}} />);
+    fireEvent.click(await screen.findByText("Model factors"));
+    fireEvent.click(await screen.findByText("What it is, and your number"));
+
+    expect(await screen.findByText("1.01 (0.76 to 1.26)")).toBeTruthy();
+    expect(screen.getByText("× the average")).toBeTruthy();
+    expect(screen.getByText(/rose about 400 ml\/min/)).toBeTruthy();
+    const links = screen.getAllByRole("link", {
+      name: "Genomic predictors (2011)",
     });
+    expect(links.length).toBe(2);
+    expect(links[0].getAttribute("href")).toBe("https://example.org/heritage");
   });
 });

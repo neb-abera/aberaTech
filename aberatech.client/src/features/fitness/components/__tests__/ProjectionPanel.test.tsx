@@ -214,11 +214,11 @@ describe("Model factors on the forecast", () => {
           ? Promise.resolve(
               Response.json([
                 {
-                  id: "natural-ability",
-                  name: "Natural beast mode",
-                  effect: "Not scientific.",
-                  whenOff: "VDOT 38.",
-                  source: "HERITAGE (2001)",
+                  id: "trainability",
+                  name: "Genetic trainability",
+                  effect: "How much fitness a week buys you.",
+                  whenOff: "Near the average.",
+                  source: "HERITAGE (1999)",
                   sourceUrl: null,
                   on: false,
                 },
@@ -229,6 +229,6 @@ describe("Model factors on the forecast", () => {
     );
     render(<ProjectionPanel summary={summary} onGoalsChanged={() => {}} />);
 
-    expect(await screen.findByText("off: Natural beast mode")).toBeTruthy();
+    expect(await screen.findByText("off: Genetic trainability")).toBeTruthy();
   });
 });

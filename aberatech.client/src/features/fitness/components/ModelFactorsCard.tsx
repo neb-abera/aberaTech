@@ -5,16 +5,21 @@ import AccordionSummary from "@mui/material/AccordionSummary";
 import Alert from "@mui/material/Alert";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Link from "@mui/material/Link";
-import Slider from "@mui/material/Slider";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
-import { fetchFactors, type ModelFactor, saveSettings } from "../core/api";
+import {
+  type FactorRow,
+  fetchFactors,
+  type ModelFactor,
+  saveSettings,
+} from "../core/api";
 
 /**
  * The parts of the forecast that are assumptions about the athlete, one
@@ -40,23 +45,6 @@ export default function ModelFactorsCard({
   }, []);
 
   React.useEffect(reload, [reload]);
-
-  // The slider moves at once. The share saves when the drag ends, then the
-  // card's arithmetic and the forecasts reload.
-  const saveShare = async (share: number) => {
-    setSaving(true);
-    setError(null);
-    try {
-      await saveSettings({ naturalAbilityShare: share });
-      reload();
-      onChanged();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      reload();
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const toggle = async (id: string, on: boolean) => {
     if (!factors) return;
@@ -137,103 +125,141 @@ export default function ModelFactorsCard({
                 )}
                 .
               </Typography>
-              {factor.on && typeof factor.share === "number" && (
-                <Stack sx={{ ml: 6.5, mt: 1, maxWidth: 420 }}>
-                  <Typography variant="body2" id={`${factor.id}-share`}>
-                    How much applies:{" "}
-                    <strong>{Math.round(factor.share * 100)}%</strong>
-                  </Typography>
-                  <Slider
-                    aria-labelledby={`${factor.id}-share`}
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={Math.round(factor.share * 100)}
-                    valueLabelDisplay="auto"
-                    valueLabelFormat={(v) => `${v}%`}
-                    onChange={(_, v) =>
-                      setFactors(
-                        (list) =>
-                          list?.map((f) =>
-                            f.id === factor.id
-                              ? { ...f, share: (v as number) / 100 }
-                              : f,
-                          ) ?? null,
-                      )
-                    }
-                    onChangeCommitted={(_, v) =>
-                      void saveShare((v as number) / 100)
-                    }
-                  />
-                  <Typography
-                    variant="caption"
-                    sx={{ color: "text.secondary" }}
-                  >
-                    The percent is not a score. It is how much of your own
-                    result to trust. 0% uses the model's default untrained
-                    level, VDOT 38. 100% uses your result on little training,
-                    carried to today. The table below says where each sits among
-                    men your age.
-                  </Typography>
-                </Stack>
-              )}
-              {factor.steps && factor.steps.length > 0 && (
-                <Table size="small" sx={{ ml: 6.5, mt: 1, width: "auto" }}>
-                  <TableBody>
-                    {factor.steps.map((step) => (
-                      <TableRow key={step.label}>
-                        <TableCell>{step.label}</TableCell>
-                        <TableCell sx={{ color: "text.secondary" }}>
-                          {step.expression}
-                        </TableCell>
-                        <TableCell align="right">
-                          <strong>{step.value}</strong>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-              {factor.scale && factor.scale.length > 0 && (
-                <Stack sx={{ ml: 6.5, mt: 1.5 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    Where these levels sit
-                  </Typography>
-                  <Table size="small" sx={{ width: "auto" }}>
-                    <TableBody>
-                      {factor.scale.map((row) => (
-                        <TableRow key={row.label}>
-                          <TableCell>{row.label}</TableCell>
-                          <TableCell sx={{ color: "text.secondary" }}>
-                            {row.expression}
-                          </TableCell>
-                          <TableCell align="right">{row.value}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  <Typography
-                    variant="caption"
-                    sx={{ color: "text.secondary", mt: 0.5 }}
-                  >
-                    Percentiles: measured treadmill VO2max of 4,611 men,{" "}
-                    <Link
-                      href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4919021/"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      FRIEND, Kaminsky, Arena, and Myers 2015, Table 3
-                    </Link>
-                    . VDOT is VO2max read from race times at average running
-                    economy, so placing a VDOT on this table is an
-                    approximation.
-                  </Typography>
-                </Stack>
-              )}
+              <FactorDetail factor={factor} />
             </div>
           ))}
         </Stack>
       </AccordionDetails>
     </Accordion>
+  );
+}
+
+/**
+ * What a factor is and what it says about this athlete, collapsed until
+ * asked for: his own numbers first, then where they sit in the study behind
+ * the factor, then the reasoning, each paragraph with its source.
+ */
+function FactorDetail({ factor }: { factor: ModelFactor }) {
+  const steps = factor.steps ?? [];
+  const scale = factor.scale ?? [];
+  const about = factor.about ?? [];
+  if (steps.length === 0 && scale.length === 0 && about.length === 0) {
+    return null;
+  }
+  return (
+    <Accordion
+      disableGutters
+      elevation={0}
+      sx={{ ml: 6.5, mt: 0.5, "&::before": { display: "none" } }}
+    >
+      <AccordionSummary
+        expandIcon={<ExpandMoreIcon />}
+        id={`${factor.id}-detail-header`}
+        aria-controls={`${factor.id}-detail-content`}
+        sx={{ px: 0, minHeight: 0 }}
+      >
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          What it is, and your number
+        </Typography>
+      </AccordionSummary>
+      <AccordionDetails id={`${factor.id}-detail-content`} sx={{ px: 0 }}>
+        <Stack spacing={1.5}>
+          {steps.length > 0 && (
+            <FactorTable caption="On your record" rows={steps} />
+          )}
+          {scale.length > 0 && (
+            <FactorTable
+              caption="Where these numbers sit in the study"
+              rows={scale}
+              headings={["", "VO2max response", "× the average"]}
+            />
+          )}
+          {about.map((note) => (
+            <Typography key={note.text} variant="body2">
+              {note.text}
+              {note.sourceUrl && (
+                <>
+                  {" "}
+                  <Link href={note.sourceUrl} target="_blank" rel="noreferrer">
+                    {note.source}
+                  </Link>
+                  .
+                </>
+              )}
+            </Typography>
+          ))}
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            The switch above sets the starting belief. Your runs set the number,
+            and it updates as they come in.
+          </Typography>
+        </Stack>
+      </AccordionDetails>
+    </Accordion>
+  );
+}
+
+function FactorTable({
+  caption,
+  rows,
+  headings,
+}: {
+  caption: string;
+  rows: FactorRow[];
+  headings?: [string, string, string];
+}) {
+  const sources = [
+    ...new Map(
+      rows
+        .filter((row) => row.sourceUrl)
+        .map((row) => [row.sourceUrl, row.source]),
+    ),
+  ];
+  return (
+    <Stack>
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        {caption}
+      </Typography>
+      <Table size="small" sx={{ width: "auto" }}>
+        {headings && (
+          <TableHead>
+            <TableRow>
+              {headings.map((heading, i) => (
+                <TableCell
+                  key={heading || i}
+                  align={i === 2 ? "right" : "left"}
+                >
+                  {heading}
+                </TableCell>
+              ))}
+            </TableRow>
+          </TableHead>
+        )}
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.label}>
+              <TableCell>{row.label}</TableCell>
+              <TableCell sx={{ color: "text.secondary" }}>
+                {row.expression}
+              </TableCell>
+              <TableCell align="right">
+                <strong>{row.value}</strong>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {sources.map(([url, name]) => (
+        <Typography
+          key={url}
+          variant="caption"
+          sx={{ color: "text.secondary", mt: 0.5 }}
+        >
+          Source:{" "}
+          <Link href={url ?? undefined} target="_blank" rel="noreferrer">
+            {name}
+          </Link>
+        </Typography>
+      ))}
+    </Stack>
   );
 }

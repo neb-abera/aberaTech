@@ -107,28 +107,6 @@ export default function ProfileCard({
   );
   const [peakStatus, setPeakStatus] = React.useState<Status>(null);
 
-  // A result on little training: where the untrained level sits.
-  const [rawDistance, setRawDistance] = React.useState(
-    settings.untrainedDistanceMeters ?? 2 * MILE,
-  );
-  const [rawTime, setRawTime] = React.useState(
-    settings.untrainedSeconds == null
-      ? ""
-      : formatSeconds(settings.untrainedSeconds),
-  );
-  const [rawYear, setRawYear] = React.useState(
-    settings.untrainedYear == null ? "" : String(settings.untrainedYear),
-  );
-  const [rawWeightLb, setRawWeightLb] = React.useState(
-    settings.untrainedWeightKg == null
-      ? ""
-      : String(Math.round(kgToLb(settings.untrainedWeightKg))),
-  );
-  const [rawHours, setRawHours] = React.useState(
-    String(settings.untrainedWeeklyHours ?? 0),
-  );
-  const [rawStatus, setRawStatus] = React.useState<Status>(null);
-
   // About you.
   const [book, setBook] = React.useState(
     settings.female === null ? "unstated" : settings.female ? "women" : "men",
@@ -170,38 +148,6 @@ export default function ProfileCard({
       { sustainedWeeklyHours: sustainedHours.trim() === "" ? null : sustained },
       "Saved the biggest week. Nothing else changed.",
       setHoursStatus,
-    );
-  };
-
-  const saveUntrained = () => {
-    const seconds = rawTime.trim() === "" ? null : parseRaceTime(rawTime);
-    if (rawTime.trim() !== "" && seconds === null) {
-      setRawStatus({ ok: false, text: "Time must look like 13:00." });
-      return;
-    }
-    const pounds = Number(rawWeightLb);
-    if (
-      rawWeightLb.trim() !== "" &&
-      (!Number.isFinite(pounds) || pounds < 66 || pounds > 550)
-    ) {
-      setRawStatus({ ok: false, text: "Weight then must be 66-550 lb." });
-      return;
-    }
-    const hours = Number(rawHours);
-    if (!Number.isFinite(hours) || hours < 0 || hours > 40) {
-      setRawStatus({ ok: false, text: "Running hours must be 0-40." });
-      return;
-    }
-    void send(
-      {
-        untrainedDistanceMeters: seconds === null ? null : rawDistance,
-        untrainedSeconds: seconds,
-        untrainedYear: rawYear.trim() === "" ? null : Number(rawYear),
-        untrainedWeightKg: rawWeightLb.trim() === "" ? null : lbToKg(pounds),
-        untrainedWeeklyHours: hours,
-      },
-      "Saved the result on little training. Nothing else changed.",
-      setRawStatus,
     );
   };
 
@@ -320,55 +266,6 @@ export default function ProfileCard({
               onChange={(event) => setPeakWeightLb(event.target.value)}
               slotProps={{ htmlInput: { min: 66, max: 550, step: 1 } }}
               sx={{ width: 170 }}
-            />
-          </Part>
-
-          <Part
-            title="Result on little training"
-            help="A race or test you ran on little training sets your natural level, in place of the population's. Training gains are added on top."
-            status={rawStatus}
-            onSave={saveUntrained}
-          >
-            <TextField
-              select
-              label="Distance"
-              value={rawDistance}
-              onChange={(event) => setRawDistance(Number(event.target.value))}
-              sx={{ minWidth: 140 }}
-            >
-              {RACE_DISTANCES.map((d) => (
-                <MenuItem key={d.label} value={d.meters}>
-                  {d.label}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              label="Time (m:ss)"
-              value={rawTime}
-              onChange={(event) => setRawTime(event.target.value)}
-              sx={{ width: 160 }}
-            />
-            <TextField
-              label="Year it was run"
-              value={rawYear}
-              onChange={(event) => setRawYear(event.target.value)}
-              sx={{ width: 140 }}
-            />
-            <TextField
-              label="Weight then (lb)"
-              type="number"
-              value={rawWeightLb}
-              onChange={(event) => setRawWeightLb(event.target.value)}
-              slotProps={{ htmlInput: { min: 66, max: 550, step: 1 } }}
-              sx={{ width: 170 }}
-            />
-            <TextField
-              label="Running then (h/week)"
-              type="number"
-              value={rawHours}
-              onChange={(event) => setRawHours(event.target.value)}
-              slotProps={{ htmlInput: { min: 0, max: 40, step: 0.5 } }}
-              sx={{ width: 190 }}
             />
           </Part>
 

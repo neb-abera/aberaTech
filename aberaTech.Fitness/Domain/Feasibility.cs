@@ -152,10 +152,7 @@ public static class Feasibility
 
         // The ceiling of the biggest week this athlete could sustain, which is
         // the outer bound on anything training can do for them.
-        // An athlete whose own result places his untrained level above the
-        // population's carries that difference into every ceiling.
-        var natural = (p.UntrainedVdot ?? DoseResponse.UntrainedCeiling) - DoseResponse.UntrainedCeiling;
-        var maxCeiling = DoseResponse.MaxReachableCeiling(athlete.Limits) + natural;
+        var maxCeiling = DoseResponse.MaxReachableCeiling(athlete.Limits);
         var available = Math.Max(0, athlete.AvailableHours);
 
         FeasibilityReport Report(

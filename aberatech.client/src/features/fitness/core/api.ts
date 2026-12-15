@@ -45,13 +45,6 @@ export interface SettingsDto {
   /** The first day of the stated weight plan, and its loss in kilograms a week. */
   weightPlanStartedOn?: string | null;
   weightPlanKgPerWeek?: number | null;
-  untrainedDistanceMeters?: number | null;
-  untrainedSeconds?: number | null;
-  untrainedYear?: number | null;
-  untrainedWeightKg?: number | null;
-  untrainedWeeklyHours?: number;
-  /** How much of the natural-ability offset applies, 0 to 1. */
-  naturalAbilityShare?: number;
   /** The race the anchor VDOT was scored from, when one was given. */
   anchorDistanceMeters?: number | null;
   anchorSeconds?: number | null;
@@ -128,13 +121,6 @@ export interface SettingsUpdate {
   weightPlanStartedOn: string | null;
   weightPlanKgPerWeek: number | null;
   disabledFactors?: string[];
-  untrainedDistanceMeters?: number | null;
-  untrainedSeconds?: number | null;
-  untrainedYear?: number | null;
-  untrainedWeightKg?: number | null;
-  untrainedWeeklyHours?: number;
-  /** How much of the natural-ability offset applies, 0 to 1. */
-  naturalAbilityShare?: number;
 }
 
 export interface AerobicPoint {
@@ -505,12 +491,26 @@ export interface ModelFactor {
   source: string;
   sourceUrl: string | null;
   on: boolean;
-  /** For a factor with a strength setting, how much of it applies, 0 to 1. */
-  share?: number | null;
-  /** The factor's arithmetic on the athlete's own record. */
-  steps?: Step[] | null;
-  /** Where the factor's levels sit among men of the athlete's age. */
-  scale?: Step[] | null;
+  /** What the factor is and why, a paragraph each, with the work each rests on. */
+  about?: FactorNote[] | null;
+  /** The factor on the athlete's own record. */
+  steps?: FactorRow[] | null;
+  /** Where the factor's levels sit in the study behind it. */
+  scale?: FactorRow[] | null;
+}
+
+export interface FactorNote {
+  text: string;
+  source: string | null;
+  sourceUrl: string | null;
+}
+
+export interface FactorRow {
+  label: string;
+  expression: string;
+  value: string;
+  source: string | null;
+  sourceUrl: string | null;
 }
 
 export const fetchFactors = () => get<ModelFactor[]>("/api/fitness/factors");
