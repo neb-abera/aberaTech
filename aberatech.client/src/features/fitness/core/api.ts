@@ -320,7 +320,8 @@ export interface Checkpoint {
 export interface Fit {
   startVdot: number;
   ratePerMonth: number;
-  rateStandardError: number;
+  rateLow: number;
+  rateHigh: number;
   responsiveness: number;
   responsivenessLow: number;
   responsivenessHigh: number;

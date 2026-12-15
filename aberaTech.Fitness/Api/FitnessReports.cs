@@ -762,7 +762,8 @@ public static class FitnessReports
         new(
             fit.StartVdot.Value,
             fit.RatePerMonth.Value,
-            fit.RatePerMonth.StandardError,
+            fit.RateRange?.Low ?? fit.RatePerMonth.Interval().Low,
+            fit.RateRange?.High ?? fit.RatePerMonth.Interval().High,
             fit.Responsiveness.Value,
             fit.ResponsivenessRange?.Low ?? fit.Responsiveness.Interval().Low,
             fit.ResponsivenessRange?.High ?? fit.Responsiveness.Interval().High,

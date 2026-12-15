@@ -119,7 +119,8 @@ public sealed record CheckpointDto(
 public sealed record FitDto(
     double StartVdot,
     double RatePerMonth,
-    double RateStandardError,
+    double RateLow,
+    double RateHigh,
     double Responsiveness,
     double ResponsivenessLow,
     double ResponsivenessHigh,

@@ -65,56 +65,91 @@ public sealed record FitResult(
     /// </summary>
     public (double Low, double High)? ResponsivenessRange { get; init; }
 
+    /// <summary>The middle 80% of the approach rate, once it comes from the posterior.</summary>
+    public (double Low, double High)? RateRange { get; init; }
+
     /// <summary>
-    /// The same fit with responsiveness taken from the sampled posterior: its
-    /// median, and a standard error that spans the same middle 80%.
+    /// The same fit with all three parameters taken from the sampled
+    /// posterior: each one's median, and a standard error that spans the same
+    /// middle 80%.
     /// </summary>
     /// <remarks>
     /// The solver, the fan, and the trainability card read the posterior. The
-    /// training week, the goals, and the feasibility report read this fit. On
-    /// 2026-12-14 one page showed 1.09 and 1.01 for one quantity. The
-    /// least-squares value now only seeds the sampler. The covariance row for
-    /// r is rescaled, so its correlations with V0 and k stay as fitted.
+    /// training week, the curve, the goals, and the feasibility report read
+    /// this fit. On 2026-12-14 one page showed responsiveness 1.09 and 1.01,
+    /// and approach rate 0.132 and 0.066 a month, for one athlete. The
+    /// least-squares values now only seed the sampler. Each covariance row is
+    /// rescaled, so the correlations between V0, k, and r stay as fitted.
     /// </remarks>
     public FitResult WithPosterior(PosteriorSamples posterior)
     {
-        var (median, low, high) = posterior.Summary(d => d.Responsiveness);
-        var standardError = (high - low) / (2 * Linear.NormalQuantile(0.90));
-
+        var z = 2 * Linear.NormalQuantile(0.90);
+        Func<ParameterDraw, double>[] picks = [d => d.StartVdot, d => d.RatePerMonth, d => d.Responsiveness];
+        Estimate[] fitted = [StartVdot, RatePerMonth, Responsiveness];
+        var read = new Estimate[3];
+        var ranges = new (double Low, double High)[3];
         var covariance = (double[,])Covariance.Clone();
-        var old = Responsiveness.StandardError;
-        if (old > 0)
+
+        for (var i = 0; i < 3; i++)
         {
-            var ratio = standardError / old;
-            for (var a = 0; a < 3; a++)
+            var (median, low, high) = posterior.Summary(picks[i]);
+            var standardError = (high - low) / z;
+            read[i] = fitted[i] with { Value = median, StandardError = standardError };
+            ranges[i] = (low, high);
+
+            var old = fitted[i].StandardError;
+            if (old > 0)
             {
-                covariance[2, a] *= ratio;
-                covariance[a, 2] *= ratio;
+                var ratio = standardError / old;
+                for (var a = 0; a < 3; a++)
+                {
+                    covariance[i, a] *= ratio;
+                    covariance[a, i] *= ratio;
+                }
+            }
+            else
+            {
+                for (var a = 0; a < 3; a++)
+                {
+                    covariance[i, a] = 0;
+                    covariance[a, i] = 0;
+                }
+
+                covariance[i, i] = standardError * standardError;
             }
         }
-        else
-        {
-            covariance[2, 2] = standardError * standardError;
-        }
+
+        string Posterior(CalculationStep step) => string.Create(CultureInfo.InvariantCulture,
+            $"{step.Expression}: {posterior.Draws.Count} posterior draws, middle 80%");
 
         var steps = Steps
-            .Select(s => s.Label == "Responsiveness"
-                ? new CalculationStep(
-                    "Responsiveness",
-                    string.Create(CultureInfo.InvariantCulture,
-                        $"{s.Expression}: {posterior.Draws.Count} posterior draws, middle 80%"),
-                    string.Create(CultureInfo.InvariantCulture,
-                        $"{median:0.00} ({low:0.00} to {high:0.00}) × the reference athlete"),
-                    s.CitationId)
-                : s)
+            .Select(s => s.Label switch
+            {
+                "Approach rate k" => s with
+                {
+                    Expression = Posterior(s),
+                    Value = string.Create(CultureInfo.InvariantCulture,
+                        $"{read[1].Value:0.0000} ({ranges[1].Low:0.0000} to {ranges[1].High:0.0000}) per month"),
+                },
+                "Responsiveness" => s with
+                {
+                    Expression = Posterior(s),
+                    Value = string.Create(CultureInfo.InvariantCulture,
+                        $"{read[2].Value:0.00} ({ranges[2].Low:0.00} to {ranges[2].High:0.00}) × the reference athlete"),
+                },
+                _ => s,
+            })
             .ToArray();
 
         return this with
         {
-            Responsiveness = Responsiveness with { Value = median, StandardError = standardError },
+            StartVdot = read[0],
+            RatePerMonth = read[1],
+            Responsiveness = read[2],
             Covariance = covariance,
             Steps = steps,
-            ResponsivenessRange = (low, high),
+            ResponsivenessRange = ranges[2],
+            RateRange = ranges[1],
         };
     }
 }

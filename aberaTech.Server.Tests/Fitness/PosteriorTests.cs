@@ -140,7 +140,7 @@ public sealed class PosteriorTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void The_fit_reads_responsiveness_from_the_posterior_and_says_so()
+    public void The_fit_reads_its_parameters_from_the_posterior_and_says_so()
     {
         // One trainability on the page. The least-squares estimate seeds the
         // sampler. Every view then reads the posterior's median and range.
@@ -157,14 +157,18 @@ public sealed class PosteriorTests(ITestOutputHelper output)
         // The standard error spans the same middle 80% as the posterior.
         var (normalLow, normalHigh) = read.Responsiveness.Interval();
         Assert.Equal(high - low, normalHigh - normalLow, precision: 9);
-        // The other parameters, and r's correlations with them, stay as fitted.
-        Assert.Equal(fit.StartVdot, read.StartVdot);
-        Assert.Equal(fit.RatePerMonth, read.RatePerMonth);
-        Assert.Equal(fit.Covariance[0, 1], read.Covariance[0, 1]);
-        double Correlation(double[,] c) => c[1, 2] / Math.Sqrt(c[1, 1] * c[2, 2]);
-        Assert.Equal(Correlation(fit.Covariance), Correlation(read.Covariance), precision: 9);
+        // The level and the approach rate come from the posterior too.
+        Assert.Equal(posterior.Summary(d => d.StartVdot).Median, read.StartVdot.Value);
+        Assert.Equal(posterior.Summary(d => d.RatePerMonth).Median, read.RatePerMonth.Value);
+        Assert.Equal(posterior.Summary(d => d.RatePerMonth).Median, read.ToParameters(null).RatePerMonth);
+        // The correlations between the three stay as fitted.
+        double Correlation(double[,] c, int a, int b) => c[a, b] / Math.Sqrt(c[a, a] * c[b, b]);
+        Assert.Equal(Correlation(fit.Covariance, 1, 2), Correlation(read.Covariance, 1, 2), precision: 9);
+        Assert.Equal(Correlation(fit.Covariance, 0, 1), Correlation(read.Covariance, 0, 1), precision: 9);
+        Assert.Equal(read.RatePerMonth.StandardError, Math.Sqrt(read.Covariance[1, 1]), precision: 9);
         Assert.Equal(read.Responsiveness.StandardError, Math.Sqrt(read.Covariance[2, 2]), precision: 9);
         // The trace states the posterior, never the least-squares value.
+        Assert.Contains("posterior draws", Assert.Single(read.Steps, s => s.Label == "Approach rate k").Expression);
         var step = Assert.Single(read.Steps, s => s.Label == "Responsiveness");
         Assert.Contains("posterior draws", step.Expression);
         Assert.StartsWith($"{median:0.00} ({low:0.00} to {high:0.00})", step.Value);
