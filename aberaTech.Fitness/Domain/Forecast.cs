@@ -37,6 +37,14 @@ public sealed record Band(
 /// error bars. Small numbers here are the point. A target with a 4% chance
 /// deserves to be told it has a 4% chance.
 ///
+/// Once the fit comes from the sampled posterior it carries the draws, and
+/// every band, chance, and date here reads them: the projection under each
+/// draw's approach rate and responsiveness, and the share or quantile across
+/// them. The solver's fan does the same. On 2026-12-14 a board review of the
+/// console found the Forecast's bands from the delta method and the fan from
+/// the draws, two answers to one question. The delta method stays for a fit
+/// with no posterior.
+///
 /// Citations: <see cref="Citations.NonlinearRegression"/>,
 /// <see cref="Citations.BanisterModel"/>.
 /// </remarks>
@@ -54,10 +62,32 @@ public static class Forecast
         double confidence = 0.80)
     {
         var vdot = Trajectory.VdotAt(p, schedule, months);
+        if (fit.Draws is { Count: > 0 } draws)
+        {
+            var values = Statistic.Sorted(draws.Select(d => Trajectory.VdotAt(Under(p, d), schedule, months)));
+            var tail = (1 - confidence) / 2;
+            return new Band(
+                months,
+                vdot,
+                Statistic.StandardDeviation(values),
+                Math.Min(vdot, Statistic.Quantile(values, tail)),
+                Math.Max(vdot, Statistic.Quantile(values, 1 - tail)),
+                confidence);
+        }
+
         var sd = StandardDeviation(p, fit, schedule, months);
         var z = Linear.NormalQuantile(0.5 + confidence / 2);
         return new Band(months, vdot, sd, vdot - z * sd, vdot + z * sd, confidence);
     }
+
+    /// <summary>
+    /// The projection's parameters under one posterior draw: its approach
+    /// rate and responsiveness, with the measured anchor, the peak, the age,
+    /// and the race weight left as stated. The solver evaluates a draw the
+    /// same way (<see cref="Solver.Evaluate"/>).
+    /// </summary>
+    private static TrajectoryParameters Under(TrajectoryParameters p, ParameterDraw draw) =>
+        p with { RatePerMonth = draw.RatePerMonth, Responsiveness = draw.Responsiveness };
 
     /// <summary>
     /// The spread of the projection: parameter uncertainty pushed through the
@@ -107,6 +137,11 @@ public static class Forecast
     {
         if (months <= 0) return p.StartVdot >= targetVdot ? 1 : 0;
 
+        if (fit.Draws is { Count: > 0 } draws)
+        {
+            return Statistic.Share(draws, d => Trajectory.VdotAt(Under(p, d), schedule, months) >= targetVdot);
+        }
+
         var vdot = Trajectory.VdotAt(p, schedule, months);
         var sd = StandardDeviation(p, fit, schedule, months);
         if (sd <= 0) return vdot >= targetVdot ? 1 : 0;
@@ -127,6 +162,21 @@ public static class Forecast
         double probability)
     {
         if (probability is <= 0 or >= 1) throw new ArgumentOutOfRangeException(nameof(probability));
+
+        // Over the draws the answer is a quantile of the date each draw
+        // first reaches the target. A draw that never reaches it inside the
+        // horizon counts as never.
+        if (fit.Draws is { Count: > 0 } draws)
+        {
+            var dates = draws
+                .Select(d => Trajectory.MonthsToReach(Under(p, d), schedule, targetVdot) ?? double.PositiveInfinity)
+                .OrderBy(m => m)
+                .ToArray();
+            var index = Math.Max(0, (int)Math.Ceiling(probability * dates.Length) - 1);
+            var date = dates[index];
+            return date <= MaxMonths ? date : null;
+        }
+
         if (Probability(p, fit, schedule, targetVdot, MaxMonths) < probability) return null;
         if (Probability(p, fit, schedule, targetVdot, 0) >= probability) return 0;
 
@@ -146,6 +196,27 @@ public static class Forecast
     {
         var band = At(p, fit, schedule, months);
         var chance = Probability(p, fit, schedule, targetVdot, months);
+
+        if (fit.Draws is { Count: > 0 } draws)
+        {
+            return new CalculationTrace()
+                .Add(
+                    "Projection",
+                    Text($"dV/dt = k·(C − V) integrated {months:0.#} months from VDOT {p.StartVdot:0.0} at the posterior median k = {p.RatePerMonth:0.0000}, r = {p.Responsiveness:0.00}"),
+                    Text($"VDOT {band.Vdot:0.0}"),
+                    Citations.BanisterModel.Id)
+                .Add(
+                    Text($"{Format.Percent(band.Confidence)} interval"),
+                    Text($"the same projection under each of {draws.Count} posterior draws of k and r, middle {Format.Percent(band.Confidence)}"),
+                    Text($"VDOT {band.Low:0.0} to {band.High:0.0}"),
+                    Citations.NonlinearRegression.Id)
+                .Add(
+                    "Chance of holding the target by then",
+                    Text($"share of the {draws.Count} draws at or past VDOT {targetVdot:0.0} after {months:0.#} months"),
+                    Text($"{Format.Percent(chance)}"),
+                    Citations.NonlinearRegression.Id)
+                .Steps;
+        }
 
         return new CalculationTrace()
             .Add(
