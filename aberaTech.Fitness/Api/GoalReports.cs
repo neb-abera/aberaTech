@@ -53,9 +53,10 @@ public sealed record GoalForecastDto(
 /// <param name="PointsNow">Test points the current value earns, on a test row.</param>
 /// <param name="PointsGoal">Test points the goal earns.</param>
 /// <param name="Note">Column I, the athlete's evidence note.</param>
-/// <param name="Lifetime">A row in the sheet's "Lifetime goal" group: it has no due date, so its forecast is a waypoint on the sheet's date, with no chance and no hours.</param>
+/// <param name="Lifetime">A row in the sheet's "Lifetime goal" group: it has no due date, so its forecast is read at <see cref="GoalReports.LifetimeHorizonYears"/> years from today.</param>
 /// <param name="GoalBasisLabel">The short name of that source, such as 3200 m goal pace.</param>
 /// <param name="GoalBasis">Where the goal comes from when another goal sets it, such as a 2-mile time equal to the lifetime 3200 m.</param>
+/// <param name="SheetGoal">The sheet's own goal, when a pin to the lifetime goal replaced it.</param>
 /// <summary>An outside standard for the same event, labeled with who sets it and at what level.</summary>
 /// <param name="Source">FBI or AFT.</param>
 /// <param name="Level">The level, such as max (10 pts).</param>
@@ -83,7 +84,8 @@ public sealed record GoalRowDto(
     IReadOnlyList<StandardDto>? Standards = null,
     bool Lifetime = false,
     string? GoalBasis = null,
-    string? GoalBasisLabel = null);
+    string? GoalBasisLabel = null,
+    double? SheetGoal = null);
 
 /// <summary>One group of rows: a section of the workbook, or a test scored the way its graders score it.</summary>
 /// <param name="Test">aft or fbi for a test, null otherwise.</param>
@@ -102,6 +104,8 @@ public sealed record GoalSectionDto(
 
 /// <param name="ModeledAt">When the forecasts were worked out. They are worked out again whenever the log or the sheet changes.</param>
 /// <param name="WorkoutsThrough">The date of the newest workout in the log.</param>
+/// <param name="DueSource">Where <paramref name="DueOn"/> comes from: settings, set on the Goals tab, or sheet, the year in the workbook's column F header.</param>
+/// <param name="LifetimeHorizonYears">The years a lifetime goal is read over, since it has no due date.</param>
 public sealed record GoalsDto(
     GoalSourceDto Source,
     string? DueOn,
@@ -109,7 +113,9 @@ public sealed record GoalsDto(
     string WeekBasis,
     IReadOnlyList<GoalSectionDto> Sections,
     string? ModeledAt = null,
-    string? WorkoutsThrough = null);
+    string? WorkoutsThrough = null,
+    string? DueSource = null,
+    int LifetimeHorizonYears = GoalReports.LifetimeHorizonYears);
 
 /// <summary>
 /// The Goals tab: the workbook's essential rows, in its groups and order,
@@ -174,10 +180,14 @@ internal static class GoalReports
             return new GoalsDto(sourceDto, null, frame.Hours, frame.Basis, [], modeledAt, workoutsThrough);
         }
 
-        var dueOn = sheet.GoalYear is { } year ? new LocalDate(year, 12, 31) : (LocalDate?)null;
+        // The date set on the Goals tab wins (Neb, 2026-12-14: the end of
+        // 2028). The sheet's column F header year is the fallback.
+        var row = history.Row;
+        var (dueOn, dueSource) = row.GoalsDueOn is { } stored ? (stored, DueSettings)
+            : sheet.GoalYear is { } year ? (new LocalDate(year, 12, 31), DueSheet)
+            : ((LocalDate?)null, (string?)null);
         var months = dueOn is { } due ? Math.Max(0, Period.Between(today, due, PeriodUnits.Days).Days / 30.4375) : GateOutlook.DefaultHorizonMonths;
 
-        var row = history.Row;
         var female = row.Female ?? false;
         var ageNow = row.BirthYear is { } born ? Math.Max(0, today.Year - born) : 0;
         var ageThen = row.BirthYear is { } b && dueOn is { } d ? Math.Max(0, d.Year - b) : ageNow;
@@ -198,8 +208,15 @@ internal static class GoalReports
                 sections.Add(section);
             }
 
-            var (dto, points) = RowFor(workbookRow, definition, test, frame, months, female, ageNow, ageThen, runLog, today);
-            if (lifetimeRun is { } anchor && !dto.Lifetime && EqualTo(anchor, definition, dto.Goal) is { } basis)
+            var pin = lifetimeRun is { } pinAnchor && !GoalCatalog.IsLifetime(workbookRow.Group)
+                ? Pinned(pinAnchor, definition, frame.Context.BodyKg)
+                : null;
+            var (dto, points) = RowFor(workbookRow, definition, test, frame, months, female, ageNow, ageThen, runLog, today, pin?.Seconds);
+            if (pin is { } pinned)
+            {
+                dto = dto with { GoalBasis = pinned.Basis, GoalBasisLabel = PinnedLabel, SheetGoal = pinned.SheetGoal(workbookRow, definition!) };
+            }
+            else if (lifetimeRun is { } anchor && !dto.Lifetime && EqualTo(anchor, definition, dto.Goal) is { } basis)
             {
                 dto = dto with { GoalBasis = basis, GoalBasisLabel = $"{anchor.Label.Replace(" run", "", StringComparison.Ordinal)} goal pace" };
             }
@@ -215,8 +232,15 @@ internal static class GoalReports
             frame.Basis,
             sections.Select(s => Section(s.Name, s.Test, s.Rows, s.Points, female, ageNow, ageThen)).ToArray(),
             modeledAt,
-            workoutsThrough);
+            workoutsThrough,
+            dueSource);
     }
+
+    /// <summary><see cref="GoalsDto.DueSource"/> when the date was set on the Goals tab.</summary>
+    internal const string DueSettings = "settings";
+
+    /// <summary><see cref="GoalsDto.DueSource"/> when the date is the sheet's column F header year.</summary>
+    internal const string DueSheet = "sheet";
 
     private static readonly Dictionary<string, StandardDto> EvokeStandards = new()
     {
@@ -244,12 +268,17 @@ internal static class GoalReports
         int ageNow,
         int ageThen,
         RunLog runLog,
-        LocalDate today)
+        LocalDate today,
+        double? pinnedGoal = null)
     {
         var unit = definition?.Unit ?? GoalUnit.Reps;
         var lifetime = GoalCatalog.IsLifetime(workbookRow.Group);
         var goalColumn = workbookRow.Goal.Number is null && workbookRow.Ideal.Number is not null ? "D" : "F";
-        var goal = GoalCatalog.Read(goalColumn == "D" ? workbookRow.Ideal : workbookRow.Goal, unit);
+        var goal = pinnedGoal ?? GoalCatalog.Read(goalColumn == "D" ? workbookRow.Ideal : workbookRow.Goal, unit);
+
+        // A lifetime goal has no due date (Neb, 2026-12-14). Where a horizon
+        // is needed it is five years, so its line is read at 60 months.
+        if (lifetime) months = LifetimeHorizonYears * 12.0;
         var baseline = GoalCatalog.Read(workbookRow.Baseline, unit);
 
         if (definition is null)
@@ -316,10 +345,8 @@ internal static class GoalReports
             var line = GateOutlook.Line(requirement, months, frame.Context);
             var made = Provenance(line, definition.Metric, frame, runLog, today);
 
-            // A lifetime goal has no due date (Neb, 2026-12-14, the 3200 m in
-            // 9:30). The sheet's date is only a waypoint on the way, so a chance
-            // of the goal by then, or the hours that reach it by then, answer a
-            // question nobody asked.
+            // A lifetime goal is read over its horizon: the chance within five
+            // years, the hours that reach it in five years, and when it is reached.
             if (lifetime) line = Lifetime(line, requirement, frame);
             LocalDate? On(double? ahead) => ahead is { } m ? today.PlusDays((int)Math.Round(m * 30.4375)) : null;
             forecast = new GoalForecastDto(line.Probability, line.Projected, line.Method, line.Evidence, line.HoursToReach,
@@ -389,8 +416,59 @@ internal static class GoalReports
             : null;
     }
 
-    /// <summary>The years a lifetime goal is asked over: the chance, and the hours, are read at this horizon.</summary>
-    internal const int LifetimeHorizonYears = 10;
+    /// <summary>
+    /// The years a lifetime goal is asked over: the projection, the chance,
+    /// and the hours are read at this horizon. Neb, 2026-12-14: no time
+    /// limit, and five years where one is needed.
+    /// </summary>
+    public const int LifetimeHorizonYears = 5;
+
+    /// <summary><see cref="GoalRowDto.GoalBasisLabel"/> for a goal pinned to the lifetime run goal.</summary>
+    internal const string PinnedLabel = "pinned to 3200 m goal";
+
+    private static readonly double TwelveMiles = 12 * Vdot.MileMeters;
+
+    /// <summary>A goal set from the lifetime run goal's VDOT, the sentence that says how, and the sheet's own goal.</summary>
+    private sealed record Pin(double Seconds, string Basis)
+    {
+        public double? SheetGoal(WorkbookRow row, GoalDefinition definition) =>
+            GoalCatalog.Read(row.Goal.Number is null && row.Ideal.Number is not null ? row.Ideal : row.Goal, definition.Unit);
+    }
+
+    /// <summary>
+    /// The 5-mile, 10-mile, and 12-mile ruck goals, pinned to the lifetime run
+    /// goal (Neb, 2026-12-14): the time at the same Daniels VDOT, and for the
+    /// ruck the time the load-carriage model gives at that VDOT, at the body
+    /// mass the forecast reads a ruck target with. Without a body mass the
+    /// ruck keeps the sheet's goal.
+    /// </summary>
+    private static Pin? Pinned((string Label, double Seconds, double Vdot) anchor, GoalDefinition? definition, double? bodyKg)
+    {
+        if (definition is null) return null;
+        var goal = Text($"the lifetime goal, {anchor.Label} in {Format.Clock(anchor.Seconds)}, VDOT {anchor.Vdot:0.0} on the Daniels tables");
+        switch (definition.Metric)
+        {
+            case SelectionReadiness.Metrics.RunFiveMile:
+            case SelectionReadiness.Metrics.RunTenMile:
+            {
+                var meters = RunMeters(definition.Metric)!.Value;
+                var seconds = Math.Round(Vdot.MinutesFor(meters, anchor.Vdot) * 60);
+                return new Pin(seconds, Text($"Pinned to {goal}. The same VDOT runs {meters / Vdot.MileMeters:0} mi in {Format.Clock(seconds)}."));
+            }
+
+            case SelectionReadiness.Metrics.RuckTwelveMileAt45:
+            case SelectionReadiness.Metrics.RuckTwelveMileAt35:
+            {
+                if (bodyKg is not { } body) return null;
+                var pounds = definition.Metric == SelectionReadiness.Metrics.RuckTwelveMileAt45 ? 45 : 35;
+                var seconds = Math.Round(LoadCarriage.PredictSeconds(anchor.Vdot, body, pounds / BodyMass.PoundsPerKg, TwelveMiles));
+                return new Pin(seconds, Text($"Pinned to {goal}. The Pandolf load-carriage model (1977) at that VDOT, {body * BodyMass.PoundsPerKg:0} lb body weight, and {pounds} lb carried gives 12 mi in {Format.Clock(seconds)}."));
+            }
+
+            default:
+                return null;
+        }
+    }
 
     /// <summary>
     /// A lifetime goal, read by the same trajectory over the athlete's years:

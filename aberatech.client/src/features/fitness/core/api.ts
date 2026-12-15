@@ -684,6 +684,18 @@ export async function saveAvailableHours(hours: number): Promise<void> {
   }
 }
 
+/** Sets only the date the secondary goals are due; null returns to the sheet's column F year. */
+export async function saveGoalsDue(dueOn: string | null): Promise<void> {
+  const response = await fetch("/api/fitness/settings/goals-due", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dueOn }),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text());
+  }
+}
+
 /**
  * Saves only the named settings. Every other value stays as the server
  * holds it, so a card with an old copy of the page never writes it back.
@@ -1159,12 +1171,14 @@ export interface GoalRow {
   baselineText: string | null;
   goal: number | null;
   goalColumn: "F" | "D";
-  /** A row in the sheet's "Lifetime goal" group: no due date, and a forecast that is only a waypoint. */
+  /** A row in the sheet's "Lifetime goal" group: no due date, so its forecast is read at the lifetime horizon. */
   lifetime?: boolean;
   /** Where the goal comes from when another goal sets it. */
   goalBasis?: string | null;
   /** Its short name, such as 3200 m goal pace. */
   goalBasisLabel?: string | null;
+  /** The sheet's own goal, when a pin to the lifetime goal replaced it. */
+  sheetGoal?: number | null;
   current: Standing | null;
   met: boolean | null;
   pointsNow: number | null;
@@ -1206,6 +1220,10 @@ export interface Goals {
   modeledAt?: string | null;
   /** The date of the newest workout in the log. */
   workoutsThrough?: string | null;
+  /** Where dueOn comes from: settings (set on the Goals tab) or sheet (the column F header year). */
+  dueSource?: "settings" | "sheet" | null;
+  /** The years a lifetime goal is read over, since it has no due date. */
+  lifetimeHorizonYears?: number;
 }
 
 export function fetchGoals(signal?: AbortSignal): Promise<Goals> {

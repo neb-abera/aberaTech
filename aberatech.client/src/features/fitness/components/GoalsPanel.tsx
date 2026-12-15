@@ -14,6 +14,7 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
@@ -26,6 +27,7 @@ import {
   type Goals,
   oneDriveConnectUrl,
   saveAvailableHours,
+  saveGoalsDue,
 } from "../core/api";
 import { formatChance, formatSeconds } from "../core/format";
 import MathPanel from "./MathPanel";
@@ -89,8 +91,8 @@ export function goalTag(row: GoalRow): string | null {
 
 const DAY_MS = 86_400_000;
 
-/** The years a lifetime goal's chance and hours are read over (the server's LifetimeHorizonYears). */
-export const LIFETIME_YEARS = 10;
+/** The years a lifetime goal's projection, chance, and hours are read over (the server's LifetimeHorizonYears). */
+export const LIFETIME_YEARS = 5;
 
 /** Whole days from an ISO date to today, in the viewer's calendar. */
 export function daysSince(on: string, today: Date = new Date()): number {
@@ -441,7 +443,11 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
               <Box id={detailId} sx={{ py: 1.5 }}>
                 <Typography variant="body2">
                   {forecast.projected !== null
-                    ? `On ${forecast.dueOn ? `${row.lifetime ? "" : "the due date, "}${formatDue(forecast.dueOn)}` : "the due date"}: ${formatGoalValue(row.unit, forecast.projected)}. `
+                    ? `${
+                        row.lifetime
+                          ? `In ${LIFETIME_YEARS} years${forecast.dueOn ? `, ${formatDue(forecast.dueOn)}` : ""}`
+                          : `On ${forecast.dueOn ? `the due date, ${formatDue(forecast.dueOn)}` : "the due date"}`
+                      }: ${formatGoalValue(row.unit, forecast.projected)}. `
                     : ""}
                   {forecast.probability !== null
                     ? `Chance of ${row.goal !== null ? formatGoalValue(row.unit, row.goal) : "the goal"} ${row.lifetime ? `within ${LIFETIME_YEARS} years` : "by then"}: ${formatChance(forecast.probability)}. `
@@ -494,9 +500,11 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
                       : ""}
                   {row.lifetime
                     ? ", goal from the Ideal column, which carries no date"
-                    : row.goalColumn === "D"
-                      ? ", goal from the Ideal column because the 2027 column is blank"
-                      : ""}
+                    : row.sheetGoal != null
+                      ? `, goal pinned to the lifetime 3200 m goal in place of the sheet's ${formatGoalValue(row.unit, row.sheetGoal)}`
+                      : row.goalColumn === "D"
+                        ? ", goal from the Ideal column because the 2027 column is blank"
+                        : ""}
                   .{row.note ? ` Your note: ${row.note}` : ""}
                 </Typography>
               </Box>
@@ -657,6 +665,75 @@ function HoursControl({
   );
 }
 
+/** When the goals are due, and where that date comes from. */
+export function dueSentence(goals: Goals): string {
+  const hasLifetime = goals.sections.some((s) =>
+    s.rows.some((r) => r.lifetime),
+  );
+  const years = goals.lifetimeHorizonYears ?? LIFETIME_YEARS;
+  const lifetime = hasLifetime
+    ? ` The lifetime goal has no due date and is read over ${years} years.`
+    : "";
+  if (!goals.dueOn) return `${lifetime.trim()} Goals are`.trim();
+  const source =
+    goals.dueSource === "settings"
+      ? "the date set at the right"
+      : "the year in your sheet's column F header";
+  return `${hasLifetime ? "Every goal but the lifetime goal" : "Every goal"} is due ${formatDue(goals.dueOn)}, ${source}.${lifetime} Goals are`;
+}
+
+/**
+ * The date every goal but the lifetime goal is due, edited where the
+ * forecasts are read. Saving sends the date alone and reads the goals again.
+ */
+function DueControl({
+  dueOn,
+  onSaved,
+}: {
+  dueOn: string | null;
+  onSaved: () => void;
+}) {
+  const [value, setValue] = React.useState(dueOn ?? "");
+  const [status, setStatus] = React.useState<string | null>(null);
+  const changed = value !== (dueOn ?? "") && value !== "";
+
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+      <TextField
+        label="Goals due"
+        type="date"
+        size="small"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        slotProps={{ inputLabel: { shrink: true } }}
+        sx={{ width: 170 }}
+      />
+      <Button
+        size="small"
+        variant="outlined"
+        disabled={!changed}
+        aria-label="Save the goals due date"
+        onClick={() => {
+          setStatus("Saving…");
+          saveGoalsDue(value)
+            .then(() => {
+              setStatus(null);
+              onSaved();
+            })
+            .catch(() => setStatus("Not saved"));
+        }}
+      >
+        Save
+      </Button>
+      {status ? (
+        <Typography variant="caption" color="text.secondary" role="status">
+          {status}
+        </Typography>
+      ) : null}
+    </Stack>
+  );
+}
+
 function SourceLine({
   goals,
   onHoursSaved,
@@ -703,10 +780,7 @@ function SourceLine({
         sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
       >
         <Typography variant="body2" color="text.secondary">
-          {goals.dueOn
-            ? `${goals.sections.some((s) => s.rows.some((r) => r.lifetime)) ? "Every goal but the lifetime goal" : "Every goal"} is due ${formatDue(goals.dueOn)}, the year in your sheet's column F header. They are`
-            : "Goals"}{" "}
-          read from{" "}
+          {dueSentence(goals)} read from{" "}
           {source.origin === "OneDrive"
             ? "physical fitness goals.xlsx in OneDrive"
             : "the local workbook"}
@@ -736,11 +810,18 @@ function SourceLine({
           </Link>
           .
         </Typography>
-        <HoursControl
-          key={goals.weeklyHours}
-          hours={goals.weeklyHours}
-          onSaved={onHoursSaved}
-        />
+        <Stack direction="row" spacing={2} sx={{ flexWrap: "wrap", rowGap: 1 }}>
+          <DueControl
+            key={goals.dueOn ?? ""}
+            dueOn={goals.dueOn}
+            onSaved={onHoursSaved}
+          />
+          <HoursControl
+            key={goals.weeklyHours}
+            hours={goals.weeklyHours}
+            onSaved={onHoursSaved}
+          />
+        </Stack>
       </Stack>
     </>
   );

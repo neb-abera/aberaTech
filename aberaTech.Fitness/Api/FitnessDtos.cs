@@ -374,6 +374,9 @@ public sealed record ScorePredictionRequest(double ActualSeconds, string? Note =
 /// <summary>The running hours a week the Goals forecasts assume.</summary>
 public sealed record AvailableHoursUpdate(double Hours);
 
+/// <summary>The date the secondary goals are due, as yyyy-MM-dd; null returns to the sheet's column F year.</summary>
+public sealed record GoalsDueUpdate(string? DueOn);
+
 /// <summary>One week of the short-term outlook: median pace at the AeT heart rate and its run count.</summary>
 public sealed record WeekPaceDto(string WeekStart, double MedianSecPerKm, int Runs);
 
