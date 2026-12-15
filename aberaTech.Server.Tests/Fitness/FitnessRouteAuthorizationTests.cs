@@ -311,6 +311,71 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Every_route_that_shows_a_model_parameter_shows_the_same_one()
+    {
+        // Neb's rule "One model, one set of inputs": views of one model never
+        // disagree. On 2026-12-14 the Forecast read responsiveness 1.09 and
+        // approach rate 0.132 while the solver read 1.01 and 0.066. Each route
+        // below states the parameters in its own shape. They must agree.
+        using var owner = Owner_();
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        static double Lead(string text) => double.Parse(
+            System.Text.RegularExpressions.Regex.Match(text, @"-?\d+\.\d+").Value,
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        var model = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/model");
+        double Median(string name) => model.GetProperty("parameters").EnumerateArray()
+            .Single(p => p.GetProperty("name").GetString() == name).GetProperty("median").GetDouble();
+        var r = Median("Responsiveness");
+        var k = Median("Approach rate");
+
+        var sources = new List<(string Where, double R, double? K)>();
+
+        var factors = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/factors");
+        var card = factors.EnumerateArray()
+            .Single(f => f.GetProperty("id").GetString() == aberaTech.Fitness.Domain.ModelFactors.Trainability)
+            .GetProperty("steps").EnumerateArray().ToArray();
+        sources.Add(("trainability card, Middle row",
+            Lead(card.Single(row => row.GetProperty("label").GetString()!.StartsWith("Middle, ", StringComparison.Ordinal)).GetProperty("label").GetString()!),
+            null));
+        sources.Add(("trainability card, what your runs say",
+            Lead(card.Single(row => row.GetProperty("label").GetString() == "What your runs say").GetProperty("value").GetString()!),
+            null));
+
+        var prediction = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/predictions?weeklyHours=7&compliance=1");
+        var fit = prediction.GetProperty("fit");
+        sources.Add(("Forecast fit", fit.GetProperty("responsiveness").GetDouble(), fit.GetProperty("ratePerMonth").GetDouble()));
+        foreach (var source in new[] { ("Forecast trace", prediction.GetProperty("steps")),
+                     ("Forecast fit trace", fit.GetProperty("steps")) })
+        {
+            var steps = source.Item2.EnumerateArray().ToArray();
+            var rStep = steps.SingleOrDefault(s => s.GetProperty("label").GetString() == "Responsiveness");
+            var kStep = steps.SingleOrDefault(s => s.GetProperty("label").GetString() == "Approach rate k");
+            if (rStep.ValueKind == JsonValueKind.Undefined) continue;
+            sources.Add((source.Item1, Lead(rStep.GetProperty("value").GetString()!),
+                kStep.ValueKind == JsonValueKind.Undefined ? null : Lead(kStep.GetProperty("value").GetString()!)));
+        }
+
+        var goal = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/predictions/goal?distanceMeters=3200&targetSeconds=570&monthsAvailable=24");
+        var goalSteps = goal.GetProperty("steps").EnumerateArray().ToArray();
+        sources.Add(("goal feasibility trace",
+            Lead(goalSteps.First(s => s.GetProperty("label").GetString() == "Responsiveness").GetProperty("value").GetString()!),
+            Lead(goalSteps.First(s => s.GetProperty("label").GetString() == "Approach rate k").GetProperty("value").GetString()!)));
+
+        Assert.True(sources.Count >= 5, string.Join(", ", sources.Select(s => s.Where)));
+        Assert.All(sources, source =>
+        {
+            Assert.True(Math.Abs(source.R - r) < 0.006,
+                string.Create(culture, $"{source.Where} shows responsiveness {source.R:0.000}, the solver {r:0.000}"));
+            if (source.K is { } rate)
+            {
+                Assert.True(Math.Abs(rate - k) < 0.00006,
+                    string.Create(culture, $"{source.Where} shows approach rate {rate:0.0000}, the solver {k:0.0000}"));
+            }
+        });
+    }
+
+    [Fact]
     public async Task Predictions_answer_a_named_week_and_refuse_an_impossible_one()
     {
         using var owner = Owner_();
