@@ -53,6 +53,9 @@ public sealed record GoalForecastDto(
 /// <param name="PointsNow">Test points the current value earns, on a test row.</param>
 /// <param name="PointsGoal">Test points the goal earns.</param>
 /// <param name="Note">Column I, the athlete's evidence note.</param>
+/// <param name="Lifetime">A row in the sheet's "Lifetime goal" group: it has no due date, so its forecast is a waypoint on the sheet's date, with no chance and no hours.</param>
+/// <param name="GoalBasisLabel">The short name of that source, such as 3200 m goal pace.</param>
+/// <param name="GoalBasis">Where the goal comes from when another goal sets it, such as a 2-mile time equal to the lifetime 3200 m.</param>
 /// <summary>An outside standard for the same event, labeled with who sets it and at what level.</summary>
 /// <param name="Source">FBI or AFT.</param>
 /// <param name="Level">The level, such as max (10 pts).</param>
@@ -77,7 +80,10 @@ public sealed record GoalRowDto(
     int? PointsGoal,
     GoalForecastDto? Forecast,
     string? Note,
-    IReadOnlyList<StandardDto>? Standards = null);
+    IReadOnlyList<StandardDto>? Standards = null,
+    bool Lifetime = false,
+    string? GoalBasis = null,
+    string? GoalBasisLabel = null);
 
 /// <summary>One group of rows: a section of the workbook, or a test scored the way its graders score it.</summary>
 /// <param name="Test">aft or fbi for a test, null otherwise.</param>
@@ -173,6 +179,7 @@ internal static class GoalReports
         var ageThen = row.BirthYear is { } b && dueOn is { } d ? Math.Max(0, d.Year - b) : ageNow;
 
         var sections = new List<(string Name, string? Test, List<GoalRowDto> Rows, List<(int? Now, int? Goal)> Points)>();
+        var lifetimeRun = LifetimeRun(sheet.Rows);
         foreach (var workbookRow in sheet.Rows)
         {
             var definition = GoalCatalog.Find(workbookRow.Label);
@@ -188,6 +195,11 @@ internal static class GoalReports
             }
 
             var (dto, points) = RowFor(workbookRow, definition, test, frame, months, female, ageNow, ageThen, runLog, today);
+            if (lifetimeRun is { } anchor && !dto.Lifetime && EqualTo(anchor, definition, dto.Goal) is { } basis)
+            {
+                dto = dto with { GoalBasis = basis, GoalBasisLabel = $"{anchor.Label.Replace(" run", "", StringComparison.Ordinal)} goal pace" };
+            }
+
             section.Rows.Add(dto);
             section.Points.Add(points);
         }
@@ -231,6 +243,7 @@ internal static class GoalReports
         LocalDate today)
     {
         var unit = definition?.Unit ?? GoalUnit.Reps;
+        var lifetime = GoalCatalog.IsLifetime(workbookRow.Group);
         var goalColumn = workbookRow.Goal.Number is null && workbookRow.Ideal.Number is not null ? "D" : "F";
         var goal = GoalCatalog.Read(goalColumn == "D" ? workbookRow.Ideal : workbookRow.Goal, unit);
         var baseline = GoalCatalog.Read(workbookRow.Baseline, unit);
@@ -241,7 +254,7 @@ internal static class GoalReports
                 workbookRow.Row, workbookRow.Label, null, "", false,
                 workbookRow.Baseline.Number, workbookRow.Baseline.Text,
                 (goalColumn == "D" ? workbookRow.Ideal : workbookRow.Goal).Number, goalColumn,
-                null, null, null, null, null, workbookRow.Evidence), (null, null));
+                null, null, null, null, null, workbookRow.Evidence, Lifetime: lifetime), (null, null));
         }
 
         var current = frame.Readings.Measurements.GetValueOrDefault(definition.Metric);
@@ -274,10 +287,10 @@ internal static class GoalReports
                 Text($"FBI Physical Fitness Test, {sex}: the {Fbi.MaxPoints}-point row, the most one event scores.")));
         }
 
-        if (definition.Aft is { } aftStandard && Aft.RawFor(aftStandard, Aft.MaxPoints, ageThen, female) is { } aftMax)
+        if (definition.Aft is { } aftStandard && Aft.HardestRawFor(aftStandard, Aft.MaxPoints, female) is { } aftMax)
         {
-            standards.Add(new StandardDto("AFT", $"max ({Aft.MaxPoints} pts)", aftMax,
-                Text($"Army Fitness Test, {sex}, age {ageThen} at the due date: the {Aft.MaxPoints}-point row.")));
+            standards.Add(new StandardDto("AFT", $"max ({Aft.MaxPoints} pts)", aftMax.Raw,
+                Text($"Army Fitness Test, {sex}: the {Aft.MaxPoints}-point row on the hardest age band, {aftMax.Band}.")));
         }
 
         // Evoke's coaches' standards, attributed as verified word for word in
@@ -298,6 +311,12 @@ internal static class GoalReports
                 Citations.NebFitnessGoals.Id);
             var line = GateOutlook.Line(requirement, months, frame.Context);
             var made = Provenance(line, definition.Metric, frame, runLog, today);
+
+            // A lifetime goal has no due date (Neb, 2026-12-14, the 3200 m in
+            // 9:30). The sheet's date is only a waypoint on the way, so a chance
+            // of the goal by then, or the hours that reach it by then, answer a
+            // question nobody asked.
+            if (lifetime) line = Lifetime(line, requirement, frame);
             LocalDate? On(double? ahead) => ahead is { } m ? today.PlusDays((int)Math.Round(m * 30.4375)) : null;
             forecast = new GoalForecastDto(line.Probability, line.Projected, line.Method, line.Evidence, line.HoursToReach,
                 Iso(made.Through), made.Needs, Iso(made.From), made.Sources, made.Model,
@@ -322,7 +341,97 @@ internal static class GoalReports
             pointsGoal,
             forecast,
             workbookRow.Evidence,
-            standards), (pointsNow, pointsGoal));
+            standards,
+            lifetime), (pointsNow, pointsGoal));
+    }
+
+    /// <summary>The distance of each run the sheet sets a time for.</summary>
+    private static double? RunMeters(string metric) => metric switch
+    {
+        SelectionReadiness.Metrics.Run3200m => Vdot.Meters3200,
+        SelectionReadiness.Metrics.RunTwoMile => 2 * Vdot.MileMeters,
+        SelectionReadiness.Metrics.RunOneAndHalfMile => 1.5 * Vdot.MileMeters,
+        SelectionReadiness.Metrics.RunFiveMile => 5 * Vdot.MileMeters,
+        SelectionReadiness.Metrics.RunTenMile => 10 * Vdot.MileMeters,
+        _ => null,
+    };
+
+    /// <summary>The lifetime run goal, as its label, time, and Daniels VDOT, when the sheet has one.</summary>
+    private static (string Label, double Seconds, double Vdot)? LifetimeRun(IEnumerable<WorkbookRow> rows)
+    {
+        foreach (var row in rows)
+        {
+            if (!GoalCatalog.IsLifetime(row.Group) || GoalCatalog.Find(row.Label) is not { } definition) continue;
+            if (RunMeters(definition.Metric) is not { } meters) continue;
+            var cell = row.Goal.Number is null && row.Ideal.Number is not null ? row.Ideal : row.Goal;
+            if (GoalCatalog.Read(cell, definition.Unit) is not { } seconds) continue;
+            return (row.Label, seconds, Vdot.FromRace(meters, seconds / 60));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// "Equal to ..." when a run goal sits at the lifetime run goal's VDOT, so
+    /// a time set from it says so. Within 0.2 VDOT: a time rounded to the
+    /// second moves VDOT by about 0.1 at these speeds.
+    /// </summary>
+    private static string? EqualTo((string Label, double Seconds, double Vdot) anchor, GoalDefinition? definition, double? goal)
+    {
+        if (definition is null || goal is not { } seconds || RunMeters(definition.Metric) is not { } meters) return null;
+        var vdot = Vdot.FromRace(meters, seconds / 60);
+        return Math.Abs(vdot - anchor.Vdot) <= 0.2
+            ? Text($"Equal to the lifetime goal, {anchor.Label} in {Format.Clock(anchor.Seconds)}: both are VDOT {anchor.Vdot:0.0} on the Daniels tables.")
+            : null;
+    }
+
+    /// <summary>The years a lifetime goal is asked over: the chance, and the hours, are read at this horizon.</summary>
+    internal const int LifetimeHorizonYears = 10;
+
+    /// <summary>
+    /// A lifetime goal, read by the same trajectory over the athlete's years:
+    /// the peak the stated week reaches and when, the date it reaches the
+    /// goal, the chance of the goal within <see cref="LifetimeHorizonYears"/>
+    /// years, and the weekly hours that reach it in that time. The ceiling
+    /// ages with the athlete, so the curve rises, peaks, and falls.
+    /// </summary>
+    private static LineOutlook Lifetime(LineOutlook line, Requirement requirement, OutlookReports.Frame frame)
+    {
+        var context = frame.Context;
+        if (line.Method != OutlookMethod.Trajectory || GateOutlook.TargetVdot(requirement, context) is not { } target)
+        {
+            return line with { Probability = null, HoursToReach = null };
+        }
+
+        var horizon = LifetimeHorizonYears * 12.0;
+        var (peak, peakMonths) = Trajectory.Peak(context.P, context.Schedule);
+        var reach = Trajectory.MonthsToReach(context.P, context.Schedule, target);
+        var chance = Forecast.Probability(context.P, context.Fit, context.Schedule, target, horizon);
+        var hours = Trajectory.HoursToReach(context.P, target, horizon, null, context.Limits);
+        var week = context.Schedule.Target.RunningHours;
+        var age = context.P.AgeYears is { } a ? Text($" (age {a + peakMonths / 12:0})") : "";
+
+        var spikes = requirement.Metric == SelectionReadiness.Metrics.Run3200m
+            && ModelFactors.IsOn(context.DisabledFactors, ModelFactors.TrackSpikes)
+            ? Text($" in advanced spikes, {(1 - ModelFactors.SpikeTimeFactor) * 100:0.0}% faster than the tables")
+            : "";
+        var evidence = Text($"Needs VDOT {target:0.0}{spikes}. From {context.P.StartVdot:0.0} at {week:0.0} h/week the trajectory peaks at {peak:0.0} in {peakMonths / 12:0.0} years{age}")
+            + (context.P.AgeYears is null ? ", with no ageing (turned off, or no birth year recorded)" : Text($", its ceiling falling {Retraining.DeclinePerYear * 100:0.0}% a year past age {Retraining.PlateauEndAge}"))
+            + (reach is { } r ? Text($", and reaches the goal in {r / 12:0.0} years") : ", short of the goal")
+            + "; "
+            + (hours is { } h ? Text($"{h:0.0} h/week reaches it within {LifetimeHorizonYears} years") : Text($"no sustainable week reaches it within {LifetimeHorizonYears} years") + MostSustainable(context))
+            + ".";
+
+        return line with { Probability = chance, HoursToReach = hours, ReachMonths = reach, Evidence = evidence };
+    }
+
+    /// <summary>The peak of the most training the recovery budget allows, for a goal no sustainable week reaches.</summary>
+    private static string MostSustainable(OutlookContext context)
+    {
+        var most = context.Limits.MaxStrain / TrainingDose.StrainWeight(TrainingZone.Easy);
+        var schedule = DoseSchedule.Constant(DoseResponse.Allocate(most, context.Limits).Dose);
+        var (peak, at) = Trajectory.Peak(context.P, schedule);
+        return Text($". Even the model's elite limit, {most:0.0} h/week, peaks at {peak:0.0} in {at / 12:0.0} years");
     }
 
     private static GoalSectionDto Section(
@@ -339,7 +448,9 @@ internal static class GoalReports
         var max = test == AftTest ? Aft.MaxPoints * events : Fbi.MaxPoints * events;
 
         var note = test == AftTest
-            ? Text($"Army Fitness Test tables, {(female ? "women" : "men")}, age band {Aft.AgeBands[Aft.AgeBandIndex(ageNow)]} today and {Aft.AgeBands[Aft.AgeBandIndex(ageThen)]} on the due date. Today's total adds each event's best current reading.")
+            ? ageNow <= 0
+                ? Text($"Army Fitness Test tables, {(female ? "women" : "men")}. No birth year is recorded, so points are read on the {Aft.AgeBands[0]} band. Today's total adds each event's best current reading.")
+                : Text($"Army Fitness Test tables, {(female ? "women" : "men")}, age band {Aft.AgeBands[Aft.AgeBandIndex(ageNow)]} today and {Aft.AgeBands[Aft.AgeBandIndex(ageThen)]} on the due date. Today's total adds each event's best current reading.")
             : Text($"FBI special agent PFT tables, {(female ? "women" : "men")}: -2 to 10 points an event. Today's total adds each event's best current reading.");
 
         return new GoalSectionDto(name, test, now, goal, max, note, rows);

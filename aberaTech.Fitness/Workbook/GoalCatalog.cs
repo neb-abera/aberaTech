@@ -54,6 +54,7 @@ public static class GoalCatalog
         ("12miruck", new(SelectionReadiness.Metrics.RuckTwelveMileAt35, GoalUnit.Seconds, LowerIsBetter: true)),
         ("10milerun", new(SelectionReadiness.Metrics.RunTenMile, GoalUnit.Seconds, LowerIsBetter: true)),
         ("5milerun", new(SelectionReadiness.Metrics.RunFiveMile, GoalUnit.Seconds, LowerIsBetter: true)),
+        ("3200mrun", new(SelectionReadiness.Metrics.Run3200m, GoalUnit.Seconds, LowerIsBetter: true)),
         ("2milerun", new(SelectionReadiness.Metrics.RunTwoMile, GoalUnit.Seconds, LowerIsBetter: true, Aft: AftEvent.TwoMileRun)),
         ("15mrun", new(SelectionReadiness.Metrics.RunOneAndHalfMile, GoalUnit.Seconds, LowerIsBetter: true, FbiEvent: Domain.FbiEvent.Run1_5Mile)),
         ("15milerun", new(SelectionReadiness.Metrics.RunOneAndHalfMile, GoalUnit.Seconds, LowerIsBetter: true, FbiEvent: Domain.FbiEvent.Run1_5Mile)),
@@ -83,6 +84,10 @@ public static class GoalCatalog
             .Select(r => r.Definition)
             .FirstOrDefault();
     }
+
+    /// <summary>Whether a column A group holds lifetime goals, which have no due date.</summary>
+    public static bool IsLifetime(string sheetGroup) =>
+        sheetGroup.TrimStart().StartsWith("Lifetime", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The name a column A label stands for on the page.</summary>
     public static string SectionName(string sheetGroup)

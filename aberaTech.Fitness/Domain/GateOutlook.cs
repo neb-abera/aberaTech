@@ -68,7 +68,8 @@ public sealed record OutlookContext(
     IReadOnlyDictionary<string, Measurement> Current,
     IReadOnlyDictionary<string, IReadOnlyList<DatedValue>> Histories,
     LocalDate Today,
-    WeightPlan? WeightPlan = null);
+    WeightPlan? WeightPlan = null,
+    IReadOnlyCollection<string>? DisabledFactors = null);
 
 /// <summary>
 /// Turns the selection gates from a scoreboard into a forecast: for every
@@ -252,6 +253,12 @@ public static class GateOutlook
         {
             case SelectionReadiness.Metrics.RunTwoMile:
                 return RaceVdot(2 * Vdot.MileMeters, requirement.Target, context.HomeAltitudeMeters);
+            case SelectionReadiness.Metrics.Run3200m:
+                // The goal is raced in spikes, so the fitness it takes is the
+                // fitness for the slower time the tables would give in flats.
+                return RaceVdot(Vdot.Meters3200,
+                    requirement.Target / (ModelFactors.InSpikes(1, context.DisabledFactors)),
+                    context.HomeAltitudeMeters);
             case SelectionReadiness.Metrics.RunFiveMile:
                 return RaceVdot(5 * Vdot.MileMeters, requirement.Target, context.HomeAltitudeMeters);
             case SelectionReadiness.Metrics.RunTenMile:
@@ -310,8 +317,10 @@ public static class GateOutlook
             + (hours is { } h ? Text($"; {h:0.0} h/week would put the central projection there on the date") : "; no sustainable week gets the central projection there in time")
             + ".";
 
+        var reach = Trajectory.MonthsToReach(context.P, context.Schedule, targetVdot);
+
         return new LineOutlook(requirement.Metric, requirement.Label, probability, OutlookMethod.Trajectory, evidence, projected, ready, hours,
-            requirement.Target, requirement.Unit, requirement.Comparison);
+            requirement.Target, requirement.Unit, requirement.Comparison, reach);
     }
 
     /// <summary>The line's own unit at a projected VDOT, for the reader who does not think in VDOT.</summary>
@@ -319,6 +328,9 @@ public static class GateOutlook
         requirement.Metric switch
         {
             SelectionReadiness.Metrics.RunTwoMile => Altitude.AtAltitude(Vdot.MinutesFor(2 * Vdot.MileMeters, vdot) * 60, context.HomeAltitudeMeters),
+            SelectionReadiness.Metrics.Run3200m => ModelFactors.InSpikes(
+                Altitude.AtAltitude(Vdot.MinutesFor(Vdot.Meters3200, vdot) * 60, context.HomeAltitudeMeters),
+                context.DisabledFactors),
             SelectionReadiness.Metrics.RunFiveMile => Altitude.AtAltitude(Vdot.MinutesFor(5 * Vdot.MileMeters, vdot) * 60, context.HomeAltitudeMeters),
             SelectionReadiness.Metrics.RunTenMile => Altitude.AtAltitude(Vdot.MinutesFor(10 * Vdot.MileMeters, vdot) * 60, context.HomeAltitudeMeters),
             SelectionReadiness.Metrics.RunOneAndHalfMile => Altitude.AtAltitude(Vdot.MinutesFor(1.5 * Vdot.MileMeters, vdot) * 60, context.HomeAltitudeMeters),

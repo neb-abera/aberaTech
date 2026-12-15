@@ -46,7 +46,7 @@ export function formatGoalValue(unit: string, value: number): string {
     case "s/mi":
       return `${formatSeconds(value)}/mi`;
     case "reps":
-      return String(Math.round(value));
+      return `${Math.round(value)} reps`;
     case "lb":
       return `${Number(value.toFixed(1))} lb`;
     case "%":
@@ -82,11 +82,15 @@ export function goalTag(row: GoalRow): string | null {
   // Evoke is tagged from its published standards (the server's list),
   // never from a note that merely mentions it: the back squat note names
   // Evoke's 250 x5 beside a 315 goal that is not Evoke's.
+  if (row.lifetime) return "lifetime";
   if (row.goalColumn === "D") return "ideal";
   return null;
 }
 
 const DAY_MS = 86_400_000;
+
+/** The years a lifetime goal's chance and hours are read over (the server's LifetimeHorizonYears). */
+export const LIFETIME_YEARS = 10;
 
 /** Whole days from an ISO date to today, in the viewer's calendar. */
 export function daysSince(on: string, today: Date = new Date()): number {
@@ -167,6 +171,18 @@ export function formatDue(on: string): string {
 
 /** When the central projection reaches the goal, or that the forecast cannot say. */
 export function reachLine(row: GoalRow, forecast: GoalForecast): string | null {
+  if (row.lifetime && row.goal !== null) {
+    const goal = formatGoalValue(row.unit, row.goal);
+    if (row.met) return `You hold ${goal} today.`;
+    if (!forecast.reachOn) {
+      return `A lifetime goal, with no due date. At this week the trajectory peaks short of ${goal}.`;
+    }
+    const ready =
+      forecast.readyOn && forecast.readyOn !== forecast.reachOn
+        ? ` An 80% chance comes on ${formatDue(forecast.readyOn)}.`
+        : "";
+    return `A lifetime goal, with no due date. Projected to reach ${goal} on ${formatDue(forecast.reachOn)}.${ready}`;
+  }
   if (forecast.probability === null || row.goal === null) return null;
   const goal = formatGoalValue(row.unit, row.goal);
   if (row.met) return `You hold ${goal} today.`;
@@ -258,17 +274,18 @@ function Terms() {
 }
 
 /**
- * One line a row on a laptop, where the tab's height is budgeted; free to
- * wrap on a phone, where four columns on one line ran past a 390 px screen.
+ * One line a row where a column is wide enough for its chips. Narrower, the
+ * cells wrap: four columns on one line ran past a 390 px phone, and on a
+ * 1965 px desktop the two-column layout cut tables at their Forecast column.
  */
-const WRAP_ON_PHONE = { xs: "normal", sm: "nowrap" } as const;
+const WRAP_ON_PHONE = { xs: "normal", xl: "nowrap" } as const;
 
 function Points({ value }: { value: number | null }) {
   if (value === null) return null;
   return (
     <Typography component="span" variant="body2" color="text.secondary">
       {" "}
-      · {value}
+      · {value} pts
     </Typography>
   );
 }
@@ -336,6 +353,18 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
               <Chip
                 size="small"
                 label={tag}
+                variant="outlined"
+                tabIndex={0}
+                sx={{ ml: 0.75, height: 20 }}
+              />
+            </Tooltip>
+          ) : null}
+          {row.goalBasis ? (
+            <Tooltip title={row.goalBasis} placement="top" arrow>
+              <Chip
+                size="small"
+                label={row.goalBasisLabel ?? "set from another goal"}
+                color="primary"
                 variant="outlined"
                 tabIndex={0}
                 sx={{ ml: 0.75, height: 20 }}
@@ -412,13 +441,13 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
               <Box id={detailId} sx={{ py: 1.5 }}>
                 <Typography variant="body2">
                   {forecast.projected !== null
-                    ? `On ${forecast.dueOn ? `the due date, ${formatDue(forecast.dueOn)}` : "the due date"}: ${formatGoalValue(row.unit, forecast.projected)}. `
+                    ? `On ${forecast.dueOn ? `${row.lifetime ? "" : "the due date, "}${formatDue(forecast.dueOn)}` : "the due date"}: ${formatGoalValue(row.unit, forecast.projected)}. `
                     : ""}
                   {forecast.probability !== null
-                    ? `Chance of ${row.goal !== null ? formatGoalValue(row.unit, row.goal) : "the goal"} by then: ${formatChance(forecast.probability)}. `
+                    ? `Chance of ${row.goal !== null ? formatGoalValue(row.unit, row.goal) : "the goal"} ${row.lifetime ? `within ${LIFETIME_YEARS} years` : "by then"}: ${formatChance(forecast.probability)}. `
                     : ""}
                   {forecast.hoursToReach !== null
-                    ? `Running hours a week that reach it: ${forecast.hoursToReach.toFixed(1)}.`
+                    ? `Running hours a week that reach it${row.lifetime ? ` within ${LIFETIME_YEARS} years` : ""}: ${forecast.hoursToReach.toFixed(1)}.`
                     : ""}
                 </Typography>
                 {reachLine(row, forecast) ? (
@@ -463,9 +492,11 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
                     : row.baselineText
                       ? `, baseline ${row.baselineText}`
                       : ""}
-                  {row.goalColumn === "D"
-                    ? ", goal from the Ideal column because the 2027 column is blank"
-                    : ""}
+                  {row.lifetime
+                    ? ", goal from the Ideal column, which carries no date"
+                    : row.goalColumn === "D"
+                      ? ", goal from the Ideal column because the 2027 column is blank"
+                      : ""}
                   .{row.note ? ` Your note: ${row.note}` : ""}
                 </Typography>
               </Box>
@@ -673,7 +704,7 @@ function SourceLine({
       >
         <Typography variant="body2" color="text.secondary">
           {goals.dueOn
-            ? `Every goal is due ${formatDue(goals.dueOn)}, the year in your sheet's column F header. They are`
+            ? `${goals.sections.some((s) => s.rows.some((r) => r.lifetime)) ? "Every goal but the lifetime goal" : "Every goal"} is due ${formatDue(goals.dueOn)}, the year in your sheet's column F header. They are`
             : "Goals"}{" "}
           read from{" "}
           {source.origin === "OneDrive"
@@ -722,9 +753,12 @@ function SourceLine({
  */
 export default function GoalsPanel({
   refresh = 0,
+  onOpenFactors,
 }: {
   /** Changes when a setting the forecasts read was saved elsewhere on the page. */
   refresh?: number;
+  /** Opens the Forecast tab, where the model factors are set. */
+  onOpenFactors?: () => void;
 } = {}) {
   const [goals, setGoals] = React.useState<Goals | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -757,6 +791,17 @@ export default function GoalsPanel({
   return (
     <Stack spacing={2}>
       <SourceLine goals={goals} onHoursSaved={() => setVersion((v) => v + 1)} />
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        The forecasts here use the model factors set on the{" "}
+        {onOpenFactors ? (
+          <Link component="button" variant="body2" onClick={onOpenFactors}>
+            Forecast tab
+          </Link>
+        ) : (
+          "Forecast tab"
+        )}
+        .
+      </Typography>
       {/* Two columns split by row count, in the sheet's order: the first
           sections down the left until it holds half the rows, the rest down
           the right. Every engine lays this out the same way, which CSS
@@ -768,8 +813,11 @@ export default function GoalsPanel({
           // minmax(0, …): a plain 1fr track grows to its widest table, which
           // pushed the page past a phone's edge.
           gridTemplateColumns: {
+            // Two columns from lg, so the goals fit about one desktop
+            // screen. Below xl the cells wrap (WRAP_ON_PHONE), so a table
+            // fits its column without a sideways scroll.
             xs: "minmax(0, 1fr)",
-            md: "minmax(0, 1fr) minmax(0, 1fr)",
+            lg: "minmax(0, 1fr) minmax(0, 1fr)",
           },
           alignItems: "start",
         }}

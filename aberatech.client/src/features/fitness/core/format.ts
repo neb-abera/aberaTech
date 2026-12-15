@@ -37,6 +37,7 @@ export function monthsFromNow(months: number, from: Date = new Date()): string {
 const METRIC_LABELS: Record<string, string> = {
   "run-1.5mi": "1.5-mile run",
   "run-2mi": "2-mile run",
+  "run-3200m": "3200 m run",
   "run-5mi": "5-mile run",
   "run-10mi": "10-mile run",
   "ruck-12mi": "12-mile ruck",

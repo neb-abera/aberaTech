@@ -45,6 +45,13 @@ export interface SettingsDto {
   /** The first day of the stated weight plan, and its loss in kilograms a week. */
   weightPlanStartedOn?: string | null;
   weightPlanKgPerWeek?: number | null;
+  untrainedDistanceMeters?: number | null;
+  untrainedSeconds?: number | null;
+  untrainedYear?: number | null;
+  untrainedWeightKg?: number | null;
+  untrainedWeeklyHours?: number;
+  /** How much of the natural-ability offset applies, 0 to 1. */
+  naturalAbilityShare?: number;
   /** The race the anchor VDOT was scored from, when one was given. */
   anchorDistanceMeters?: number | null;
   anchorSeconds?: number | null;
@@ -118,6 +125,14 @@ export interface SettingsUpdate {
   treadmillGradeSince: string | null;
   weightPlanStartedOn: string | null;
   weightPlanKgPerWeek: number | null;
+  disabledFactors?: string[];
+  untrainedDistanceMeters?: number | null;
+  untrainedSeconds?: number | null;
+  untrainedYear?: number | null;
+  untrainedWeightKg?: number | null;
+  untrainedWeeklyHours?: number;
+  /** How much of the natural-ability offset applies, 0 to 1. */
+  naturalAbilityShare?: number;
 }
 
 export interface AerobicPoint {
@@ -478,6 +493,25 @@ export async function fetchMe(): Promise<FitnessMe> {
 export const fetchSummary = () => get<Summary>("/api/fitness/summary");
 
 export const fetchCitations = () => get<Citation[]>("/api/fitness/citations");
+
+/** A part of the forecast the athlete can turn off, and whether it is on. */
+export interface ModelFactor {
+  id: string;
+  name: string;
+  effect: string;
+  whenOff: string;
+  source: string;
+  sourceUrl: string | null;
+  on: boolean;
+  /** For a factor with a strength setting, how much of it applies, 0 to 1. */
+  share?: number | null;
+  /** The factor's arithmetic on the athlete's own record. */
+  steps?: Step[] | null;
+  /** Where the factor's levels sit among men of the athlete's age. */
+  scale?: Step[] | null;
+}
+
+export const fetchFactors = () => get<ModelFactor[]>("/api/fitness/factors");
 
 /** The newest rows, and how many there are in total. */
 export interface ActivityPage {
@@ -1121,6 +1155,12 @@ export interface GoalRow {
   baselineText: string | null;
   goal: number | null;
   goalColumn: "F" | "D";
+  /** A row in the sheet's "Lifetime goal" group: no due date, and a forecast that is only a waypoint. */
+  lifetime?: boolean;
+  /** Where the goal comes from when another goal sets it. */
+  goalBasis?: string | null;
+  /** Its short name, such as 3200 m goal pace. */
+  goalBasisLabel?: string | null;
   current: Standing | null;
   met: boolean | null;
   pointsNow: number | null;

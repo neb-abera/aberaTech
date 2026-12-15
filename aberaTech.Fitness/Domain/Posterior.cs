@@ -125,7 +125,7 @@ public static class Posterior
         double RatePerMonth = 0.0676,
         double RatePerMonthSd = 0.030,
         double Responsiveness = 1.0,
-        double ResponsivenessSd = 0.20,
+        double ResponsivenessSd = ModelFit.ResponsivenessPriorSd,
         double PaceScale = 1.0,
         double PaceScaleSd = 0.06,
         double NoiseSd = 1.2,
@@ -141,7 +141,18 @@ public static class Posterior
         var trials = data.Count(o => o.Kind == ObservationKind.TimeTrial);
         var horizons = data.Select(o => o.Months).ToArray();
 
-        double LogPosterior(double[] theta)
+        // The chains walk k and r on a log scale. A fast approach to a low
+        // ceiling looks like a slow approach to a high one: early on the data
+        // pin roughly k times r, a curved ridge in (k, r) that is a straight
+        // line in (log k, log r), which the adaptive proposal can follow. The
+        // last two terms are the Jacobian of that change of variables.
+        double LogPosterior(double[] walked)
+        {
+            var theta = Natural(walked);
+            return LogPosteriorNatural(theta) + walked[1] + walked[2];
+        }
+
+        double LogPosteriorNatural(double[] theta)
         {
             var prior = LogPrior(theta, priors);
             if (double.IsNegativeInfinity(prior)) return prior;
@@ -181,9 +192,12 @@ public static class Posterior
                 priors.PaceScale, Math.Max(0.2, point.ResidualSd)];
         }
 
+        start = Walked(start);
+
         double[] scale =
         [
-            priors.StartVdotSd, priors.RatePerMonthSd, priors.ResponsivenessSd,
+            priors.StartVdotSd, priors.RatePerMonthSd / priors.RatePerMonth,
+            priors.ResponsivenessSd / priors.Responsiveness,
             priors.PaceScaleSd, priors.NoiseSdSd
         ];
 
@@ -210,7 +224,7 @@ public static class Posterior
 
         var samples = chains
             .SelectMany(chain => chain)
-            .Select(ParameterDraw.FromArray)
+            .Select(walked => ParameterDraw.FromArray(Natural(walked)))
             .ToArray();
 
         var diagnostics = Diagnose(chains, accepted / (double)proposed);
@@ -243,8 +257,8 @@ public static class Posterior
             // A dispersed start can land outside the prior's support; fall back
             // to the undispersed one rather than sampling from nowhere.
             position = (double[])start.Clone();
-            position[1] = Math.Clamp(position[1], 0.006, 0.49);
-            position[2] = Math.Clamp(position[2], 0.31, 2.99);
+            position[1] = Math.Clamp(position[1], Math.Log(0.006), Math.Log(0.49));
+            position[2] = Math.Clamp(position[2], Math.Log(0.31), Math.Log(2.99));
             position[3] = Math.Clamp(position[3], 0.76, 1.24);
             position[4] = Math.Clamp(position[4], 0.11, 5.9);
             current = logPosterior(position);
@@ -314,6 +328,24 @@ public static class Posterior
         }
 
         return (kept, accepted, proposed);
+    }
+
+    /// <summary>The walked coordinates back to k and r.</summary>
+    private static double[] Natural(double[] walked)
+    {
+        var theta = (double[])walked.Clone();
+        theta[1] = Math.Exp(walked[1]);
+        theta[2] = Math.Exp(walked[2]);
+        return theta;
+    }
+
+    /// <summary>k and r to the log scale the chains walk on.</summary>
+    private static double[] Walked(double[] theta)
+    {
+        var walked = (double[])theta.Clone();
+        walked[1] = Math.Log(theta[1]);
+        walked[2] = Math.Log(theta[2]);
+        return walked;
     }
 
     /// <summary>Sample covariance of the draws so far, nudged to stay invertible.</summary>

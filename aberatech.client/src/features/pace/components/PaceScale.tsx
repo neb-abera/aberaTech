@@ -1,4 +1,5 @@
 import { useTheme } from "@mui/material/styles";
+import HoverReadout from "../../../components/HoverReadout";
 import {
   boltPeak,
   cars,
@@ -11,6 +12,7 @@ import {
   mileTicks,
   mph,
   type OwnMark,
+  paces,
   records,
   runSectionTop,
   secPerKmFromKmh,
@@ -400,6 +402,24 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
           </tspan>
         </text>
       ))}
+      <HoverReadout
+        axis="y"
+        width={WIDTH}
+        left={LEFT_TEXT}
+        top={geometry.top}
+        right={RIGHT_TEXT}
+        bottom={geometry.bottom}
+        points={Array.from({ length: 191 }, (_, i) => 5 + i * 0.5).map(
+          (kmh) => ({
+            x: X,
+            y: y(kmh),
+            lines: [
+              `${speedLabel(kmh)} km/h (${mph(kmh).toFixed(1)} mph)`,
+              paces(kmh),
+            ],
+          }),
+        )}
+      />
     </svg>
   );
 }

@@ -1,4 +1,5 @@
 import { useTheme } from "@mui/material/styles";
+import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
 import type { ProjectionPoint } from "../core/api";
 import { formatSeconds } from "../core/format";
 
@@ -142,6 +143,22 @@ export default function FanChart({
           +{m.toFixed(0)}mo
         </text>
       ))}
+      <HoverReadout
+        width={WIDTH}
+        left={MARGIN.left}
+        top={MARGIN.top}
+        right={WIDTH - MARGIN.right}
+        bottom={HEIGHT - MARGIN.bottom}
+        points={fan.map((p) => ({
+          x: x(p.months),
+          y: y(p.vdot),
+          lines: [
+            monthsFromNow(p.months),
+            `race time ${formatSeconds(p.vdot)}`,
+            `80% range: ${formatSeconds(p.low)} to ${formatSeconds(p.high)}`,
+          ],
+        }))}
+      />
     </svg>
   );
 }

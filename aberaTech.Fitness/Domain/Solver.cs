@@ -88,7 +88,9 @@ public sealed record SolverContext(
     double? CurrentMassKg,
     double AltitudeMeters,
     DoseLimits Limits,
-    double? PeakWeightKg = null)
+    double? PeakWeightKg = null,
+    double? AgeYears = null,
+    double? UntrainedVdot = null)
 {
     /// <summary>
     /// Draws to solve over. Solving is a bisection per draw, so the full cloud
@@ -200,7 +202,16 @@ public static class Solver
         var reclaim = BodyMass.AtRaceWeight(
             context.ReclaimVdot, context.PeakWeightKg, scenario.RaceMassKg ?? context.CurrentMassKg);
 
-        var p = draw.ToParameters(reclaim, anchor);
+        // The same trajectory the projection draws: the ceiling ages, carries
+        // the athlete's own untrained level, and scales with race weight.
+        var p = draw.ToParameters(reclaim, anchor) with
+        {
+            AgeYears = context.AgeYears,
+            UntrainedVdot = context.UntrainedVdot,
+            MassFactor = scenario.RaceMassKg is { } raceKg && context.CurrentMassKg is { } nowKg
+                ? BodyMass.AdjustVdot(1, nowKg, raceKg)
+                : 1,
+        };
         var effective = DoseResponse
             .Allocate(scenario.WeeklyHours * scenario.Compliance, context.Limits with { Responsiveness = draw.Responsiveness })
             .Dose with { StrengthHours = scenario.StrengthHours * scenario.Compliance };

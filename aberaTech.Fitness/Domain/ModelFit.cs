@@ -92,6 +92,22 @@ public sealed record FitResult(
 /// </remarks>
 public static class ModelFit
 {
+    /// <summary>
+    /// Spread of the trainability prior. HERITAGE found responses from none to
+    /// more than 2.5 times the mean under one program, so an athlete's
+    /// trainability is unknown until his own data shows it. 0.5 puts most of
+    /// that range inside two standard deviations, and the sampler's bounds,
+    /// 0.3 to 3.0, hold the rest. Citation: <see cref="Citations.HeritageResponse"/>.
+    /// </summary>
+    public const double ResponsivenessPriorSd = 0.5;
+
+    /// <summary>The spread when the athlete turns genetic trainability off: near the average person.</summary>
+    public const double AverageResponderSd = 0.20;
+
+    /// <summary>The trainability spread for the athlete's factor setting.</summary>
+    public static double ResponsivenessSdFor(IEnumerable<string>? disabledFactors) =>
+        ModelFactors.IsOn(disabledFactors, ModelFactors.Trainability) ? ResponsivenessPriorSd : AverageResponderSd;
+
     /// <summary>Prior mean and spread for each fitted parameter.</summary>
     public sealed record Priors(
         double StartVdot,
@@ -99,7 +115,7 @@ public static class ModelFit
         double RatePerMonth = 0.0676,
         double RatePerMonthSd = 0.030,
         double Responsiveness = 1.0,
-        double ResponsivenessSd = 0.20);
+        double ResponsivenessSd = ResponsivenessPriorSd);
 
     /// <summary>Fewer months than this and a three-parameter fit is fitting noise.</summary>
     public const int MinimumObservations = 4;

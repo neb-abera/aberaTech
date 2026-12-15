@@ -135,3 +135,134 @@ public sealed class TrajectoryTests
         Assert.True(Trajectory.VdotAt(P, schedule, 24) > 44);
     }
 }
+
+/// <summary>The ceiling ages with the athlete (Neb, 2026-12-14: use the model for a lifetime goal).</summary>
+public sealed class TrajectoryAgeingTests
+{
+    [Fact]
+    public void The_ceiling_holds_through_the_plateau_and_falls_after_it()
+    {
+        var young = new TrajectoryParameters(40, AgeYears: 30);
+        Assert.Equal(1, young.AgeFactor(48), precision: 9);
+
+        var neb = new TrajectoryParameters(38, AgeYears: 35);
+        Assert.Equal(Math.Pow(1 - Retraining.DeclinePerYear, 10), neb.AgeFactor(120), precision: 9);
+        Assert.Equal(1, new TrajectoryParameters(38).AgeFactor(120), precision: 9);
+    }
+
+    [Fact]
+    public void An_ageing_curve_peaks_then_falls_and_no_age_never_falls()
+    {
+        var schedule = DoseSchedule.Constant(DoseResponse.Allocate(7).Dose);
+        var ageing = new TrajectoryParameters(38, AgeYears: 35);
+        var (peak, at) = Trajectory.Peak(ageing, schedule);
+        Assert.InRange(at, 1, 599);
+        Assert.True(Trajectory.VdotAt(ageing, schedule, 600) < peak);
+
+        var ageless = new TrajectoryParameters(38);
+        Assert.True(Trajectory.Peak(ageless, schedule).Vdot >= peak);
+    }
+
+    [Fact]
+    public void A_goal_reached_before_the_decline_is_reached_once_on_the_way_up()
+    {
+        var schedule = DoseSchedule.Constant(DoseResponse.Allocate(7).Dose);
+        var p = new TrajectoryParameters(38, AgeYears: 35);
+        var (peak, at) = Trajectory.Peak(p, schedule);
+        var reach = Trajectory.MonthsToReach(p, schedule, (38 + peak) / 2);
+        Assert.NotNull(reach);
+        Assert.InRange(reach!.Value, 0, at);
+        Assert.Null(Trajectory.MonthsToReach(p, schedule, peak + 0.5));
+    }
+}
+
+/// <summary>Each factor switch reaches the model (Neb, 2026-12-14: let me choose whether ageing applies).</summary>
+public sealed class ModelFactorSwitchTests
+{
+    private static aberaTech.Fitness.Data.AthleteSettings Row(params string[] off) => new()
+    {
+        Id = 1, BirthYear = 1991, PastPeakDistanceMeters = 3218.688, PastPeakSeconds = 765, PastPeakYear = 2018,
+        DisabledFactors = [.. off]
+    };
+
+    [Fact]
+    public void Ageing_off_leaves_no_age_for_the_trajectory_and_no_discount_on_a_past_peak()
+    {
+        Assert.Equal(35, aberaTech.Fitness.Api.FitnessReports.AgeOf(Row(), 2026));
+        Assert.Null(aberaTech.Fitness.Api.FitnessReports.AgeOf(Row(ModelFactors.Ageing), 2026));
+        var aged = aberaTech.Fitness.Api.FitnessReports.ReclaimVdotFrom(Row(), 2040)!.Value;
+        var ageless = aberaTech.Fitness.Api.FitnessReports.ReclaimVdotFrom(Row(ModelFactors.Ageing), 2040)!.Value;
+        Assert.True(ageless > aged);
+    }
+
+    [Fact]
+    public void Past_peak_off_drops_the_reclaim_and_trainability_off_narrows_the_prior()
+    {
+        Assert.Null(aberaTech.Fitness.Api.FitnessReports.ReclaimVdotFrom(Row(ModelFactors.PastPeak), 2026));
+        Assert.Equal(ModelFit.ResponsivenessPriorSd, ModelFit.ResponsivenessSdFor([]));
+        Assert.Equal(ModelFit.AverageResponderSd, ModelFit.ResponsivenessSdFor([ModelFactors.Trainability]));
+        Assert.True(ModelFit.ResponsivenessPriorSd > ModelFit.AverageResponderSd);
+    }
+
+    [Fact]
+    public void Spikes_take_2_4_percent_off_a_track_time_and_nothing_when_off()
+    {
+        Assert.Equal(570 * 0.976, ModelFactors.InSpikes(570, []), precision: 9);
+        Assert.Equal(570, ModelFactors.InSpikes(570, [ModelFactors.TrackSpikes]), precision: 9);
+    }
+
+    [Fact]
+    public void Racing_lighter_raises_the_ceiling_and_not_only_the_start()
+    {
+        var schedule = DoseSchedule.Constant(DoseResponse.Allocate(12).Dose);
+        var now = new TrajectoryParameters(38);
+        var lighter = now with { MassFactor = 77.1 / 72.6 };
+        var far = Trajectory.VdotAt(now, schedule, 120);
+        Assert.Equal(far * 77.1 / 72.6, Trajectory.VdotAt(lighter, schedule, 120), precision: 1);
+    }
+
+    [Fact]
+    public void The_natural_ability_share_scales_the_gap_to_the_population()
+    {
+        var row = Row();
+        row.UntrainedDistanceMeters = 2 * Vdot.MileMeters;
+        row.UntrainedSeconds = 13 * 60;
+        row.UntrainedYear = 2017;
+        row.UntrainedWeightKg = 70.3;
+        var full = aberaTech.Fitness.Api.FitnessReports.UntrainedVdotFrom(row, 2026, 77.1)!.Value;
+
+        row.NaturalAbilityShare = 0;
+        Assert.Equal(DoseResponse.UntrainedCeiling,
+            aberaTech.Fitness.Api.FitnessReports.UntrainedVdotFrom(row, 2026, 77.1)!.Value, precision: 9);
+
+        row.NaturalAbilityShare = 0.5;
+        Assert.Equal((full + DoseResponse.UntrainedCeiling) / 2,
+            aberaTech.Fitness.Api.FitnessReports.UntrainedVdotFrom(row, 2026, 77.1)!.Value, precision: 9);
+
+        var steps = aberaTech.Fitness.Api.FitnessReports.NaturalAbilitySteps(row, 2026, 77.1);
+        Assert.Equal("Every ceiling moves by", steps[^1].Label);
+        Assert.Contains("50%", steps[^2].Expression);
+    }
+
+    [Fact]
+    public void A_result_on_little_training_sets_the_natural_level_and_training_adds_on_top()
+    {
+        var row = Row();
+        row.UntrainedDistanceMeters = 2 * Vdot.MileMeters;
+        row.UntrainedSeconds = 13 * 60;
+        row.UntrainedYear = 2017;
+        row.UntrainedWeightKg = 70.3;
+
+        var natural = aberaTech.Fitness.Api.FitnessReports.UntrainedVdotFrom(row, 2026, 77.1)!.Value;
+        var asRun = Vdot.FromRace(2 * Vdot.MileMeters, 13);
+        // Heavier now and one year past the plateau: below the result as run.
+        Assert.InRange(natural, asRun * 70.3 / 77.1 * 0.99, asRun * 70.3 / 77.1 * 0.995);
+
+        var dose = DoseResponse.Allocate(7).Dose;
+        var p = new TrajectoryParameters(38, UntrainedVdot: natural);
+        Assert.Equal(natural + DoseResponse.Gain(dose), Trajectory.Ceiling(p, dose), precision: 9);
+
+        row.DisabledFactors = [ModelFactors.NaturalAbility];
+        Assert.Null(aberaTech.Fitness.Api.FitnessReports.UntrainedVdotFrom(row, 2026, 77.1));
+    }
+}

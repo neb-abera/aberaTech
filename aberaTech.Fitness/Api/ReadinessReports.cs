@@ -66,6 +66,12 @@ internal static class ReadinessReports
         measurements[SelectionReadiness.Metrics.RunTwoMile] = Modeled(
             SelectionReadiness.Metrics.RunTwoMile, RaceSeconds(2 * Vdot.MileMeters, row), anchorEvidence, row.VdotMeasuredOn,
             anchorSource, Models.Vdot);
+        measurements[SelectionReadiness.Metrics.Run3200m] = Modeled(
+            SelectionReadiness.Metrics.Run3200m,
+            ModelFactors.InSpikes(RaceSeconds(Vdot.Meters3200, row), row.DisabledFactors),
+            ModelFactors.IsOn(row.DisabledFactors, ModelFactors.TrackSpikes) ? anchorEvidence + ", in advanced spikes" : anchorEvidence,
+            row.VdotMeasuredOn,
+            anchorSource, Models.Vdot);
         measurements[SelectionReadiness.Metrics.RunFiveMile] = Modeled(
             SelectionReadiness.Metrics.RunFiveMile, RaceSeconds(5 * Vdot.MileMeters, row), anchorEvidence, row.VdotMeasuredOn,
             anchorSource, Models.Vdot);
@@ -83,6 +89,7 @@ internal static class ReadinessReports
                  {
                      (SelectionReadiness.Metrics.RunOneAndHalfMile, 1.5),
                      (SelectionReadiness.Metrics.RunTwoMile, 2),
+                     (SelectionReadiness.Metrics.Run3200m, Vdot.Meters3200 / Vdot.MileMeters),
                      (SelectionReadiness.Metrics.RunFiveMile, 5),
                      (SelectionReadiness.Metrics.RunTenMile, 10)
                  })

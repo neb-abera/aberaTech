@@ -10,6 +10,9 @@ export default function Fitness(props: { disableCustomTheme?: boolean }) {
   return (
     <PageShell
       {...props}
+      // Data tables in two columns: the default lg width cut the Goals
+      // tables at their Forecast column on a desktop.
+      maxWidth="xl"
       title="Athlete console"
       intro="Verified training data in, sourced predictions out. Adjust the hours and the bodyweight to see where the fitness lands. Or name the goal and the date, and see what it costs."
     >

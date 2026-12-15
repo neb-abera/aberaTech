@@ -60,9 +60,17 @@ public static class Citations
         "cureton-added-mass",
         "Relative VO2max and distance-running performance scale with the inverse of body mass: ~1% added (or shed) fat mass moves relative VO2max ~1%.",
         "Kirk Cureton, PhD, and Phillip Sparling, PhD, are exercise physiologists whose added-load experiments isolated body mass's effect on running.",
-        "Distance running performance and metabolic responses to running with excess weight (Med Sci Sports Exerc 12)",
+        "Distance running performance and metabolic responses to running in men and women with excess weight experimentally equated (Med Sci Sports Exerc 12(4):288-294)",
         1980,
-        "https://pubmed.ncbi.nlm.nih.gov/7392900/");
+        "https://pubmed.ncbi.nlm.nih.gov/7421479/");
+
+    public static readonly Citation FriendNorms = new(
+        "friend-norms",
+        "Measured treadmill VO2max percentiles for men by decade of age, from 4,611 men with no known cardiovascular disease (Table 3).",
+        "Leonard Kaminsky, PhD, Ross Arena, PhD, and Jonathan Myers, PhD, run the Fitness Registry and the Importance of Exercise National Database (FRIEND).",
+        "Reference Standards for Cardiorespiratory Fitness Measured With Cardiopulmonary Exercise Testing: Data From FRIEND (Mayo Clin Proc 90(11):1515-1523)",
+        2015,
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4919021/");
 
     public static readonly Citation Epley = new(
         "epley-1rm",
@@ -95,6 +103,22 @@ public static class Citations
         "Myonuclei acquired by overload persist (PNAS 107); Human skeletal muscle possesses an epigenetic memory of hypertrophy (Sci Rep 8)",
         2010,
         "https://pubmed.ncbi.nlm.nih.gov/20713720/");
+
+    public static readonly Citation SpikesTimeTrial = new(
+        "spikes-time-trial",
+        "In 16 trained men, a 3000 m time trial was 2.4% faster in PEBA spikes with a carbon plate than in traditional spikes, and running economy at 5 m/s was 4.0% better.",
+        "Victor Rodrigo-Carranza, Victor Muñoz de la Cruz, and Wouter Hoogkamer, of the University of Massachusetts Integrative Locomotion Laboratory.",
+        "Influence of Advanced-Footwear-Technology Spikes on Middle- and Long-Distance Running Performance Measures in Trained Runners (Int J Sports Physiol Perform 20(5):689-699)",
+        2025,
+        "https://pubmed.ncbi.nlm.nih.gov/40088898/");
+
+    public static readonly Citation HeritageResponse = new(
+        "heritage-response",
+        "Trained alike for 20 weeks, 481 sedentary adults gained about 400 ml/min of VO2max on average, but some gained little or nothing and others more than 1.0 l/min. Up to 47% of the response is heritable.",
+        "Claude Bouchard and the HERITAGE Family Study group, the largest controlled trial of how individuals differ in their response to the same training.",
+        "Familial aggregation of VO2max response to exercise training: results from the HERITAGE Family Study (J Appl Physiol 87(3):1003-1008)",
+        1999,
+        "https://pubmed.ncbi.nlm.nih.gov/10484570/");
 
     public static readonly Citation WmaAgeGrading = new(
         "wma-age-grading",
@@ -395,8 +419,8 @@ public static class Citations
     public static IReadOnlyList<Citation> All { get; } =
     [
         DanielsVdot, BanisterModel, MujikaRetraining, MuscleMemory,
-        WmaAgeGrading, PeronnetAltitude, SeilerPolarized, SanMillanBrooks,
-        UphillAthleteAet, CuretonSparling, Epley, Brzycki, CogganPmc,
+        WmaAgeGrading, HeritageResponse, SpikesTimeTrial, PeronnetAltitude, SeilerPolarized, SanMillanBrooks,
+        UphillAthleteAet, CuretonSparling, FriendNorms, Epley, Brzycki, CogganPmc,
         RonnestadStrength, GabbettWorkload, NonlinearRegression,
         PandolfLoadCarriage, FarinaSfasPredictors, FarinaSfasBody, ArmyAft,
         SfasCompetitive,

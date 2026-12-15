@@ -152,7 +152,10 @@ public static class Feasibility
 
         // The ceiling of the biggest week this athlete could sustain, which is
         // the outer bound on anything training can do for them.
-        var maxCeiling = DoseResponse.MaxReachableCeiling(athlete.Limits);
+        // An athlete whose own result places his untrained level above the
+        // population's carries that difference into every ceiling.
+        var natural = (p.UntrainedVdot ?? DoseResponse.UntrainedCeiling) - DoseResponse.UntrainedCeiling;
+        var maxCeiling = DoseResponse.MaxReachableCeiling(athlete.Limits) + natural;
         var available = Math.Max(0, athlete.AvailableHours);
 
         FeasibilityReport Report(
@@ -299,7 +302,7 @@ public static class Feasibility
                 $"The date needs {requiredHours.Value:0.0} h/week; you have said you can give {available:0.0}.",
                 atAvailable is { } months
                     ? $"On {available:0.0} h/week the same target arrives around month {months:0.0} instead. Holding your date would mean finding {requiredHours.Value - available:0.0} more hours a week, or accepting {Format.Clock(BestTime(byDate, goal.DistanceMeters, athlete.AltitudeMeters))} on the day."
-                    : $"On {available:0.0} h/week it does not arrive at all. That week supports VDOT {DoseResponse.Ceiling(DoseResponse.Allocate(available, athlete.Limits).Dose, p.Responsiveness):0.0}.",
+                    : $"On {available:0.0} h/week it does not arrive at all. That week supports VDOT {Trajectory.Ceiling(p, DoseResponse.Allocate(available, athlete.Limits).Dose):0.0}.",
                 $"your available time: {available:0.0} h/week against {requiredHours.Value:0.0} needed",
                 prescription,
                 atAvailable,

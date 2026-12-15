@@ -44,7 +44,6 @@ import TrainingDoseCard from "./TrainingDoseCard";
 import TrainingPacesCard from "./TrainingPacesCard";
 import TreadmillGradeCard from "./TreadmillGradeCard";
 import WeightPlanCard from "./WeightPlanCard";
-import Workbench from "./Workbench";
 
 /** The tabs, in order. The slug is what goes in the URL. */
 const TAB_SLUGS: readonly string[] = [
@@ -63,7 +62,7 @@ const TAB_SLUGS: readonly string[] = [
 const PARTS: Readonly<Record<string, readonly string[]>> = {
   plan: ["evoke", "outlook", "weight", "tests", "lessons"],
   pace: ["scale", "benchmarks", "paces", "calculator"],
-  forecast: ["projection", "workbench"],
+  forecast: ["projection"],
   log: ["training", "body", "data"],
 };
 
@@ -210,6 +209,13 @@ export default function FitnessPanel() {
    * all, with "the service did not answer".
    */
   const [goalsVersion, setGoalsVersion] = React.useState(0);
+  // Bumped when a model factor is saved, so the forecast and the goals both
+  // recompute. The factors live on the Forecast tab, beside what they change.
+  const [modelVersion, setModelVersion] = React.useState(0);
+  const onFactorsChanged = () => {
+    setModelVersion((v) => v + 1);
+    setGoalsVersion((v) => v + 1);
+  };
   const reloadSummary = React.useCallback(() => {
     fetchSummary()
       .then((next) => {
@@ -309,7 +315,7 @@ export default function FitnessPanel() {
       </Tabs>
 
       <Section index={0} tab={tab} visited={visited}>
-        <GoalsPanel refresh={goalsVersion} />
+        <GoalsPanel refresh={goalsVersion} onOpenFactors={() => showTab(3)} />
       </Section>
       <Section index={1} tab={tab} visited={visited}>
         <Stack spacing={2}>
@@ -357,11 +363,13 @@ export default function FitnessPanel() {
       </Section>
       <Section index={3} tab={tab} visited={visited}>
         <Stack spacing={2}>
-          <Part title="Projection" {...part("forecast", "projection")}>
-            <ProjectionPanel summary={summary} onGoalsChanged={reloadSummary} />
-          </Part>
-          <Part title="Work it out" {...part("forecast", "workbench")}>
-            <Workbench summary={summary} />
+          <Part title="Forecast" {...part("forecast", "projection")}>
+            <ProjectionPanel
+              summary={summary}
+              onGoalsChanged={reloadSummary}
+              modelVersion={modelVersion}
+              onFactorsChanged={onFactorsChanged}
+            />
           </Part>
         </Stack>
       </Section>

@@ -13,10 +13,12 @@ import TableRow from "@mui/material/TableRow";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
+import * as React from "react";
 import type { Dose, PlanRequest, Prediction } from "../core/api";
 import type { MeasuredCompliance } from "../core/compliance";
-import { ATHLETIC, EVOKE, type WeekPreset } from "./doses";
+import { EVOKE, type WeekPreset, weekOptions } from "./doses";
 import { NumberInput } from "./NumberInput";
+import WeekSelect from "./WeekSelect";
 
 export type PlanMode = "total" | "zones";
 
@@ -84,6 +86,16 @@ export function planFromPreset(
   };
 }
 
+/** The logged week as a dropdown entry, matched on its rounded hours. */
+function loggedPreset(measured: Dose): WeekPreset {
+  return {
+    label: "Your log",
+    weeklyHours: Math.max(1, Number(measured.runningHours.toFixed(2))),
+    strengthHours: Number(measured.strengthHours.toFixed(2)),
+    source: "8-week average from your imports",
+  };
+}
+
 const ZONE_NOTES: Record<string, string> = {
   Easy: "Conversational volume. Saturates slowly. This is the long game.",
   Threshold:
@@ -105,6 +117,8 @@ export default function PlanEditor({
   measuredCompliance = null,
   prediction,
   measured,
+  goals,
+  onSaveForGoals,
 }: {
   plan: PlanState;
   onChange: (plan: PlanState) => void;
@@ -114,6 +128,10 @@ export default function PlanEditor({
   measuredCompliance?: MeasuredCompliance | null;
   prediction: Prediction | null;
   measured: Dose;
+  /** The week the Goals tab forecasts with, first in the dropdown. */
+  goals?: WeekPreset;
+  /** Saves these running hours as the Goals tab's week. */
+  onSaveForGoals?: (hours: number) => Promise<void>;
 }) {
   // Any hour typed in is the athlete's own week, not the plan's.
   const edit = (patch: Partial<PlanState>) =>
@@ -159,23 +177,33 @@ export default function PlanEditor({
             </ToggleButton>
             <ToggleButton value="zones">I'll set the hours</ToggleButton>
           </ToggleButtonGroup>
-          {[ATHLETIC, EVOKE].map((preset) => (
-            <Button
-              key={preset.label}
-              size="small"
-              title={preset.source}
-              onClick={() => onChange(planFromPreset(preset, plan.mode))}
-            >
-              {preset.label}: {preset.weeklyHours} h + {preset.strengthHours} h
-            </Button>
-          ))}
-          <Button
-            size="small"
-            onClick={() => onChange(planFromDose(measured, plan.mode))}
-            disabled={measured.runningHours <= 0}
-          >
-            Use my logged week
-          </Button>
+          <WeekSelect
+            options={weekOptions(loggedPreset(measured), goals ?? null)}
+            weeklyHours={plan.totalHours}
+            strengthHours={plan.strengthHours}
+            onPick={(option) => {
+              if (option.key === "log") {
+                onChange(planFromDose(measured, plan.mode));
+              } else if (option.preset) {
+                onChange(planFromPreset(option.preset, plan.mode));
+              } else {
+                onChange(
+                  planFromPreset(
+                    {
+                      label: option.label,
+                      weeklyHours: option.weeklyHours,
+                      strengthHours: plan.strengthHours,
+                      source: option.label,
+                    },
+                    plan.mode,
+                  ),
+                );
+              }
+            }}
+          />
+          {goals && onSaveForGoals && plan.totalHours !== goals.weeklyHours ? (
+            <SaveForGoals hours={plan.totalHours} onSave={onSaveForGoals} />
+          ) : null}
         </Stack>
 
         <Grid container spacing={3}>
@@ -188,7 +216,7 @@ export default function PlanEditor({
               <Slider
                 aria-label="Weekly running hours"
                 min={1}
-                max={20}
+                max={33}
                 step={0.25}
                 value={plan.totalHours}
                 onChange={(_, value) => edit({ totalHours: value as number })}
@@ -328,5 +356,37 @@ export default function PlanEditor({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Saves the Forecast's running hours as the week the Goals tab uses. */
+function SaveForGoals({
+  hours,
+  onSave,
+}: {
+  hours: number;
+  onSave: (hours: number) => Promise<void>;
+}) {
+  const [status, setStatus] = React.useState<string | null>(null);
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+      <Button
+        size="small"
+        variant="outlined"
+        onClick={() => {
+          setStatus("Saving");
+          onSave(hours)
+            .then(() => setStatus(null))
+            .catch(() => setStatus("Not saved"));
+        }}
+      >
+        Use {hours} h on the Goals tab
+      </Button>
+      {status ? (
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+          {status}
+        </Typography>
+      ) : null}
+    </Stack>
   );
 }

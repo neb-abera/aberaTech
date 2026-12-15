@@ -147,6 +147,7 @@ public sealed class GoalCatalogTests
     [InlineData("sprint drag carry", SelectionReadiness.Metrics.SprintDragCarry, GoalUnit.Seconds, true)]
     [InlineData("plank", SelectionReadiness.Metrics.Plank, GoalUnit.Seconds, false)]
     [InlineData("2 mile run", SelectionReadiness.Metrics.RunTwoMile, GoalUnit.Seconds, true)]
+    [InlineData("3200 m run", SelectionReadiness.Metrics.Run3200m, GoalUnit.Seconds, true)]
     [InlineData("Pull-ups", SelectionReadiness.Metrics.PullUps, GoalUnit.Reps, false)]
     [InlineData("300m sprint", SelectionReadiness.Metrics.Sprint300m, GoalUnit.Seconds, true)]
     [InlineData("Push-ups", SelectionReadiness.Metrics.PushUps, GoalUnit.Reps, false)]
@@ -166,6 +167,18 @@ public sealed class GoalCatalogTests
         Assert.Equal(unit, definition.Unit);
         Assert.Equal(lowerIsBetter, definition.LowerIsBetter);
     }
+
+    [Theory]
+    [InlineData("Lifetime goal", true)]
+    [InlineData(" lifetime", true)]
+    [InlineData("Run calculator", false)]
+    [InlineData("AFT 428 on 04APR26 ", false)]
+    public void Only_the_lifetime_group_has_no_due_date(string group, bool lifetime) =>
+        Assert.Equal(lifetime, GoalCatalog.IsLifetime(group));
+
+    [Fact]
+    public void The_3200_m_is_the_track_distance_not_two_miles() =>
+        Assert.NotEqual(GoalCatalog.Find("3200 m run")!.Metric, GoalCatalog.Find("2 mile run")!.Metric);
 
     [Fact]
     public void The_two_push_ups_are_two_events_of_two_tests()

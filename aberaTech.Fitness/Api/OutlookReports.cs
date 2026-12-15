@@ -54,12 +54,24 @@ internal static class OutlookReports
         var weight = evidence.LatestWeight;
 
         var p = new TrajectoryParameters(
-            athlete.AnchorVdot, athlete.ReclaimVdot, athlete.Fit.RatePerMonth.Value, athlete.Fit.Responsiveness.Value);
+            athlete.AnchorVdot, athlete.ReclaimVdot, athlete.Fit.RatePerMonth.Value, athlete.Fit.Responsiveness.Value,
+            FitnessReports.AgeOf(row, today.Year),
+            // Goals are raced at the goal weight the plan is heading to.
+            ModelFactors.IsOn(row.DisabledFactors, ModelFactors.RaceWeight)
+            && weight?.WeightKg is { } nowKg && row.GoalWeightKg is { } raceKg
+                ? BodyMass.AdjustVdot(1, nowKg, raceKg)
+                : 1,
+            FitnessReports.UntrainedVdotFrom(row, today.Year, weight?.WeightKg));
         var limits = FitnessReports.LimitsFor(athlete, athlete.Fit.Responsiveness.Value);
 
         var measured = athlete.MeasuredDose.RunningHours;
         var (hours, basis) = DefaultWeek(weeklyHours, measured, row.AvailableHoursPerWeek, row.PlanMinutesPerWeek);
-        var plan = DoseResponse.Allocate(hours, limits).Dose;
+        // The lifting the log shows rides along with the running hours, as the
+        // Forecast tab's week does, so the two tabs model one week.
+        var plan = DoseResponse.Allocate(hours, limits).Dose with
+        {
+            StrengthHours = Math.Round(athlete.MeasuredDose.StrengthHours, 2),
+        };
         var schedule = DoseSchedule.Constant(plan.Scale(compliance));
 
         var readings = ReadinessReports.Gather(history, evidence, athlete.Trend, today);
@@ -74,9 +86,11 @@ internal static class OutlookReports
             readings.Measurements,
             readings.Histories.ToDictionary(h => h.Key, h => (IReadOnlyList<DatedValue>)h.Value),
             today,
-            row is { WeightPlanStartedOn: { } started, WeightPlanKgPerWeek: { } perWeek, GoalWeightKg: { } goalKg }
+            ModelFactors.IsOn(row.DisabledFactors, ModelFactors.RaceWeight)
+            && row is { WeightPlanStartedOn: { } started, WeightPlanKgPerWeek: { } perWeek, GoalWeightKg: { } goalKg }
                 ? new WeightPlan(started, perWeek * BodyMass.PoundsPerKg, goalKg * BodyMass.PoundsPerKg)
-                : null);
+                : null,
+            row.DisabledFactors);
 
         return new Frame(athlete, p, measured, hours, basis, schedule, readings, context);
     }

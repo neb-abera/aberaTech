@@ -123,6 +123,28 @@ public static class Aft
         return LowerIsBetter(aftEvent) ? candidates.Max() : candidates.Min();
     }
 
+    /// <summary>
+    /// The hardest raw performance that scores <paramref name="points"/> on any
+    /// age band: the absolute standard, never one eased for age. Neb, 2026-12-14:
+    /// his goal is to max the AFT on whichever band asks the most.
+    /// </summary>
+    /// <returns>The raw value and the band that asks it; null when no band scores the points.</returns>
+    public static (double Raw, string Band)? HardestRawFor(AftEvent aftEvent, int points, bool female)
+    {
+        (double Raw, string Band)? hardest = null;
+        for (var band = 0; band < AgeBands.Count; band++)
+        {
+            if (RawFor(aftEvent, points, AgeBandAge(band), female) is not { } raw) continue;
+            var harder = hardest is not { } h || (LowerIsBetter(aftEvent) ? raw < h.Raw : raw > h.Raw);
+            if (harder) hardest = (raw, AgeBands[band]);
+        }
+
+        return hardest;
+    }
+
+    /// <summary>An age inside a band, for the functions that take an age.</summary>
+    private static int AgeBandAge(int band) => band == 0 ? 17 : 17 + band * 5;
+
     /// <summary>A whole test, event by event.</summary>
     public static AftScore Score(AftPerformance performance, int age, bool female)
     {

@@ -18,12 +18,49 @@ namespace aberaTech.Fitness.Domain;
 /// The athlete's trainability, scaling every zone's ceiling contribution.
 /// 1.0 is the generic athlete the dose-response constants were calibrated on.
 /// </param>
+/// <param name="AgeYears">
+/// The athlete's age at the start, or null when it is not recorded. The
+/// ceiling a dose supports falls by <see cref="Retraining.DeclinePerYear"/>
+/// for each year past <see cref="Retraining.PlateauEndAge"/> the projection
+/// runs into, so a forecast years out pays for the ageing on the way.
+/// </param>
 public sealed record TrajectoryParameters(
     double StartVdot,
     double? ReclaimVdot = null,
     double RatePerMonth = 0.0676,
-    double Responsiveness = 1.0)
+    double Responsiveness = 1.0,
+    double? AgeYears = null,
+    double MassFactor = 1.0,
+    double? UntrainedVdot = null)
 {
+    // UntrainedVdot: this athlete's level on no training, at today's age and
+    // weight, from a result of his own. The gain a week buys is added to this
+    // level rather than to the population's. That rule is this site's
+    // assumption: no study fitted it. HERITAGE (Bouchard 1999) shows only
+    // that people differ widely, and its abstract says nothing on whether the
+    // gain depends on the starting level.
+
+    // MassFactor: current weight over race weight. VDOT is oxygen per
+    // kilogram, so racing lighter at the same absolute VO2 raises every
+    // ceiling a dose supports by that ratio, not only the starting point
+    // (Cureton and Sparling 1980). Without it the trajectory converged on
+    // the ceiling at today's weight and a planned loss vanished from any
+    // forecast more than a few months out.
+
+    /// <summary>
+    /// How much of today's ceiling a dose still supports <paramref name="months"/>
+    /// from now: 1 until the plateau ends, then down by the World Masters
+    /// Athletics rate each year. Today's ceiling is the one the athlete's own
+    /// history fitted, so the factor is relative to now.
+    /// </summary>
+    public double AgeFactor(double months)
+    {
+        if (AgeYears is not { } age || months <= 0) return 1;
+        double Past(double at) => Math.Max(0, at - Retraining.PlateauEndAge);
+        var years = Past(age + months / 12) - Past(age);
+        return Math.Pow(1 - Retraining.DeclinePerYear, years);
+    }
+
     public static TrajectoryParameters Default { get; } = new(StartVdot: 37.0);
 
     public DoseLimits Limits(double maxStrain = DoseResponse.EliteStrain) =>
@@ -174,7 +211,7 @@ public static class Trajectory
     /// stopping.
     /// </remarks>
     public static double Ceiling(TrajectoryParameters p, TrainingDose dose) =>
-        DoseResponse.Ceiling(dose, p.Responsiveness);
+        (p.UntrainedVdot ?? DoseResponse.UntrainedCeiling) + DoseResponse.Gain(dose, p.Responsiveness);
 
     /// <summary>The VDOT a sustained total of running hours supports, split optimally.</summary>
     public static double Ceiling(TrajectoryParameters p, double effectiveHours) =>
@@ -227,11 +264,13 @@ public static class Trajectory
         return time =>
         {
             var week = dose(time);
-            if (seen.TryGetValue(week, out var cached)) return cached;
+            if (!seen.TryGetValue(week, out var ceiling))
+            {
+                ceiling = Ceiling(p, week);
+                seen[week] = ceiling;
+            }
 
-            var ceiling = Ceiling(p, week);
-            seen[week] = ceiling;
-            return ceiling;
+            return ceiling * p.AgeFactor(time) * p.MassFactor;
         };
     }
 
@@ -328,9 +367,13 @@ public static class Trajectory
     {
         if (targetVdot <= p.StartVdot) return 0;
         if (Ceiling(p, schedule.Target) <= targetVdot) return null;
-        if (VdotAt(p, schedule, 600) < targetVdot) return null;
 
-        double sooner = 0, later = 600;
+        // With ageing the curve rises, peaks, and falls, so the bracket ends
+        // at the peak, where it is still increasing up to.
+        var (peak, peakMonths) = Peak(p, schedule);
+        if (peak < targetVdot) return null;
+
+        double sooner = 0, later = peakMonths;
         for (var i = 0; i < 50; i++)
         {
             var mid = (sooner + later) / 2;
@@ -338,6 +381,20 @@ public static class Trajectory
         }
 
         return (sooner + later) / 2;
+    }
+
+    /// <summary>
+    /// The highest VDOT the schedule reaches within <paramref name="horizonMonths"/>,
+    /// and when. With ageing in the parameters the curve rises toward the
+    /// ceiling and then falls with it, so the peak is a real maximum.
+    /// </summary>
+    public static (double Vdot, double Months) Peak(TrajectoryParameters p, DoseSchedule schedule, double horizonMonths = 600)
+    {
+        var horizons = Enumerable.Range(0, (int)horizonMonths + 1).Select(m => (double)m).ToArray();
+        var series = VdotSeries(p, schedule.At, horizons);
+        var best = 0;
+        for (var i = 1; i < series.Length; i++) if (series[i] > series[best]) best = i;
+        return (series[best], horizons[best]);
     }
 
     public static double? MonthsToReach(TrajectoryParameters p, double effectiveHours, double targetVdot) =>
