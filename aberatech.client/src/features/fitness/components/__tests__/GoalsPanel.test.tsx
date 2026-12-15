@@ -11,6 +11,7 @@ import type { GoalRow, GoalSection, Goals } from "../../core/api";
 import GoalsPanel, {
   ageLabel,
   daysSince,
+  dueSentence,
   forecastDataLine,
   forecastModelLine,
   formatGoalValue,
@@ -281,6 +282,62 @@ describe("GoalsPanel", () => {
       "You hold 1:10:54 today.",
     );
     expect(reachLine(base, { ...forecast, probability: null })).toBeNull();
+  });
+
+  it("names where the due date comes from and that the lifetime goal has none", () => {
+    const withLifetime: Goals = {
+      ...connected,
+      dueOn: "2028-12-31",
+      dueSource: "settings",
+      lifetimeHorizonYears: 5,
+      sections: [
+        {
+          ...connected.sections[0],
+          rows: [{ ...connected.sections[0].rows[0], lifetime: true }],
+        },
+        ...connected.sections.slice(1),
+      ],
+    };
+    expect(dueSentence(withLifetime)).toBe(
+      "Every goal but the lifetime goal is due Sun, Dec 31, 2028, the date set at the right. The lifetime goal has no due date and is read over 5 years. Goals are",
+    );
+    expect(dueSentence({ ...connected, dueSource: "sheet" })).toBe(
+      "Every goal is due Fri, Dec 31, 2027, the year in your sheet's column F header. Goals are",
+    );
+  });
+
+  it("saves the due date alone and reads the goals again", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) =>
+        String(input).startsWith("/api/fitness/settings/goals-due")
+          ? new Response(null, { status: 204 })
+          : new Response(JSON.stringify(connected), {
+              headers: { "Content-Type": "application/json" },
+            }),
+      );
+    render(<GoalsPanel />);
+    const input = await screen.findByLabelText("Goals due");
+    fireEvent.change(input, { target: { value: "2028-12-31" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save the goals due date" }),
+    );
+    await vi.waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/fitness/settings/goals-due",
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({ dueOn: "2028-12-31" }),
+        }),
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(
+        fetchSpy.mock.calls.filter(([url]) =>
+          String(url).startsWith("/api/fitness/goals"),
+        ).length,
+      ).toBe(2),
+    );
   });
 
   it("reads a lifetime goal's forecast as a waypoint with no due date", () => {

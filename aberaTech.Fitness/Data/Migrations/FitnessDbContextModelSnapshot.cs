@@ -18,7 +18,7 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215011130_20261215000000_RemoveNaturalAbility";
+    public override string LastMigrationId => "20261215031250_GoalsDueOn";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -177,6 +177,9 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<double?>("GoalWeightKg")
                     .HasColumnType("double precision");
+
+                b.Property<LocalDate?>("GoalsDueOn")
+                    .HasColumnType("date");
 
                 b.Property<double>("HomeAltitudeMeters")
                     .HasColumnType("double precision");

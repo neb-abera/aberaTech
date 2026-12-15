@@ -459,6 +459,12 @@ public class AthleteSettings
     /// from it; unset, they carry no dates.
     /// </summary>
     public LocalDate? SelectionDate { get; set; }
+
+    /// <summary>
+    /// The date every goal but the lifetime goal is due, set on the Goals
+    /// tab. Null falls back to the year in the workbook's column F header.
+    /// </summary>
+    public LocalDate? GoalsDueOn { get; set; }
 }
 
 /// <summary>

@@ -630,6 +630,31 @@ public static class FitnessEndpoints
             return Results.NoContent();
         });
 
+        // The date the Goals tab forecasts every goal but the lifetime goal
+        // to. Nothing else is sent, so nothing else can change. It moves no
+        // fitted model, so the posterior stays.
+        api.MapPut("/settings/goals-due", async (GoalsDueUpdate update, FitnessDbContext database, IClock clock, CancellationToken cancellationToken) =>
+        {
+            LocalDate? due = null;
+            if (update.DueOn is not null)
+            {
+                due = ParseDate(update.DueOn);
+                var today = clock.GetCurrentInstant().InUtc().Date;
+                if (due is not { } d || d <= today || d > today.PlusYears(30)) return Fail("A due date is a day after today and within 30 years.");
+            }
+
+            var row = await database.Settings.SingleOrDefaultAsync(s => s.Id == 1, cancellationToken);
+            if (row is null)
+            {
+                row = new AthleteSettings { Id = 1 };
+                database.Settings.Add(row);
+            }
+
+            row.GoalsDueOn = due;
+            await database.SaveChangesAsync(cancellationToken);
+            return Results.NoContent();
+        });
+
         api.MapPost("/body-metrics", async (BodyMetricUpdate update, FitnessDbContext database, CancellationToken cancellationToken) =>
         {
             var date = ParseDate(update.Date);

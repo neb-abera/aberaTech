@@ -68,7 +68,7 @@ public sealed class GoalEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task A_lifetime_goal_has_no_due_date_and_its_forecast_is_a_waypoint()
+    public async Task A_lifetime_goal_has_no_due_date_and_is_read_over_five_years()
     {
         // Neb, 2026-12-14: the 3200 m in 9:30 is his primary goal, for life.
         var lines = WorkbookFixture.Standard()
@@ -92,7 +92,7 @@ public sealed class GoalEndpointTests : IDisposable
         Assert.Equal(570, row.GetProperty("goal").GetDouble(), precision: 1);
 
         // The same trajectory, read over the years: the peak, the chance within
-        // ten years, and the hours that reach it in that time.
+        // five years, and the hours that reach it in that time.
         var forecast = row.GetProperty("forecast");
         Assert.Equal(JsonValueKind.Number, forecast.GetProperty("probability").ValueKind);
         Assert.NotEqual(JsonValueKind.Null, forecast.GetProperty("projected").ValueKind);
@@ -100,7 +100,7 @@ public sealed class GoalEndpointTests : IDisposable
         // 9:30 in advanced spikes is 9:44 by the tables: VDOT 65.7, not 67.5.
         Assert.StartsWith("Needs VDOT 65.7 in advanced spikes", evidence);
         Assert.Contains("the trajectory peaks at", evidence);
-        Assert.Contains("within 10 years", evidence);
+        Assert.Contains("within 5 years", evidence);
 
         // Every other row keeps its due date and its chance.
         var fiveMile = goals.GetProperty("sections")[1].GetProperty("rows")[0];
