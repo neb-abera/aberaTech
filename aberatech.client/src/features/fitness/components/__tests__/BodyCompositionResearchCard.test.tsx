@@ -47,7 +47,9 @@ describe("BodyCompositionResearchCard", () => {
     for (const row of ATHLETES) {
       expect(screen.getByText(row.group)).toBeTruthy();
       expect(
-        screen.getByRole("link", { name: row.source.label }).getAttribute("href"),
+        screen
+          .getByRole("link", { name: row.source.label })
+          .getAttribute("href"),
       ).toBe(row.source.url);
     }
   });

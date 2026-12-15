@@ -24,6 +24,7 @@ import {
 } from "../core/api";
 import { formatPace, kgToLb } from "../core/format";
 import BenchmarksCard from "./BenchmarksCard";
+import BodyCompositionResearchCard from "./BodyCompositionResearchCard";
 import BuildWeekCard from "./BuildWeekCard";
 import { AerobicTrendChart } from "./charts";
 import DataPanel from "./DataPanel";
@@ -37,7 +38,6 @@ import PaceCalculatorCard from "./PaceCalculatorCard";
 import Part from "./Part";
 import PlacesCard from "./PlacesCard";
 import PlanResearchCard from "./PlanResearchCard";
-import BodyCompositionResearchCard from "./BodyCompositionResearchCard";
 import ProjectionPanel from "./ProjectionPanel";
 import ReadinessPanel from "./ReadinessPanel";
 import SourcesPanel from "./SourcesPanel";

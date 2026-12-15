@@ -391,8 +391,8 @@ export default function BodyCompositionResearchCard({
           </li>
           <li>
             Runners are light because they carry little lean mass, not only
-            little fat. Matching their weight at your height would take 10 to
-            20 kg of lean mass off. Matching their body fat does not.
+            little fat. Matching their weight at your height would take 10 to 20
+            kg of lean mass off. Matching their body fat does not.
           </li>
           <li>
             Division I runners measured 11 to 15% body fat by DXA. A DXA scan
