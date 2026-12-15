@@ -24,6 +24,7 @@ import {
 } from "../core/api";
 import { formatPace, kgToLb } from "../core/format";
 import BenchmarksCard from "./BenchmarksCard";
+import BodyCompositionResearchCard from "./BodyCompositionResearchCard";
 import BuildWeekCard from "./BuildWeekCard";
 import { AerobicTrendChart } from "./charts";
 import DataPanel from "./DataPanel";
@@ -335,6 +336,12 @@ export default function FitnessPanel() {
                 setGoalsVersion((v) => v + 1);
               }}
             />
+          </Part>
+          <Part
+            title="Body composition: you against male athletes"
+            {...part("plan", "bodycomp")}
+          >
+            <BodyCompositionResearchCard body={summary.readiness?.body} />
           </Part>
           <Part
             title="Mileage build toward a Daniels plan"
