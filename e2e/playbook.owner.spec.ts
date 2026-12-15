@@ -3,11 +3,13 @@ import { expect, test } from "@playwright/test";
 import { openAsOwner, openFromBar } from "./owner-session";
 
 // /playbook as the owner, against the compose app and its Notion in memory
-// (FakeNotion.cs, made-up content): reach it from the app bar, read the
-// root page, open a child page and a database page from the tree, and
-// download a file with its own name.
+// (FakeNotion.cs, made up in the shape of production's playbook): reach it
+// from the app bar, read the root page of lists and Office files, open its
+// long subpage from the tree, and download a file with its own name.
 
 const ready = 'nav[aria-label="Playbook pages"]';
+const subpage =
+  "Running a small team: meetings, counseling, and a weekly rhythm too";
 
 test("the owner reaches /playbook from the app bar", async ({ page }) => {
   await openAsOwner(page, "/playbook", ready);
@@ -17,7 +19,7 @@ test("the owner reaches /playbook from the app bar", async ({ page }) => {
   await expect(page.locator(ready)).toBeVisible();
 });
 
-test("the owner reads the root page, opens pages from the tree, and downloads files", async ({
+test("the owner reads the root page, opens the subpage from the tree, and downloads a file", async ({
   page,
 }) => {
   await openAsOwner(page, "/playbook", ready);
@@ -25,47 +27,36 @@ test("the owner reads the root page, opens pages from the tree, and downloads fi
   const article = page.getByRole("article", { name: "Page" });
 
   await expect(
-    article.getByRole("heading", { level: 2, name: "Field notes" }),
+    article.getByRole("heading", {
+      level: 2,
+      name: "Field notes for team leaders",
+    }),
   ).toBeVisible();
   await expect(
-    article.getByRole("heading", { name: "How this works" }),
+    article.getByRole("heading", { name: "How we work" }),
   ).toBeVisible();
-  await expect(article.locator("strong", { hasText: "before" })).toBeVisible();
-  await expect(
-    article.locator("code", { hasText: "make check" }),
-  ).toBeVisible();
-  await expect(
-    article.getByRole("columnheader", { name: "Owner" }),
-  ).toBeVisible();
-  await expect(
-    article.getByRole("checkbox", { name: "Book the room" }),
-  ).toBeChecked();
-  await expect(
-    article.getByRole("checkbox", { name: "Send the agenda" }),
-  ).not.toBeChecked();
+  // Production's root: six sections of 14 numbered and 26 bulleted items.
+  await expect(article.locator("ol > li")).toHaveCount(14);
+  await expect(article.locator("ul > li")).toHaveCount(26);
 
-  const [text] = await Promise.all([
+  const [docx] = await Promise.all([
     page.waitForEvent("download"),
-    article.getByRole("link", { name: "Download example.txt" }).click(),
+    article
+      .getByRole("link", { name: "Download meeting-notes-template.docx" })
+      .click(),
   ]);
-  expect(text.suggestedFilename()).toBe("example.txt");
-  expect(await readFile(await text.path(), "utf8")).toBe("An example file.\n");
+  expect(docx.suggestedFilename()).toBe("meeting-notes-template.docx");
+  expect((await readFile(await docx.path())).length).toBe(122_277);
 
-  await nav.getByRole("link", { name: "Checklists" }).click();
+  await nav.getByRole("link", { name: subpage }).click();
   await expect(page).toHaveURL(/\/playbook\?page=/);
-  await expect(article.getByText("Print these.")).toBeVisible();
-  const [pdf] = await Promise.all([
-    page.waitForEvent("download"),
-    article.getByRole("link", { name: "Download packing-list.pdf" }).click(),
-  ]);
-  expect(pdf.suggestedFilename()).toBe("packing-list.pdf");
-  expect((await readFile(await pdf.path(), "utf8")).startsWith("%PDF")).toBe(
-    true,
-  );
-
-  await nav.getByRole("link", { name: "Letter template" }).click();
-  await expect(article.getByText("Dear reader,")).toBeVisible();
+  await expect(
+    article.getByRole("heading", { level: 2, name: subpage }),
+  ).toBeVisible();
+  // Thirteen subheadings, and fifteen bullets nested one level down.
+  await expect(article.getByRole("heading", { level: 4 })).toHaveCount(13);
+  await expect(article.locator("ul ul > li")).toHaveCount(15);
 
   await page.reload();
-  await expect(article.getByText("Dear reader,")).toBeVisible();
+  await expect(article.locator("ul ul > li")).toHaveCount(15);
 });

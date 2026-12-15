@@ -30,15 +30,21 @@ public sealed class PlaybookRouteTests : IDisposable
     private readonly string _outside;
     private readonly string _outsideFile;
     private readonly string _extra;
+    private readonly string _kinds;
 
     public PlaybookRouteTests()
     {
         // A page the token reaches that is not under the root, with a file.
         _outside = _notion.Page("Somewhere else");
         _outsideFile = _notion.File(_outside, "file", "other.txt", "text/plain", "not yours"u8.ToArray());
+        // Lists two results at a time, so every list pages.
+        _notion.PageSize = 2;
+        // A page of every block kind the playbook draws, which production's
+        // playbook does not use, under the production-shaped root.
+        _kinds = _notion.EveryKind(FakeNotion.SampleRoot);
         // A page under the root, and a link to it the way Notion writes one.
-        _extra = _notion.Page("Extra", FakeNotion.SampleRoot);
-        _notion.Text(FakeNotion.SampleRoot, "paragraph",
+        _extra = _notion.Page("Extra", _kinds);
+        _notion.Text(_kinds, "paragraph",
             FakeNotion.Run("Open extra", href: "https://www.notion.so/Extra-" + _extra.Replace("-", "")),
             FakeNotion.Run(" or elsewhere", href: "https://www.notion.so/" + _outside.Replace("-", "")));
 
@@ -112,8 +118,10 @@ public sealed class PlaybookRouteTests : IDisposable
         Assert.True(body.GetProperty("configured").GetBoolean());
         var root = body.GetProperty("root");
         Assert.Equal(FakeNotion.SampleRoot, root.GetProperty("id").GetString());
-        Assert.Equal("Field notes", root.GetProperty("title").GetString());
-        var children = root.GetProperty("children").EnumerateArray().ToList();
+        Assert.Equal("Field notes for team leaders", root.GetProperty("title").GetString());
+        var top = root.GetProperty("children").EnumerateArray().ToList();
+        Assert.Equal([FakeNotion.SampleRootSubpage, "Every block kind"], top.Select(child => child.GetProperty("title").GetString()));
+        var children = top[1].GetProperty("children").EnumerateArray().ToList();
         Assert.Equal(["Checklists", "Templates", "Extra"], children.Select(child => child.GetProperty("title").GetString()));
         var templates = children[1];
         Assert.Equal("database", templates.GetProperty("kind").GetString());
@@ -152,9 +160,9 @@ public sealed class PlaybookRouteTests : IDisposable
     {
         using var owner = Owner();
 
-        var page = await owner.GetFromJsonAsync<JsonElement>($"/api/playbook/pages/{FakeNotion.SampleRoot}");
+        var page = await owner.GetFromJsonAsync<JsonElement>($"/api/playbook/pages/{_kinds}");
 
-        Assert.Equal("Field notes", page.GetProperty("title").GetString());
+        Assert.Equal("Every block kind", page.GetProperty("title").GetString());
         var blocks = page.GetProperty("blocks").EnumerateArray().ToList();
         Assert.Equal(
             ["heading", "paragraph", "heading", "numbered", "numbered", "numbered", "todo", "todo", "toggle", "quote",
@@ -202,7 +210,7 @@ public sealed class PlaybookRouteTests : IDisposable
     {
         using var owner = Owner();
         var tree = await owner.GetFromJsonAsync<JsonElement>("/api/playbook");
-        var letter = tree.GetProperty("root").GetProperty("children")[1].GetProperty("children")[0].GetProperty("id").GetString();
+        var letter = tree.GetProperty("root").GetProperty("children")[1].GetProperty("children")[1].GetProperty("children")[0].GetProperty("id").GetString();
 
         var page = await owner.GetFromJsonAsync<JsonElement>($"/api/playbook/pages/{letter}");
 
@@ -274,17 +282,19 @@ public sealed class PlaybookRouteTests : IDisposable
 
         Assert.True(plan.GetProperty("configured").GetBoolean());
         var page = plan.GetProperty("page");
-        Assert.Equal("President's Hundred pistol plan", page.GetProperty("title").GetString());
+        Assert.Equal(FakeNotion.SampleMarksmanshipTitle, page.GetProperty("title").GetString());
         Assert.Equal("Bottom line", page.GetProperty("blocks")[0].GetProperty("text")[0].GetProperty("text").GetString());
         var log = Assert.Single(plan.GetProperty("tables").EnumerateArray());
         Assert.Equal("Pistol training log", log.GetProperty("title").GetString());
-        var row = Assert.Single(log.GetProperty("rows").EnumerateArray()).GetProperty("values");
-        Assert.Equal("Baseline President's course", row.GetProperty("Name").GetString());
+        var rows = log.GetProperty("rows").EnumerateArray().Select(row => row.GetProperty("values")).ToList();
+        Assert.Equal(5, rows.Count);
+        var row = rows.Single(row => row.GetProperty("Session").GetString()!.StartsWith("Baseline", StringComparison.Ordinal));
+        Assert.Equal("Baseline President's course, home range, 25 yards", row.GetProperty("Session").GetString());
         Assert.Equal("Baseline", row.GetProperty("Type").GetString());
         Assert.Equal("2026-11-21", row.GetProperty("Date").GetString());
         Assert.Equal(150, row.GetProperty("Slow fire").GetDouble());
         Assert.Equal(315, row.GetProperty("Total").GetDouble());
-        Assert.Equal("Slow fire lost the most.", row.GetProperty("Notes").GetString());
+        Assert.StartsWith("Slow fire lost the most.", row.GetProperty("Notes").GetString());
     }
 
     [Fact]
@@ -324,11 +334,13 @@ public sealed class PlaybookRouteTests : IDisposable
 
         Assert.True(plan.GetProperty("configured").GetBoolean());
         var page = plan.GetProperty("page");
-        Assert.Equal("Career plan 2026 to 2028", page.GetProperty("title").GetString());
+        Assert.Equal(FakeNotion.SampleCareerTitle, page.GetProperty("title").GetString());
         Assert.Equal("Long-term plan", page.GetProperty("blocks")[0].GetProperty("text")[0].GetProperty("text").GetString());
         var files = page.GetProperty("blocks").EnumerateArray().Where(block => block.GetProperty("type").GetString() == "file").ToList();
-        var slide = files.Single(file => file.GetProperty("kind").GetString() == "image");
-        var deck = files.Single(file => file.GetProperty("kind").GetString() == "file");
+        Assert.Equal(3, files.Count(file => file.GetProperty("kind").GetString() == "image"));
+        Assert.Equal(5, files.Count(file => file.GetProperty("kind").GetString() == "file"));
+        var slide = files.First(file => file.GetProperty("kind").GetString() == "image");
+        var deck = files.First(file => file.GetProperty("kind").GetString() == "file");
         Assert.Equal("long-term-plan.png", slide.GetProperty("name").GetString());
 
         using var image = await owner.GetAsync($"/api/career-plan/files/{slide.GetProperty("id").GetString()}");
@@ -337,7 +349,9 @@ public sealed class PlaybookRouteTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, image.StatusCode);
         Assert.Equal("image/png", image.Content.Headers.ContentType?.MediaType);
         Assert.Null(image.Content.Headers.ContentDisposition);
-        Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G'], (await image.Content.ReadAsByteArrayAsync())[..4]);
+        var png = await image.Content.ReadAsByteArrayAsync();
+        Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G'], png[..4]);
+        Assert.Equal(582_292, png.Length);
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         Assert.Equal("attachment", download.Content.Headers.ContentDisposition?.DispositionType);
         Assert.Equal("long-term-plan.pptx", download.Content.Headers.ContentDisposition?.FileName);
@@ -405,7 +419,7 @@ public sealed class PlaybookRouteTests : IDisposable
     {
         using var owner = Owner();
         var checklists = (await owner.GetFromJsonAsync<JsonElement>("/api/playbook"))
-            .GetProperty("root").GetProperty("children")[0].GetProperty("id").GetString();
+            .GetProperty("root").GetProperty("children")[1].GetProperty("children")[0].GetProperty("id").GetString();
         var page = await owner.GetFromJsonAsync<JsonElement>($"/api/playbook/pages/{checklists}");
         var pdf = page.GetProperty("blocks").EnumerateArray().Single(block => block.GetProperty("type").GetString() == "file");
         Assert.Equal("pdf", pdf.GetProperty("kind").GetString());
@@ -562,7 +576,7 @@ public sealed class PlaybookRouteTests : IDisposable
 
         var body = await owner.GetFromJsonAsync<JsonElement>("/api/playbook");
 
-        Assert.Equal("Field notes", body.GetProperty("root").GetProperty("title").GetString());
+        Assert.Equal("Field notes for team leaders", body.GetProperty("root").GetProperty("title").GetString());
         Assert.NotEmpty(app.Factory.Services.GetRequiredService<FakeNotion>().Requests);
     }
 

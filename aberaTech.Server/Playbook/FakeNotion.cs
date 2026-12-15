@@ -14,10 +14,11 @@ namespace aberaTech.Server.Playbook;
 /// </summary>
 /// <remarks>
 /// Development uses <see cref="Sample"/> under `make up` and `make e2e`
-/// (Notion__Fake). The server tests build their own. Everything in it is
+/// (Notion__Fake), in the shape of production (FakeNotionSample.cs). The
+/// server tests build their own or add to it. Everything in it is
 /// made up. Ignored outside Development, which a test proves.
 /// </remarks>
-public sealed class FakeNotion : HttpMessageHandler
+public sealed partial class FakeNotion : HttpMessageHandler
 {
     public const string FileHost = "prod-files-secure.s3.us-west-2.amazonaws.com";
 
@@ -26,7 +27,7 @@ public sealed class FakeNotion : HttpMessageHandler
     private readonly Dictionary<string, List<string>> _children = [];
     private readonly Dictionary<string, JsonObject> _databases = [];
     private readonly Dictionary<string, List<string>> _sources = [];
-    private readonly Dictionary<string, (byte[] Body, string ContentType)> _files = [];
+    private readonly Dictionary<string, (Lazy<byte[]> Body, string ContentType)> _files = [];
     private readonly ConcurrentQueue<TimeSpan> _throttles = new();
     private int _ids;
 
@@ -77,12 +78,12 @@ public sealed class FakeNotion : HttpMessageHandler
         return (id, source);
     }
 
-    public string Row(string databaseId, string sourceId, string title, JsonObject? properties = null)
+    public string Row(string databaseId, string sourceId, string title, JsonObject? properties = null, string titleColumn = "Name")
     {
         var id = NextId();
         var all = new JsonObject
         {
-            ["Name"] = new JsonObject { ["id"] = "title", ["type"] = "title", ["title"] = new JsonArray(Run(title)) }
+            [titleColumn] = new JsonObject { ["id"] = "title", ["type"] = "title", ["title"] = new JsonArray(Run(title)) }
         };
         foreach (var (name, value) in properties ?? []) all[name] = value?.DeepClone();
         _pages[id] = new JsonObject
@@ -104,10 +105,13 @@ public sealed class FakeNotion : HttpMessageHandler
         _pages[Key(pageId)]["properties"]!.AsObject()[name] = value;
 
     /// <summary>A file Notion holds, as one entry of a Files column.</summary>
-    public JsonObject FileEntry(string name, string contentType, byte[] body)
+    public JsonObject FileEntry(string name, string contentType, byte[] body) => FileEntry(name, contentType, () => body);
+
+    /// <summary>A file Notion holds, as one entry of a Files column, made only when it is fetched.</summary>
+    public JsonObject FileEntry(string name, string contentType, Func<byte[]> body)
     {
         var path = $"/secure/{NextId()}/{Uri.EscapeDataString(name)}";
-        _files[path] = (body, contentType);
+        _files[path] = (new Lazy<byte[]>(body), contentType);
         return new JsonObject
         {
             ["name"] = name,
@@ -155,21 +159,31 @@ public sealed class FakeNotion : HttpMessageHandler
         Block(parentId, type, new JsonObject { ["rich_text"] = new JsonArray(runs), ["color"] = "default" });
 
     /// <summary>A file Notion holds, under a block or page. Returns the block's id.</summary>
-    public string File(string parentId, string type, string name, string contentType, byte[] body)
+    public string File(string parentId, string type, string name, string contentType, byte[] body) =>
+        File(parentId, type, name, contentType, () => body);
+
+    /// <summary>
+    /// A file Notion holds, made only when it is fetched, with an optional
+    /// caption. Unnamed, the block carries no name, as a PDF block dropped
+    /// into Notion without one does: the name is left in its address alone.
+    /// </summary>
+    public string File(string parentId, string type, string name, string contentType, Func<byte[]> body,
+        JsonArray? caption = null, bool named = true)
     {
         var path = $"/secure/{NextId()}/{Uri.EscapeDataString(name)}";
-        _files[path] = (body, contentType);
-        return Block(parentId, type, new JsonObject
+        _files[path] = (new Lazy<byte[]>(body), contentType);
+        var payload = new JsonObject
         {
-            ["caption"] = new JsonArray(),
+            ["caption"] = caption ?? new JsonArray(),
             ["type"] = "file",
-            ["name"] = name,
             ["file"] = new JsonObject
             {
                 ["url"] = $"https://{FileHost}{path}?X-Amz-Signature=fake",
                 ["expiry_time"] = "2099-01-01T00:00:00.000Z"
             }
-        });
+        };
+        if (named) payload["name"] = name;
+        return Block(parentId, type, payload);
     }
 
     /// <summary>A mention of a page, the way Notion writes one in rich text.</summary>
@@ -215,7 +229,7 @@ public sealed class FakeNotion : HttpMessageHandler
             return _files.TryGetValue(uri.AbsolutePath, out var file)
                 ? new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new ByteArrayContent(file.Body) { Headers = { { "Content-Type", file.ContentType } } }
+                    Content = new ByteArrayContent(file.Body.Value) { Headers = { { "Content-Type", file.ContentType } } }
                 }
                 : new HttpResponseMessage(HttpStatusCode.Forbidden);
         }
@@ -238,18 +252,19 @@ public sealed class FakeNotion : HttpMessageHandler
             ("GET", ["v1", "blocks", var id]) => Found(_blocks, id),
             ("GET", ["v1", "databases", var id]) => Found(_databases, id),
             ("GET", ["v1", "blocks", var id, "children"]) when _children.TryGetValue(Key(id), out var ids) =>
-                List(ids.Select(child => (JsonNode)_blocks[child].DeepClone()).ToList(), query["start_cursor"]),
+                List(ids, child => _blocks[child], query["start_cursor"]),
             ("POST", ["v1", "data_sources", var id, "query"]) when _sources.TryGetValue(Key(id), out var ids) =>
-                List(ids.Select(row => (JsonNode)_pages[row].DeepClone()).ToList(),
+                List(ids, row => _pages[row],
                     (await JsonNode.ParseAsync(await request.Content!.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken))?["start_cursor"]?.GetValue<string>()),
             _ => Error(HttpStatusCode.NotFound)
         };
     }
 
-    private HttpResponseMessage List(List<JsonNode> all, string? cursor)
+    /// <summary>One page of a list. Only the slice answered is copied, so a long list pages in linear time.</summary>
+    private HttpResponseMessage List(List<string> all, Func<string, JsonObject> item, string? cursor)
     {
         var start = cursor is null ? 0 : int.Parse(cursor, System.Globalization.CultureInfo.InvariantCulture);
-        var slice = all.Skip(start).Take(PageSize).ToList();
+        var slice = all.Skip(start).Take(PageSize).Select(id => (JsonNode)item(id).DeepClone()).ToList();
         var next = start + slice.Count;
         var more = next < all.Count;
         return Json(new JsonObject
@@ -275,160 +290,53 @@ public sealed class FakeNotion : HttpMessageHandler
     private string NextId() => new Guid(Interlocked.Increment(ref _ids), 0, 0, new byte[8]).ToString("D");
 
     /// <summary>
-    /// The playbook `make up` and `make e2e` show: one of every block the page
-    /// draws, a child page with files, and a database of two pages. The root
-    /// is <see cref="SampleRoot"/>.
+    /// A page under <paramref name="parentId"/> with one of every block the
+    /// playbook draws, a child page with a PDF, and a database of two pages.
+    /// Production uses few of these kinds, so <see cref="Sample"/> holds none
+    /// of the rest: the server tests add this page to read every kind.
     /// </summary>
-    public static FakeNotion Sample()
+    public string EveryKind(string parentId)
     {
-        var notion = new FakeNotion();
-        var root = notion.Page("Field notes");
-        notion.Text(root, "heading_1", Run("How this works"));
-        notion.Text(root, "paragraph",
+        var root = Page("Every block kind", parentId);
+        Text(root, "heading_1", Run("How this works"));
+        Text(root, "paragraph",
             Run("Read "), Run("before", bold: true), Run(" you start. Keep it "), Run("short", italic: true),
             Run(". Run "), Run("make check", code: true), Run(". See "), Run("the example", href: "https://example.com/"), Run("."));
-        notion.Text(root, "heading_2", Run("Steps"));
-        var first = notion.Text(root, "numbered_list_item", Run("Gather the inputs"));
-        notion.Text(first, "bulleted_list_item", Run("Dates"));
-        notion.Text(first, "bulleted_list_item", Run("Names"));
-        notion.Text(root, "numbered_list_item", Run("Draft the plan"));
-        notion.Text(root, "numbered_list_item", Run("Review it"));
-        notion.Block(root, "to_do", new JsonObject { ["rich_text"] = new JsonArray(Run("Book the room")), ["checked"] = true });
-        notion.Block(root, "to_do", new JsonObject { ["rich_text"] = new JsonArray(Run("Send the agenda")), ["checked"] = false });
-        var toggle = notion.Text(root, "toggle", Run("Why it matters"));
-        notion.Text(toggle, "paragraph", Run("A plan nobody reads is not a plan."));
-        notion.Text(root, "quote", Run("Slow is smooth."));
-        notion.Block(root, "callout", new JsonObject
+        Text(root, "heading_2", Run("Steps"));
+        var first = Text(root, "numbered_list_item", Run("Gather the inputs"));
+        Text(first, "bulleted_list_item", Run("Dates"));
+        Text(first, "bulleted_list_item", Run("Names"));
+        Text(root, "numbered_list_item", Run("Draft the plan"));
+        Text(root, "numbered_list_item", Run("Review it"));
+        Block(root, "to_do", new JsonObject { ["rich_text"] = new JsonArray(Run("Book the room")), ["checked"] = true });
+        Block(root, "to_do", new JsonObject { ["rich_text"] = new JsonArray(Run("Send the agenda")), ["checked"] = false });
+        var toggle = Text(root, "toggle", Run("Why it matters"));
+        Text(toggle, "paragraph", Run("A plan nobody reads is not a plan."));
+        Text(root, "quote", Run("Slow is smooth."));
+        Block(root, "callout", new JsonObject
         {
             ["rich_text"] = new JsonArray(Run("Check the date twice.")),
             ["icon"] = new JsonObject { ["type"] = "emoji", ["emoji"] = "💡" }
         });
-        notion.Block(root, "code", new JsonObject { ["rich_text"] = new JsonArray(Run("echo ready")), ["language"] = "shell" });
-        notion.Block(root, "divider", new JsonObject());
-        var table = notion.Block(root, "table", new JsonObject { ["table_width"] = 2, ["has_column_header"] = true, ["has_row_header"] = false });
+        Block(root, "code", new JsonObject { ["rich_text"] = new JsonArray(Run("echo ready")), ["language"] = "shell" });
+        Block(root, "divider", new JsonObject());
+        var table = Block(root, "table", new JsonObject { ["table_width"] = 2, ["has_column_header"] = true, ["has_row_header"] = false });
         foreach (var (a, b) in new[] { ("Item", "Owner"), ("Agenda", "Lead"), ("Room", "Planner") })
         {
-            notion.Block(table, "table_row", new JsonObject { ["cells"] = new JsonArray(new JsonArray(Run(a)), new JsonArray(Run(b))) });
+            Block(table, "table_row", new JsonObject { ["cells"] = new JsonArray(new JsonArray(Run(a)), new JsonArray(Run(b))) });
         }
 
-        notion.File(root, "file", "example.txt", "text/plain", Encoding.UTF8.GetBytes("An example file.\n"));
+        File(root, "file", "example.txt", "text/plain", Encoding.UTF8.GetBytes("An example file.\n"));
 
-        var checklists = notion.Page("Checklists", root);
-        notion.Text(checklists, "paragraph", Run("Print these."));
-        notion.File(checklists, "pdf", "packing-list.pdf", "application/pdf", Encoding.ASCII.GetBytes("%PDF-1.4\n%fake\n"));
+        var checklists = Page("Checklists", root);
+        Text(checklists, "paragraph", Run("Print these."));
+        File(checklists, "pdf", "packing-list.pdf", "application/pdf", Encoding.ASCII.GetBytes("%PDF-1.4\n%fake\n"));
 
-        var (database, source) = notion.Database(root, "Templates");
-        var letter = notion.Row(database, source, "Letter template");
-        notion.Text(letter, "paragraph", Run("Dear reader,"));
-        notion.Row(database, source, "Meeting template");
-
-        // The fitness lessons page, a root of its own, as it sits in Notes.
-        var lessons = notion.Page("Athlete: fitness plan lessons learned", id: SampleLessons);
-        notion.Text(lessons, "heading_1", Run("Running"));
-        notion.Text(lessons, "heading_2", Run("Treadmill or outdoors"));
-        notion.Text(lessons, "paragraph", Run("Set the treadmill to 1% incline for outdoor-equivalent effort."));
-
-        // The marksmanship plan, a root of its own, with its training log.
-        var plan = notion.Page("President's Hundred pistol plan", id: SampleMarksmanship);
-        notion.Text(plan, "heading_2", Run("Bottom line"));
-        notion.Text(plan, "paragraph", Run("The goal is 342 at Camp Perry."));
-        var (log, logSource) = notion.Database(plan, "Pistol training log");
-        notion.Row(log, logSource, "Baseline President's course", new JsonObject
-        {
-            ["Type"] = new JsonObject { ["type"] = "select", ["select"] = new JsonObject { ["name"] = "Baseline" } },
-            ["Date"] = new JsonObject { ["type"] = "date", ["date"] = new JsonObject { ["start"] = "2026-11-21", ["end"] = null } },
-            ["Slow fire"] = new JsonObject { ["type"] = "number", ["number"] = 150 },
-            ["Timed"] = new JsonObject { ["type"] = "number", ["number"] = 85 },
-            ["Rapid"] = new JsonObject { ["type"] = "number", ["number"] = 80 },
-            ["Total"] = new JsonObject { ["type"] = "formula", ["formula"] = new JsonObject { ["type"] = "number", ["number"] = 315 } },
-            ["Notes"] = new JsonObject { ["type"] = "rich_text", ["rich_text"] = new JsonArray(Run("Slow fire lost the most.")) }
-        });
-        SampleTrainingPlan(notion);
-
-        // The career plan, a root of its own: a slide as an image, the deck, then text.
-        var career = notion.Page("Career plan 2026 to 2028", id: SampleCareerPlan);
-        notion.Text(career, "heading_2", Run("Long-term plan"));
-        notion.File(career, "image", "long-term-plan.png", "image/png", OnePixelPng);
-        notion.File(career, "file", "long-term-plan.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", Encoding.ASCII.GetBytes("PK fake deck"));
-        notion.Text(career, "heading_2", Run("Near-term goals"));
-        notion.Text(career, "paragraph", Run("Finish the common core by 2028."));
-
-        if (root != SampleRoot) throw new InvalidOperationException("The sample's root is always the first id.");
-        return notion;
-    }
-
-    /// <summary>
-    /// A made-up two-week plan in the shape of the owner's: a page with a
-    /// heading, a paragraph and a file, a Workouts database and a Plan notes
-    /// database with one attachment.
-    /// </summary>
-    private static void SampleTrainingPlan(FakeNotion notion)
-    {
-        var plan = notion.Page("Sample training plan", id: SamplePlan);
-        notion.Text(plan, "heading_3", Run("About the plan"));
-        notion.Text(plan, "paragraph", Run("Two made-up weeks of base training."));
-        notion.File(plan, "pdf", "plan-guide.pdf", "application/pdf", Encoding.ASCII.GetBytes("%PDF-1.4\n%guide\n"));
-        // Two attachments in toggles, as the owner's plan page holds them: the
-        // same file name twice, told apart by the toggle's title.
-        foreach (var (title, body) in new[] { ("Block 1 introduction", "%PDF-1.4\n%block1\n"), ("Block 3 introduction", "%PDF-1.4\n%block3\n") })
-        {
-            var toggle = notion.Block(plan, "heading_4", new JsonObject { ["rich_text"] = new JsonArray(Run(title)), ["is_toggleable"] = true });
-            notion.Text(toggle, "paragraph", Run("Attached to: a plan note."));
-            notion.File(toggle, "pdf", "For best results.pdf", "application/pdf", Encoding.ASCII.GetBytes(body));
-        }
-
-        // A page elsewhere that the plan mentions, and a subpage of its own.
-        var guide = notion.Page("Sample guide", id: SamplePlanGuide);
-        notion.Text(guide, "paragraph", Run("Start with four easy runs a week."));
-        notion.Text(plan, "bulleted_list_item", Mention(guide, "Sample guide"), Run(". A guide for beginners."));
-        var analysis = notion.Page("Sample analysis", plan);
-        notion.Text(analysis, "heading_2", Run("Progression"));
-        notion.Text(analysis, "paragraph", Run("Three build weeks, then a deload."));
-
-        var (workouts, workoutsSource) = notion.Database(plan, TrainingPlanReader.WorkoutsTitle);
-        void Workout(string title, string date, int week, int day, string weekday, string sport, int order, double? minutes, double? tss, string description, string comments = "", string structure = "") =>
-            notion.Row(workouts, workoutsSource, title, new JsonObject
-            {
-                ["Date"] = Column.Date(date),
-                ["Week"] = Column.Number(week),
-                ["Plan day"] = Column.Number(day),
-                ["Weekday"] = Column.Select(weekday),
-                ["Block"] = Column.Select("Block 1"),
-                ["Week label"] = Column.Text($"Block 1 Week {week} Notes"),
-                ["Sport"] = Column.Select(sport),
-                ["Order on day"] = Column.Number(order),
-                ["Duration (min)"] = Column.Number(minutes),
-                ["TSS"] = Column.Number(tss),
-                ["Description"] = Column.Text(description),
-                ["Pre-activity comments"] = Column.Text(comments),
-                ["Structure"] = Column.Text(structure),
-                ["Changed"] = Column.Checkbox(false)
-            });
-        Workout("Dynamic warmup", "2026-11-02", 1, 1, "Mon", "Other", 0, 5, null, "Walking knee hugs and quad stretch.");
-        Workout("Aerobic base run", "2026-11-02", 1, 1, "Mon", "Run", 1, 45, 33, "Run at your MAF heart rate. See https://example.com/maf for how.", "Nose breathe the whole run.");
-        Workout("Push strength", "2026-11-04", 1, 3, "Wed", "Strength", 0, 60, null, "3x10 bench press.");
-        Workout("Rest day", "2026-11-08", 1, 7, "Sun", "Day Off", 0, null, null, "Rest.");
-        Workout("Heart rate drift test", "2026-11-09", 2, 8, "Mon", "Other", 0, 75, 57.5, "Run at a 2% grade for 60 minutes.", "", "Warm up: 15:00 at 1-3 RPE\nActive: 1:00:00 at 3-4 RPE");
-
-        var (notes, notesSource) = notion.Database(plan, TrainingPlanReader.NotesTitle);
-        notion.Row(notes, notesSource, "Intro to block one", new JsonObject
-        {
-            ["Date"] = Column.Date("2026-11-02"),
-            ["Week"] = Column.Number(1),
-            ["Plan day"] = Column.Number(1),
-            ["Weekday"] = Column.Select("Mon"),
-            ["Block"] = Column.Select("Block 1"),
-            ["Description"] = Column.Text("Read the attachment before you start."),
-            ["Attachments"] = Column.Files(notion.FileEntry("intro.pdf", "application/pdf", Encoding.ASCII.GetBytes("%PDF-1.4\n%intro\n")))
-        });
-        notion.Row(notes, notesSource, "Week two recap", new JsonObject
-        {
-            ["Date"] = Column.Date("2026-11-15"),
-            ["Week"] = Column.Number(2),
-            ["Plan day"] = Column.Number(14),
-            ["Weekday"] = Column.Select("Sun"),
-            ["Description"] = Column.Text("Two weeks done.")
-        });
+        var (database, source) = Database(root, "Templates");
+        var letter = Row(database, source, "Letter template");
+        Text(letter, "paragraph", Run("Dear reader,"));
+        Row(database, source, "Meeting template");
+        return root;
     }
 
     /// <summary>The page the sample plan mentions, outside it.</summary>
@@ -445,10 +353,6 @@ public sealed class FakeNotion : HttpMessageHandler
 
     /// <summary>The career plan of <see cref="Sample"/>, which compose.yaml names as Notion__CareerPlanPageId.</summary>
     public const string SampleCareerPlan = "0000ca2e-0000-0000-0000-000000000000";
-
-    /// <summary>A PNG of one pixel, for the sample's slide.</summary>
-    private static readonly byte[] OnePixelPng = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
 
     /// <summary>The marksmanship plan of <see cref="Sample"/>, which compose.yaml names as Notion__MarksmanshipPlanPageId.</summary>
     public const string SampleMarksmanship = "0000a3c0-0000-0000-0000-000000000000";
