@@ -61,7 +61,7 @@ public sealed class PosteriorCache
         _cached = null;
     }
 
-    private static string KeyOf(
+    internal static string KeyOf(
         IReadOnlyList<FitObservation> observations, Posterior.Priors priors, double? reclaimVdot)
     {
         var text = string.Join(

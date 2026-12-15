@@ -14,8 +14,7 @@ public sealed record ScenarioRequest(
     double? RaceMassKg = null,
     double StrengthHours = 0,
     double? StartHours = null,
-    double RampPerWeek = 0,
-    bool UseHistory = true);
+    double RampPerWeek = 0);
 
 /// <summary>Solve for one factor, or leave it null to just predict.</summary>
 public sealed record SolveRequest(
@@ -129,7 +128,7 @@ public static class SolverEndpoints
             }
 
             var context = await FitnessReports.SolverContextAsync(
-                database, cache, DateTime.UtcNow.Year, cancellationToken, request.Scenario.UseHistory);
+                database, cache, DateTime.UtcNow.Year, cancellationToken);
             var scenario = Of(request.Scenario, context);
 
             var predicted = Solver.Predict(context, scenario, cancellationToken: cancellationToken);
@@ -183,7 +182,7 @@ public static class SolverEndpoints
 
             var resolution = Math.Clamp(request.Resolution, 8, 48);
             var context = await FitnessReports.SolverContextAsync(
-                database, cache, DateTime.UtcNow.Year, cancellationToken, request.Scenario.UseHistory);
+                database, cache, DateTime.UtcNow.Year, cancellationToken);
             var scenario = Of(request.Scenario, context);
 
             var acrossRange = Solver.Range(context, scenario, across);
@@ -217,7 +216,7 @@ public static class SolverEndpoints
             if (Validate(request) is { } complaint) return Results.BadRequest(complaint);
 
             var context = await FitnessReports.SolverContextAsync(
-                database, cache, DateTime.UtcNow.Year, cancellationToken, request.UseHistory);
+                database, cache, DateTime.UtcNow.Year, cancellationToken);
             var options = Information.Options(context, Of(request, context));
 
             return Results.Ok(new MeasurePlanDto(

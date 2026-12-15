@@ -115,6 +115,25 @@ public sealed record CheckpointDto(
     double High,
     IReadOnlyList<RaceTimeDto> Races);
 
+/// <summary>A race or time trial the fit reads, scored at sea level.</summary>
+public sealed record EvidenceTestDto(
+    string Date, string Name, double DistanceMeters, double Seconds, double AltitudeMeters, double Vdot);
+
+/// <summary>A month of running and whether the fit reads it.</summary>
+public sealed record EvidenceMonthDto(string Month, int Runs, bool Counts, string Why);
+
+/// <summary>Which history counts as evidence of dose-response, and why.</summary>
+public sealed record EvidenceDto(
+    string? Since,
+    string? StartTest,
+    string Why,
+    int BreakDays,
+    IReadOnlyList<EvidenceTestDto> Tests,
+    IReadOnlyList<EvidenceMonthDto> Months);
+
+/// <summary>One parameter's posterior beside the belief it started from.</summary>
+public sealed record PriorShiftDto(double PriorMean, double PriorSd, bool Moved);
+
 /// <summary>What fitting the model to the athlete's own history produced.</summary>
 public sealed record FitDto(
     double StartVdot,
@@ -128,7 +147,11 @@ public sealed record FitDto(
     double RSquared,
     int Observations,
     double DataWeight,
-    IReadOnlyList<StepDto> Steps);
+    IReadOnlyList<StepDto> Steps,
+    int TimeTrials = 0,
+    PriorShiftDto? RatePrior = null,
+    PriorShiftDto? ResponsivenessPrior = null,
+    EvidenceDto? Evidence = null);
 
 public sealed record GoalOutlookDto(
     string Metric,

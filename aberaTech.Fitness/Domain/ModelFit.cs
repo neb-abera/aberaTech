@@ -68,6 +68,15 @@ public sealed record FitResult(
     /// <summary>The middle 80% of the approach rate, once it comes from the posterior.</summary>
     public (double Low, double High)? RateRange { get; init; }
 
+    /// <summary>The approach rate against its prior, once it comes from the posterior.</summary>
+    public PriorShift? RateShift { get; init; }
+
+    /// <summary>Responsiveness against its prior, once it comes from the posterior.</summary>
+    public PriorShift? ResponsivenessShift { get; init; }
+
+    /// <summary>How many of the observations are races or time trials.</summary>
+    public int TimeTrials { get; init; }
+
     /// <summary>
     /// The same fit with all three parameters taken from the sampled
     /// posterior: each one's median, and a standard error that spans the same
@@ -119,26 +128,30 @@ public sealed record FitResult(
             }
         }
 
-        string Posterior(CalculationStep step) => string.Create(CultureInfo.InvariantCulture,
-            $"{step.Expression}: {posterior.Draws.Count} posterior draws, middle 80%");
+        // The least-squares lines are replaced by what the posterior says,
+        // each against the belief it started from, so a parameter the data
+        // has not moved reads as the average it is.
+        string Expression(PriorShift? shift, string format) => shift is null
+            ? string.Create(CultureInfo.InvariantCulture, $"{posterior.Draws.Count} posterior draws, middle 80%")
+            : string.Create(CultureInfo.InvariantCulture,
+                $"prior {shift.PriorMean.ToString(format, CultureInfo.InvariantCulture)} ± {shift.PriorSd.ToString(format, CultureInfo.InvariantCulture)}, {posterior.Draws.Count} posterior draws, middle 80%");
+        static string Unmoved(PriorShift? shift) =>
+            shift is { Moved: false } ? ". Your data has not yet moved this from the average" : "";
 
         var steps = Steps
-            .Select(s => s.Label switch
-            {
-                "Approach rate k" => s with
-                {
-                    Expression = Posterior(s),
-                    Value = string.Create(CultureInfo.InvariantCulture,
-                        $"{read[1].Value:0.0000} ({ranges[1].Low:0.0000} to {ranges[1].High:0.0000}) per month"),
-                },
-                "Responsiveness" => s with
-                {
-                    Expression = Posterior(s),
-                    Value = string.Create(CultureInfo.InvariantCulture,
-                        $"{read[2].Value:0.00} ({ranges[2].Low:0.00} to {ranges[2].High:0.00}) × the reference athlete"),
-                },
-                _ => s,
-            })
+            .Where(s => s.Label is not ("Approach rate k" or "Responsiveness" or "Model parameters"))
+            .Append(new CalculationStep(
+                "Approach rate k",
+                Expression(posterior.RateShift, "0.0000"),
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{read[1].Value:0.0000} ({ranges[1].Low:0.0000} to {ranges[1].High:0.0000}) per month{Unmoved(posterior.RateShift)}"),
+                Citations.BanisterModel.Id))
+            .Append(new CalculationStep(
+                "Responsiveness",
+                Expression(posterior.ResponsivenessShift, "0.00"),
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{read[2].Value:0.00} ({ranges[2].Low:0.00} to {ranges[2].High:0.00}) × the reference athlete{Unmoved(posterior.ResponsivenessShift)}"),
+                Citations.NonlinearRegression.Id))
             .ToArray();
 
         return this with
@@ -150,6 +163,9 @@ public sealed record FitResult(
             Steps = steps,
             ResponsivenessRange = ranges[2],
             RateRange = ranges[1],
+            RateShift = posterior.RateShift,
+            ResponsivenessShift = posterior.ResponsivenessShift,
+            TimeTrials = posterior.TimeTrials,
         };
     }
 }
@@ -297,8 +313,8 @@ public static class ModelFit
         var steps = new CalculationTrace()
             .Add(
                 "Model parameters",
-                $"{observations} month(s) of history, fewer than the {MinimumObservations} a three-parameter fit needs",
-                "literature priors used unchanged",
+                $"{observations} observation(s) in the evidence, fewer than the {MinimumObservations} a least-squares fit of three parameters needs",
+                "literature priors start the sampler",
                 Citations.NonlinearRegression.Id)
             .Steps;
 
@@ -375,7 +391,7 @@ public static class ModelFit
         var steps = new CalculationTrace()
             .Add(
                 "Fitted to your history",
-                Text($"{data.Count} months of imported runs, three parameters, penalised least squares"),
+                Text($"{data.Count} observations from the evidence, three parameters, penalised least squares"),
                 Text($"R² {rSquared:0.00}, residual spread {residualSd:0.0} VDOT"),
                 Citations.NonlinearRegression.Id)
             .Add(

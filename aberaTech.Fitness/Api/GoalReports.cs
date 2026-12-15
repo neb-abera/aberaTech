@@ -505,9 +505,12 @@ internal static class GoalReports
                 else if (Period.Between(anchor, today, PeriodUnits.Days).Days is var age && age > Highlights.AnchorStaleAfterDays)
                     needs.Add(Text($"a new race or time trial, because the anchor of {anchor:yyyy-MM-dd} is {age} days old"));
 
-                var months = frame.Athlete.Fit.Observations;
-                if (months < ModelFit.MinimumObservations)
-                    needs.Add(Text($"{ModelFit.MinimumObservations - months} more month{(ModelFit.MinimumObservations - months == 1 ? "" : "s")} of easy runs to fit your own response ({months} of {ModelFit.MinimumObservations}); until then the rate is the literature's"));
+                var evidence = frame.Athlete.Evidence;
+                var months = evidence.Months.Count(m => m.Counts);
+                if (evidence.Since is null)
+                    needs.Add("a race or time trial since your last break, to start the evidence of how you respond to training");
+                else if (months < ModelFit.MinimumObservations)
+                    needs.Add(Text($"{ModelFit.MinimumObservations - months} more month{(ModelFit.MinimumObservations - months == 1 ? "" : "s")} of running after your test of {evidence.Since:yyyy-MM-dd} to fit your own response ({months} of {ModelFit.MinimumObservations}). Until then the rate is the literature's"));
 
                 var sources = runs.Sources.Count > 0 ? $"runs from {string.Join(" and ", runs.Sources)}" : "no runs in the log yet";
                 sources += ", and " + (frame.Athlete.Row.AnchorSource ?? (anchoredOn is null ? "the default VDOT" : Text($"the VDOT of {anchoredOn:yyyy-MM-dd}")));

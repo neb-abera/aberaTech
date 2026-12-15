@@ -96,6 +96,32 @@ public sealed class PosteriorTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void One_time_trial_leaves_rate_and_responsiveness_where_the_prior_put_them()
+    {
+        // His record on 2026-12-14: the 5-mile and nothing after it yet.
+        var dose = DoseResponse.Allocate(4).Dose;
+        var posterior = Posterior.Sample(
+            [new FitObservation(0, 38.0, dose, ObservationKind.TimeTrial)],
+            new Posterior.Priors(38.0, ResponsivenessSd: ModelFit.AverageResponderSd));
+
+        output.WriteLine($"r {posterior.ResponsivenessShift}, k {posterior.RateShift}");
+        Assert.False(posterior.ResponsivenessShift!.Moved);
+        Assert.False(posterior.RateShift!.Moved);
+        Assert.Contains(posterior.Steps, s => s.Label == "Responsiveness" && s.Value.Contains("has not yet moved this from the average"));
+        Assert.Equal(38.0, posterior.Summary(d => d.StartVdot).Median, 0);
+    }
+
+    [Fact]
+    public void Eighteen_months_of_data_move_responsiveness_off_its_prior()
+    {
+        var data = Synthetic(39, 0.09, 1.6, 7, 18, noise: 0.3);
+        var posterior = Posterior.Sample(data, new Posterior.Priors(data[0].ObservedVdot));
+
+        output.WriteLine($"r {posterior.ResponsivenessShift}");
+        Assert.True(posterior.ResponsivenessShift!.Moved);
+    }
+
+    [Fact]
     public void Reports_when_it_did_not_converge_rather_than_pretending()
     {
         var posterior = Posterior.Sample(

@@ -330,6 +330,38 @@ export interface Fit {
   observations: number;
   dataWeight: number;
   steps: Step[];
+  /** How many observations are races or time trials. */
+  timeTrials: number;
+  ratePrior: PriorShift | null;
+  responsivenessPrior: PriorShift | null;
+  evidence: EvidenceWindow | null;
+}
+
+/** A parameter's starting belief, and whether the data has moved it. */
+export interface PriorShift {
+  priorMean: number;
+  priorSd: number;
+  moved: boolean;
+}
+
+/** A race or time trial the fit reads, scored at sea level. */
+export interface EvidenceTest {
+  date: string;
+  name: string;
+  distanceMeters: number;
+  seconds: number;
+  altitudeMeters: number;
+  vdot: number;
+}
+
+/** Which history counts as evidence of how you respond to training. */
+export interface EvidenceWindow {
+  since: string | null;
+  startTest: string | null;
+  why: string;
+  breakDays: number;
+  tests: EvidenceTest[];
+  months: { month: string; runs: number; counts: boolean; why: string }[];
 }
 
 export interface GoalOutlook {
@@ -735,8 +767,6 @@ export interface ScenarioRequest {
   startHours: number | null;
   /** Fractional weekly build-up. Zero projects the plan as written. */
   rampPerWeek: number;
-  /** Whether the imported months count as evidence about how you respond. */
-  useHistory: boolean;
 }
 
 /** An answer as a distribution, which is the only honest shape for one. */

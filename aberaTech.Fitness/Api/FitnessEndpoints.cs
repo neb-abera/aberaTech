@@ -204,7 +204,6 @@ public static class FitnessEndpoints
             double? targetWeightKg,
             double? startHours,
             double? rampPerWeek,
-            bool? useHistory,
             PosteriorCache cache,
             CancellationToken cancellationToken) =>
         {
@@ -252,7 +251,7 @@ public static class FitnessEndpoints
             return Results.Ok(await FitnessReports.PredictionsAsync(
                 database, plan, compliance, targetWeightKg, distances, horizons,
                 DateTime.UtcNow.Year, cache, cancellationToken,
-                startHours, rampPerWeek ?? 0, useHistory ?? true,
+                startHours, rampPerWeek ?? 0,
                 splitTotal: named is null));
         });
 
