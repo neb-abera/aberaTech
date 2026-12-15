@@ -38,7 +38,11 @@ export function EvidencePanel({ evidence }: { evidence: EvidenceWindow }) {
         {evidence.why}
       </Typography>
       {evidence.tests.length > 0 && (
-        <Table size="small" sx={{ mt: 1 }} aria-label="Races and time trials in the evidence">
+        <Table
+          size="small"
+          sx={{ mt: 1 }}
+          aria-label="Races and time trials in the evidence"
+        >
           <TableHead>
             <TableRow>
               <TableCell>Date</TableCell>
@@ -53,11 +57,17 @@ export function EvidencePanel({ evidence }: { evidence: EvidenceWindow }) {
                 <TableCell sx={{ whiteSpace: "nowrap" }}>{test.date}</TableCell>
                 <TableCell>
                   {test.name}
-                  <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
-                    {formatDistance(test.distanceMeters)} at {formatAltitude(test.altitudeMeters)}
+                  <Typography
+                    variant="caption"
+                    sx={{ display: "block", color: "text.secondary" }}
+                  >
+                    {formatDistance(test.distanceMeters)} at{" "}
+                    {formatAltitude(test.altitudeMeters)}
                   </Typography>
                 </TableCell>
-                <TableCell align="right">{formatSeconds(test.seconds)}</TableCell>
+                <TableCell align="right">
+                  {formatSeconds(test.seconds)}
+                </TableCell>
                 <TableCell align="right">{test.vdot.toFixed(1)}</TableCell>
               </TableRow>
             ))}
@@ -68,7 +78,8 @@ export function EvidencePanel({ evidence }: { evidence: EvidenceWindow }) {
         <Accordion disableGutters variant="outlined" sx={{ mt: 1 }}>
           <AccordionSummary aria-controls="evidence-months">
             <Typography variant="body2">
-              Which months count ({evidence.months.filter((m) => m.counts).length} of{" "}
+              Which months count (
+              {evidence.months.filter((m) => m.counts).length} of{" "}
               {evidence.months.length})
             </Typography>
           </AccordionSummary>
@@ -85,7 +96,9 @@ export function EvidencePanel({ evidence }: { evidence: EvidenceWindow }) {
               <TableBody>
                 {evidence.months.map((month) => (
                   <TableRow key={month.month}>
-                    <TableCell sx={{ whiteSpace: "nowrap" }}>{month.month}</TableCell>
+                    <TableCell sx={{ whiteSpace: "nowrap" }}>
+                      {month.month}
+                    </TableCell>
                     <TableCell align="right">{month.runs}</TableCell>
                     <TableCell>{month.counts ? "Yes" : "No"}</TableCell>
                     <TableCell>{month.why}</TableCell>
@@ -145,7 +158,11 @@ export default function FitCard({ prediction }: { prediction: Prediction }) {
           </>
         )}
       </Typography>
-      <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: "wrap", rowGap: 1 }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ mt: 1, flexWrap: "wrap", rowGap: 1 }}
+      >
         <Chip
           size="small"
           label={`Measured improvement: ${

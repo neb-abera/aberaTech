@@ -38,8 +38,18 @@ const fit: Fit = {
       },
     ],
     months: [
-      { month: "2026-11", runs: 14, counts: false, why: "before your 5 mile time trial of 2026-12-03" },
-      { month: "2026-12", runs: 4, counts: true, why: "3 of 4 days with a run are on or after the start test" },
+      {
+        month: "2026-11",
+        runs: 14,
+        counts: false,
+        why: "before your 5 mile time trial of 2026-12-03",
+      },
+      {
+        month: "2026-12",
+        runs: 4,
+        counts: true,
+        why: "3 of 4 days with a run are on or after the start test",
+      },
     ],
   },
 };
@@ -47,7 +57,11 @@ const fit: Fit = {
 const prediction = (f: Fit) =>
   ({
     fit: f,
-    realityCheck: { measuredPacePercent: null, measuredOverDays: 0, modelPacePercentNext90Days: 1 },
+    realityCheck: {
+      measuredPacePercent: null,
+      measuredOverDays: 0,
+      modelPacePercentNext90Days: 1,
+    },
   }) as unknown as Prediction;
 
 describe("FitCard", () => {
@@ -55,10 +69,18 @@ describe("FitCard", () => {
     render(<FitCard prediction={prediction(fit)} />);
 
     expect(
-      screen.getByText(/Your data has not yet moved your responsiveness from the average: 1.01 times the reference athlete \(0.75 to 1.26\), against a starting belief of 1.00 ± 0.20/),
+      screen.getByText(
+        /Your data has not yet moved your responsiveness from the average: 1.01 times the reference athlete \(0.75 to 1.26\), against a starting belief of 1.00 ± 0.20/,
+      ),
     ).toBeTruthy();
-    expect(screen.getByText(/1 observation, 1 of them races or time trials/)).toBeTruthy();
-    expect(screen.getByText("The evidence starts at your 5 mile time trial of 2026-12-03.")).toBeTruthy();
+    expect(
+      screen.getByText(/1 observation, 1 of them races or time trials/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "The evidence starts at your 5 mile time trial of 2026-12-03.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByText("Which months count (1 of 2)")).toBeTruthy();
     expect(screen.getByText("41:31")).toBeTruthy();
   });
@@ -74,7 +96,11 @@ describe("FitCard", () => {
       />,
     );
 
-    expect(screen.getByText(/Your responsiveness is 1.55 times the reference athlete/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Your responsiveness is 1.55 times the reference athlete/,
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText(/not yet moved your responsiveness/)).toBeNull();
   });
 });

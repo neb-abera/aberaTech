@@ -36,9 +36,9 @@ import {
   toMeters,
 } from "../core/format";
 import Background from "./Background";
-import FitCard from "./FitCard";
 import { ProjectionChart } from "./charts";
 import { goalsWeek } from "./doses";
+import FitCard from "./FitCard";
 import MathPanel from "./MathPanel";
 import ModelFactorsCard from "./ModelFactorsCard";
 import NumberChips from "./NumberChips";
@@ -700,4 +700,3 @@ function Anchor({
     </Background>
   );
 }
-

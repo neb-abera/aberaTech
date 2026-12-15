@@ -338,8 +338,8 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         sources.Add(("trainability card, Middle row",
             Lead(card.Single(row => row.GetProperty("label").GetString()!.StartsWith("Middle, ", StringComparison.Ordinal)).GetProperty("label").GetString()!),
             null));
-        sources.Add(("trainability card, what your runs say",
-            Lead(card.Single(row => row.GetProperty("label").GetString() == "What your runs say").GetProperty("value").GetString()!),
+        sources.Add(("trainability card, what your data says",
+            Lead(card.Single(row => row.GetProperty("label").GetString() == "What your data says").GetProperty("value").GetString()!),
             null));
 
         var prediction = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/predictions?weeklyHours=7&compliance=1");
