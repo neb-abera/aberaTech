@@ -709,10 +709,9 @@ function FitCard({ prediction }: { prediction: Prediction }) {
     <Background title="The model, fitted to you">
       {fitted ? (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Fitted to {fit.observations} months of your imported runs. Each
-          number below is the posterior median, with its middle 80%. Your
-          approach rate is{" "}
-          <strong>{fit.ratePerMonth.toFixed(3)}</strong> per month (
+          Fitted to {fit.observations} months of your imported runs. Each number
+          below is the posterior median, with its middle 80%. Your approach rate
+          is <strong>{fit.ratePerMonth.toFixed(3)}</strong> per month (
           {fit.rateLow.toFixed(3)} to {fit.rateHigh.toFixed(3)}), and your
           responsiveness is <strong>{fit.responsiveness.toFixed(2)}</strong>{" "}
           times the reference athlete ({fit.responsivenessLow.toFixed(2)} to{" "}
