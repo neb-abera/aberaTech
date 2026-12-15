@@ -274,10 +274,11 @@ function Terms() {
 }
 
 /**
- * One line a row on a laptop, where the tab's height is budgeted; free to
- * wrap on a phone, where four columns on one line ran past a 390 px screen.
+ * One line a row where a column is wide enough for its chips. Narrower, the
+ * cells wrap: four columns on one line ran past a 390 px phone, and on a
+ * 1965 px desktop the two-column layout cut tables at their Forecast column.
  */
-const WRAP_ON_PHONE = { xs: "normal", sm: "nowrap" } as const;
+const WRAP_ON_PHONE = { xs: "normal", xl: "nowrap" } as const;
 
 function Points({ value }: { value: number | null }) {
   if (value === null) return null;
@@ -812,10 +813,11 @@ export default function GoalsPanel({
           // minmax(0, …): a plain 1fr track grows to its widest table, which
           // pushed the page past a phone's edge.
           gridTemplateColumns: {
-            // Two columns only where each holds its widest table, about
-            // 700 px: below xl the tables scrolled sideways inside a column.
+            // Two columns from lg, so the goals fit about one desktop
+            // screen. Below xl the cells wrap (WRAP_ON_PHONE), so a table
+            // fits its column without a sideways scroll.
             xs: "minmax(0, 1fr)",
-            xl: "minmax(0, 1fr) minmax(0, 1fr)",
+            lg: "minmax(0, 1fr) minmax(0, 1fr)",
           },
           alignItems: "start",
         }}
