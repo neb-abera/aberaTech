@@ -126,13 +126,16 @@ internal static class GoalReports
         IWorkbookSource source,
         double? weeklyHours,
         double compliance,
+        PosteriorCache cache,
         Instant now,
         CancellationToken cancellationToken)
     {
         var read = await source.ReadAsync(cancellationToken);
         var history = await TrainingHistory.LoadAsync(database, cancellationToken);
         var evidence = await ReadinessEvidence.LoadAsync(database, cancellationToken);
-        return Build(read, history, evidence, weeklyHours, compliance, now.InUtc().Date, now);
+        var posterior = await FitnessReports.PosteriorAsync(
+            FitnessReports.Snapshot(history, now, now.InUtc().Date.Year), cache, cancellationToken);
+        return Build(read, history, evidence, weeklyHours, compliance, now.InUtc().Date, now, posterior);
     }
 
     internal static GoalsDto Build(
@@ -142,7 +145,8 @@ internal static class GoalReports
         double? weeklyHours,
         double compliance,
         LocalDate today,
-        Instant now)
+        Instant now,
+        PosteriorSamples? posterior = null)
     {
         var sourceDto = new GoalSourceDto(
             read.Origin,
@@ -153,7 +157,7 @@ internal static class GoalReports
             read.Error,
             read.Sheet?.SheetName);
 
-        var frame = OutlookReports.FrameFor(history, evidence, weeklyHours, compliance, today, now);
+        var frame = OutlookReports.FrameFor(history, evidence, weeklyHours, compliance, today, now, posterior);
         var modeledAt = now.ToString("uuuu-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         LocalDate? lastWorkout = history.Activities.Count > 0
             ? history.Activities.Max(a => a.StartedAt.InUtc().Date)
@@ -587,6 +591,6 @@ internal static class GoalReports
 public static class GoalsReport
 {
     public static Task<GoalsDto> BuildAsync(
-        FitnessDbContext database, IWorkbookSource source, Instant now, CancellationToken cancellationToken) =>
-        GoalReports.BuildAsync(database, source, null, 1.0, now, cancellationToken);
+        FitnessDbContext database, IWorkbookSource source, PosteriorCache cache, Instant now, CancellationToken cancellationToken) =>
+        GoalReports.BuildAsync(database, source, null, 1.0, cache, now, cancellationToken);
 }

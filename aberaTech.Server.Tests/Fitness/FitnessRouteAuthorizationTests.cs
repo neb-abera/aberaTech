@@ -266,6 +266,51 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_training_week_and_the_trainability_card_read_one_responsiveness()
+    {
+        // On 2026-12-14 the Forecast's training week used the least-squares
+        // 1.09 and the trainability card the posterior's 1.01. Both read the
+        // posterior median now, so the week's ceiling is the card's middle row.
+        using var owner = Owner_();
+        var factors = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/factors");
+        var hours = double.Parse(
+            System.Text.RegularExpressions.Regex.Match(
+                factors.EnumerateArray()
+                    .Single(f => f.GetProperty("id").GetString() == aberaTech.Fitness.Domain.ModelFactors.Trainability)
+                    .GetProperty("steps").EnumerateArray()
+                    .Single(r => r.GetProperty("label").GetString()!.StartsWith("Middle, ", StringComparison.Ordinal))
+                    .GetProperty("expression").GetString()!,
+                @"your ([\d.]+) h week").Groups[1].Value,
+            System.Globalization.CultureInfo.InvariantCulture);
+        var middle = factors.EnumerateArray()
+            .Single(f => f.GetProperty("id").GetString() == aberaTech.Fitness.Domain.ModelFactors.Trainability)
+            .GetProperty("steps").EnumerateArray()
+            .Single(r => r.GetProperty("label").GetString()!.StartsWith("Middle, ", StringComparison.Ordinal));
+        var median = double.Parse(
+            middle.GetProperty("label").GetString()!["Middle, ".Length..],
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        // The week the page opens on: the saved running hours, with the
+        // lifting the log shows, as the Forecast tab sends it.
+        var logged = await owner.GetFromJsonAsync<JsonElement>(
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/api/fitness/predictions?weeklyHours={hours}&compliance=1"));
+        var strength = Math.Round(logged.GetProperty("measured").GetProperty("strengthHours").GetDouble(), 2);
+        var prediction = await owner.GetFromJsonAsync<JsonElement>(
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/api/fitness/predictions?weeklyHours={hours}&strengthHours={strength}&compliance=1"));
+        var fit = prediction.GetProperty("fit");
+
+        Assert.Equal(median, fit.GetProperty("responsiveness").GetDouble(), precision: 2);
+        Assert.True(fit.GetProperty("responsivenessLow").GetDouble() < median);
+        Assert.True(fit.GetProperty("responsivenessHigh").GetDouble() > median);
+        Assert.Contains(fit.GetProperty("steps").EnumerateArray(), s =>
+            s.GetProperty("label").GetString() == "Responsiveness"
+            && s.GetProperty("expression").GetString()!.Contains("posterior draws", StringComparison.Ordinal));
+        Assert.Contains(
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"VDOT {prediction.GetProperty("ceiling").GetDouble():0.0}"),
+            middle.GetProperty("expression").GetString());
+    }
+
+    [Fact]
     public async Task Predictions_answer_a_named_week_and_refuse_an_impossible_one()
     {
         using var owner = Owner_();

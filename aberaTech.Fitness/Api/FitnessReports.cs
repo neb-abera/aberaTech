@@ -220,12 +220,14 @@ public static class FitnessReports
         IReadOnlyList<double> distances,
         IReadOnlyList<double> horizons,
         int currentYear,
+        PosteriorCache cache,
         CancellationToken cancellationToken,
         double? startHours = null,
         double rampPerWeek = 0,
-        bool useHistory = true)
+        bool useHistory = true,
+        bool splitTotal = false)
     {
-        var athlete = await SnapshotAsync(database, currentYear, cancellationToken, useHistory);
+        var athlete = await PosteriorSnapshotAsync(database, cache, currentYear, cancellationToken, useHistory);
         var row = athlete.Row;
         var currentWeight = (await database.BodyMetrics.AsNoTracking().OrderByDescending(m => m.Date)
             .FirstOrDefaultAsync(cancellationToken))?.WeightKg;
@@ -289,6 +291,15 @@ public static class FitnessReports
         }
 
         var limits = LimitsFor(athlete, athlete.Fit.Responsiveness.Value);
+
+        // A week given as a total is split the way the trainability card and
+        // the Goals tab split it: within this athlete's recovery budget and
+        // intensity cap, at his responsiveness. An elite athlete's default
+        // limits put 0.4 VDOT between the Forecast's ceiling and the card's.
+        if (splitTotal)
+        {
+            plan = DoseResponse.Allocate(plan.RunningHours, limits).Dose with { StrengthHours = plan.StrengthHours };
+        }
 
         var effective = plan.Scale(compliance);
 
@@ -404,9 +415,10 @@ public static class FitnessReports
         double monthsAvailable,
         double availableHours,
         int currentYear,
+        PosteriorCache cache,
         CancellationToken cancellationToken)
     {
-        var athlete = await SnapshotAsync(database, currentYear, cancellationToken);
+        var athlete = await PosteriorSnapshotAsync(database, cache, currentYear, cancellationToken);
         var currentWeight = (await database.BodyMetrics.AsNoTracking().OrderByDescending(m => m.Date)
             .FirstOrDefaultAsync(cancellationToken))?.WeightKg;
 
@@ -470,15 +482,7 @@ public static class FitnessReports
         bool useHistory = true)
     {
         var athlete = await SnapshotAsync(database, currentYear, cancellationToken, useHistory);
-        var observations = athlete.Observations;
-
-        var posterior = await cache.GetAsync(
-            observations,
-            new Posterior.Priors(
-                observations.Count > 0 ? observations[0].ObservedVdot : athlete.AnchorVdot,
-                ResponsivenessSd: ModelFit.ResponsivenessSdFor(athlete.Row.DisabledFactors)),
-            athlete.ReclaimVdot,
-            cancellationToken);
+        var posterior = await PosteriorAsync(athlete, cache, cancellationToken);
 
         var mass = (await database.BodyMetrics.AsNoTracking().OrderByDescending(m => m.Date)
             .FirstOrDefaultAsync(cancellationToken))?.WeightKg;
@@ -494,6 +498,37 @@ public static class FitnessReports
             athlete.Row.PastPeakWeightKg,
             AgeOf(athlete.Row, currentYear));
     }
+
+    /// <summary>
+    /// The posterior for this athlete, from the cache the solver shares. One
+    /// set of priors for every caller, so every view reads the same draws.
+    /// </summary>
+    internal static Task<PosteriorSamples> PosteriorAsync(
+        AthleteSnapshot athlete, PosteriorCache cache, CancellationToken cancellationToken)
+    {
+        var observations = athlete.Observations;
+        return cache.GetAsync(
+            observations,
+            new Posterior.Priors(
+                observations.Count > 0 ? observations[0].ObservedVdot : athlete.AnchorVdot,
+                ResponsivenessSd: ModelFit.ResponsivenessSdFor(athlete.Row.DisabledFactors)),
+            athlete.ReclaimVdot,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// The athlete with responsiveness from the posterior median, as the
+    /// solver, the fan, and the trainability card read it.
+    /// </summary>
+    internal static async Task<AthleteSnapshot> WithPosteriorAsync(
+        AthleteSnapshot athlete, PosteriorCache cache, CancellationToken cancellationToken) =>
+        athlete with { Fit = athlete.Fit.WithPosterior(await PosteriorAsync(athlete, cache, cancellationToken)) };
+
+    internal static async Task<AthleteSnapshot> PosteriorSnapshotAsync(
+        FitnessDbContext database, PosteriorCache cache, int currentYear, CancellationToken cancellationToken,
+        bool useHistory = true) =>
+        await WithPosteriorAsync(
+            await SnapshotAsync(database, currentYear, cancellationToken, useHistory), cache, cancellationToken);
 
     /// <summary>
     /// What this athlete's week is allowed to be: their own recovery budget and
@@ -727,9 +762,11 @@ public static class FitnessReports
         new(
             fit.StartVdot.Value,
             fit.RatePerMonth.Value,
-            fit.RatePerMonth.StandardError,
+            fit.RateRange?.Low ?? fit.RatePerMonth.Interval().Low,
+            fit.RateRange?.High ?? fit.RatePerMonth.Interval().High,
             fit.Responsiveness.Value,
-            fit.Responsiveness.StandardError,
+            fit.ResponsivenessRange?.Low ?? fit.Responsiveness.Interval().Low,
+            fit.ResponsivenessRange?.High ?? fit.Responsiveness.Interval().High,
             fit.ResidualSd,
             fit.RSquared,
             fit.Observations,

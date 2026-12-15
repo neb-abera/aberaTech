@@ -26,6 +26,7 @@ public static class GoalEndpoints
         api.MapGet("/goals", async (
             FitnessDbContext database,
             IWorkbookSource source,
+            PosteriorCache cache,
             IClock clock,
             double? weeklyHours,
             double? compliance,
@@ -35,7 +36,7 @@ public static class GoalEndpoints
             if (compliance is < 0 or > 1) return Results.Text("compliance 0-1.", "text/plain", statusCode: StatusCodes.Status400BadRequest);
 
             return Results.Ok(await GoalReports.BuildAsync(
-                database, source, weeklyHours, compliance ?? 1.0, clock.GetCurrentInstant(), cancellationToken));
+                database, source, weeklyHours, compliance ?? 1.0, cache, clock.GetCurrentInstant(), cancellationToken));
         });
 
         if (!oneDrive.IsConfigured) return api;

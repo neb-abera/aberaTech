@@ -709,21 +709,19 @@ function FitCard({ prediction }: { prediction: Prediction }) {
     <Background title="The model, fitted to you">
       {fitted ? (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Fitted to {fit.observations} months of your imported runs by penalised
-          least squares. It explains{" "}
+          Fitted to {fit.observations} months of your imported runs. Each number
+          below is the posterior median, with its middle 80%. Your approach rate
+          is <strong>{fit.ratePerMonth.toFixed(3)}</strong> per month (
+          {fit.rateLow.toFixed(3)} to {fit.rateHigh.toFixed(3)}), and your
+          responsiveness is <strong>{fit.responsiveness.toFixed(2)}</strong>{" "}
+          times the reference athlete ({fit.responsivenessLow.toFixed(2)} to{" "}
+          {fit.responsivenessHigh.toFixed(2)}). The least-squares fit that
+          starts the sampler explains{" "}
           <strong>{(fit.rSquared * 100).toFixed(0)}%</strong> of the variance in
           your measured fitness, with a residual spread of{" "}
-          {fit.residualSd.toFixed(1)} VDOT. Your approach rate is{" "}
-          <strong>
-            {fit.ratePerMonth.toFixed(3)} ± {fit.rateStandardError.toFixed(3)}
-          </strong>{" "}
-          per month and your responsiveness{" "}
-          <strong>
-            {fit.responsiveness.toFixed(2)} ±{" "}
-            {fit.responsivenessStandardError.toFixed(2)}
-          </strong>{" "}
-          times the reference athlete, with {(fit.dataWeight * 100).toFixed(0)}%
-          of that from your own data rather than the literature priors.
+          {fit.residualSd.toFixed(1)} VDOT, and{" "}
+          {(fit.dataWeight * 100).toFixed(0)}% of it comes from your own data
+          rather than the literature priors.
         </Typography>
       ) : (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>

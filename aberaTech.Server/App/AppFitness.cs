@@ -41,10 +41,10 @@ public static class AppFitness
     public static IEndpointRouteBuilder MapAppFitnessEndpoints(this IEndpointRouteBuilder routes)
     {
         routes.MapGet("/api/app/fitness", async (
-                FitnessDbContext database, IWorkbookSource source, IClock clock, CancellationToken cancellationToken) =>
+                FitnessDbContext database, IWorkbookSource source, PosteriorCache cache, IClock clock, CancellationToken cancellationToken) =>
             {
                 var now = clock.GetCurrentInstant();
-                var goals = await GoalsReport.BuildAsync(database, source, now, cancellationToken);
+                var goals = await GoalsReport.BuildAsync(database, source, cache, now, cancellationToken);
                 var since = now.InUtc().Date.Minus(Period.FromDays((int)WeightWindow.TotalDays));
                 var weights = await database.BodyMetrics.AsNoTracking()
                     .Where(m => m.Date >= since)
