@@ -246,10 +246,13 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
 
         var before = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/factors");
         Assert.Equal(aberaTech.Fitness.Domain.ModelFactors.All.Count, before.GetArrayLength());
-        // Every factor starts on except Natural beast mode, which is not science.
-        Assert.All(before.EnumerateArray(), f => Assert.Equal(
-            f.GetProperty("id").GetString() != aberaTech.Fitness.Domain.ModelFactors.NaturalAbility,
-            f.GetProperty("on").GetBoolean()));
+        // Every factor has a source behind it, so every one starts on.
+        Assert.All(before.EnumerateArray(), f => Assert.True(f.GetProperty("on").GetBoolean()));
+        // Trainability explains itself: his number, the study's scale, and the reasoning.
+        var trainability = before.EnumerateArray().Single(f => f.GetProperty("id").GetString() == aberaTech.Fitness.Domain.ModelFactors.Trainability);
+        Assert.Contains(trainability.GetProperty("steps").EnumerateArray(), r => r.GetProperty("label").GetString() == "What your runs say");
+        Assert.Equal(6, trainability.GetProperty("scale").GetArrayLength());
+        Assert.Contains(trainability.GetProperty("about").EnumerateArray(), n => n.GetProperty("sourceUrl").GetString()?.Contains("28133739") == true);
         Assert.All(before.EnumerateArray(), f => Assert.False(string.IsNullOrWhiteSpace(f.GetProperty("source").GetString())));
 
         using var off = await owner.PatchAsJsonAsync("/api/fitness/settings", new { disabledFactors = new[] { aberaTech.Fitness.Domain.ModelFactors.Ageing } });

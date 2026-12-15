@@ -60,8 +60,7 @@ internal static class OutlookReports
             ModelFactors.IsOn(row.DisabledFactors, ModelFactors.RaceWeight)
             && weight?.WeightKg is { } nowKg && row.GoalWeightKg is { } raceKg
                 ? BodyMass.AdjustVdot(1, nowKg, raceKg)
-                : 1,
-            FitnessReports.UntrainedVdotFrom(row, today.Year, weight?.WeightKg));
+                : 1);
         var limits = FitnessReports.LimitsFor(athlete, athlete.Fit.Responsiveness.Value);
 
         var measured = athlete.MeasuredDose.RunningHours;

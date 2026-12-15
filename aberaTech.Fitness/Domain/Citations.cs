@@ -64,14 +64,6 @@ public static class Citations
         1980,
         "https://pubmed.ncbi.nlm.nih.gov/7421479/");
 
-    public static readonly Citation FriendNorms = new(
-        "friend-norms",
-        "Measured treadmill VO2max percentiles for men by decade of age, from 4,611 men with no known cardiovascular disease (Table 3).",
-        "Leonard Kaminsky, PhD, Ross Arena, PhD, and Jonathan Myers, PhD, run the Fitness Registry and the Importance of Exercise National Database (FRIEND).",
-        "Reference Standards for Cardiorespiratory Fitness Measured With Cardiopulmonary Exercise Testing: Data From FRIEND (Mayo Clin Proc 90(11):1515-1523)",
-        2015,
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4919021/");
-
     public static readonly Citation Epley = new(
         "epley-1rm",
         "One-rep max is estimable from a submaximal set: 1RM ≈ w·(1 + reps/30).",
@@ -119,6 +111,30 @@ public static class Citations
         "Familial aggregation of VO2max response to exercise training: results from the HERITAGE Family Study (J Appl Physiol 87(3):1003-1008)",
         1999,
         "https://pubmed.ncbi.nlm.nih.gov/10484570/");
+
+    public static readonly Citation HeritageGenomic = new(
+        "heritage-genomic",
+        "In 473 HERITAGE adults on the same 20 weeks of training, VO2max rose about 400 ml/min with an SD of about 200, from −114 to +1,097. Carriers of 9 or fewer of 21 favorable gene variants gained 221 ml/min, and carriers of 19 or more gained 604.",
+        "Claude Bouchard, Mark Sarzynski, Tuomo Rankinen, and colleagues at the Pennington Biomedical Research Center, who led the HERITAGE Family Study.",
+        "Genomic predictors of the maximal O2 uptake response to standardized exercise training programs (J Appl Physiol 110(5):1160-1170)",
+        2011,
+        "https://journals.physiology.org/doi/full/10.1152/japplphysiol.00973.2010");
+
+    public static readonly Citation MonteroLundbyDose = new(
+        "montero-lundby-dose",
+        "Of 78 healthy adults on 1 to 5 hours of endurance training a week for 6 weeks, 69% of the 1-hour group and none of the 4- and 5-hour groups failed to improve. Every non-responder improved after 6 more weeks with 2 more hours a week.",
+        "David Montero and Carsten Lundby, exercise physiologists at the University of Zurich.",
+        "Refuting the myth of non-response to exercise training: 'non-responders' do respond to higher dose of training (J Physiol 595(11):3377-3387)",
+        2017,
+        "https://pubmed.ncbi.nlm.nih.gov/28133739/");
+
+    public static readonly Citation WilliamsonResponseReview = new(
+        "williamson-response-review",
+        "Most studies of individual VO2max response, HERITAGE among them, had no untrained comparison group, so their spread mixes true differences with test-to-test variation. In the one study with a comparison group, the spread was no larger than that variation.",
+        "Philip Williamson, Greg Atkinson, and Alan Batterham, of Teesside University, who study how to measure individual responses to an intervention.",
+        "Inter-Individual Responses of Maximal Oxygen Uptake to Exercise Training: A Critical Review (Sports Med 47(8):1501-1513)",
+        2017,
+        "https://pubmed.ncbi.nlm.nih.gov/28097487/");
 
     public static readonly Citation WmaAgeGrading = new(
         "wma-age-grading",
@@ -419,8 +435,8 @@ public static class Citations
     public static IReadOnlyList<Citation> All { get; } =
     [
         DanielsVdot, BanisterModel, MujikaRetraining, MuscleMemory,
-        WmaAgeGrading, HeritageResponse, SpikesTimeTrial, PeronnetAltitude, SeilerPolarized, SanMillanBrooks,
-        UphillAthleteAet, CuretonSparling, FriendNorms, Epley, Brzycki, CogganPmc,
+        WmaAgeGrading, HeritageResponse, HeritageGenomic, MonteroLundbyDose, WilliamsonResponseReview, SpikesTimeTrial, PeronnetAltitude, SeilerPolarized, SanMillanBrooks,
+        UphillAthleteAet, CuretonSparling, Epley, Brzycki, CogganPmc,
         RonnestadStrength, GabbettWorkload, NonlinearRegression,
         PandolfLoadCarriage, FarinaSfasPredictors, FarinaSfasBody, ArmyAft,
         SfasCompetitive,

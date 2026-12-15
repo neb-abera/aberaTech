@@ -18,7 +18,7 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214221029_NaturalAbilityShare";
+    public override string LastMigrationId => "20261215011130_20261215000000_RemoveNaturalAbility";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -187,9 +187,6 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
                 b.Property<double?>("LtSecondsPerKm")
                     .HasColumnType("double precision");
 
-                b.Property<double>("NaturalAbilityShare")
-                    .HasColumnType("double precision");
-
                 b.Property<double?>("PastPeakDistanceMeters")
                     .HasColumnType("double precision");
 
@@ -222,21 +219,6 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<LocalDate?>("TreadmillGradeSince")
                     .HasColumnType("date");
-
-                b.Property<double?>("UntrainedDistanceMeters")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("UntrainedSeconds")
-                    .HasColumnType("double precision");
-
-                b.Property<double>("UntrainedWeeklyHours")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("UntrainedWeightKg")
-                    .HasColumnType("double precision");
-
-                b.Property<int?>("UntrainedYear")
-                    .HasColumnType("integer");
 
                 b.Property<LocalDate?>("VdotMeasuredOn")
                     .HasColumnType("date");

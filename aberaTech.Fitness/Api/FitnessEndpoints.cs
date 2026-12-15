@@ -39,13 +39,7 @@ public sealed record SettingsUpdate(
     string? TreadmillGradeSince = null,
     string? WeightPlanStartedOn = null,
     double? WeightPlanKgPerWeek = null,
-    IReadOnlyList<string>? DisabledFactors = null,
-    double? UntrainedDistanceMeters = null,
-    double? UntrainedSeconds = null,
-    int? UntrainedYear = null,
-    double? UntrainedWeightKg = null,
-    double UntrainedWeeklyHours = 0,
-    double NaturalAbilityShare = 1);
+    IReadOnlyList<string>? DisabledFactors = null);
 
 public sealed record BodyMetricUpdate(string Date, double WeightKg, double? BodyFatPercent);
 
@@ -150,26 +144,28 @@ public static class FitnessEndpoints
             .CacheOutput(FitnessOutputCache.PolicyName);
 
         api.MapGet("/citations", () => Results.Ok(Citations.All));
-        api.MapGet("/factors", async (FitnessDbContext database, CancellationToken cancellationToken) =>
+        api.MapGet("/factors", async (FitnessDbContext database, PosteriorCache cache, CancellationToken cancellationToken) =>
         {
             var row = await database.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Id == 1, cancellationToken);
-            var weightKg = (await database.BodyMetrics.AsNoTracking().OrderByDescending(m => m.Date)
-                .FirstOrDefaultAsync(cancellationToken))?.WeightKg;
+            (IReadOnlyList<FactorRowDto> Steps, IReadOnlyList<FactorRowDto> Scale)? trainability = row is null
+                ? null
+                : FitnessReports.Trainability(
+                    row,
+                    await FitnessReports.SolverContextAsync(database, cache, DateTime.UtcNow.Year, cancellationToken));
             return Results.Ok(ModelFactors.All.Select(factor =>
             {
                 var source = Citations.All.Single(c => c.Id == factor.CitationId);
-                var natural = factor.Id == ModelFactors.NaturalAbility;
+                var about = factor.About?.Select(note => note.CitationId is { } id && Citations.All.SingleOrDefault(c => c.Id == id) is { } cited
+                    ? new FactorNoteDto(note.Text, $"{cited.Work} ({cited.Year})", cited.Url)
+                    : new FactorNoteDto(note.Text, null, null)).ToList();
+                var mine = factor.Id == ModelFactors.Trainability ? trainability : null;
                 return new ModelFactorDto(
                     factor.Id, factor.Name, factor.Effect, factor.WhenOff,
                     $"{source.Work} ({source.Year})", source.Url,
                     ModelFactors.IsOn(row?.DisabledFactors, factor.Id),
-                    natural ? row?.NaturalAbilityShare ?? 1 : null,
-                    natural && row is not null
-                        ? FitnessReports.NaturalAbilitySteps(row, DateTime.UtcNow.Year, weightKg)
-                        : null,
-                    natural && row is not null
-                        ? FitnessReports.NaturalAbilityScale(row, DateTime.UtcNow.Year, weightKg)
-                        : null);
+                    about,
+                    mine?.Steps,
+                    mine?.Scale);
             }));
         });
 
@@ -557,19 +553,6 @@ public static class FitnessEndpoints
                 return Fail("The weight plan's start date is yyyy-mm-dd.");
             }
 
-            if ((update.UntrainedSeconds is not null && update.UntrainedDistanceMeters is not (>= 400 and <= 100_000))
-                || update.UntrainedSeconds is <= 0
-                || update.UntrainedWeightKg is < 30 or > 250
-                || update.UntrainedWeeklyHours is < 0 or > 40)
-            {
-                return Fail("The untrained result needs a distance of 400 m to 100 km, a time, a weight of 30 to 250 kg, and 0 to 40 hours a week.");
-            }
-
-            if (update.NaturalAbilityShare is < 0 or > 1)
-            {
-                return Fail("Natural beast mode applies from 0% to 100%.");
-            }
-
             if (update.DisabledFactors?.FirstOrDefault(id => !ModelFactors.IsKnown(id)) is { } unknown)
             {
                 return Fail($"There is no model factor called {unknown}.");
@@ -604,12 +587,6 @@ public static class FitnessEndpoints
             row.WeightPlanStartedOn = ParseDate(update.WeightPlanStartedOn);
             row.WeightPlanKgPerWeek = update.WeightPlanKgPerWeek;
             row.DisabledFactors = (update.DisabledFactors ?? []).Distinct().Order(StringComparer.Ordinal).ToList();
-            row.UntrainedDistanceMeters = update.UntrainedSeconds is null ? null : update.UntrainedDistanceMeters;
-            row.UntrainedSeconds = update.UntrainedSeconds;
-            row.UntrainedYear = update.UntrainedYear;
-            row.UntrainedWeightKg = update.UntrainedWeightKg;
-            row.UntrainedWeeklyHours = update.UntrainedWeeklyHours;
-            row.NaturalAbilityShare = update.NaturalAbilityShare;
 
             // Races are entered on their own log (/races), and the anchor is
             // worked out from every test when the log is read. A typed VDOT
@@ -811,13 +788,7 @@ public static class FitnessEndpoints
         row.TreadmillGradeSince?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         row.WeightPlanStartedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         row.WeightPlanKgPerWeek,
-        row.DisabledFactors,
-        row.UntrainedDistanceMeters,
-        row.UntrainedSeconds,
-        row.UntrainedYear,
-        row.UntrainedWeightKg,
-        row.UntrainedWeeklyHours,
-        row.NaturalAbilityShare);
+        row.DisabledFactors);
 
     /// <summary>The fastest weight plan the profile accepts, in kilograms a week.</summary>
     internal const double MaxWeightPlanKgPerWeek = 1.5;

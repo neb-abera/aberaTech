@@ -30,16 +30,8 @@ public sealed record TrajectoryParameters(
     double RatePerMonth = 0.0676,
     double Responsiveness = 1.0,
     double? AgeYears = null,
-    double MassFactor = 1.0,
-    double? UntrainedVdot = null)
+    double MassFactor = 1.0)
 {
-    // UntrainedVdot: this athlete's level on no training, at today's age and
-    // weight, from a result of his own. The gain a week buys is added to this
-    // level rather than to the population's. That rule is this site's
-    // assumption: no study fitted it. HERITAGE (Bouchard 1999) shows only
-    // that people differ widely, and its abstract says nothing on whether the
-    // gain depends on the starting level.
-
     // MassFactor: current weight over race weight. VDOT is oxygen per
     // kilogram, so racing lighter at the same absolute VO2 raises every
     // ceiling a dose supports by that ratio, not only the starting point
@@ -211,7 +203,7 @@ public static class Trajectory
     /// stopping.
     /// </remarks>
     public static double Ceiling(TrajectoryParameters p, TrainingDose dose) =>
-        (p.UntrainedVdot ?? DoseResponse.UntrainedCeiling) + DoseResponse.Gain(dose, p.Responsiveness);
+        DoseResponse.UntrainedCeiling + DoseResponse.Gain(dose, p.Responsiveness);
 
     /// <summary>The VDOT a sustained total of running hours supports, split optimally.</summary>
     public static double Ceiling(TrajectoryParameters p, double effectiveHours) =>

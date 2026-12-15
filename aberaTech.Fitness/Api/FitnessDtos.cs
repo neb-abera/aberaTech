@@ -63,23 +63,23 @@ public sealed record SettingsDto(
     string? WeightPlanStartedOn = null,
     double? WeightPlanKgPerWeek = null,
     /// <summary>The model factors turned off, by id. The catalog is at /factors.</summary>
-    IReadOnlyList<string>? DisabledFactors = null,
-    /// <summary>A result on little training, which sets the natural-ability factor.</summary>
-    double? UntrainedDistanceMeters = null,
-    double? UntrainedSeconds = null,
-    int? UntrainedYear = null,
-    double? UntrainedWeightKg = null,
-    double UntrainedWeeklyHours = 0,
-    /// <summary>How much of the natural-ability offset applies, 0 to 1.</summary>
-    double NaturalAbilityShare = 1);
+    IReadOnlyList<string>? DisabledFactors = null);
 
 /// <summary>A model factor, and whether it is on for this athlete.</summary>
-/// <param name="Share">For a factor with a strength setting, how much of it applies, 0 to 1.</param>
-/// <param name="Steps">The factor's arithmetic on this athlete's own record.</param>
-/// <param name="Scale">Where the factor's levels sit among men of the athlete's age.</param>
+/// <param name="About">What the factor is and why, a paragraph each, with the work each rests on.</param>
+/// <param name="Steps">The factor on this athlete's own record.</param>
+/// <param name="Scale">Where the factor's levels sit in the study behind it.</param>
 public sealed record ModelFactorDto(
     string Id, string Name, string Effect, string WhenOff, string Source, string? SourceUrl, bool On,
-    double? Share = null, IReadOnlyList<StepDto>? Steps = null, IReadOnlyList<StepDto>? Scale = null);
+    IReadOnlyList<FactorNoteDto>? About = null,
+    IReadOnlyList<FactorRowDto>? Steps = null,
+    IReadOnlyList<FactorRowDto>? Scale = null);
+
+/// <summary>A paragraph about a factor, and the work it rests on.</summary>
+public sealed record FactorNoteDto(string Text, string? Source, string? SourceUrl);
+
+/// <summary>One line of a factor's table, and the work its number comes from.</summary>
+public sealed record FactorRowDto(string Label, string Expression, string Value, string? Source, string? SourceUrl);
 
 public sealed record TrainingPaceDto(
     string Zone,

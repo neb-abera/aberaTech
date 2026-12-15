@@ -6,7 +6,12 @@ namespace aberaTech.Fitness.Domain;
 /// <param name="Effect">What it does to a forecast while it is on.</param>
 /// <param name="WhenOff">What the model assumes instead while it is off.</param>
 /// <param name="CitationId">The source of the effect.</param>
-public sealed record ModelFactor(string Id, string Name, string Effect, string WhenOff, string CitationId);
+public sealed record ModelFactor(
+    string Id, string Name, string Effect, string WhenOff, string CitationId,
+    IReadOnlyList<FactorNote>? About = null);
+
+/// <summary>A paragraph that explains a factor, and the work it rests on.</summary>
+public sealed record FactorNote(string Text, string? CitationId = null);
 
 /// <summary>
 /// The parts of the forecast that are an assumption about the athlete, each one
@@ -22,7 +27,6 @@ public static class ModelFactors
     public const string PastPeak = "past-peak";
     public const string RaceWeight = "race-weight";
     public const string TrackSpikes = "track-spikes";
-    public const string NaturalAbility = "natural-ability";
 
     /// <summary>
     /// Advanced spikes, PEBA foam with a carbon plate, ran a 3000 m time trial
@@ -43,9 +47,18 @@ public static class ModelFactors
             "No ageing: the ceiling a week supports stays where it is at any age.",
             Citations.WmaAgeGrading.Id),
         new(Trainability, "Genetic trainability",
-            "Your response to training is unknown until your runs show it: anywhere from none to 2.5 times the average, as HERITAGE found.",
-            "You respond within about 20% of the average person, before your runs say otherwise.",
-            Citations.HeritageResponse.Id),
+            "How much fitness a week of training buys you, as a multiple of the average person. The model starts from HERITAGE's spread, 1.00 ± 0.50, and moves toward what your runs show.",
+            "How much fitness a week of training buys you, as a multiple of the average person. The model starts near the average, 1.00 ± 0.20, and moves toward what your runs show.",
+            Citations.HeritageResponse.Id,
+            [
+                new("At 1.00 a week of training buys the average gain. At 1.50 it buys half again as much, and at 0.50 half as much. Every ceiling the forecast draws is the untrained VDOT 38 plus your week's gain times this number."),
+                new("In HERITAGE, 473 sedentary adults did the same 20 weeks of supervised cycling, 3 sessions a week. VO2max rose about 400 ml/min on average, with an SD of about 200 and a range of −114 to +1,097 ml/min. As a multiple of the average, that is 1.00 ± 0.50.", Citations.HeritageGenomic.Id),
+                new("The response runs in families. Siblings and parents were more alike than strangers, and up to 47% of the spread was heritable.", Citations.HeritageResponse.Id),
+                new("The model never takes the number on faith. It starts from a belief and fits it to your runs: how fast your VDOT rose for the hours you trained. With the switch on, the belief is HERITAGE's spread, 1.00 ± 0.50. With it off, the belief is 1.00 ± 0.20, near the average person. A few months of runs leave the number close to the belief. Years of runs and a few time trials pull it toward your own response."),
+                new("HERITAGE had no untrained comparison group, so part of its spread is test-to-test variation, not biology. 0.50 is an upper bound on the true spread.", Citations.WilliamsonResponseReview.Id),
+                new("A low number means a week buys less. It never means training does nothing. Everyone who failed to improve on 1 or 2 hours a week improved once they trained 2 hours more.", Citations.MonteroLundbyDose.Id),
+                new("HERITAGE trained sedentary adults on a bike. It did not test trained runners, so it sets the width of the starting belief and nothing else. Your runs set where the number sits."),
+            ]),
         new(PastPeak, "Past peak",
             "Fitness you held before comes back 2.5 times faster than new fitness is built.",
             "Every gain is built new, at the rate for fitness you never had.",
@@ -58,20 +71,15 @@ public static class ModelFactors
             "A track 3200 m is raced in advanced spikes, 2.4% faster than the VDOT tables, which predate them.",
             "The 3200 m is quoted at the VDOT tables' time, as in traditional spikes or flats.",
             Citations.SpikesTimeTrial.Id),
-        new(NaturalAbility, "Natural beast mode",
-            "Not scientific, and off unless you turn it on. Your untrained level comes from a result of your own on little training, carried to today's age and weight. Training gains are added on top. You set how much of the gap to the population's VDOT 38 applies, from 0% to 100%. This rule is this site's assumption. No study or coaching text prescribes it. HERITAGE shows only that people differ widely.",
-            "Your untrained level is the population's, VDOT 38.",
-            Citations.HeritageResponse.Id)
     ];
 
     public static bool IsKnown(string id) => All.Any(f => f.Id == id);
 
     /// <summary>
-    /// Factors that start off. Natural beast mode is this site's assumption,
-    /// with no study behind it. Neb, 2026-12-14: off by default, and a name
-    /// that says it is not science.
+    /// Factors that start off. Every factor has a source behind it, so all
+    /// start on.
     /// </summary>
-    public static IReadOnlyList<string> OffByDefault { get; } = [NaturalAbility];
+    public static IReadOnlyList<string> OffByDefault { get; } = [];
 
     /// <summary>True unless the athlete has turned this factor off.</summary>
     public static bool IsOn(IEnumerable<string>? disabled, string id) =>
