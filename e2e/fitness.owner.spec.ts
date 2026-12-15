@@ -320,6 +320,35 @@ test("the pace calculator turns a race into equivalents and rep targets, with it
   ).toBeVisible();
 });
 
+// The mileage build is worked out on the page. It saves nothing.
+test("the mileage build lays out Daniels' phase I week and the climb to 45 miles", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=plan&open=build");
+  const card = page.getByRole("region", {
+    name: "Mileage build toward a Daniels plan",
+  });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+
+  await card.getByLabel("Miles a week now").fill("20");
+  await card.getByLabel("Runs a week").fill("5");
+
+  // 30% of 20 miles is the long run, and 14 miles split over 4 runs is 3.5.
+  const week = card.getByRole("table", { name: "This week" });
+  await expect(week.getByRole("row")).toHaveCount(8);
+  await expect(week.getByRole("row").nth(1)).toContainText("6.0");
+  await expect(week.getByRole("row").nth(2)).toContainText("8 strides (ST)");
+  await expect(week.getByRole("row").nth(2)).toContainText("3.5");
+  await expect(card).not.toContainText("USMA");
+
+  await card.getByRole("button", { name: /The climb/ }).click();
+  const climb = card.getByRole("table", { name: "The climb" });
+  await expect(climb).toContainText("Ready for Daniels' 45-mile plan");
+
+  await card.getByLabel("Runs a week").fill("9");
+  await expect(card.getByText("Runs a week: 3 to 7.")).toBeVisible();
+});
+
 // A number the server refuses comes back as its own sentence.
 test("the pace calculator says which number is out of range", async ({
   page,
@@ -437,4 +466,34 @@ test("the Pace tab's good times open from their heading and fit the screen", asy
     )
     .toBeGreaterThanOrEqual(Math.floor(barBottom));
   await expect(calculator).toBeInViewport({ ratio: 1 });
+});
+
+// A what-if race shows beside current fitness, and one button goes back.
+test("the pace calculator compares a what-if race with now and resets", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=pace&open=calculator");
+  const card = page.getByRole("region", { name: "Pace calculator" });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await expect(
+    card.getByRole("table", { name: "Race equivalents" }),
+  ).toBeVisible();
+
+  await card.getByLabel("Race distance").fill("2 mi");
+  await card.getByLabel("Race time").fill("14:30");
+  await card.getByRole("button", { name: "Calculate" }).click();
+
+  await expect(
+    card.getByRole("columnheader", { name: "You now" }),
+  ).toBeVisible();
+  await expect(card.getByRole("columnheader", { name: "Gap" })).toBeVisible();
+  await expect(card.getByLabel("What-if against now")).toContainText(
+    "You now: VDOT",
+  );
+
+  await card.getByRole("button", { name: "Reset to my fitness" }).click();
+  await expect(card.getByRole("columnheader", { name: "You now" })).toHaveCount(
+    0,
+  );
+  await expect(card.getByLabel("Race time")).toHaveValue("");
 });

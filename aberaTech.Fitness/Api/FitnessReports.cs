@@ -175,7 +175,10 @@ public static class FitnessReports
             effort is { Kind: not EffortKind.TypedVdot } ? effort.Seconds : null,
             effort is { Kind: not EffortKind.TypedVdot } ? effort.AltitudeMeters : null,
             anchor.Floor,
-            anchor.Why);
+            anchor.Why,
+            effort is { Kind: EffortKind.Recording, Id: { } id }
+                ? ActivityLinks.For(history.Activities.FirstOrDefault(a => a.Id == id))
+                : null);
     }
 
     private static IReadOnlyList<PlaceDto> PlacesOf(TrainingHistory history, LocalDate today)

@@ -206,7 +206,8 @@ public sealed record SummaryDto(
 
 /// <summary>Where the projections start, and the test that set it.</summary>
 /// <param name="Floor">True when the test was an AFT 2-mile: fitness is at least this.</param>
-public sealed record AnchorDto(double Vdot, string? On, string Kind, string? Name, double? DistanceMeters, double? Seconds, double? AltitudeMeters, bool Floor, string Why);
+/// <param name="Link">The recorded activity on intervals.icu or Garmin Connect, when the anchor is one.</param>
+public sealed record AnchorDto(double Vdot, string? On, string Kind, string? Name, double? DistanceMeters, double? Seconds, double? AltitudeMeters, bool Floor, string Why, string? Link = null);
 
 /// <summary>One race, time trial, or AFT 2-mile, scored at its altitude.</summary>
 /// <param name="Removable">True for a result entered by hand, which the page can take back.</param>

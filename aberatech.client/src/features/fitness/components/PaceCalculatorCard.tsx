@@ -16,6 +16,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import type { Citation, Summary } from "../core/api";
+import { basisOf } from "../core/basis";
 import {
   type Equivalents,
   fetchEquivalents,
@@ -79,7 +80,9 @@ function km(meters: number): string {
  */
 export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   const inPart = useInPart();
-  const currentVdot = summary.settings.startVdot;
+  // Current fitness: the VDOT the training paces use, from the anchor on file.
+  const currentVdot = summary.anchor?.vdot ?? summary.settings.startVdot;
+  const fitnessFrom = basisOf(summary.anchor);
   const hasCurrent = currentVdot >= MIN_VDOT && currentVdot <= MAX_VDOT;
 
   const [distance, setDistance] = React.useState("");
@@ -95,6 +98,11 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   const [intervals, setIntervals] = React.useState<IntervalTargets | null>(
     null,
   );
+  /** Current fitness for the same reps, shown beside a what-if race. */
+  const [now, setNow] = React.useState<{
+    equivalents: Equivalents;
+    intervals: IntervalTargets;
+  } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -155,16 +163,24 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
           reps: count,
           weeklyMeters,
         });
+        if (race && hasCurrent) {
+          const mine = await fetchEquivalents({ vdot: currentVdot });
+          const mineTargets = await fetchIntervals({
+            vdot: mine.vdot,
+            repMeters,
+            reps: count,
+            weeklyMeters,
+          });
+          setNow({ equivalents: mine, intervals: mineTargets });
+        } else {
+          setNow(null);
+        }
         setEquivalents(table);
         setIntervals(targets);
         setBasis(
           race
             ? `${inputs.distance.trim()} in ${formatSeconds(race.seconds)}`
-            : `your current VDOT on file${
-                summary.settings.vdotMeasuredOn
-                  ? `, measured ${summary.settings.vdotMeasuredOn}`
-                  : ""
-              }`,
+            : `your current fitness: ${fitnessFrom.words}`,
         );
       } catch (failure) {
         setError((failure as Error).message);
@@ -172,7 +188,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
         setBusy(false);
       }
     },
-    [currentVdot, hasCurrent, summary.settings.vdotMeasuredOn],
+    [currentVdot, hasCurrent, fitnessFrom.words],
   );
 
   // Opens on the athlete's own numbers: the VDOT on file and 8 × 400 m.
@@ -193,6 +209,28 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
     event.preventDefault();
     void calculate({ distance, time, rep, reps, weekly });
   };
+
+  /** Back to the athlete's own numbers: no race, 8 × 400 m, no week. */
+  const reset = () => {
+    setDistance("");
+    setTime("");
+    setRep("400 m");
+    setReps("8");
+    setWeekly("");
+    void calculate({
+      distance: "",
+      time: "",
+      rep: "400 m",
+      reps: "8",
+      weekly: "",
+    });
+  };
+  const nowByLabel = new Map(
+    (now?.equivalents.races ?? []).map((r) => [r.label, r.danielsSeconds]),
+  );
+  const nowByZone = new Map(
+    (now?.intervals.options ?? []).map((o) => [o.zone, o]),
+  );
 
   const hasRiegel =
     equivalents?.races.some((race) => race.riegelSeconds !== null) ?? false;
@@ -273,6 +311,13 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
               <Button type="submit" variant="contained" disabled={busy}>
                 Calculate
               </Button>
+              <Button
+                variant="outlined"
+                onClick={reset}
+                disabled={busy || !hasCurrent}
+              >
+                Reset to my fitness
+              </Button>
               {busy && <CircularProgress size={20} aria-label="Calculating" />}
             </Stack>
           </Stack>
@@ -290,13 +335,32 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
             <Typography variant="body2" sx={{ mb: 1 }}>
               <strong>VDOT {equivalents.vdot.toFixed(1)}</strong>, from {basis}.
             </Typography>
+            {now && (
+              <Alert
+                severity="info"
+                sx={{ mb: 1 }}
+                aria-label="What-if against now"
+              >
+                What-if: VDOT {equivalents.vdot.toFixed(1)}. You now: VDOT{" "}
+                {now.equivalents.vdot.toFixed(1)}, from {fitnessFrom.words}. The
+                what-if is{" "}
+                <strong>
+                  {Math.abs(equivalents.vdot - now.equivalents.vdot).toFixed(1)}{" "}
+                  VDOT{" "}
+                  {equivalents.vdot >= now.equivalents.vdot ? "above" : "below"}
+                </strong>{" "}
+                where you are.
+              </Alert>
+            )}
             <Box sx={{ overflowX: "auto" }}>
               <Table size="small" aria-label="Race equivalents">
                 <TableHead>
                   <TableRow>
                     <TableCell>Distance</TableCell>
-                    <TableCell>Daniels</TableCell>
+                    <TableCell>{now ? "What-if" : "Daniels"}</TableCell>
                     <TableCell>Per mile</TableCell>
+                    {now && <TableCell>You now</TableCell>}
+                    {now && <TableCell>Gap</TableCell>}
                     {hasRiegel && <TableCell>Riegel</TableCell>}
                   </TableRow>
                 </TableHead>
@@ -313,6 +377,25 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                       <TableCell>
                         {pacePerMile(race.danielsSeconds, race.meters)}
                       </TableCell>
+                      {now && (
+                        <TableCell>
+                          {nowByLabel.has(race.label)
+                            ? formatSeconds(
+                                nowByLabel.get(race.label) as number,
+                              )
+                            : ""}
+                        </TableCell>
+                      )}
+                      {now && (
+                        <TableCell>
+                          {nowByLabel.has(race.label)
+                            ? gap(
+                                race.danielsSeconds,
+                                nowByLabel.get(race.label) as number,
+                              )
+                            : ""}
+                        </TableCell>
+                      )}
                       {race.riegelSeconds !== null && (
                         <TableCell>
                           {formatSeconds(race.riegelSeconds)}
@@ -349,7 +432,11 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
             </Typography>
             <Stack spacing={2} sx={{ mt: 1 }}>
               {intervals.options.map((option) => (
-                <IntervalBlock key={option.zone} option={option} />
+                <IntervalBlock
+                  key={option.zone}
+                  option={option}
+                  now={nowByZone.get(option.zone)}
+                />
               ))}
             </Stack>
             <MathPanel
@@ -410,7 +497,21 @@ const PURPOSE: Record<IntervalOption["zone"], string> = {
   R: "Trains speed and running economy. Full rest keeps each rep fast and relaxed.",
 };
 
-function IntervalBlock({ option }: { option: IntervalOption }) {
+/** What-if against now: "0:42 faster (4.1%)", or "same". */
+export function gap(whatIf: number, now: number): string {
+  const diff = Math.round(now - whatIf);
+  if (diff === 0) return "same";
+  const pct = ((Math.abs(now - whatIf) / now) * 100).toFixed(1);
+  return `${formatSeconds(Math.abs(diff))} ${diff > 0 ? "faster" : "slower"} (${pct}%)`;
+}
+
+function IntervalBlock({
+  option,
+  now,
+}: {
+  option: IntervalOption;
+  now?: IntervalOption;
+}) {
   const title = `${option.name} pace (${option.zone})`;
   if (!option.fits) {
     return (
@@ -430,6 +531,11 @@ function IntervalBlock({ option }: { option: IntervalOption }) {
         <strong>{title}:</strong> each rep in{" "}
         <strong>{range(option.fastRepSeconds, option.slowRepSeconds)}</strong>.
       </Typography>
+      {now?.fits && (
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          You now: {range(now.fastRepSeconds, now.slowRepSeconds)}.
+        </Typography>
+      )}
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {PURPOSE[option.zone]}
       </Typography>

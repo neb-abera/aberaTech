@@ -69,6 +69,8 @@ export interface AnchorInfo {
   /** True for an AFT 2-mile: run tired, so fitness is at least this. */
   floor: boolean;
   why: string;
+  /** The recorded activity on intervals.icu or Garmin Connect, when it is one. */
+  link?: string | null;
 }
 
 /** A race, time trial, or AFT 2-mile, scored at the altitude it was run. */
