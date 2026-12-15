@@ -58,6 +58,65 @@ public sealed record FitResult(
 {
     public TrajectoryParameters ToParameters(double? reclaimVdot) =>
         new(StartVdot.Value, reclaimVdot, RatePerMonth.Value, Responsiveness.Value);
+
+    /// <summary>
+    /// The middle 80% of responsiveness, once it comes from the posterior.
+    /// Null while it is the least-squares estimate alone.
+    /// </summary>
+    public (double Low, double High)? ResponsivenessRange { get; init; }
+
+    /// <summary>
+    /// The same fit with responsiveness taken from the sampled posterior: its
+    /// median, and a standard error that spans the same middle 80%.
+    /// </summary>
+    /// <remarks>
+    /// The solver, the fan, and the trainability card read the posterior. The
+    /// training week, the goals, and the feasibility report read this fit. On
+    /// 2026-12-14 one page showed 1.09 and 1.01 for one quantity. The
+    /// least-squares value now only seeds the sampler. The covariance row for
+    /// r is rescaled, so its correlations with V0 and k stay as fitted.
+    /// </remarks>
+    public FitResult WithPosterior(PosteriorSamples posterior)
+    {
+        var (median, low, high) = posterior.Summary(d => d.Responsiveness);
+        var standardError = (high - low) / (2 * Linear.NormalQuantile(0.90));
+
+        var covariance = (double[,])Covariance.Clone();
+        var old = Responsiveness.StandardError;
+        if (old > 0)
+        {
+            var ratio = standardError / old;
+            for (var a = 0; a < 3; a++)
+            {
+                covariance[2, a] *= ratio;
+                covariance[a, 2] *= ratio;
+            }
+        }
+        else
+        {
+            covariance[2, 2] = standardError * standardError;
+        }
+
+        var steps = Steps
+            .Select(s => s.Label == "Responsiveness"
+                ? new CalculationStep(
+                    "Responsiveness",
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"{s.Expression}: {posterior.Draws.Count} posterior draws, middle 80%"),
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"{median:0.00} ({low:0.00} to {high:0.00}) × the reference athlete"),
+                    s.CitationId)
+                : s)
+            .ToArray();
+
+        return this with
+        {
+            Responsiveness = Responsiveness with { Value = median, StandardError = standardError },
+            Covariance = covariance,
+            Steps = steps,
+            ResponsivenessRange = (low, high),
+        };
+    }
 }
 
 /// <summary>

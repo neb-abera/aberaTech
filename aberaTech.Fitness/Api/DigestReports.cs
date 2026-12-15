@@ -22,7 +22,7 @@ public sealed record DigestDto(
 internal static class DigestReports
 {
     public static async Task<DigestDto> BuildAsync(
-        FitnessDbContext database, OneDrive.IWorkbookSource source, Instant now, CancellationToken cancellationToken)
+        FitnessDbContext database, OneDrive.IWorkbookSource source, PosteriorCache cache, Instant now, CancellationToken cancellationToken)
     {
         // One read of the log for both halves of the page.
         var read = await source.ReadAsync(cancellationToken);
@@ -34,7 +34,9 @@ internal static class DigestReports
         var syncs = await database.SyncStates.AsNoTracking().ToListAsync(cancellationToken);
 
         var summary = FitnessReports.Summary(history, evidence, predictions, now, syncs);
-        var goals = GoalReports.Build(read, history, evidence, null, 1.0, today, now);
+        var posterior = await FitnessReports.PosteriorAsync(
+            FitnessReports.Snapshot(history, now, today.Year), cache, cancellationToken);
+        var goals = GoalReports.Build(read, history, evidence, null, 1.0, today, now, posterior);
         var phone = syncs.SingleOrDefault(s => s.Source == HealthWeights.SyncSource);
         return Compose(summary, goals, today, PhoneQuiet(phone, now));
     }

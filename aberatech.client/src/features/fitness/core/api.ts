@@ -322,7 +322,8 @@ export interface Fit {
   ratePerMonth: number;
   rateStandardError: number;
   responsiveness: number;
-  responsivenessStandardError: number;
+  responsivenessLow: number;
+  responsivenessHigh: number;
   residualSd: number;
   rSquared: number;
   observations: number;

@@ -717,13 +717,13 @@ function FitCard({ prediction }: { prediction: Prediction }) {
           <strong>
             {fit.ratePerMonth.toFixed(3)} ± {fit.rateStandardError.toFixed(3)}
           </strong>{" "}
-          per month and your responsiveness{" "}
-          <strong>
-            {fit.responsiveness.toFixed(2)} ±{" "}
-            {fit.responsivenessStandardError.toFixed(2)}
-          </strong>{" "}
-          times the reference athlete, with {(fit.dataWeight * 100).toFixed(0)}%
-          of that from your own data rather than the literature priors.
+          per month. {(fit.dataWeight * 100).toFixed(0)}% of the fit comes from
+          your own data rather than the literature priors. Your responsiveness
+          is{" "}
+          <strong>{fit.responsiveness.toFixed(2)}</strong> times the reference
+          athlete, the posterior median, with a middle 80% of{" "}
+          {fit.responsivenessLow.toFixed(2)} to{" "}
+          {fit.responsivenessHigh.toFixed(2)}.
         </Typography>
       ) : (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>

@@ -214,7 +214,7 @@ public static class Feasibility
             return Report(
                 FeasibilityVerdict.PastAnyTrainingCeiling,
                 $"Inside human range, past yours. The largest week you could sustain supports VDOT {maxCeiling:0.0}; this target needs {targetVdot:0.0}.",
-                $"At {athlete.MaxStrain:0} easy-hour equivalents a week (full-time-athlete volume), the model tops out at {Format.Clock(ceilingTime)} for this distance, with no date attached. Beating that would mean a higher responsiveness than your history shows ({p.Responsiveness:0.00} ± {athlete.Fit.Responsiveness.StandardError:0.00}).",
+                $"At {athlete.MaxStrain:0} easy-hour equivalents a week (full-time-athlete volume), the model tops out at {Format.Clock(ceilingTime)} for this distance, with no date attached. Beating that would mean a higher responsiveness than your history shows ({p.Responsiveness:0.00}, middle 80% {(athlete.Fit.ResponsivenessRange ?? athlete.Fit.Responsiveness.Interval()).Low:0.00} to {(athlete.Fit.ResponsivenessRange ?? athlete.Fit.Responsiveness.Interval()).High:0.00}).",
                 $"your trainable ceiling (VDOT {maxCeiling:0.0})",
                 achievable: ceilingTime);
         }

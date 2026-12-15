@@ -118,8 +118,8 @@ public static class FitnessEndpoints
         }).AllowAnonymous();
 
         // The week in one page, for the dashboard.
-        api.MapGet("/digest", async (FitnessDbContext database, OneDrive.IWorkbookSource source, IClock clock, CancellationToken cancellationToken) =>
-            Results.Ok(await DigestReports.BuildAsync(database, source, clock.GetCurrentInstant(), cancellationToken)))
+        api.MapGet("/digest", async (FitnessDbContext database, OneDrive.IWorkbookSource source, PosteriorCache cache, IClock clock, CancellationToken cancellationToken) =>
+            Results.Ok(await DigestReports.BuildAsync(database, source, cache, clock.GetCurrentInstant(), cancellationToken)))
             .CacheOutput(FitnessOutputCache.PolicyName);
 
         // The same page as text, for the morning brief: one bearer key, no
@@ -127,14 +127,14 @@ public static class FitnessEndpoints
         // compared in constant time, because a fitness log is health data.
         if (options.HasDigestKey)
         {
-            routes.MapGet("/api/fitness/digest.txt", async (HttpContext context, FitnessDbContext database, OneDrive.IWorkbookSource source, IClock clock, CancellationToken cancellationToken) =>
+            routes.MapGet("/api/fitness/digest.txt", async (HttpContext context, FitnessDbContext database, OneDrive.IWorkbookSource source, PosteriorCache cache, IClock clock, CancellationToken cancellationToken) =>
             {
                 if (!DigestKeyAllows(context.Request.Headers.Authorization.ToString(), options.DigestKey))
                 {
                     return Results.Unauthorized();
                 }
 
-                var digest = await DigestReports.BuildAsync(database, source, clock.GetCurrentInstant(), cancellationToken);
+                var digest = await DigestReports.BuildAsync(database, source, cache, clock.GetCurrentInstant(), cancellationToken);
                 return Results.Text(digest.Text + "\n", "text/plain; charset=utf-8");
             }).AllowAnonymous(); // The bearer key above is the whole of its authorization.
         }
@@ -205,6 +205,7 @@ public static class FitnessEndpoints
             double? startHours,
             double? rampPerWeek,
             bool? useHistory,
+            PosteriorCache cache,
             CancellationToken cancellationToken) =>
         {
             if (compliance is < 0 or > 1) return Fail("compliance 0-1.");
@@ -233,6 +234,8 @@ public static class FitnessEndpoints
                     return Fail("weeklyHours 0-40, or name the hours by zone.");
                 }
 
+                // A placeholder split. The report splits the total again with
+                // the athlete's own limits, which only it can read.
                 plan = DoseResponse.Allocate(total).Dose with { StrengthHours = strengthHours ?? 0 };
             }
 
@@ -248,8 +251,9 @@ public static class FitnessEndpoints
 
             return Results.Ok(await FitnessReports.PredictionsAsync(
                 database, plan, compliance, targetWeightKg, distances, horizons,
-                DateTime.UtcNow.Year, cancellationToken,
-                startHours, rampPerWeek ?? 0, useHistory ?? true));
+                DateTime.UtcNow.Year, cache, cancellationToken,
+                startHours, rampPerWeek ?? 0, useHistory ?? true,
+                splitTotal: named is null));
         });
 
         // The inverse question, over any distance and any date the athlete
@@ -260,6 +264,7 @@ public static class FitnessEndpoints
             double targetSeconds,
             double monthsAvailable,
             double? availableHours,
+            PosteriorCache cache,
             CancellationToken cancellationToken) =>
         {
             if (distanceMeters is < 400 or > 100_000 || targetSeconds <= 0
@@ -275,7 +280,7 @@ public static class FitnessEndpoints
             return Results.Ok(await FitnessReports.GoalAsync(
                 database, distanceMeters, targetSeconds, monthsAvailable,
                 availableHours ?? settings.AvailableHoursPerWeek,
-                DateTime.UtcNow.Year, cancellationToken));
+                DateTime.UtcNow.Year, cache, cancellationToken));
         });
 
         // One import route, whatever the file is. Asking the owner to classify

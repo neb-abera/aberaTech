@@ -47,9 +47,14 @@ internal static class OutlookReports
         double? weeklyHours,
         double compliance,
         LocalDate today,
-        Instant now)
+        Instant now,
+        PosteriorSamples? posterior = null)
     {
+        // Responsiveness is the posterior median, as on the Forecast tab, when
+        // the posterior is at hand. Tests that build a frame without one read
+        // the least-squares fit that seeds it.
         var athlete = FitnessReports.Snapshot(history, now, today.Year);
+        if (posterior is not null) athlete = athlete with { Fit = athlete.Fit.WithPosterior(posterior) };
         var row = athlete.Row;
         var weight = evidence.LatestWeight;
 
