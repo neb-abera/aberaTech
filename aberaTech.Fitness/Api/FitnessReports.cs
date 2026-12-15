@@ -721,10 +721,16 @@ public static class FitnessReports
     {
         double? measured = null;
         var days = 0;
-        if (athlete.Trend.Count >= 2)
+        // Measured over the evidence only, as the fit is: months before the
+        // start test are not a training response.
+        var trend = athlete.Trend
+            .Where(t => athlete.Evidence.Since is { } since
+                        && t.Year * 12 + t.Month >= since.Year * 12 + since.Month)
+            .ToArray();
+        if (trend.Length >= 2)
         {
-            var first = athlete.Trend[0];
-            var last = athlete.Trend[^1];
+            var first = trend[0];
+            var last = trend[^1];
             measured = (first.MedianNormalizedSecPerKm - last.MedianNormalizedSecPerKm)
                        / first.MedianNormalizedSecPerKm * 100;
             days = ((last.Year - first.Year) * 12 + (last.Month - first.Month)) * 30;

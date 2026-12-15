@@ -150,7 +150,7 @@ export default function FitCard({ prediction }: { prediction: Prediction }) {
           size="small"
           label={`Measured improvement: ${
             prediction.realityCheck.measuredPacePercent === null
-              ? "not enough history"
+              ? "not enough evidence yet"
               : `${prediction.realityCheck.measuredPacePercent.toFixed(1)}% over ${prediction.realityCheck.measuredOverDays} days`
           }`}
         />
