@@ -250,7 +250,7 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         Assert.All(before.EnumerateArray(), f => Assert.True(f.GetProperty("on").GetBoolean()));
         // Trainability explains itself: his number, the study's scale, and the reasoning.
         var trainability = before.EnumerateArray().Single(f => f.GetProperty("id").GetString() == aberaTech.Fitness.Domain.ModelFactors.Trainability);
-        Assert.Contains(trainability.GetProperty("steps").EnumerateArray(), r => r.GetProperty("label").GetString() == "What your runs say");
+        Assert.Contains(trainability.GetProperty("steps").EnumerateArray(), r => r.GetProperty("label").GetString() == "What your data says");
         Assert.Equal(6, trainability.GetProperty("scale").GetArrayLength());
         Assert.Contains(trainability.GetProperty("about").EnumerateArray(), n => n.GetProperty("sourceUrl").GetString()?.Contains("28133739") == true);
         Assert.All(before.EnumerateArray(), f => Assert.False(string.IsNullOrWhiteSpace(f.GetProperty("source").GetString())));
@@ -338,8 +338,8 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         sources.Add(("trainability card, Middle row",
             Lead(card.Single(row => row.GetProperty("label").GetString()!.StartsWith("Middle, ", StringComparison.Ordinal)).GetProperty("label").GetString()!),
             null));
-        sources.Add(("trainability card, what your runs say",
-            Lead(card.Single(row => row.GetProperty("label").GetString() == "What your runs say").GetProperty("value").GetString()!),
+        sources.Add(("trainability card, what your data says",
+            Lead(card.Single(row => row.GetProperty("label").GetString() == "What your data says").GetProperty("value").GetString()!),
             null));
 
         var prediction = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/predictions?weeklyHours=7&compliance=1");

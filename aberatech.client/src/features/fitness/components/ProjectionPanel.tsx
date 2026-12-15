@@ -2,7 +2,6 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import Chip from "@mui/material/Chip";
 import Grid from "@mui/material/Grid";
 import IconButton from "@mui/material/IconButton";
 import MenuItem from "@mui/material/MenuItem";
@@ -39,6 +38,7 @@ import {
 import Background from "./Background";
 import { ProjectionChart } from "./charts";
 import { goalsWeek } from "./doses";
+import FitCard from "./FitCard";
 import MathPanel from "./MathPanel";
 import ModelFactorsCard from "./ModelFactorsCard";
 import NumberChips from "./NumberChips";
@@ -697,60 +697,6 @@ function Anchor({
         steps={summary.measuredDoseSteps}
         title="How your current week was read out of the log"
       />
-    </Background>
-  );
-}
-
-function FitCard({ prediction }: { prediction: Prediction }) {
-  const fit = prediction.fit;
-  const fitted = fit.observations >= 4;
-
-  return (
-    <Background title="The model, fitted to you">
-      {fitted ? (
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Fitted to {fit.observations} months of your imported runs. Each number
-          below is the posterior median, with its middle 80%. Your approach rate
-          is <strong>{fit.ratePerMonth.toFixed(3)}</strong> per month (
-          {fit.rateLow.toFixed(3)} to {fit.rateHigh.toFixed(3)}), and your
-          responsiveness is <strong>{fit.responsiveness.toFixed(2)}</strong>{" "}
-          times the reference athlete ({fit.responsivenessLow.toFixed(2)} to{" "}
-          {fit.responsivenessHigh.toFixed(2)}). The least-squares fit that
-          starts the sampler explains{" "}
-          <strong>{(fit.rSquared * 100).toFixed(0)}%</strong> of the variance in
-          your measured fitness, with a residual spread of{" "}
-          {fit.residualSd.toFixed(1)} VDOT, and{" "}
-          {(fit.dataWeight * 100).toFixed(0)}% of it comes from your own data
-          rather than the literature priors.
-        </Typography>
-      ) : (
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Only {fit.observations} month
-          {fit.observations === 1 ? "" : "s"} of imported runs, fewer than the
-          four a three-parameter fit needs, so the rate and responsiveness above
-          are the literature's rather than yours. Import more history and every
-          band on this page narrows.
-        </Typography>
-      )}
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{ mt: 1, flexWrap: "wrap", rowGap: 1 }}
-      >
-        <Chip
-          size="small"
-          label={`Measured improvement: ${
-            prediction.realityCheck.measuredPacePercent === null
-              ? "not enough history"
-              : `${prediction.realityCheck.measuredPacePercent.toFixed(1)}% over ${prediction.realityCheck.measuredOverDays} days`
-          }`}
-        />
-        <Chip
-          size="small"
-          label={`Model over the next 90 days: ${prediction.realityCheck.modelPacePercentNext90Days.toFixed(1)}%`}
-        />
-      </Stack>
-      <MathPanel steps={fit.steps} title="Show the fit" />
     </Background>
   );
 }

@@ -444,7 +444,9 @@ public sealed class GoalEndpointTests : IDisposable
         var goals = await GoalsAsync(app);
 
         var running = Forecasts(goals).Where(f => f.GetProperty("method").GetString() == "trajectory").ToArray();
-        Assert.All(running, f => Assert.DoesNotContain("time trial", f.GetProperty("needsData").GetString() ?? ""));
+        // A fresh anchor needs no new one. The seed has no race, so the
+        // evidence of how he responds to training still asks for one.
+        Assert.All(running, f => Assert.DoesNotContain("a new race or time trial", f.GetProperty("needsData").GetString() ?? ""));
 
         var bare = Forecasts(goals).Where(f => f.GetProperty("method").GetString() == "none").ToArray();
         Assert.NotEmpty(bare);

@@ -155,7 +155,7 @@ public static class Forecast
                 Citations.BanisterModel.Id)
             .Add(
                 "Spread of the projection",
-                Text($"√(∇V'·Σ·∇V + {fit.ResidualSd:0.00}²) with Σ from the fit of {fit.Observations} months"),
+                Text($"√(∇V'·Σ·∇V + {fit.ResidualSd:0.00}²) with Σ from the fit of {fit.Observations} observations"),
                 Text($"± {band.StandardDeviation:0.0} VDOT (1 sd)"),
                 Citations.NonlinearRegression.Id)
             .Add(

@@ -22,7 +22,8 @@ internal sealed record AthleteSnapshot(
     double? DeficiencySpread,
     double? EasyPaceSecPerKm,
     IReadOnlyList<MonthlyAerobicPoint> Trend,
-    IReadOnlyList<FitObservation> Observations);
+    IReadOnlyList<FitObservation> Observations,
+    EvidenceWindow Evidence);
 
 /// <summary>Builds the analysis and prediction views out of stored data and the domain models.</summary>
 public static class FitnessReports
@@ -224,10 +225,9 @@ public static class FitnessReports
         CancellationToken cancellationToken,
         double? startHours = null,
         double rampPerWeek = 0,
-        bool useHistory = true,
         bool splitTotal = false)
     {
-        var athlete = await PosteriorSnapshotAsync(database, cache, currentYear, cancellationToken, useHistory);
+        var athlete = await PosteriorSnapshotAsync(database, cache, currentYear, cancellationToken);
         var row = athlete.Row;
         var currentWeight = (await database.BodyMetrics.AsNoTracking().OrderByDescending(m => m.Date)
             .FirstOrDefaultAsync(cancellationToken))?.WeightKg;
@@ -401,7 +401,7 @@ public static class FitnessReports
             curve,
             checkpoints,
             goals,
-            FitOf(athlete.Fit),
+            FitOf(athlete),
             RealityCheck(athlete, p, schedule),
             Steps(trace.Steps),
             assumptions);
@@ -478,10 +478,9 @@ public static class FitnessReports
         FitnessDbContext database,
         PosteriorCache cache,
         int currentYear,
-        CancellationToken cancellationToken,
-        bool useHistory = true)
+        CancellationToken cancellationToken)
     {
-        var athlete = await SnapshotAsync(database, currentYear, cancellationToken, useHistory);
+        var athlete = await SnapshotAsync(database, currentYear, cancellationToken);
         var posterior = await PosteriorAsync(athlete, cache, cancellationToken);
 
         var mass = (await database.BodyMetrics.AsNoTracking().OrderByDescending(m => m.Date)
@@ -525,10 +524,9 @@ public static class FitnessReports
         athlete with { Fit = athlete.Fit.WithPosterior(await PosteriorAsync(athlete, cache, cancellationToken)) };
 
     internal static async Task<AthleteSnapshot> PosteriorSnapshotAsync(
-        FitnessDbContext database, PosteriorCache cache, int currentYear, CancellationToken cancellationToken,
-        bool useHistory = true) =>
+        FitnessDbContext database, PosteriorCache cache, int currentYear, CancellationToken cancellationToken) =>
         await WithPosteriorAsync(
-            await SnapshotAsync(database, currentYear, cancellationToken, useHistory), cache, cancellationToken);
+            await SnapshotAsync(database, currentYear, cancellationToken), cache, cancellationToken);
 
     /// <summary>
     /// What this athlete's week is allowed to be: their own recovery budget and
@@ -554,36 +552,33 @@ public static class FitnessReports
 
     /// <summary>
     /// Assembles the athlete: the measured anchor, the reclaimable peak, the
-    /// week they are training now, and the model fitted to their history.
+    /// week they are training now, and the model fitted to the evidence.
     /// </summary>
-    /// <param name="useHistory">
-    /// Whether the imported months are evidence about how this athlete responds
-    /// to training. For a returning athlete they are not: a period of almost no
-    /// dose carries almost no information about dose-response, and what looks
-    /// like improvement is detraining unwinding. Saying so explicitly beats
-    /// having the model quietly fit to it.
-    /// </param>
+    /// <remarks>
+    /// Which history is evidence of how this athlete responds to training is
+    /// one rule, <see cref="Evidence.For"/>, and every view reads it through
+    /// here: the Forecast, the Goals tab, feasibility, the trainability card,
+    /// the solver, and the digest. On 2026-12-14 the solver left history out
+    /// by default while the Forecast and the Goals tab fitted nine sporadic
+    /// months, and no view used the 5-mile time trial as evidence at all.
+    /// </remarks>
     internal static async Task<AthleteSnapshot> SnapshotAsync(
-        FitnessDbContext database, int currentYear, CancellationToken cancellationToken,
-        bool useHistory = true) =>
+        FitnessDbContext database, int currentYear, CancellationToken cancellationToken) =>
         Snapshot(
             await TrainingHistory.LoadAsync(database, cancellationToken),
             SystemClock.Instance.GetCurrentInstant(),
-            currentYear,
-            useHistory);
+            currentYear);
 
     /// <summary>The same athlete, from a log that has already been read.</summary>
-    internal static AthleteSnapshot Snapshot(
-        TrainingHistory history, Instant now, int currentYear, bool useHistory = true)
+    internal static AthleteSnapshot Snapshot(TrainingHistory history, Instant now, int currentYear)
     {
         var row = history.Row;
 
         var trend = AerobicAnalysis.MonthlyTrend(SteadyRuns(history.Activities, row), row.ReferenceHr);
 
         var (measured, sessions, _) = MeasuredDose(history.Activities, row, now);
-        var observations = useHistory
-            ? Observations(history.Activities, row, trend)
-            : [];
+        var evidence = EvidenceOf(history);
+        var observations = Observations(history.Activities, row, evidence, now);
 
         var fit = ModelFit.Fit(
             observations,
@@ -612,54 +607,99 @@ public static class FitnessReports
             spread,
             (easyPace.FastSecPerKm + easyPace.SlowSecPerKm) / 2,
             trend,
-            observations);
+            observations,
+            evidence);
+    }
+
+    /// <summary>The evidence rule, applied to this log.</summary>
+    internal static EvidenceWindow EvidenceOf(TrainingHistory history)
+    {
+        var zone = DateTimeZoneProviders.Tzdb["Etc/UTC"];
+        var runDays = history.Activities
+            .Where(a => a.Sport == "run")
+            .Select(a => a.StartedAt.InZone(zone).Date)
+            .ToArray();
+        return Evidence.For(history.Efforts ?? [], runDays);
     }
 
     /// <summary>
-    /// The athlete's fitness month by month, in VDOT, from the pace they hold
-    /// at a fixed heart rate.
+    /// What the fit and the posterior read: every race and named time trial
+    /// inside the evidence, and the months of steady running after the
+    /// start test, timed in months from it.
     /// </summary>
     /// <remarks>
-    /// Normalized pace is a fitness signal, not a race result, so it is turned
-    /// into a score by ratio to the most recent month (the month the
-    /// measured anchor belongs to) and raised to the elasticity of VDOT with
+    /// A race or time trial is scored at its sea-level equivalent by the
+    /// altitude of where it was run, over the distance it was entered at: a
+    /// certified course at its course distance. Normalized pace is a fitness
+    /// signal, not a race result, so it is turned into a score by ratio to
+    /// the most recent month and raised to the elasticity of VDOT with
     /// respect to speed (<see cref="Vdot.SpeedElasticity"/>), computed at the
-    /// athlete's own pace rather than assumed to be one.
+    /// athlete's own pace rather than assumed to be one. Pace months enter
+    /// once <see cref="ModelFit.MinimumObservations"/> of them are inside the
+    /// evidence, enough to estimate the proxy's scale and scatter.
     /// </remarks>
     private static IReadOnlyList<FitObservation> Observations(
         IReadOnlyList<Activity> activities,
         AthleteSettings row,
-        IReadOnlyList<MonthlyAerobicPoint> trend)
+        EvidenceWindow evidence,
+        Instant now)
     {
-        if (trend.Count < ModelFit.MinimumObservations) return [];
+        if (evidence.Since is not { } since) return [];
 
         var zone = DateTimeZoneProviders.Tzdb["Etc/UTC"];
+        var today = now.InZone(zone).Date;
         var bands = Bands(row);
 
-        var latest = trend[^1];
-        var reference = latest.MedianNormalizedSecPerKm;
-        var elasticity = Vdot.SpeedElasticity(5000, reference * 5 / 60.0);
-        var first = trend[0];
+        double MonthsFrom(LocalDate date) => Period.Between(since, date, PeriodUnits.Days).Days / 30.4375;
 
-        return trend
-            .Select(point =>
+        // The week trained in a month, over the part of it inside the evidence.
+        TrainingDose DoseIn(int year, int month)
+        {
+            var first = new LocalDate(year, month, 1);
+            var from = first < since ? since : first;
+            var last = first.PlusMonths(1).PlusDays(-1);
+            var to = last > today ? today : last;
+            var weeks = Math.Max(1, (Period.Between(from, to, PeriodUnits.Days).Days + 1) / 7.0);
+
+            var sessions = activities
+                .Where(a =>
+                {
+                    var date = a.StartedAt.InZone(zone).Date;
+                    return date >= from && date <= to;
+                })
+                .Select(Session)
+                .ToArray();
+            return SessionMix.WeeklyDose(sessions, weeks, row.StartVdot, bands);
+        }
+
+        var observations = evidence.Tests
+            .Select(test => new FitObservation(
+                MonthsFrom(test.Date), test.Vdot, DoseIn(test.Date.Year, test.Date.Month), ObservationKind.TimeTrial))
+            .ToList();
+
+        var trend = AerobicAnalysis.MonthlyTrend(
+            SteadyRuns(activities, row).Where(r => evidence.Covers(r.Date)), row.ReferenceHr);
+
+        if (trend.Count >= ModelFit.MinimumObservations)
+        {
+            var reference = trend[^1].MedianNormalizedSecPerKm;
+            var elasticity = Vdot.SpeedElasticity(5000, reference * 5 / 60.0);
+
+            foreach (var point in trend)
             {
-                var months = (point.Year - first.Year) * 12 + (point.Month - first.Month);
-                var vdot = row.StartVdot * Math.Pow(reference / point.MedianNormalizedSecPerKm, elasticity);
+                var first = new LocalDate(point.Year, point.Month, 1);
+                var from = first < since ? since : first;
+                var to = point.LastRun ?? first.PlusMonths(1).PlusDays(-1);
+                var middle = from.PlusDays(Period.Between(from, to, PeriodUnits.Days).Days / 2);
 
-                var sessions = activities
-                    .Where(a =>
-                    {
-                        var date = a.StartedAt.InZone(zone).Date;
-                        return date.Year == point.Year && date.Month == point.Month;
-                    })
-                    .Select(Session)
-                    .ToArray();
+                observations.Add(new FitObservation(
+                    MonthsFrom(middle),
+                    row.StartVdot * Math.Pow(reference / point.MedianNormalizedSecPerKm, elasticity),
+                    DoseIn(point.Year, point.Month)));
+            }
+        }
 
-                return new FitObservation(
-                    months, vdot, SessionMix.WeeklyDose(sessions, DoseSchedule.WeeksPerMonth, row.StartVdot, bands));
-            })
-            .ToArray();
+        return observations.OrderBy(o => o.Months).ToArray();
     }
 
     /// <summary>The week the athlete is actually training, read out of the log.</summary>
@@ -681,10 +721,16 @@ public static class FitnessReports
     {
         double? measured = null;
         var days = 0;
-        if (athlete.Trend.Count >= 2)
+        // Measured over the evidence only, as the fit is: months before the
+        // start test are not a training response.
+        var trend = athlete.Trend
+            .Where(t => athlete.Evidence.Since is { } since
+                        && t.Year * 12 + t.Month >= since.Year * 12 + since.Month)
+            .ToArray();
+        if (trend.Length >= 2)
         {
-            var first = athlete.Trend[0];
-            var last = athlete.Trend[^1];
+            var first = trend[0];
+            var last = trend[^1];
             measured = (first.MedianNormalizedSecPerKm - last.MedianNormalizedSecPerKm)
                        / first.MedianNormalizedSecPerKm * 100;
             days = ((last.Year - first.Year) * 12 + (last.Month - first.Month)) * 30;
@@ -706,9 +752,10 @@ public static class FitnessReports
             Text($"Recovery is priced: an hour at threshold costs 2.5 easy hours and an hour of intervals 4.5, and the week is built from your logged volume at 8% a week rather than started at [coggan-training-load, gabbett-workload].")
         };
 
-        assumptions.Add(athlete.Fit.Observations >= ModelFit.MinimumObservations
-            ? Text($"Approach rate and responsiveness fitted to your own {athlete.Fit.Observations} months (R² {athlete.Fit.RSquared:0.00}, {Format.Percent(athlete.Fit.DataWeight)} of the answer from your data rather than the priors) [seber-wild-nls].")
-            : Text($"Fewer than {ModelFit.MinimumObservations} months of imported runs, so the rate and responsiveness are the literature priors, not yours [seber-wild-nls]."));
+        var moved = athlete.Fit.RateShift is { Moved: true } || athlete.Fit.ResponsivenessShift is { Moved: true };
+        assumptions.Add(moved
+            ? Text($"Approach rate and responsiveness sampled from {athlete.Fit.Observations} observations in the evidence, {athlete.Fit.TimeTrials} of them races or time trials [seber-wild-nls].")
+            : Text($"Your data has not yet moved the approach rate or responsiveness from the average, so both are the literature priors. The evidence holds {athlete.Fit.Observations} observation(s), {athlete.Fit.TimeTrials} of them races or time trials [seber-wild-nls]."));
 
         if (athlete.ReclaimVdot is { } reclaim)
         {
@@ -758,8 +805,13 @@ public static class FitnessReports
                     DoseResponse.Marginal(dose, z)))
                 .ToArray());
 
-    private static FitDto FitOf(FitResult fit) =>
-        new(
+    private static FitDto FitOf(AthleteSnapshot athlete)
+    {
+        var fit = athlete.Fit;
+        static PriorShiftDto? Prior(PriorShift? shift) =>
+            shift is null ? null : new PriorShiftDto(shift.PriorMean, shift.PriorSd, shift.Moved);
+
+        return new(
             fit.StartVdot.Value,
             fit.RatePerMonth.Value,
             fit.RateRange?.Low ?? fit.RatePerMonth.Interval().Low,
@@ -771,7 +823,27 @@ public static class FitnessReports
             fit.RSquared,
             fit.Observations,
             fit.DataWeight,
-            Steps(fit.Steps));
+            Steps(fit.Steps),
+            fit.TimeTrials,
+            Prior(fit.RateShift),
+            Prior(fit.ResponsivenessShift),
+            EvidenceOf(athlete.Evidence));
+    }
+
+    internal static EvidenceDto EvidenceOf(EvidenceWindow evidence) =>
+        new(
+            evidence.Since?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            evidence.StartTest?.Name,
+            evidence.Why,
+            Evidence.BreakDays,
+            evidence.Tests
+                .Select(t => new EvidenceTestDto(
+                    t.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    t.Name, t.DistanceMeters, t.Seconds, t.AltitudeMeters, t.Vdot))
+                .ToArray(),
+            evidence.Months
+                .Select(m => new EvidenceMonthDto(Text($"{m.Year:0000}-{m.Month:00}"), m.Runs, m.Counts, m.Why))
+                .ToArray());
 
     private static IReadOnlyList<StepDto> Steps(IReadOnlyList<CalculationStep> steps) =>
         steps.Select(s => new StepDto(s.Label, s.Expression, s.Value, s.CitationId)).ToArray();
@@ -816,6 +888,11 @@ public static class FitnessReports
         static FactorRowDto Line(string label, string expression, string value, Citation? cited = null) =>
             new(label, expression, value, cited is null ? null : $"{cited.Work} ({cited.Year})", cited?.Url);
         static string Time(double vdot) => $"3200 m in {Format.Clock(Vdot.MinutesFor(3200, vdot) * 60)}";
+        static string Evidence(PosteriorSamples posterior)
+        {
+            var paceMonths = posterior.Observations - posterior.TimeTrials;
+            return Text($"{posterior.TimeTrials} race(s) or time trial(s) and {paceMonths} month(s) of steady running in the evidence");
+        }
 
         var on = ModelFactors.IsOn(row.DisabledFactors, ModelFactors.Trainability);
         var sd = ModelFit.ResponsivenessSdFor(row.DisabledFactors);
@@ -835,9 +912,13 @@ public static class FitnessReports
                 on ? "switch on: HERITAGE's spread" : "switch off: near the average person",
                 Text($"{1.0:0.00} ± {sd:0.00}"),
                 on ? Citations.HeritageGenomic : null),
-            Line("What your runs say",
-                Text($"{context.Posterior.Observations} months of runs, middle 80%"),
-                Text($"{median:0.00} ({low:0.00} to {high:0.00})")),
+            context.Posterior.ResponsivenessShift is { Moved: false }
+                ? Line("What your data says",
+                    Text($"{Evidence(context.Posterior)}. It has not yet moved this from the average"),
+                    Text($"{median:0.00} ({low:0.00} to {high:0.00}), the same as the starting belief"))
+                : Line("What your data says",
+                    Text($"{Evidence(context.Posterior)}, middle 80%"),
+                    Text($"{median:0.00} ({low:0.00} to {high:0.00})")),
         };
         foreach (var (label, r) in new[] { ("Low end", low), ("Middle", median), ("High end", high) })
         {

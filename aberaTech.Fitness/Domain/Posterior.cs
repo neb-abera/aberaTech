@@ -49,6 +49,39 @@ public sealed record SamplerDiagnostics(
     double EffectiveSampleSize,
     bool Converged);
 
+/// <summary>
+/// One parameter's posterior set beside the belief it started from, so a page
+/// can say plainly when the data has not moved it.
+/// </summary>
+/// <param name="Median">The posterior median.</param>
+/// <param name="Low">The bottom of the posterior's middle 80%.</param>
+/// <param name="High">The top of the posterior's middle 80%.</param>
+/// <param name="PriorMean">The starting belief.</param>
+/// <param name="PriorSd">The spread of the starting belief.</param>
+public sealed record PriorShift(double Median, double Low, double High, double PriorMean, double PriorSd)
+{
+    /// <summary>
+    /// The median this many prior spreads off the prior mean, or the 80%
+    /// range this much narrower than the prior's, and the data has moved the
+    /// parameter. Below both, the posterior is the prior read back.
+    /// </summary>
+    public const double MovedOffset = 0.10;
+
+    /// <inheritdoc cref="MovedOffset"/>
+    public const double MovedNarrowing = 0.15;
+
+    /// <summary>How far the median sits from the prior mean, in prior spreads.</summary>
+    public double Offset => PriorSd > 0 ? Math.Abs(Median - PriorMean) / PriorSd : 0;
+
+    /// <summary>The share of the prior's spread the data has removed.</summary>
+    public double Narrowing => PriorSd > 0
+        ? 1 - (High - Low) / (2 * Linear.NormalQuantile(0.90)) / PriorSd
+        : 0;
+
+    /// <summary>Whether the data has moved the parameter off its starting belief.</summary>
+    public bool Moved => Offset >= MovedOffset || Narrowing >= MovedNarrowing;
+}
+
 /// <summary>The fitted model as a cloud of parameter sets rather than one.</summary>
 public sealed record PosteriorSamples(
     IReadOnlyList<ParameterDraw> Draws,
@@ -67,6 +100,22 @@ public sealed record PosteriorSamples(
             Statistic.Quantile(sorted, 0.5),
             Statistic.Quantile(sorted, tail),
             Statistic.Quantile(sorted, 1 - tail));
+    }
+
+    /// <summary>The beliefs the draws started from.</summary>
+    public Posterior.Priors? Priors { get; init; }
+
+    /// <summary>The approach rate against its prior, when the priors are known.</summary>
+    public PriorShift? RateShift => Shift(d => d.RatePerMonth, Priors?.RatePerMonth, Priors?.RatePerMonthSd);
+
+    /// <summary>Responsiveness against its prior, when the priors are known.</summary>
+    public PriorShift? ResponsivenessShift => Shift(d => d.Responsiveness, Priors?.Responsiveness, Priors?.ResponsivenessSd);
+
+    private PriorShift? Shift(Func<ParameterDraw, double> pick, double? mean, double? sd)
+    {
+        if (mean is not { } m || sd is not { } s || Draws.Count == 0) return null;
+        var (median, low, high) = Summary(pick);
+        return new PriorShift(median, low, high, m, s);
     }
 }
 
@@ -230,7 +279,7 @@ public static class Posterior
         var diagnostics = Diagnose(chains, accepted / (double)proposed);
         var steps = Explain(samples, diagnostics, data.Length, trials, priors);
 
-        return new PosteriorSamples(samples, diagnostics, data.Length, trials, steps);
+        return new PosteriorSamples(samples, diagnostics, data.Length, trials, steps) { Priors = priors };
     }
 
     /// <summary>One chain: adaptive during burn-in, fixed proposal afterwards.</summary>
@@ -490,15 +539,18 @@ public static class Posterior
         Priors priors)
     {
         var trace = new CalculationTrace();
-        var samples = new PosteriorSamples(draws, diagnostics, observations, trials, []);
+        var samples = new PosteriorSamples(draws, diagnostics, observations, trials, []) { Priors = priors };
 
-        void Parameter(string label, Func<ParameterDraw, double> pick, string unit, string format)
+        void Parameter(string label, Func<ParameterDraw, double> pick, string unit, string format, PriorShift? shift = null)
         {
             var (median, low, high) = samples.Summary(pick);
+            var range = Text($"{median.ToString(format, CultureInfo.InvariantCulture)}{unit} ({low.ToString(format, CultureInfo.InvariantCulture)} to {high.ToString(format, CultureInfo.InvariantCulture)})");
             trace.Add(
                 label,
-                Text($"{draws.Count} posterior draws, 80% of them between"),
-                Text($"{median.ToString(format, CultureInfo.InvariantCulture)}{unit} ({low.ToString(format, CultureInfo.InvariantCulture)} to {high.ToString(format, CultureInfo.InvariantCulture)})"),
+                shift is { Moved: false }
+                    ? Text($"{draws.Count} posterior draws, 80% of them between. Prior {shift.PriorMean.ToString(format, CultureInfo.InvariantCulture)} ± {shift.PriorSd.ToString(format, CultureInfo.InvariantCulture)}")
+                    : Text($"{draws.Count} posterior draws, 80% of them between"),
+                shift is { Moved: false } ? range + ". Your data has not yet moved this from the average" : range,
                 Citations.NonlinearRegression.Id);
         }
 
@@ -510,8 +562,8 @@ public static class Posterior
                 : Text($"NOT converged: R̂ {diagnostics.RHat:0.000}, effective sample size {diagnostics.EffectiveSampleSize:0}. Treat the intervals as indicative"),
             Citations.NonlinearRegression.Id);
 
-        Parameter("Approach rate k", d => d.RatePerMonth, "/month", "0.0000");
-        Parameter("Responsiveness", d => d.Responsiveness, "× reference", "0.00");
+        Parameter("Approach rate k", d => d.RatePerMonth, "/month", "0.0000", samples.RateShift);
+        Parameter("Responsiveness", d => d.Responsiveness, "× reference", "0.00", samples.ResponsivenessShift);
         Parameter("Pace-proxy scale", d => d.PaceScale, "× VDOT", "0.000");
         Parameter("Month-to-month noise", d => d.NoiseSd, " VDOT", "0.00");
 

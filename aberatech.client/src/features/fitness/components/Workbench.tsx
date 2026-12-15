@@ -5,10 +5,8 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
-import FormControlLabel from "@mui/material/FormControlLabel";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
-import Switch from "@mui/material/Switch";
 import { useTheme } from "@mui/material/styles";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -145,7 +143,6 @@ interface WorkbenchState {
   targetSeconds: number;
   startHours: number | null;
   rampPercent: number;
-  useHistory: boolean;
 }
 
 function toRequest(state: WorkbenchState): ScenarioRequest {
@@ -158,7 +155,6 @@ function toRequest(state: WorkbenchState): ScenarioRequest {
     strengthHours: state.strengthHours,
     startHours: state.startHours,
     rampPerWeek: state.rampPercent / 100,
-    useHistory: state.useHistory,
   };
 }
 
@@ -187,22 +183,6 @@ function show(factor: FactorName, spread: SpreadValue): string {
  * which factor to move next and the field that shows what moving two at once
  * would do.
  */
-/** Weeks out of the last 12, each with this many runs, before the fit to history means anything. */
-export const HISTORY_WEEKS = 8;
-export const HISTORY_RUNS = 2;
-
-/** Weeks among the last 12 holding at least HISTORY_RUNS days with running. */
-export function consistentWeeksOf(summary: Summary): number {
-  const days = summary.dailyVolume ?? [];
-  let count = 0;
-  for (let w = 0; w < 12; w++) {
-    const end = days.length - w * 7;
-    const week = days.slice(Math.max(0, end - 7), end);
-    if (week.filter((d) => d.minutes > 0).length >= HISTORY_RUNS) count++;
-  }
-  return count;
-}
-
 export default function Workbench({
   summary,
   inputs,
@@ -219,8 +199,6 @@ export default function Workbench({
   /** A factor picked off the field, rounded to what its input offers. */
   onFactor: (factor: FactorName, value: number) => void;
 }) {
-  const consistentWeeks = consistentWeeksOf(summary);
-  const historyReady = consistentWeeks >= HISTORY_WEEKS;
   const currentMassLb = summary.settings.currentWeightKg
     ? Math.round(kgToLb(summary.settings.currentWeightKg))
     : null;
@@ -232,7 +210,6 @@ export default function Workbench({
   const [start, setStart] = React.useState({
     startHours: null as number | null,
     rampPercent: 0,
-    useHistory: false,
   });
   const state: WorkbenchState = React.useMemo(
     () => ({
@@ -276,7 +253,7 @@ export default function Workbench({
 
   React.useEffect(reloadLedger, [reloadLedger]);
 
-  const set = <K extends "startHours" | "rampPercent" | "useHistory">(
+  const set = <K extends "startHours" | "rampPercent">(
     key: K,
     value: WorkbenchState[K],
   ) => setStart((previous) => ({ ...previous, [key]: value }));
@@ -669,33 +646,16 @@ export default function Workbench({
               </Stack>
             )}
 
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={state.useHistory}
-                  disabled={!historyReady && !state.useHistory}
-                  onChange={(event) => set("useHistory", event.target.checked)}
-                />
-              }
-              label={
-                <Typography variant="body2">
-                  Fit the model to my imported months
-                </Typography>
-              }
-            />
             <Typography
               variant="caption"
-              sx={{ display: "block", color: "text.secondary" }}
+              sx={{ display: "block", color: "text.secondary", mt: 1 }}
             >
-              {historyReady
-                ? ""
-                : `Needs more data: ${HISTORY_WEEKS} of the last 12 weeks with ${HISTORY_RUNS} or more runs. ${consistentWeeks} so far. `}
-              Off by default. Months with almost no training carry almost no
-              information about how you respond to training, and improvement
-              during a return is detraining unwinding rather than a training
-              response. Left off, the rate and responsiveness come from the
-              literature and your starting fitness comes from the anchor you
-              entered.
+              {result
+                ? `The model reads the same evidence on every tab: ${result.model.observations} observation${result.model.observations === 1 ? "" : "s"}, ${result.model.timeTrials} of them races or time trials. `
+                : ""}
+              The evidence starts at your first race or named time trial since
+              your last break of two weeks or more without a run. The Forecast
+              tab lists which months count and why.
             </Typography>
           </Background>
 
