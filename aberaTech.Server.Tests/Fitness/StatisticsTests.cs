@@ -114,6 +114,86 @@ public sealed class ForecastTests
         return (fit.ToParameters(null), fit, DoseSchedule.Constant(dose));
     }
 
+    private static FitResult WithDraws(FitResult fit, int count = 200)
+    {
+        // A spread of approach rates and responsiveness around the fit, the
+        // shape the sampler hands back.
+        var draws = Enumerable.Range(0, count)
+            .Select(i =>
+            {
+                var u = (i + 0.5) / count;
+                return new ParameterDraw(
+                    fit.StartVdot.Value,
+                    fit.RatePerMonth.Value * (0.7 + 0.6 * u),
+                    fit.Responsiveness.Value * (1.3 - 0.6 * ((i * 7 % count) + 0.5) / count),
+                    1.0,
+                    1.0);
+            })
+            .ToArray();
+        return fit with { Draws = draws };
+    }
+
+    [Fact]
+    public void With_posterior_draws_the_band_is_the_middle_of_the_draws()
+    {
+        var (p, fit, schedule) = Setup();
+        var sampled = WithDraws(fit);
+
+        var band = Forecast.At(p, sampled, schedule, 12, confidence: 0.80);
+        var values = Statistic.Sorted(sampled.Draws!.Select(d =>
+            Trajectory.VdotAt(p with { RatePerMonth = d.RatePerMonth, Responsiveness = d.Responsiveness }, schedule, 12)));
+
+        Assert.Equal(Trajectory.VdotAt(p, schedule, 12), band.Vdot, precision: 9);
+        Assert.Equal(Math.Min(band.Vdot, Statistic.Quantile(values, 0.10)), band.Low, precision: 9);
+        Assert.Equal(Math.Max(band.Vdot, Statistic.Quantile(values, 0.90)), band.High, precision: 9);
+        Assert.True(band.Low < band.Vdot && band.Vdot < band.High);
+    }
+
+    [Fact]
+    public void With_posterior_draws_the_chance_is_the_share_of_draws_that_get_there()
+    {
+        var (p, fit, schedule) = Setup();
+        var sampled = WithDraws(fit);
+        var target = Trajectory.VdotAt(p, schedule, 18);
+
+        var share = Statistic.Share(sampled.Draws!, d =>
+            Trajectory.VdotAt(p with { RatePerMonth = d.RatePerMonth, Responsiveness = d.Responsiveness }, schedule, 18) >= target);
+
+        Assert.Equal(share, Forecast.Probability(p, sampled, schedule, target, 18), precision: 9);
+        Assert.InRange(share, 0.3, 0.7);
+    }
+
+    [Fact]
+    public void With_posterior_draws_the_date_for_a_confidence_holds_that_confidence()
+    {
+        var (p, fit, schedule) = Setup();
+        var sampled = WithDraws(fit);
+        var target = Trajectory.VdotAt(p, schedule, 20);
+
+        var months = Forecast.MonthsForProbability(p, sampled, schedule, target, 0.8);
+
+        Assert.NotNull(months);
+        Assert.True(months > 20);
+        Assert.True(Forecast.Probability(p, sampled, schedule, target, months!.Value + 1e-6) >= 0.8);
+        Assert.True(Forecast.Probability(p, sampled, schedule, target, months.Value - 0.05) < 0.8);
+        Assert.Null(Forecast.MonthsForProbability(p, sampled, schedule, 75, 0.8));
+    }
+
+    [Fact]
+    public void A_fit_from_the_posterior_carries_its_draws()
+    {
+        var (_, fit, _) = Setup();
+        var draws = Enumerable.Range(0, 1000)
+            .Select(i => new ParameterDraw(38, 0.05 + i * 1e-5, 0.8 + i * 4e-4, 1, 1))
+            .ToArray();
+        var posterior = new PosteriorSamples(draws, new SamplerDiagnostics(0.3, 1.0, 900, true), 1, 1, []);
+
+        var read = fit.WithPosterior(posterior);
+
+        Assert.Equal(FitResult.BandDraws, read.Draws!.Count);
+        Assert.Same(draws[0], read.Draws[0]);
+    }
+
     [Fact]
     public void The_band_widens_with_the_horizon()
     {

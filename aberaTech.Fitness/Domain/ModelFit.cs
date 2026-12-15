@@ -78,6 +78,17 @@ public sealed record FitResult(
     public int TimeTrials { get; init; }
 
     /// <summary>
+    /// Draws from the sampled posterior, thinned to <see cref="BandDraws"/>,
+    /// once the fit comes from it. Every band and chance in
+    /// <see cref="Forecast"/> reads them, as the solver's fan does. Null while
+    /// the fit is the least-squares estimate alone.
+    /// </summary>
+    public IReadOnlyList<ParameterDraw>? Draws { get; init; }
+
+    /// <summary>Draws a band is read over. The solver predicts over the same number.</summary>
+    public const int BandDraws = 240;
+
+    /// <summary>
     /// The same fit with all three parameters taken from the sampled
     /// posterior: each one's median, and a standard error that spans the same
     /// middle 80%.
@@ -166,7 +177,15 @@ public sealed record FitResult(
             RateShift = posterior.RateShift,
             ResponsivenessShift = posterior.ResponsivenessShift,
             TimeTrials = posterior.TimeTrials,
+            Draws = Thin(posterior.Draws, BandDraws),
         };
+    }
+
+    private static IReadOnlyList<ParameterDraw> Thin(IReadOnlyList<ParameterDraw> draws, int count)
+    {
+        if (draws.Count <= count) return draws;
+        var stride = draws.Count / (double)count;
+        return Enumerable.Range(0, count).Select(i => draws[(int)(i * stride)]).ToArray();
     }
 }
 
