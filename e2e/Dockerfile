@@ -4,4 +4,4 @@
 # Dependabot bumps both in one pull request (the playwright group in
 # .github/dependabot.yml), and scripts/check-playwright-image.sh fails when
 # they differ.
-FROM mcr.microsoft.com/playwright:v1.65.2-resolute@sha256:c424a656aef80684464f8cf7d7b44317454ebe9899aeb231fc887767fcb28fab AS e2e
+FROM mcr.microsoft.com/playwright:v1.66.0-resolute@sha256:b12142793c89073ba625e38174cb5b5b3229b67ab03748cba8e304acf352029b AS e2e
