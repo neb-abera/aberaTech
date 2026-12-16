@@ -406,4 +406,79 @@ public sealed class AlertPhoneSettingsRouteTests : IDisposable
         using var refused = await Put(owner, "/api/alerts/phone-settings", "{\"sound\":\"chime\",\"snoozeMinutes\":10}");
         Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
     }
+
+    // ------------------------------------------------------------------ travel for the day view
+
+    [Fact]
+    public async Task The_phone_saves_the_leave_buffer_travel_mode_and_home_address_and_the_status_lists_them()
+    {
+        using var owner = Owner();
+
+        using var changed = await Put(owner, "/api/alerts/phone-settings",
+            "{\"sound\":\"rise\",\"snoozeMinutes\":9,\"leaveBufferMinutes\":15,\"travelMode\":\"transit\",\"homeAddress\":\" 1 Main St, Washington, DC \"}");
+
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var settings = (await changed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("settings");
+        Assert.Equal(15, settings.GetProperty("leaveBufferMinutes").GetInt32());
+        Assert.Equal("transit", settings.GetProperty("travelMode").GetString());
+        Assert.Equal("1 Main St, Washington, DC", settings.GetProperty("homeAddress").GetString());
+    }
+
+    [Fact]
+    public async Task A_body_without_travel_fields_keeps_them_and_a_blank_address_clears_it()
+    {
+        using var owner = Owner();
+        using var first = await Put(owner, "/api/alerts/phone-settings",
+            "{\"sound\":\"rise\",\"snoozeMinutes\":9,\"leaveBufferMinutes\":20,\"travelMode\":\"walking\",\"homeAddress\":\"Home\"}");
+
+        using var older = await Put(owner, "/api/alerts/phone-settings", "{\"sound\":\"chime\",\"snoozeMinutes\":9}");
+        var kept = (await _store.SettingsAsync(CancellationToken.None))!;
+        Assert.Equal((20, "walking", "Home"), (kept.LeaveBufferMinutes, kept.TravelMode, kept.HomeAddress));
+
+        using var cleared = await Put(owner, "/api/alerts/phone-settings", "{\"sound\":\"chime\",\"snoozeMinutes\":9,\"homeAddress\":\"  \"}");
+        Assert.Null((await _store.SettingsAsync(CancellationToken.None))!.HomeAddress);
+    }
+
+    [Fact]
+    public async Task Wrong_travel_fields_are_refused_by_name()
+    {
+        using var owner = Owner();
+
+        using var response = await Put(owner, "/api/alerts/phone-settings",
+            "{\"sound\":\"rise\",\"snoozeMinutes\":9,\"leaveBufferMinutes\":241,\"travelMode\":\"flying\",\"homeAddress\":\"" + new string('x', 201) + "\"}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
+        Assert.True(errors.TryGetProperty("leaveBufferMinutes", out _));
+        Assert.True(errors.TryGetProperty("travelMode", out _));
+        Assert.True(errors.TryGetProperty("homeAddress", out _));
+    }
+
+    [Fact]
+    public async Task The_settings_form_keeps_the_travel_fields_the_phone_set()
+    {
+        using var owner = Owner();
+        using var phone = await Put(owner, "/api/alerts/phone-settings",
+            "{\"sound\":\"rise\",\"snoozeMinutes\":9,\"leaveBufferMinutes\":25,\"homeAddress\":\"Home\"}");
+        var saved = (await _store.SettingsAsync(CancellationToken.None))!;
+        await _store.SaveSettingsAsync(saved with { Sound = "bike" }, Eight, CancellationToken.None);
+
+        Assert.Equal((25, "Home"), ((await _store.SettingsAsync(CancellationToken.None))!.LeaveBufferMinutes, (await _store.SettingsAsync(CancellationToken.None))!.HomeAddress));
+        var status = await owner.GetFromJsonAsync<JsonElement>("/api/alerts/status");
+        Assert.Equal(25, status.GetProperty("settings").GetProperty("leaveBufferMinutes").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_status_says_how_far_its_events_reach()
+    {
+        using var owner = Owner();
+        await _app.Factory.Services.GetRequiredService<CalendarAlertWorker>().TickAsync(CancellationToken.None);
+
+        var status = await owner.GetFromJsonAsync<JsonElement>("/api/alerts/status");
+
+        var read = Instant.FromDateTimeOffset(status.GetProperty("lastSuccessAt").GetDateTimeOffset());
+        var lookahead = status.GetProperty("settings").GetProperty("lookaheadHours").GetInt32();
+        Assert.Equal(read + Duration.FromHours(lookahead), Instant.FromDateTimeOffset(status.GetProperty("horizon").GetDateTimeOffset()));
+        Assert.All(status.GetProperty("alerts").EnumerateArray(), alert => Assert.False(alert.GetProperty("allDay").GetBoolean()));
+    }
 }

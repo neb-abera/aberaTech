@@ -382,7 +382,7 @@ public sealed class RoutineExceptionsTests
     public void Overlapping_ranges_are_refused_and_ranges_that_touch_are_not()
     {
         var (errors, _) = Validate([new(null, "2026-12-16", "2026-12-20", 5, 30), new(null, "2026-12-20", "2026-12-22", null, null, Off: true)]);
-        Assert.Contains("overlap", Assert.Single(errors["exceptions"]), StringComparison.Ordinal);
+        Assert.Contains("same day", Assert.Single(errors["exceptions"]), StringComparison.Ordinal);
 
         Assert.Empty(Validate([new(null, "2026-12-16", "2026-12-19", 5, 30), new(null, "2026-12-20", "2026-12-22", null, null, Off: true)]).Errors);
     }

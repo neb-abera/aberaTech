@@ -40,6 +40,47 @@ public sealed record AlertSettings(
     string PhoneSound = AlertSettings.DefaultPhoneSound,
     int PhoneSnoozeMinutes = AlertSettings.DefaultPhoneSnoozeMinutes)
 {
+    /// <summary>
+    /// How long before the time to leave the morning routine should end. The
+    /// phone's day view flags a routine that ends later. Neb chose to keep
+    /// this, the travel mode and the home address on abera.tech on 2026-12-15.
+    /// </summary>
+    public int LeaveBufferMinutes { get; init; } = DefaultLeaveBufferMinutes;
+
+    /// <summary>"driving", "walking" or "transit": how the phone works out the trip to the first event.</summary>
+    public string TravelMode { get; init; } = DefaultTravelMode;
+
+    /// <summary>Where the trip starts when the phone may not read its location. Null when none is set.</summary>
+    public string? HomeAddress { get; init; }
+
+    public const int DefaultLeaveBufferMinutes = 10;
+    public const int MaxLeaveBufferMinutes = 240;
+    public const string DefaultTravelMode = "driving";
+    public static readonly IReadOnlyList<string> TravelModes = ["driving", "walking", "transit"];
+    public const int MaxTravelModeLength = 16;
+    public const int MaxHomeAddressLength = 200;
+
+    /// <summary>
+    /// The travel settings, checked. A null field is left out of the body and
+    /// keeps the saved value. A blank home address clears it.
+    /// </summary>
+    public static Dictionary<string, string[]> ValidateTravel(int? leaveBufferMinutes, string? travelMode, string? homeAddress)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (leaveBufferMinutes is < 0 or > MaxLeaveBufferMinutes)
+        {
+            errors["leaveBufferMinutes"] = [$"0 to {MaxLeaveBufferMinutes} minutes."];
+        }
+
+        if (travelMode is not null && !TravelModes.Contains(travelMode)) errors["travelMode"] = ["driving, walking or transit."];
+        if (homeAddress is not null && (homeAddress.Trim().Length > MaxHomeAddressLength || homeAddress.Any(char.IsControl)))
+        {
+            errors["homeAddress"] = [$"At most {MaxHomeAddressLength} characters, no control characters."];
+        }
+
+        return errors;
+    }
+
     public const int MinNotificationPriority = 0;
     public const int MinRepeatSeconds = PushoverClient.MinRetrySeconds;
     public const int MaxRepeatSeconds = PushoverClient.MaxExpireSeconds;

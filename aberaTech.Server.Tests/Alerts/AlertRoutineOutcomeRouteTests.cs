@@ -320,7 +320,7 @@ public sealed class AlertRoutineOutcomeRouteTests : IDisposable
     [Theory]
     [InlineData("2026-10-28T12:01")]
     [InlineData("2026-10-13T12:00")]
-    [InlineData("2026-10-31T12:00")]
+    [InlineData("2026-11-06T12:00")]
     [InlineData("tomorrow")]
     [InlineData("2026-10-28T12:00:00")]
     public async Task A_cycle_that_is_not_a_ring_of_the_routine_in_the_window_is_400(string cycle)

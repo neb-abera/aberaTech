@@ -50,6 +50,9 @@ import {
   usePendingChanges,
 } from "./usePendingChanges";
 
+/** The status sends the phone up to 100 events for its day view. The page lists the first 25. */
+const listedOnPage = 25;
+
 /** How often the page asks again on its own. Every 15 s while it rings in this browser. */
 const refreshEvery = 60_000;
 
@@ -401,7 +404,7 @@ export default function AlertsPanel({
             spacing={1.5}
             sx={{ listStyle: "none", p: 0, m: 0 }}
           >
-            {state.alerts.map((stored) => {
+            {state.alerts.slice(0, listedOnPage).map((stored) => {
               const alert = shown(stored);
               return (
                 <Item

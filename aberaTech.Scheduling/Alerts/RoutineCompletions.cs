@@ -46,8 +46,12 @@ public static class RoutineCompletions
     /// <summary>How far back the status lists completions, for the phone to skip completed step alarms.</summary>
     public static readonly Duration ListedFor = Duration.FromDays(2);
 
-    /// <summary>How far ahead a cycle may be checked off: the next one may be done early.</summary>
-    public static readonly Duration EarlyFor = Duration.FromDays(2);
+    /// <summary>
+    /// How far ahead a cycle may be checked off, marked Done or Skipped, or
+    /// delayed. Eight days, so every day the phone's day view lists can be
+    /// fixed. Neb chose 8 over 2 on 2026-12-15.
+    /// </summary>
+    public static readonly Duration EarlyFor = Duration.FromDays(8);
 
     /// <summary>How far a ring can be from the local time its stamp names: a clock change, with room to spare.</summary>
     private static readonly Duration Near = Duration.FromDays(2);

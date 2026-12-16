@@ -17,7 +17,7 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216015619_RoutineExceptions";
+    public override string LastMigrationId => "20261216024524_DayViewSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -494,6 +494,9 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.PrimitiveCollection<short[]>("Days")
+                    .HasColumnType("smallint[]");
+
                 b.Property<LocalDate>("FromDate")
                     .HasColumnType("date");
 
@@ -659,8 +662,17 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(16)")
                     .HasDefaultValue("none");
 
+                b.Property<string>("HomeAddress")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
                 b.Property<bool>("IncludeAllDay")
                     .HasColumnType("boolean");
+
+                b.Property<int>("LeaveBufferMinutes")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(10);
 
                 b.Property<int>("LookaheadHours")
                     .HasColumnType("integer");
@@ -707,6 +719,13 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
+
+                b.Property<string>("TravelMode")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("driving");
 
                 b.Property<Instant>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");

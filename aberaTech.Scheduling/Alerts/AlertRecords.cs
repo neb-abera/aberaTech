@@ -66,6 +66,15 @@ public class AlertSettingsRecord
     /// <summary>How long the phone's Snooze delays a calendar alarm. A row saved before the column existed reads 9.</summary>
     public int PhoneSnoozeMinutes { get; set; } = AlertSettings.DefaultPhoneSnoozeMinutes;
 
+    /// <summary>Minutes the morning routine should end before the time to leave. A row saved before the column existed reads 10.</summary>
+    public int LeaveBufferMinutes { get; set; } = AlertSettings.DefaultLeaveBufferMinutes;
+
+    /// <summary>"driving", "walking" or "transit". A row saved before the column existed reads "driving".</summary>
+    public string TravelMode { get; set; } = AlertSettings.DefaultTravelMode;
+
+    /// <summary>Where the trip to the first event starts when the phone may not read its location.</summary>
+    public string? HomeAddress { get; set; }
+
     public Instant UpdatedAt { get; set; }
 }
 
@@ -393,6 +402,9 @@ public class AlertRoutineExceptionRecord
 
     /// <summary>0 to 59. Null when off.</summary>
     public short? Minute { get; set; }
+
+    /// <summary>ISO weekdays it covers, sorted. Null covers the schedule's own dates.</summary>
+    public short[]? Days { get; set; }
 }
 
 /// <summary>

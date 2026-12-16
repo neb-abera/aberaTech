@@ -349,6 +349,13 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
             entity.Property(step => step.EveryDays).HasDefaultValue((short)1);
         });
 
+        builder.Entity<AlertSettingsRecord>(entity =>
+        {
+            entity.Property(settings => settings.LeaveBufferMinutes).HasDefaultValue(Alerts.AlertSettings.DefaultLeaveBufferMinutes);
+            entity.Property(settings => settings.TravelMode).HasMaxLength(Alerts.AlertSettings.MaxTravelModeLength).HasDefaultValue(Alerts.AlertSettings.DefaultTravelMode).IsRequired();
+            entity.Property(settings => settings.HomeAddress).HasMaxLength(Alerts.AlertSettings.MaxHomeAddressLength);
+        });
+
         builder.Entity<AlertRoutineExceptionRecord>(entity =>
         {
             entity.HasKey(exception => new { exception.RoutineId, exception.Id });

@@ -176,6 +176,37 @@ public static class RoutineRings
     public static IEnumerable<(LocalDateTime Scheduled, Instant At)> Cycles(
         AlertRoutine routine, DateTimeZone zone, Instant from, Instant until)
     {
+        if (!routine.KeepsClockTime || !routine.Exceptions.Any(exception => exception.AddsDays))
+        {
+            return Scheduled(routine, zone, from, until);
+        }
+
+        // An exception with weekdays and a time rings on them, on a day the
+        // schedule skips too. The added ring keeps the date's stamp with the
+        // routine's own time, as a moved ring does.
+        var rings = Scheduled(routine, zone, from, until).ToList();
+        var dates = rings.Select(ring => ring.Scheduled.Date).ToHashSet();
+        var first = from.InZone(zone).Date.PlusDays(-1);
+        var last = until.InZone(zone).Date.PlusDays(1);
+        var time = new LocalTime(routine.Hour, routine.Minute);
+        foreach (var exception in routine.Exceptions.Where(exception => exception.AddsDays))
+        {
+            var start = exception.From > first ? exception.From : first;
+            var end = exception.To < last ? exception.To : last;
+            for (var date = start; date <= end; date = date.PlusDays(1))
+            {
+                if (!exception.Applies(date) || !dates.Add(date)) continue;
+                if (Rung(routine, zone, date.At(time)) is { } ring) rings.Add(ring);
+            }
+        }
+
+        return rings.OrderBy(ring => ring.At);
+    }
+
+    /// <summary>The cycles of the schedule itself, each moved or left out by an exception on its date.</summary>
+    private static IEnumerable<(LocalDateTime Scheduled, Instant At)> Scheduled(
+        AlertRoutine routine, DateTimeZone zone, Instant from, Instant until)
+    {
         if (routine.RingsOnce)
         {
             if (Once(routine, zone) is { } once) yield return once;

@@ -161,7 +161,8 @@ public sealed class AlertPlannerTests
         var included = Assert.Single(Plan(feed, options: new AlertsOptions { IncludeAllDay = true }));
         // Midnight in New York, not midnight UTC.
         Assert.Equal(Instant.FromUtc(2026, 10, 29, 4, 0), included.StartsAt);
-        Assert.Equal(Instant.FromUtc(2026, 10, 29, 3, 50), included.AlertAt);
+        Assert.Equal(Instant.FromUtc(2026, 10, 29, 3, 50), included.AlertAt);        // The phone's day view never counts it as a meeting.
+        Assert.True(included.AllDay);
     }
 
     [Fact]

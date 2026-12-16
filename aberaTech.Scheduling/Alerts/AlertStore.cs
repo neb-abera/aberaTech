@@ -244,7 +244,12 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                 row.DefaultType,
                 row.BackupDelaySeconds,
                 row.PhoneSound,
-                row.PhoneSnoozeMinutes);
+                row.PhoneSnoozeMinutes)
+            {
+                LeaveBufferMinutes = row.LeaveBufferMinutes,
+                TravelMode = row.TravelMode,
+                HomeAddress = row.HomeAddress,
+            };
     }
 
     public async Task SaveSettingsAsync(AlertSettings settings, Instant now, CancellationToken cancellationToken)
@@ -256,12 +261,13 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
              INSERT INTO "AlertSettings" ("Id", "RepeatSeconds", "StopAfterMinutes", "Sound",
                  "DefaultLeadMinutes", "PollMinutes", "LookaheadHours", "IncludeAllDay", "TimeZone", "OwnerEmails",
                  "NotificationPriority", "NotificationSound", "DefaultType", "BackupDelaySeconds",
-                 "PhoneSound", "PhoneSnoozeMinutes", "UpdatedAt")
+                 "PhoneSound", "PhoneSnoozeMinutes", "LeaveBufferMinutes", "TravelMode", "HomeAddress", "UpdatedAt")
              VALUES ({AlertSettingsRecord.SingleId}, {settings.RepeatSeconds}, {settings.StopAfterMinutes},
                  {settings.Sound}, {settings.DefaultLeadMinutes}, {settings.PollMinutes}, {settings.LookaheadHours},
                  {settings.IncludeAllDay}, {settings.TimeZone}, {emails},
                  {settings.NotificationPriority}, {settings.NotificationSound}, {settings.DefaultType},
-                 {settings.BackupDelaySeconds}, {settings.PhoneSound}, {settings.PhoneSnoozeMinutes}, {now})
+                 {settings.BackupDelaySeconds}, {settings.PhoneSound}, {settings.PhoneSnoozeMinutes},
+                 {settings.LeaveBufferMinutes}, {settings.TravelMode}, {settings.HomeAddress}, {now})
              ON CONFLICT ("Id") DO UPDATE SET
                  "RepeatSeconds" = EXCLUDED."RepeatSeconds",
                  "StopAfterMinutes" = EXCLUDED."StopAfterMinutes",
@@ -278,6 +284,9 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                  "BackupDelaySeconds" = EXCLUDED."BackupDelaySeconds",
                  "PhoneSound" = EXCLUDED."PhoneSound",
                  "PhoneSnoozeMinutes" = EXCLUDED."PhoneSnoozeMinutes",
+                 "LeaveBufferMinutes" = EXCLUDED."LeaveBufferMinutes",
+                 "TravelMode" = EXCLUDED."TravelMode",
+                 "HomeAddress" = EXCLUDED."HomeAddress",
                  "UpdatedAt" = EXCLUDED."UpdatedAt"
              """,
             cancellationToken);
@@ -634,7 +643,10 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                 Exceptions =
                 [
                     .. exceptions[row.Id].Select(exception => new RoutineException(
-                        exception.Id, exception.FromDate, exception.ToDate, exception.Hour, exception.Hour is null ? null : exception.Minute)),
+                        exception.Id, exception.FromDate, exception.ToDate, exception.Hour, exception.Hour is null ? null : exception.Minute)
+                    {
+                        Days = exception.Days is { } days ? [.. days.Select(day => (int)day)] : null,
+                    }),
                 ],
                 Repeat = row.Repeat,
                 Every = row.Every,
@@ -650,10 +662,11 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
         {
             short? hour = exception.Hour is { } given ? (short)given : null;
             short? minute = exception.Hour is null ? null : (short)(exception.Minute ?? 0);
+            short[]? days = exception.Days is { } named ? [.. named.Select(day => (short)day)] : null;
             await database.Database.ExecuteSqlAsync(
                 $"""
-                 INSERT INTO "AlertRoutineExceptions" ("RoutineId", "Id", "FromDate", "ToDate", "Hour", "Minute")
-                 VALUES ({routine.Id}, {exception.Id}, {exception.From}, {exception.To}, {hour}, {minute})
+                 INSERT INTO "AlertRoutineExceptions" ("RoutineId", "Id", "FromDate", "ToDate", "Hour", "Minute", "Days")
+                 VALUES ({routine.Id}, {exception.Id}, {exception.From}, {exception.To}, {hour}, {minute}, {days})
                  """,
                 cancellationToken);
         }

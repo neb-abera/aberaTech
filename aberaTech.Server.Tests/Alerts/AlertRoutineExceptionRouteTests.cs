@@ -172,7 +172,7 @@ public sealed class AlertRoutineExceptionRouteTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var exception = (await StateOf(response)).GetProperty("routines")[0].GetProperty("exceptions").EnumerateArray().Single();
-        Assert.Equal(["id", "from", "to", "hour", "minute", "off"], exception.EnumerateObject().Select(field => field.Name));
+        Assert.Equal(["id", "from", "to", "hour", "minute", "off", "days"], exception.EnumerateObject().Select(field => field.Name));
         Assert.Equal("2026-10-29", exception.GetProperty("from").GetString());
         Assert.Equal("2026-10-29", exception.GetProperty("to").GetString());
         Assert.Equal(9, exception.GetProperty("hour").GetInt32());
