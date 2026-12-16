@@ -51,7 +51,7 @@ describe("WeightPlanCard", () => {
   it("names the goal weight the plan stops at", () => {
     render(<WeightPlanCard settings={settings} onSaved={() => {}} />);
     expect(
-      screen.getByText(/stop at 165 lb, the goal weight on the profile/),
+      screen.getByText(/stops at 165 lb, the goal weight on the profile/),
     ).toBeTruthy();
   });
 

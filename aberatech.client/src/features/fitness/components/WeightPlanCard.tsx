@@ -92,13 +92,14 @@ export default function WeightPlanCard({
         {!inPart && <Typography variant="h6">Weight plan</Typography>}
         <Typography variant="body2" sx={{ mb: 2 }}>
           The day your cut began and its pounds a week, as Lose It holds them.
-          Lose It has no way to send its plan here, so it is entered once. The
-          Bodyweight and Body fat forecasts read only the weigh-ins from that
-          day on, and stop at{" "}
+          Lose It has no API, and Apple Health does not carry the plan, so it is
+          entered here. Two Goals tab forecasts read it, from the weigh-ins
+          since that day. Bodyweight stops at{" "}
           {goal === null
             ? "the goal weight, which the profile does not have yet"
             : `${goal} lb, the goal weight on the profile`}
-          .
+          . Body fat runs on at this rate to the weight that gives the body fat
+          goal. The running forecasts do not read it.
         </Typography>
 
         <form onSubmit={submit}>
