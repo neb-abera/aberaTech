@@ -51,6 +51,9 @@ import PlanEditor, {
 import { distanceLabel, formatAltitude } from "./raceDistances";
 import Workbench, { type ForecastInputs, UNKNOWNS } from "./Workbench";
 
+/** How far the race weight slider reaches either side of today's weight. */
+const RACE_WEIGHT_SLIDER = 0.25;
+
 const MILE = 1609.344;
 const DEFAULT_DISTANCES = [1.5 * MILE, 2 * MILE, 5 * MILE];
 const DEFAULT_HORIZONS = [0, 3, 6, 12, 18, 24];
@@ -365,27 +368,43 @@ export default function ProjectionPanel({
             </Typography>
             <Slider
               aria-label="Race weight in pounds"
-              min={Math.round(
-                currentWeightLb *
-                  (1 - summary.settings.maxWeightAdjustmentFraction),
-              )}
-              max={Math.round(
-                currentWeightLb *
-                  (1 + summary.settings.maxWeightAdjustmentFraction),
-              )}
+              min={Math.round(currentWeightLb * (1 - RACE_WEIGHT_SLIDER))}
+              max={Math.round(currentWeightLb * (1 + RACE_WEIGHT_SLIDER))}
               step={1}
               value={targetWeightLb ?? currentWeightLb}
               onChange={(_, value) => setTargetWeightLb(value as number)}
               sx={{ maxWidth: 420 }}
             />
+            {targetWeightLb !== null &&
+              Math.abs(targetWeightLb / currentWeightLb - 1) >
+                summary.settings.maxWeightAdjustmentFraction && (
+                <Alert
+                  severity="warning"
+                  sx={{ my: 1, maxWidth: 640 }}
+                  data-testid="race-weight-disclaimer"
+                >
+                  Past the research: {targetWeightLb} lb is{" "}
+                  {(
+                    Math.abs(targetWeightLb / currentWeightLb - 1) * 100
+                  ).toFixed(1)}
+                  % from today&apos;s {currentWeightLb} lb. Cureton and Sparling
+                  tested{" "}
+                  {(summary.settings.maxWeightAdjustmentFraction * 100).toFixed(
+                    1,
+                  )}
+                  % added weight for one test. Past that, the model assumes
+                  every pound changed is fat and that absolute VO2 holds, which
+                  no study has tested. Read these times as the best case.
+                </Alert>
+              )}
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
               Relative VO2max scales with the inverse of body mass, so shed fat
               mass moves both your current fitness and the lifetime best you can
-              reclaim. That best was itself run at a bodyweight. The range is
-              the ±
-              {Math.round(summary.settings.maxWeightAdjustmentFraction * 100)}%
-              the model will honor; past that the fat-mass-only assumption has
-              nothing behind it.
+              reclaim. That best was itself run at a bodyweight. The research
+              tested a{" "}
+              {(summary.settings.maxWeightAdjustmentFraction * 100).toFixed(1)}%
+              change. The slider goes to ±{RACE_WEIGHT_SLIDER * 100}% and warns
+              past the tested change.
               {summary.settings.pastPeakWeightKg === null && (
                 <>
                   {" "}

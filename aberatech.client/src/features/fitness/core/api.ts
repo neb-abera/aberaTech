@@ -1321,6 +1321,8 @@ export interface Goals {
   lifetimeHorizonYears?: number;
   /** Weight and body fat together, when there is a body fat goal, reading, and weight plan. */
   bodyComposition?: BodyComposition | null;
+  /** The weight running goals are raced at and why, with the research caveat when it applies. */
+  raceWeightNote?: string | null;
 }
 
 /** One weight on the way to the body fat goal. */
