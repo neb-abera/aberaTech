@@ -8,6 +8,8 @@ using NodaTime;
 namespace aberaTech.Server.App;
 
 /// <summary>One goal, as the app shows it: where it stands and where it is heading.</summary>
+/// <param name="DueOn">The date its forecast is read at. A lifetime goal has no due date and is read five years out.</param>
+/// <param name="Lifetime">A goal in the workbook's Lifetime goal group.</param>
 public sealed record AppGoalDto(
     string Label,
     string Unit,
@@ -17,7 +19,9 @@ public sealed record AppGoalDto(
     double? Goal,
     bool? Met,
     double? Projected,
-    double? Probability);
+    double? Probability,
+    string? DueOn = null,
+    bool Lifetime = false);
 
 public sealed record AppGoalSectionDto(string Name, IReadOnlyList<AppGoalDto> Goals);
 
@@ -58,15 +62,23 @@ public static class AppFitness
         return routes;
     }
 
-    internal static AppFitnessDto Shape(GoalsDto goals, IReadOnlyList<AppWeighInDto> weight) =>
+    /// <summary>
+    /// The workbook names its run group "Run calculator", after the sheet's
+    /// columns. The phone heads it Running, which is what the goals are.
+    /// </summary>
+    public static string SectionName(string workbookName) =>
+        workbookName == "Run calculator" ? "Running" : workbookName;
+
+    public static AppFitnessDto Shape(GoalsDto goals, IReadOnlyList<AppWeighInDto> weight) =>
         new(goals.DueOn,
             goals.Sections
-                .Select(section => new AppGoalSectionDto(section.Name, section.Rows
+                .Select(section => new AppGoalSectionDto(SectionName(section.Name), section.Rows
                     .Where(row => row.Goal is not null)
                     .Select(row => new AppGoalDto(
                         row.Label, row.Unit, row.LowerIsBetter,
                         row.Current?.Value, row.Current?.On, row.Goal, row.Met,
-                        row.Forecast?.Projected, row.Forecast?.Probability))
+                        row.Forecast?.Projected, row.Forecast?.Probability,
+                        row.Forecast?.DueOn ?? (row.Lifetime ? null : goals.DueOn), row.Lifetime))
                     .ToList()))
                 .Where(section => section.Goals.Count > 0)
                 .ToList(),
