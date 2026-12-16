@@ -689,6 +689,8 @@ export interface IngestStatus {
   appleHealth: SourceStatus;
   /** The Withings scale, read hourly from Withings' API once connected. */
   withings?: SourceStatus;
+  /** Lose It's weight plan, read by the dev box from Lose It's export. */
+  loseIt?: SourceStatus | null;
 }
 
 export const fetchIngestStatus = () => get<IngestStatus>("/api/fitness/ingest");

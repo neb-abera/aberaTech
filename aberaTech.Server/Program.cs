@@ -345,6 +345,12 @@ if (devBoxEnabled)
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<DevBoxAgentState>();
     builder.Services.AddSingleton<DevBoxNotifier>();
+    // At least once a week: start the parked box when Lose It's plan has
+    // not been read for six days. The heartbeat then carries the order.
+    if (devBoxOptions.HasHeartbeat && !builder.Environment.IsDevelopment())
+    {
+        builder.Services.AddHostedService<LoseItBoxStarter>();
+    }
     if (builder.Environment.IsDevelopment() && devBoxOptions.Fake)
     {
         // `make e2e`: a VM in memory, so the browser suite can press Start

@@ -388,6 +388,26 @@ A DXA body fat is logged as fat over total mass, the share the scale reports.
 A GE Lunar report prints it as Region (%Fat) on the Total row. Its Tissue
 (%Fat) leaves bone out. The 16 Dec 2026 scan read 26.6% and 27.8%.
 
+## Lose It's weight plan
+
+Lose It has no API. Apple Health carries its weigh-ins and not its plan.
+The dev box reads the plan from Lose It's data export in its own Chrome,
+which holds the owner's Lose It sign-in, and posts two files to
+`POST /api/devbox/loseit` with the heartbeat token: `profile.csv` (start
+date and goal weight) and `daily-calorie-summary.csv`. The pounds a week is
+the newest day whose budget sits a whole 250 kcal step under Lose It's
+energy estimate. A budget held above the step, as at a measured resting
+rate, is reported and does not set it. `LoseItPlanImport` writes the start
+date, the rate, and the goal weight to the profile. Weigh-ins are not
+read here, so each has one path.
+
+The heartbeat reply orders a read when the last one is a day old, and does
+not repeat the order for 4 hours, so the box reads at most once a day.
+`LoseItBoxStarter` checks every hour and starts the parked box once the
+last read is 6 days old, and not again for 12 hours, so a read lands at
+least once a week. A failed read is recorded on the Data tab, and a new
+failure reaches the owner's phone.
+
 ## Goals
 
 The goals are the athlete's workbook, read at request time. `GET

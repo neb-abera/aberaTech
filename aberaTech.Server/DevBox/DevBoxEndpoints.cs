@@ -1,3 +1,10 @@
+using System.Data.Common;
+using NodaTime;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.OutputCaching;
+using aberaTech.Fitness.Api;
+using aberaTech.Fitness.Sync;
+using aberaTech.Fitness.Data;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
 using System.Text;
@@ -35,6 +42,9 @@ public static partial class DevBoxEndpoints
     private const string DevBoxPage = "https://abera.tech/devbox";
 
     public const string NotifyPath = "/api/devbox/notify";
+
+    /// <summary>Where the box posts Lose It's plan, with its heartbeat token.</summary>
+    public const string LoseItPath = "/api/devbox/loseit";
 
     /// <summary>The longest a Hold may keep the box up: one working day.</summary>
     public const int MaxHoldMinutes = 12 * 60;
@@ -139,7 +149,67 @@ public static partial class DevBoxEndpoints
                         request.HttpContext.RequestAborted);
                 }
 
-                return Results.Ok(agent.Take());
+                var commands = agent.Take();
+                if (request.HttpContext.RequestServices.GetService<FitnessDbContext>() is { } fitness)
+                {
+                    // At most once a day: the order goes out when the last
+                    // read is a day old, and is not repeated for 4 hours. The
+                    // heartbeat answers whether or not the fitness database does.
+                    try
+                    {
+                        var clock = request.HttpContext.RequestServices.GetRequiredService<IClock>();
+                        var now = clock.GetCurrentInstant();
+                        var state = await fitness.SyncStates.FindAsync([LoseItPlanImport.SyncSource], request.HttpContext.RequestAborted);
+                        if (LoseItPlanImport.Due(state, now))
+                        {
+                            await LoseItPlanImport.RecordAsync(fitness, LoseItPlanImport.SyncSource, null, now, success: false, request.HttpContext.RequestAborted);
+                            commands = commands with { LoseIt = true };
+                        }
+                    }
+                    catch (Exception exception) when (exception is DbException or InvalidOperationException or DbUpdateException)
+                    {
+                        request.HttpContext.RequestServices.GetRequiredService<ILogger<DevBoxClient>>()
+                            .LogWarning(exception, "The Lose It order was skipped: the fitness database did not answer");
+                    }
+                }
+
+                return Results.Ok(commands);
+            }).RequireRateLimiting(HeartbeatPolicy).AllowAnonymous();
+
+            // The box's read of Lose It's export: the plan, or why it could
+            // not read it. A failure that is new reaches the owner's phone.
+            routes.MapPost(LoseItPath, async (HttpRequest request, LoseItExport export, DevBoxNotifier notifier) =>
+            {
+                if (!Authorized(request, options)) return Results.Unauthorized();
+                var services = request.HttpContext.RequestServices;
+                if (services.GetService<FitnessDbContext>() is not { } fitness) return Results.NotFound();
+                var clock = services.GetRequiredService<IClock>();
+                var cache = services.GetRequiredService<IOutputCacheStore>();
+
+                var cancellationToken = request.HttpContext.RequestAborted;
+                var now = clock.GetCurrentInstant();
+                var today = now.InZone(DateTimeZoneProviders.Tzdb["America/New_York"]).Date;
+                var (plan, problem) = export.Error is { } error
+                    ? (null, error == "signed-out"
+                        ? "The box's Chrome is signed out of Lose It. Sign in there through Proton Pass."
+                        : $"The box could not read Lose It: {error}")
+                    : LoseItPlanImport.Read(export, today);
+
+                if (plan is null)
+                {
+                    var before = (await fitness.SyncStates.AsNoTracking().SingleOrDefaultAsync(s => s.Source == LoseItPlanImport.SyncSource, cancellationToken))?.LastOutcome;
+                    await LoseItPlanImport.RecordAsync(fitness, LoseItPlanImport.SyncSource, problem, now, success: false, cancellationToken);
+                    if (before != problem)
+                    {
+                        await notifier.SendAsync(new DevBoxNotice("failure", "Lose It plan not read", problem), DevBoxPage, cancellationToken);
+                    }
+
+                    return Results.UnprocessableEntity(new { outcome = problem });
+                }
+
+                var outcome = await LoseItPlanImport.ApplyAsync(fitness, plan, now, cancellationToken);
+                await cache.EvictFitnessAsync();
+                return Results.Ok(new { outcome });
             }).RequireRateLimiting(HeartbeatPolicy).AllowAnonymous();
 
             // A session on the box telling the owner's phone it finished or

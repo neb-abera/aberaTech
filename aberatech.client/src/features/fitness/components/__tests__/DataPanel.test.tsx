@@ -336,7 +336,7 @@ describe("the Withings scale", () => {
     lastOutcome: null,
   };
 
-  function stubIngest(withings: SourceStatus) {
+  function stubIngest(withings: SourceStatus, loseIt?: SourceStatus) {
     const calls: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -350,6 +350,7 @@ describe("the Withings scale", () => {
               intervalsIcu: { ...idle, configured: false },
               appleHealth: idle,
               withings,
+              loseIt: loseIt ?? null,
             }),
           );
         }
@@ -406,5 +407,30 @@ describe("the Withings scale", () => {
       expect(calls).toContain("POST /api/fitness/ingest/withings/sync"),
     );
     expect(await screen.findByText("Withings: 1 seen, 1 new.")).toBeTruthy();
+  });
+
+  it("says how the Lose It plan is read before the first read", async () => {
+    stubIngest(idle);
+    mountWithings();
+
+    const status = await screen.findByTestId("loseit-status");
+    expect(status.textContent).toContain("at most once a day");
+    expect(screen.getByText("not read yet")).toBeTruthy();
+  });
+
+  it("shows the last Lose It read once one has worked", async () => {
+    stubIngest(idle, {
+      configured: true,
+      connected: true,
+      lastRunAt: new Date().toISOString(),
+      lastSyncedAt: new Date().toISOString(),
+      lastOutcome: "Plan from 30 Oct 2026: 1.5 lb a week to 165 lb.",
+    });
+    mountWithings();
+
+    expect((await screen.findByTestId("loseit-status")).textContent).toContain(
+      "1.5 lb a week to 165 lb",
+    );
+    expect(screen.getByText("daily")).toBeTruthy();
   });
 });

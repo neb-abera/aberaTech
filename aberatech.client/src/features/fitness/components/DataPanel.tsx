@@ -697,6 +697,30 @@ function IntegrationsCard({
             sx={{ alignItems: { sm: "center" } }}
           >
             <Typography variant="body2" sx={{ minWidth: 200 }}>
+              <strong>Lose It plan</strong>{" "}
+              {status?.loseIt?.connected ? (
+                <Chip size="small" color="success" label="daily" />
+              ) : (
+                <Chip size="small" label="not read yet" />
+              )}
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{ color: "text.secondary", flex: 1 }}
+              data-testid="loseit-status"
+            >
+              {status?.loseIt?.lastRunAt && status.loseIt.lastOutcome
+                ? line(status.loseIt)
+                : "The dev box reads the plan from Lose It's export at most once a day. When a week nears with no read, this site starts the box. Weigh-ins keep coming through Apple Health."}
+            </Typography>
+          </Stack>
+
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1}
+            sx={{ alignItems: { sm: "center" } }}
+          >
+            <Typography variant="body2" sx={{ minWidth: 200 }}>
               <strong>Apple Health</strong>{" "}
               {phoneQuiet(status?.appleHealth) ? (
                 // The filled warning chip measures 3.59:1 in the dark scheme

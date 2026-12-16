@@ -92,9 +92,10 @@ export default function WeightPlanCard({
         {!inPart && <Typography variant="h6">Weight plan</Typography>}
         <Typography variant="body2" sx={{ mb: 2 }}>
           The day your cut began and its pounds a week, as Lose It holds them.
-          Lose It has no API, and Apple Health does not carry the plan, so it is
-          entered here. Two Goals tab forecasts read it, from the weigh-ins
-          since that day. Bodyweight stops at{" "}
+          The dev box reads them from Lose It&apos;s export at most once a day
+          and at least once a week, and the next read replaces a change made
+          here. Two Goals tab forecasts read it, from the weigh-ins since that
+          day. Bodyweight stops at{" "}
           {goal === null
             ? "the goal weight, which the profile does not have yet"
             : `${goal} lb, the goal weight on the profile`}
