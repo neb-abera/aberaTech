@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { BodyReport } from "../../core/api";
 import BodyCompositionResearchCard, {
   ATHLETES,
+  leanMassPoints,
   NOTION_PAGE,
+  topicsFor,
   youRows,
 } from "../BodyCompositionResearchCard";
 
@@ -67,5 +69,24 @@ describe("BodyCompositionResearchCard", () => {
     render(<BodyCompositionResearchCard />);
     fireEvent.click(screen.getByRole("button", { name: /How low is too low/ }));
     expect(screen.getByText(/sets no body fat cutoff/)).toBeTruthy();
+  });
+});
+
+describe("leanMassPoints", () => {
+  it("works protein and energy availability from the DXA lean mass", () => {
+    // 16 Dec 2026 DXA: 173.4 lb at 26.6% body fat is 57.7 kg of lean mass.
+    const lines = leanMassPoints(57.73);
+    expect(lines.protein).toContain("133 to 179 g a day");
+    expect(lines.protein).toContain("57.7 kg");
+    expect(lines.energyAvailability).toContain("÷ 57.7 kg = 21 kcal/kg");
+  });
+
+  it("puts both lines in the cut topic and leaves no stand-in", () => {
+    const topics = topicsFor(57.73);
+    const cut = topics.find((t) => t.title === "How fast to lose, and protein");
+    expect(cut?.points.some((p) => p.includes("133 to 179 g"))).toBe(true);
+    for (const topic of topics) {
+      for (const point of topic.points) expect(point).not.toMatch(/^\{/);
+    }
   });
 });

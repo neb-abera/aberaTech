@@ -84,6 +84,11 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
           scan measures that amount. Weigh in on the scale the morning of the
           scan, then log the scan's body fat here.
         </Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
+          Log fat as a share of total mass, the way the scale reports it. A GE
+          Lunar report prints two figures. Use Region (%Fat) on the Total row.
+          Tissue (%Fat) leaves bone out and reads about 1 point higher.
+        </Typography>
 
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <TextField

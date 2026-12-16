@@ -384,6 +384,10 @@ every scale reading when `ReadinessEvidence` loads the weigh-ins. A body fat
 typed on the weigh-in card takes no offset. The newest scan that pairs with a
 scale weigh-in sets the offset.
 
+A DXA body fat is logged as fat over total mass, the share the scale reports.
+A GE Lunar report prints it as Region (%Fat) on the Total row. Its Tissue
+(%Fat) leaves bone out. The 16 Dec 2026 scan read 26.6% and 27.8%.
+
 ## Goals
 
 The goals are the athlete's workbook, read at request time. `GET
