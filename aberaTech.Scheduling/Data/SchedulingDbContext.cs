@@ -75,6 +75,9 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
     /// <summary>The steps of the routine alarms. At most <see cref="Alerts.AlertRoutines.MaxSteps"/> each.</summary>
     public DbSet<AlertRoutineStepRecord> AlertRoutineSteps => Set<AlertRoutineStepRecord>();
 
+    /// <summary>Date ranges a routine alarm rings at another time, or not at all. At most <see cref="Alerts.AlertRoutines.MaxExceptions"/> each.</summary>
+    public DbSet<AlertRoutineExceptionRecord> AlertRoutineExceptions => Set<AlertRoutineExceptionRecord>();
+
     /// <summary>Steps checked off, with notes and photos. Kept 14 days.</summary>
     public DbSet<AlertRoutineCompletionRecord> AlertRoutineCompletions => Set<AlertRoutineCompletionRecord>();
 
@@ -344,6 +347,12 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
             entity.Property(step => step.Label).HasMaxLength(Alerts.AlertRoutines.MaxLabelLength).IsRequired();
             entity.HasOne<AlertRoutineRecord>().WithMany().HasForeignKey(step => step.RoutineId).OnDelete(DeleteBehavior.Cascade);
             entity.Property(step => step.EveryDays).HasDefaultValue((short)1);
+        });
+
+        builder.Entity<AlertRoutineExceptionRecord>(entity =>
+        {
+            entity.HasKey(exception => new { exception.RoutineId, exception.Id });
+            entity.HasOne<AlertRoutineRecord>().WithMany().HasForeignKey(exception => exception.RoutineId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<AlertRoutineCompletionRecord>(entity =>

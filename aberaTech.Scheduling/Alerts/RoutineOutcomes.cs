@@ -46,6 +46,18 @@ public static class RoutineOutcomes
         outcomes.ToDictionary(outcome => (outcome.RoutineId, outcome.Cycle));
 
     /// <summary>
+    /// Outcomes by routine and cycle, each cycle under its stamp by the
+    /// routine's current time (<see cref="RoutineRings.Canonical(AlertRoutine, string)"/>).
+    /// Two outcomes for one date keep the one saved last.
+    /// </summary>
+    public static IReadOnlyDictionary<(Guid RoutineId, string Cycle), RoutineOutcome> ByCycle(
+        IEnumerable<RoutineOutcome> outcomes, Func<Guid, string, string> canonical) =>
+        outcomes
+            .Select(outcome => outcome with { Cycle = canonical(outcome.RoutineId, outcome.Cycle) })
+            .GroupBy(outcome => (outcome.RoutineId, outcome.Cycle))
+            .ToDictionary(group => group.Key, group => group.MaxBy(outcome => outcome.At)!);
+
+    /// <summary>
     /// Whether an outcome keeps a ring from ringing: the routine's own ring
     /// for either status, a step ring for Skipped.
     /// </summary>

@@ -373,6 +373,29 @@ public class AlertRoutineStepRecord
 }
 
 /// <summary>
+/// An exception of a routine alarm: from one date to another, both included,
+/// it rings at Hour:Minute, or not at all when Hour is null. It goes with its
+/// routine.
+/// </summary>
+public class AlertRoutineExceptionRecord
+{
+    public Guid RoutineId { get; set; }
+
+    /// <summary>The phone's own id when the phone made it.</summary>
+    public Guid Id { get; set; }
+
+    public LocalDate FromDate { get; set; }
+
+    public LocalDate ToDate { get; set; }
+
+    /// <summary>0 to 23. Null is off: nothing rings on those dates.</summary>
+    public short? Hour { get; set; }
+
+    /// <summary>0 to 59. Null when off.</summary>
+    public short? Minute { get; set; }
+}
+
+/// <summary>
 /// A step checked off for one cycle, with its note and photo. No foreign key:
 /// it outlives its routine and its step until it is 14 days old.
 /// </summary>

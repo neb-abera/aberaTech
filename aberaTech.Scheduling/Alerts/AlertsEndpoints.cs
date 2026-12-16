@@ -1629,7 +1629,8 @@ public static class AlertsEndpoints
         bool Enabled,
         int SnoozeMinutes,
         DateTimeOffset UpdatedAt,
-        IReadOnlyList<RoutineStepView> Steps)
+        IReadOnlyList<RoutineStepView> Steps,
+        IReadOnlyList<RoutineExceptionView> Exceptions)
     {
         public static RoutineView From(AlertRoutine routine) => new(
             routine.Id,
@@ -1651,8 +1652,24 @@ public static class AlertsEndpoints
                     step.OffsetMinutes,
                     step.EveryDays,
                     step.StartsOn is { } start ? NodaTime.Text.LocalDatePattern.Iso.Format(start) : null)),
+            ],
+            [
+                .. routine.Exceptions.Select(exception => new RoutineExceptionView(
+                    exception.Id,
+                    RoutineRepeats.Format(exception.From)!,
+                    RoutineRepeats.Format(exception.To)!,
+                    exception.Hour,
+                    exception.Hour is null ? null : exception.Minute ?? 0,
+                    exception.Off)),
             ]);
     }
+
+    /// <summary>
+    /// An exception as the page and the phone read it: from and to
+    /// "yyyy-MM-dd", both included, and the time it rings at on those dates.
+    /// Off true rings nothing, and Hour and Minute are null.
+    /// </summary>
+    public sealed record RoutineExceptionView(Guid Id, string From, string To, int? Hour, int? Minute, bool Off);
 
     /// <summary>A step as the page and the phone read it. Never its creation time.</summary>
     /// <summary>
