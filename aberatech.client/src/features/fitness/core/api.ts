@@ -15,6 +15,8 @@ export interface FitnessMe {
   intervalsIcu: boolean;
   /** Whether this deployment can read the goals workbook from OneDrive. */
   oneDrive?: boolean;
+  /** Whether this deployment has a Withings app, so the scale can be connected. */
+  withings?: boolean;
 }
 
 export interface SettingsDto {
@@ -685,6 +687,8 @@ export interface IngestStatus {
   intervalsIcu: SourceStatus;
   /** Weigh-ins the iPhone app sends from Apple Health. */
   appleHealth: SourceStatus;
+  /** The Withings scale, read hourly from Withings' API once connected. */
+  withings?: SourceStatus;
 }
 
 export const fetchIngestStatus = () => get<IngestStatus>("/api/fitness/ingest");
@@ -703,6 +707,67 @@ export const syncHevy = () => runSync("/api/fitness/ingest/hevy/sync");
 
 export const syncIntervalsIcu = () =>
   runSync("/api/fitness/ingest/intervals-icu/sync");
+
+export const syncWithings = () => runSync("/api/fitness/ingest/withings/sync");
+
+/** Where the browser goes to grant Withings; a full navigation, not a fetch. */
+export const withingsConnectUrl = "/api/fitness/withings/connect";
+
+export async function disconnectWithings(): Promise<void> {
+  const response = await fetch("/api/fitness/withings/disconnect", {
+    method: "POST",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text());
+  }
+}
+
+/** One logged DXA scan. */
+export interface DxaScan {
+  id: string;
+  date: string;
+  bodyFatPercent: number;
+}
+
+/** DXA minus the scale on the scan morning, added to every scale reading. */
+export interface BodyFatOffset {
+  scanDate: string;
+  dxaPercent: number;
+  scaleDate: string;
+  scalePercent: number;
+  points: number;
+}
+
+export interface BodyFatCalibration {
+  scans: DxaScan[];
+  offset: BodyFatOffset | null;
+}
+
+export const fetchBodyFatCalibration = () =>
+  get<BodyFatCalibration>("/api/fitness/body-fat-calibration");
+
+export async function logDxaScan(
+  date: string,
+  bodyFatPercent: number,
+): Promise<void> {
+  const response = await fetch("/api/fitness/dxa-scans", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date, bodyFatPercent }),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text());
+  }
+}
+
+export async function deleteDxaScan(id: string): Promise<void> {
+  const response = await fetch(`/api/fitness/dxa-scans/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text());
+  }
+}
 
 /** Sets only the running hours a week the Goals forecasts assume. */
 export async function saveAvailableHours(hours: number): Promise<void> {

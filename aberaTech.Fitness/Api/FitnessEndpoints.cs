@@ -81,10 +81,12 @@ public static class FitnessEndpoints
         FitnessOptions options,
         bool requireOwnerSignIn = true,
         IntervalsIcuOptions? intervalsIcu = null,
-        OneDrive.OneDriveOptions? oneDrive = null)
+        OneDrive.OneDriveOptions? oneDrive = null,
+        Withings.WithingsOptions? withings = null)
     {
         intervalsIcu ??= new IntervalsIcuOptions();
         oneDrive ??= new OneDrive.OneDriveOptions();
+        withings ??= new Withings.WithingsOptions();
         var group = routes.MapGroup("/api/fitness");
 
         // The Development bypass is the one case with no policy: sign-in is
@@ -113,7 +115,8 @@ public static class FitnessEndpoints
                 signedIn,
                 hevyApi = signedIn && options.HasHevyApi,
                 intervalsIcu = signedIn && intervalsIcu.IsConfigured,
-                oneDrive = signedIn && oneDrive.IsConfigured
+                oneDrive = signedIn && oneDrive.IsConfigured,
+                withings = signedIn && withings.IsConfigured
             });
         }).AllowAnonymous();
 
@@ -171,7 +174,10 @@ public static class FitnessEndpoints
 
         api.MapSolverEndpoints();
         api.MapPredictionLedger();
-        api.MapIngestEndpoints(intervalsIcu, options.HasHevyApi);
+        api.MapIngestEndpoints(intervalsIcu, options.HasHevyApi, withings.IsConfigured);
+
+        // The Withings scale, and the DXA scans that set its body fat offset.
+        api.MapWithingsEndpoints(withings);
 
         // The goals, read from the athlete's own workbook.
         api.MapGoalEndpoints(oneDrive);
@@ -673,6 +679,10 @@ public static class FitnessEndpoints
             }
             else
             {
+                // A body fat typed here is the owner's own number. It replaces
+                // a scale's and takes no DXA offset. Left as it was, the
+                // scale's stays the scale's.
+                if (update.BodyFatPercent != existing.BodyFatPercent) existing.BodyFatSource = null;
                 existing.WeightKg = update.WeightKg;
                 existing.BodyFatPercent = update.BodyFatPercent;
             }

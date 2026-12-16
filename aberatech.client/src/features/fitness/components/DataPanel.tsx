@@ -24,6 +24,7 @@ import type { SettingsDto } from "../core/api";
 import {
   type ActivityRow,
   deleteActivity,
+  disconnectWithings,
   fetchActivities,
   fetchIngestStatus,
   type IngestStatus,
@@ -31,10 +32,13 @@ import {
   saveBodyMetric,
   syncHevy,
   syncIntervalsIcu,
+  syncWithings,
   uploadFile,
+  withingsConnectUrl,
 } from "../core/api";
 import { formatSeconds, lbToKg } from "../core/format";
 import AftEntry from "./AftEntry";
+import DxaScansCard from "./DxaScansCard";
 import FbiEntry from "./FbiEntry";
 import LoadField from "./LoadField";
 import ProfileCard from "./ProfileCard";
@@ -46,12 +50,15 @@ import ProfileCard from "./ProfileCard";
 export default function DataPanel({
   hevyApi,
   intervalsIcu = false,
+  withings = false,
   settings,
   onDataChanged,
 }: {
   hevyApi: boolean;
   /** Whether the deployment has an intervals.icu API key. */
   intervalsIcu?: boolean;
+  /** Whether the deployment has a Withings app, so the scale can be connected. */
+  withings?: boolean;
   settings: SettingsDto;
   /**
    * Anything that changes what the dashboard would say. Every mutation on this
@@ -246,6 +253,7 @@ export default function DataPanel({
       <IntegrationsCard
         hevyApi={hevyApi}
         intervalsIcu={intervalsIcu}
+        withings={withings}
         onDataChanged={() => {
           refresh();
           onDataChanged();
@@ -254,6 +262,9 @@ export default function DataPanel({
 
       {/* A weigh-in moves the dashboard too: VDOT is per kilogram. */}
       <WeighIn onSaved={onDataChanged} />
+
+      {/* The scans that put the scale's body fat on the DXA scale. */}
+      <DxaScansCard onSaved={onDataChanged} />
 
       {/* A fitness test is a measurement the goals rank above the
           model with. */}
@@ -475,17 +486,21 @@ function phoneQuiet(
 function IntegrationsCard({
   hevyApi,
   intervalsIcu,
+  withings = false,
   onDataChanged,
 }: {
   hevyApi: boolean;
   intervalsIcu: boolean;
+  withings?: boolean;
   onDataChanged: () => void;
 }) {
   const [status, setStatus] = React.useState<IngestStatus | null>(null);
   const [note, setNote] = React.useState<{ ok: boolean; text: string } | null>(
     null,
   );
-  const [busy, setBusy] = React.useState<"hevy" | "icu" | null>(null);
+  const [busy, setBusy] = React.useState<"hevy" | "icu" | "withings" | null>(
+    null,
+  );
 
   const refresh = React.useCallback(() => {
     fetchIngestStatus()
@@ -495,14 +510,24 @@ function IntegrationsCard({
 
   React.useEffect(refresh, [refresh]);
 
-  const run = async (source: "hevy" | "icu") => {
+  const run = async (source: "hevy" | "icu" | "withings") => {
     setBusy(source);
     try {
       const result =
-        source === "hevy" ? await syncHevy() : await syncIntervalsIcu();
+        source === "hevy"
+          ? await syncHevy()
+          : source === "icu"
+            ? await syncIntervalsIcu()
+            : await syncWithings();
+      const label =
+        source === "hevy"
+          ? "Hevy"
+          : source === "icu"
+            ? "intervals.icu"
+            : "Withings";
       setNote({
         ok: true,
-        text: `${source === "hevy" ? "Hevy" : "intervals.icu"}: ${result.fetched} seen, ${result.added} new.`,
+        text: `${label}: ${result.fetched} seen, ${result.added} new.`,
       });
       refresh();
       onDataChanged();
@@ -512,6 +537,21 @@ function IntegrationsCard({
       setBusy(null);
     }
   };
+
+  const disconnect = async () => {
+    setBusy("withings");
+    try {
+      await disconnectWithings();
+      setNote({ ok: true, text: "Withings disconnected." });
+      refresh();
+    } catch (error) {
+      setNote({ ok: false, text: (error as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const withingsConnected = status?.withings?.connected ?? false;
 
   const line = (s: SourceStatus | undefined) =>
     `Last sync ${ago(s?.lastSyncedAt ?? s?.lastRunAt ?? null)}${s?.lastOutcome ? `: ${s.lastOutcome}` : ""}.`;
@@ -523,10 +563,10 @@ function IntegrationsCard({
           Automatic sources
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-          Hevy is pulled once a day, intervals.icu every hour. Garmin Connect
-          pushes to intervals.icu on its own, and intervals.icu keeps the
-          original FIT file, so what arrives here is exactly what an upload
-          would have been: laps and the treadmill flag included.
+          Hevy is pulled once a day, intervals.icu and Withings every hour.
+          Garmin Connect pushes to intervals.icu on its own, and intervals.icu
+          keeps the original FIT file, so what arrives here is exactly what an
+          upload would have been: laps and the treadmill flag included.
         </Typography>
 
         <Stack spacing={2}>
@@ -593,6 +633,61 @@ function IntegrationsCard({
               >
                 Sync intervals.icu now
               </Button>
+            )}
+          </Stack>
+
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1}
+            sx={{ alignItems: { sm: "center" } }}
+          >
+            <Typography variant="body2" sx={{ minWidth: 200 }}>
+              <strong>Withings scale</strong>{" "}
+              {!withings ? (
+                <Chip size="small" label="app not configured" />
+              ) : withingsConnected ? (
+                <Chip size="small" color="success" label="hourly" />
+              ) : (
+                <Chip size="small" label="not connected" />
+              )}
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{ color: "text.secondary", flex: 1 }}
+              data-testid="withings-status"
+            >
+              {!withings
+                ? "Appears once a Withings developer app's client id and secret are configured."
+                : withingsConnected
+                  ? status?.withings?.lastRunAt
+                    ? line(status.withings)
+                    : "Connected. The first pull runs within the hour, or now with the button."
+                  : "Connect once. Weight and body fat then come straight from the scale's Wi-Fi upload, with no phone in the path."}
+            </Typography>
+            {withings && !withingsConnected && (
+              <Button size="small" variant="outlined" href={withingsConnectUrl}>
+                Connect Withings
+              </Button>
+            )}
+            {withings && withingsConnected && (
+              <>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={busy !== null}
+                  onClick={() => void run("withings")}
+                >
+                  Sync Withings now
+                </Button>
+                <Button
+                  size="small"
+                  color="inherit"
+                  disabled={busy !== null}
+                  onClick={() => void disconnect()}
+                >
+                  Disconnect
+                </Button>
+              </>
             )}
           </Stack>
 

@@ -18,7 +18,7 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215031250_GoalsDueOn";
+    public override string LastMigrationId => "20261216032210_WithingsAndDxa";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -246,6 +246,10 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
                 b.Property<double?>("BodyFatPercent")
                     .HasColumnType("double precision");
 
+                b.Property<string>("BodyFatSource")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
                 b.Property<LocalDate>("Date")
                     .HasColumnType("date");
 
@@ -258,6 +262,29 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("BodyMetrics");
+            });
+
+        modelBuilder.Entity("aberaTech.Fitness.Data.DxaScan", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<double>("BodyFatPercent")
+                    .HasColumnType("double precision");
+
+                b.Property<LocalDate>("Date")
+                    .HasColumnType("date");
+
+                b.Property<Instant>("RecordedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Date")
+                    .IsUnique();
+
+                b.ToTable("DxaScans");
             });
 
         modelBuilder.Entity("aberaTech.Fitness.Data.FbiResult", b =>
@@ -580,6 +607,32 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("TrainingPlaces");
+            });
+
+        modelBuilder.Entity("aberaTech.Fitness.Data.WithingsConnection", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<Instant>("ConnectedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long?>("LastUpdate")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ProtectedRefreshToken")
+                    .IsRequired()
+                    .HasMaxLength(8192)
+                    .HasColumnType("character varying(8192)");
+
+                b.Property<string>("WithingsUserId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.HasKey("Id");
+
+                b.ToTable("WithingsConnections");
             });
 
         modelBuilder.Entity("aberaTech.Fitness.Data.Lap", b =>

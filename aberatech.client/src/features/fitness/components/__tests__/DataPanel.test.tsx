@@ -17,7 +17,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { SettingsDto } from "../../core/api";
+import type { SettingsDto, SourceStatus } from "../../core/api";
 import DataPanel from "../DataPanel";
 
 afterEach(() => {
@@ -324,5 +324,87 @@ describe("bringing data in", () => {
       const del = calls.find((call) => call.method === "DELETE");
       expect(del?.url).toContain(`/api/fitness/activities/${row.id}`);
     });
+  });
+});
+
+describe("the Withings scale", () => {
+  const idle: SourceStatus = {
+    configured: true,
+    connected: false,
+    lastRunAt: null,
+    lastSyncedAt: null,
+    lastOutcome: null,
+  };
+
+  function stubIngest(withings: SourceStatus) {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo, init?: RequestInit) => {
+        const url = String(input);
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        if (url.endsWith("/api/fitness/ingest")) {
+          return Promise.resolve(
+            json({
+              hevy: { ...idle, configured: false },
+              intervalsIcu: { ...idle, configured: false },
+              appleHealth: idle,
+              withings,
+            }),
+          );
+        }
+        if (url.endsWith("/api/fitness/activities")) {
+          return Promise.resolve(json({ activities: [], total: 0, limit: 50 }));
+        }
+        if (url.endsWith("/api/fitness/body-fat-calibration")) {
+          return Promise.resolve(json({ scans: [], offset: null }));
+        }
+        return Promise.resolve(json({ fetched: 1, added: 1 }));
+      }),
+    );
+    return calls;
+  }
+
+  function mountWithings() {
+    return render(
+      <DataPanel
+        hevyApi={false}
+        withings
+        settings={settings}
+        onDataChanged={() => {}}
+      />,
+    );
+  }
+
+  it("offers to connect, as a link to the grant, before it is connected", async () => {
+    stubIngest(idle);
+    mountWithings();
+
+    const connect = await screen.findByRole("link", {
+      name: "Connect Withings",
+    });
+    expect(connect.getAttribute("href")).toBe("/api/fitness/withings/connect");
+    expect(screen.getByText("not connected")).toBeTruthy();
+  });
+
+  it("once connected, shows the last pull and syncs on its own button", async () => {
+    const calls = stubIngest({
+      configured: true,
+      connected: true,
+      lastRunAt: new Date().toISOString(),
+      lastSyncedAt: new Date().toISOString(),
+      lastOutcome: "1 new, 0 already here. Newest weigh-in 2026-12-16.",
+    });
+    mountWithings();
+
+    expect(
+      (await screen.findByTestId("withings-status")).textContent,
+    ).toContain("Newest weigh-in 2026-12-16");
+    fireEvent.click(screen.getByRole("button", { name: "Sync Withings now" }));
+
+    await waitFor(() =>
+      expect(calls).toContain("POST /api/fitness/ingest/withings/sync"),
+    );
+    expect(await screen.findByText("Withings: 1 seen, 1 new.")).toBeTruthy();
   });
 });

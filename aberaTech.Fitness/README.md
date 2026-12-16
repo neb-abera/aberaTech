@@ -363,6 +363,26 @@ mapped and `/api/fitness/me` answers `configured: false`.
 | `OneDrive:ClientId`, `OneDrive:ClientSecret` | Optional. The Entra app that reads the goals workbook from the athlete's OneDrive (personal accounts, delegated `Files.Read`). The secret is a container app secret. Without them the Goals tab says so. |
 | `OneDrive:WorkbookPath`                      | The workbook's path from the drive's root. Defaults to `Documents/physical fitness/physical fitness goals.xlsx`.                                                                                         |
 | `OneDrive:LocalWorkbookPath`                 | A workbook on disk read instead of OneDrive, for `make up` and the e2e suite. Never set in production.                                                                                                   |
+| `Withings:ClientId`, `Withings:ClientSecret` | Optional. The Withings Public API app that reads weigh-ins from the athlete's Withings account (scope `user.metrics`). The secret is a container app secret. Without them the Data tab says so.          |
+
+## Withings and DXA scans
+
+The Withings scale uploads over Wi-Fi to Withings. With the app configured, the
+owner connects once on the Data tab (`GET /api/fitness/withings/connect`), and
+`WithingsSync` reads Measure Getmeas every hour. It stores one weigh-in a day,
+the last step on the scale, dated in the zone the Withings account names. The
+scale's body fat is stored as the scale read it, marked `withings`.
+
+The Withings app writes body fat to Apple Health only with a Withings+
+subscription, checked on 2026-12-15. That is why the site reads Withings
+directly.
+
+A bioimpedance scale reads body fat off by an amount that differs per person.
+A DXA scan logged on the Data tab measures that amount: DXA minus the scale's
+reading on the scan morning, or within 2 days. `BodyFatCalibration` adds it to
+every scale reading when `ReadinessEvidence` loads the weigh-ins. A body fat
+typed on the weigh-in card takes no offset. The newest scan that pairs with a
+scale weigh-in sets the offset.
 
 ## Goals
 
