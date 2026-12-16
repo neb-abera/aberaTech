@@ -49,7 +49,51 @@ public sealed record AlertRoutine(
 
     /// <summary>It rings again after a ring: anything that does not ring once.</summary>
     public bool Repeats => !RingsOnce;
+
+    /// <summary>
+    /// Date ranges that ring at another time, or not at all, in place of the
+    /// schedule. Sorted by start and never overlapping. Outside every range
+    /// the schedule applies.
+    /// </summary>
+    public IReadOnlyList<RoutineException> Exceptions { get; init; } = [];
+
+    /// <summary>
+    /// Each ring keeps the routine's hour:minute on the clock: weekdays, or an
+    /// interval of days, weeks, months or years. Such a routine has one cycle
+    /// a date. An interval of minutes or hours is elapsed time, and one that
+    /// rings once has a single ring.
+    /// </summary>
+    public bool KeepsClockTime =>
+        !RingsOnce && !(Repeat == RoutineRepeats.Interval && Unit is RoutineRepeats.Minutes or RoutineRepeats.Hours);
+
+    /// <summary>The exception whose range holds <paramref name="date"/>, or null.</summary>
+    public RoutineException? ExceptionOn(LocalDate date) =>
+        Exceptions.FirstOrDefault(exception => exception.From <= date && date <= exception.To);
 }
+
+/// <summary>
+/// A change to a routine for a range of dates, both ends included. Hour and
+/// Minute replace the routine's time on each date in the range, and its steps
+/// move with the ring by their own offsets. Hour null is Off: the routine and
+/// its steps do not ring on those dates. The cycle keeps its stamp, the date
+/// with the routine's own hour:minute, so check-offs, outcomes and delays
+/// still find it. Neb asked for this on 2026-12-15: an earlier wake-up for a
+/// day or a couple of weeks that returns to the normal time on its own.
+/// </summary>
+public sealed record RoutineException(Guid Id, LocalDate From, LocalDate To, int? Hour, int? Minute)
+{
+    public bool Off => Hour is null;
+
+    /// <summary>The time it rings at on a date in the range. Null when Off.</summary>
+    public LocalTime? Time => Hour is { } hour ? new LocalTime(hour, Minute ?? 0) : null;
+}
+
+/// <summary>
+/// An exception as the page and the phone send it. From and To are
+/// "yyyy-MM-dd". Off true rings nothing on those dates, and then Hour and
+/// Minute are left out. A missing id gets a new one.
+/// </summary>
+public sealed record RoutineExceptionRequest(Guid? Id, string? From, string? To, int? Hour, int? Minute, bool? Off = null);
 
 /// <summary>How a routine alarm repeats, as the page and the phone spell it.</summary>
 public static class RoutineRepeats
@@ -149,6 +193,12 @@ public static class AlertRoutines
     /// <summary>What an empty, blank or missing step label is stored as.</summary>
     public const string DefaultStepLabel = "Step";
 
+    /// <summary>At most this many exceptions in one routine.</summary>
+    public const int MaxExceptions = 20;
+
+    /// <summary>One exception covers at most this many dates: a year.</summary>
+    public const int MaxExceptionDays = 366;
+
     /// <summary>
     /// The fields that are wrong, by the name the body spells them, or the
     /// routine to store. A create may leave out enabled (true) and
@@ -193,8 +243,13 @@ public static class AlertRoutines
         }
 
         var steps = ValidateSteps(request.Steps, errors, now);
+        var exceptions = ValidateExceptions(request.Exceptions, repeat, unit, days, errors);
 
         if (errors.Count > 0) return (errors, null);
+
+        // History reads back KeepFor. An exception that ended before that changes nothing it shows.
+        var kept = now.InUtc().Date.PlusDays(-(int)RoutineCompletions.KeepFor.TotalDays - 2);
+        exceptions?.RemoveAll(exception => exception.To < kept);
 
         return (errors, new AlertRoutine(
             id,
@@ -207,6 +262,7 @@ public static class AlertRoutines
             now)
         {
             Steps = steps ?? [],
+            Exceptions = exceptions ?? (repeat == RoutineRepeats.Weekdays && days.Length == 0 ? [] : saved?.Exceptions ?? []),
             Repeat = repeat,
             Every = every,
             Unit = unit,
@@ -259,6 +315,92 @@ public static class AlertRoutines
         }
 
         return (repeat, every, unit, startsOn);
+    }
+
+    /// <summary>
+    /// The exceptions to store, or null when the body sent none, which keeps
+    /// the stored ones. Errors go under "exceptions" for the list and
+    /// "exceptions[i].from" and the like for one. A routine that rings once
+    /// takes none. One every N minutes or hours takes Off only: its rings
+    /// have no single time to move. Ranges may not overlap.
+    /// </summary>
+    private static List<RoutineException>? ValidateExceptions(
+        IReadOnlyList<RoutineExceptionRequest?>? given, string repeat, string unit, int[] days, Dictionary<string, string[]> errors)
+    {
+        if (given is null) return null;
+        if (given.Count == 0) return [];
+
+        if (repeat == RoutineRepeats.Weekdays && days.Length == 0)
+        {
+            errors["exceptions"] = ["An alarm that rings once takes no exceptions. Change its time instead."];
+            return null;
+        }
+
+        if (given.Count > MaxExceptions)
+        {
+            errors["exceptions"] = [$"At most {MaxExceptions} exceptions."];
+            return null;
+        }
+
+        var elapsed = repeat == RoutineRepeats.Interval && unit is RoutineRepeats.Minutes or RoutineRepeats.Hours;
+        var exceptions = new List<RoutineException>();
+        var ids = new HashSet<Guid>();
+        for (var index = 0; index < given.Count; index++)
+        {
+            var name = $"exceptions[{index}]";
+            if (given[index] is not { } exception)
+            {
+                errors[name] = ["An exception: from, to, and a time or off."];
+                continue;
+            }
+
+            var from = RoutineRepeats.Parse(exception.From);
+            var to = RoutineRepeats.Parse(exception.To);
+            if (from is null) errors[$"{name}.from"] = ["A date as yyyy-MM-dd."];
+            if (to is null) errors[$"{name}.to"] = ["A date as yyyy-MM-dd."];
+            if (from is { } start && to is { } end)
+            {
+                if (end < start) errors[$"{name}.to"] = ["On or after from."];
+                else if (Period.DaysBetween(start, end) >= MaxExceptionDays) errors[$"{name}.to"] = [$"At most {MaxExceptionDays} days, from included."];
+            }
+
+            var off = exception.Off == true;
+            if (off)
+            {
+                if (exception.Hour is not null || exception.Minute is not null) errors[$"{name}.hour"] = ["Left out when off."];
+            }
+            else if (elapsed)
+            {
+                errors[$"{name}.off"] = ["An alarm every few minutes or hours takes off only."];
+            }
+            else
+            {
+                if (exception.Hour is not (>= 0 and <= 23)) errors[$"{name}.hour"] = ["0 to 23, or off."];
+                if (exception.Minute is not (>= 0 and <= 59)) errors[$"{name}.minute"] = ["0 to 59."];
+            }
+
+            var id = exception.Id is { } sent && sent != Guid.Empty ? sent : Guid.NewGuid();
+            if (!ids.Add(id)) errors["exceptions"] = ["Each exception id once."];
+            if (from is { } first && to is { } last && last >= first)
+            {
+                exceptions.Add(new RoutineException(id, first, last, off ? null : exception.Hour, off ? null : exception.Minute));
+            }
+        }
+
+        var sorted = exceptions.OrderBy(exception => exception.From).ToList();
+        for (var index = 1; index < sorted.Count; index++)
+        {
+            var before = sorted[index - 1];
+            if (sorted[index].From > before.To) continue;
+            errors["exceptions"] =
+            [
+                $"Two ranges overlap: {RoutineRepeats.Format(before.From)} to {RoutineRepeats.Format(before.To)} "
+                + $"and {RoutineRepeats.Format(sorted[index].From)} to {RoutineRepeats.Format(sorted[index].To)}.",
+            ];
+            break;
+        }
+
+        return sorted;
     }
 
     /// <summary>
@@ -383,7 +525,8 @@ public static class AlertRoutines
 /// by <see cref="AlertRoutines.Validate"/>. Steps null or missing on an
 /// update keeps the stored steps, and an empty list removes them. Repeat,
 /// Every, Unit and StartsOn null or missing take the defaults on a create
-/// and keep the stored values on an update.
+/// and keep the stored values on an update. Exceptions null or missing keeps
+/// the stored ones on an update, and an empty list removes them.
 /// </summary>
 public sealed record RoutineRequest(
     string? Label,
@@ -396,4 +539,5 @@ public sealed record RoutineRequest(
     string? Repeat = null,
     int? Every = null,
     string? Unit = null,
-    string? StartsOn = null);
+    string? StartsOn = null,
+    IReadOnlyList<RoutineExceptionRequest?>? Exceptions = null);

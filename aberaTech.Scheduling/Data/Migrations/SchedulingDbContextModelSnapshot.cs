@@ -17,7 +17,7 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130035601_CloudRoutineFires";
+    public override string LastMigrationId => "20261216015619_RoutineExceptions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -484,6 +484,31 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CycleAt");
 
                 b.ToTable("AlertRoutineDelays");
+            });
+
+        modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertRoutineExceptionRecord", b =>
+            {
+                b.Property<Guid>("RoutineId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<LocalDate>("FromDate")
+                    .HasColumnType("date");
+
+                b.Property<short?>("Hour")
+                    .HasColumnType("smallint");
+
+                b.Property<short?>("Minute")
+                    .HasColumnType("smallint");
+
+                b.Property<LocalDate>("ToDate")
+                    .HasColumnType("date");
+
+                b.HasKey("RoutineId", "Id");
+
+                b.ToTable("AlertRoutineExceptions");
             });
 
         modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertRoutineOutcomeRecord", b =>
@@ -1214,6 +1239,15 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"ProviderMessageId\" IS NOT NULL");
 
                 b.ToTable("Outbox");
+            });
+
+        modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertRoutineExceptionRecord", b =>
+            {
+                b.HasOne("aberaTech.Scheduling.Alerts.AlertRoutineRecord", null)
+                    .WithMany()
+                    .HasForeignKey("RoutineId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertRoutineStepRecord", b =>

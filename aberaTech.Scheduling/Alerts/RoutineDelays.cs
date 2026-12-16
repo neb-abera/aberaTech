@@ -39,6 +39,17 @@ public static class RoutineDelays
     public static IReadOnlyDictionary<(Guid RoutineId, string Cycle), RoutineDelay> ByCycle(IEnumerable<RoutineDelay> delays) =>
         delays.ToDictionary(delay => (delay.RoutineId, delay.Cycle));
 
+    /// <summary>
+    /// Delays by routine and cycle, each cycle under its stamp by the
+    /// routine's current time. Two delays for one date keep the one saved last.
+    /// </summary>
+    public static IReadOnlyDictionary<(Guid RoutineId, string Cycle), RoutineDelay> ByCycle(
+        IEnumerable<RoutineDelay> delays, Func<Guid, string, string> canonical) =>
+        delays
+            .Select(delay => delay with { Cycle = canonical(delay.RoutineId, delay.Cycle) })
+            .GroupBy(delay => (delay.RoutineId, delay.Cycle))
+            .ToDictionary(group => group.Key, group => group.MaxBy(delay => delay.At)!);
+
     /// <summary>How much later every ring of the cycle rings. Zero when it has no delay.</summary>
     public static Duration Shift(
         IReadOnlyDictionary<(Guid RoutineId, string Cycle), RoutineDelay>? delays, Guid routineId, string cycle) =>

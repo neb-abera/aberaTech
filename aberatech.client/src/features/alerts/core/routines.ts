@@ -38,6 +38,25 @@ export interface Routine {
    * and the server keeps them. An older server leaves the field out.
    */
   steps?: RoutineStep[];
+  /**
+   * Date ranges that ring at another time, or not at all, in place of the
+   * schedule. Set on the paired phone. The page's update sends none, and the
+   * server keeps them. An older server leaves the field out.
+   */
+  exceptions?: RoutineException[];
+}
+
+/** From one date to another, both included, the routine rings at hour:minute, or not at all when off. */
+export interface RoutineException {
+  id: string;
+  /** "yyyy-MM-dd". */
+  from: string;
+  /** "yyyy-MM-dd", included. */
+  to: string;
+  /** Null when off. */
+  hour: number | null;
+  minute: number | null;
+  off: boolean;
 }
 
 /** One step of a routine alarm. */
