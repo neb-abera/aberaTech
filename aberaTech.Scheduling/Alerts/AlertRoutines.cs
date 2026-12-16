@@ -66,9 +66,8 @@ public sealed record AlertRoutine(
     public bool KeepsClockTime =>
         !RingsOnce && !(Repeat == RoutineRepeats.Interval && Unit is RoutineRepeats.Minutes or RoutineRepeats.Hours);
 
-    /// <summary>The exception whose range holds <paramref name="date"/>, or null.</summary>
-    public RoutineException? ExceptionOn(LocalDate date) =>
-        Exceptions.FirstOrDefault(exception => exception.From <= date && date <= exception.To);
+    /// <summary>The exception that applies on <paramref name="date"/>, or null.</summary>
+    public RoutineException? ExceptionOn(LocalDate date) => Exceptions.FirstOrDefault(exception => exception.Applies(date));
 }
 
 /// <summary>
@@ -82,7 +81,33 @@ public sealed record AlertRoutine(
 /// </summary>
 public sealed record RoutineException(Guid Id, LocalDate From, LocalDate To, int? Hour, int? Minute)
 {
+    /// <summary>
+    /// ISO weekdays, Monday 1 to Sunday 7, sorted, or null. Null changes the
+    /// dates the schedule rings on. Set, the exception applies on those
+    /// weekdays of the range only, and with a time it rings on each of them,
+    /// on a day the schedule skips too. Neb asked on 2026-12-15 for an
+    /// exception that adds a day, such as a Saturday wake-up.
+    /// </summary>
+    public IReadOnlyList<int>? Days { get; init; }
+
     public bool Off => Hour is null;
+
+    /// <summary>True when it applies on <paramref name="date"/>: in the range, and on one of its weekdays when it names them.</summary>
+    public bool Applies(LocalDate date) =>
+        From <= date && date <= To && (Days is null || Days.Contains((int)date.DayOfWeek));
+
+    /// <summary>It rings on its weekdays whether or not the schedule does.</summary>
+    public bool AddsDays => Days is not null && !Off;
+
+    /// <summary>The weekdays it covers: its own, or all seven.</summary>
+    public IReadOnlyList<int> Weekdays => Days ?? [1, 2, 3, 4, 5, 6, 7];
+
+    /// <summary>Equal by value, the weekdays included.</summary>
+    public bool Equals(RoutineException? other) =>
+        other is not null && Id == other.Id && From == other.From && To == other.To && Hour == other.Hour && Minute == other.Minute
+        && (Days is null ? other.Days is null : other.Days is not null && Days.SequenceEqual(other.Days));
+
+    public override int GetHashCode() => HashCode.Combine(Id, From, To, Hour, Minute, Days?.Count);
 
     /// <summary>The time it rings at on a date in the range. Null when Off.</summary>
     public LocalTime? Time => Hour is { } hour ? new LocalTime(hour, Minute ?? 0) : null;
@@ -91,9 +116,13 @@ public sealed record RoutineException(Guid Id, LocalDate From, LocalDate To, int
 /// <summary>
 /// An exception as the page and the phone send it. From and To are
 /// "yyyy-MM-dd". Off true rings nothing on those dates, and then Hour and
-/// Minute are left out. A missing id gets a new one.
+/// Minute are left out. A missing id gets a new one. Days, ISO weekdays,
+/// limits it to those weekdays of the range and, with a time, rings on them
+/// even where the schedule does not. Missing or null changes the schedule's
+/// own dates.
 /// </summary>
-public sealed record RoutineExceptionRequest(Guid? Id, string? From, string? To, int? Hour, int? Minute, bool? Off = null);
+public sealed record RoutineExceptionRequest(
+    Guid? Id, string? From, string? To, int? Hour, int? Minute, bool? Off = null, IReadOnlyList<int>? Days = null);
 
 /// <summary>How a routine alarm repeats, as the page and the phone spell it.</summary>
 public static class RoutineRepeats
@@ -379,28 +408,64 @@ public static class AlertRoutines
                 if (exception.Minute is not (>= 0 and <= 59)) errors[$"{name}.minute"] = ["0 to 59."];
             }
 
+            int[]? weekdays = null;
+            if (exception.Days is { } named)
+            {
+                if (named.Count == 0 || named.Any(day => day is < 1 or > 7) || named.Distinct().Count() != named.Count)
+                {
+                    errors[$"{name}.days"] = ["Weekdays 1 (Monday) to 7 (Sunday), each once, at least one."];
+                }
+                else if (elapsed && !off)
+                {
+                    errors[$"{name}.days"] = ["An alarm every few minutes or hours can only be off on chosen weekdays."];
+                }
+                else
+                {
+                    weekdays = [.. named.Order()];
+                }
+            }
+
             var id = exception.Id is { } sent && sent != Guid.Empty ? sent : Guid.NewGuid();
             if (!ids.Add(id)) errors["exceptions"] = ["Each exception id once."];
             if (from is { } first && to is { } last && last >= first)
             {
-                exceptions.Add(new RoutineException(id, first, last, off ? null : exception.Hour, off ? null : exception.Minute));
+                exceptions.Add(new RoutineException(id, first, last, off ? null : exception.Hour, off ? null : exception.Minute)
+                {
+                    Days = weekdays,
+                });
             }
         }
 
         var sorted = exceptions.OrderBy(exception => exception.From).ToList();
-        for (var index = 1; index < sorted.Count; index++)
+        for (var one = 0; one < sorted.Count && !errors.ContainsKey("exceptions"); one++)
         {
-            var before = sorted[index - 1];
-            if (sorted[index].From > before.To) continue;
-            errors["exceptions"] =
-            [
-                $"Two ranges overlap: {RoutineRepeats.Format(before.From)} to {RoutineRepeats.Format(before.To)} "
-                + $"and {RoutineRepeats.Format(sorted[index].From)} to {RoutineRepeats.Format(sorted[index].To)}.",
-            ];
-            break;
+            for (var other = one + 1; other < sorted.Count; other++)
+            {
+                if (!Overlap(sorted[one], sorted[other])) continue;
+                var (a, b) = (sorted[one], sorted[other]);
+                errors["exceptions"] =
+                [
+                    $"Two exceptions cover the same day: {RoutineRepeats.Format(a.From)} to {RoutineRepeats.Format(a.To)} "
+                    + $"and {RoutineRepeats.Format(b.From)} to {RoutineRepeats.Format(b.To)}.",
+                ];
+                break;
+            }
         }
 
         return sorted;
+    }
+
+    /// <summary>True when one date of both ranges is a weekday both cover.</summary>
+    private static bool Overlap(RoutineException a, RoutineException b)
+    {
+        var first = a.From > b.From ? a.From : b.From;
+        var last = a.To < b.To ? a.To : b.To;
+        for (var date = first; date <= last && Period.DaysBetween(first, date) < 7; date = date.PlusDays(1))
+        {
+            if (a.Applies(date) && b.Applies(date)) return true;
+        }
+
+        return false;
     }
 
     /// <summary>

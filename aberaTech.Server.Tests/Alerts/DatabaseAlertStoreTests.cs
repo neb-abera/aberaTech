@@ -230,7 +230,7 @@ public sealed class DatabaseAlertStoreTests : IDisposable
     public async Task A_routines_exceptions_read_back_sorted_are_replaced_on_update_and_go_with_the_routine()
     {
         var id = Guid.NewGuid();
-        var early = new RoutineException(Guid.NewGuid(), new LocalDate(2026, 12, 16), new LocalDate(2026, 12, 18), 5, 30);
+        var early = new RoutineException(Guid.NewGuid(), new LocalDate(2026, 12, 16), new LocalDate(2026, 12, 18), 5, 30) { Days = [3, 6] };
         var off = new RoutineException(Guid.NewGuid(), new LocalDate(2026, 12, 24), new LocalDate(2026, 12, 26), null, null);
         await using (var context = Context())
         {
@@ -246,6 +246,26 @@ public sealed class DatabaseAlertStoreTests : IDisposable
             Assert.Equal([off], Assert.Single(await store.RoutinesAsync(CancellationToken.None)).Exceptions);
             Assert.True(await store.DeleteRoutineAsync(id, CancellationToken.None));
             Assert.Empty(await context.AlertRoutineExceptions.AsNoTracking().ToListAsync());
+        }
+    }
+
+    [PostgresFact]
+    public async Task The_travel_settings_read_back_and_a_row_from_before_them_reads_the_defaults()
+    {
+        await using (var context = Context())
+        {
+            var store = new DatabaseAlertStore(context);
+            await store.SaveSettingsAsync(new AlertSettings(45, 20, "", 15, 3, 24, true, "", []), Now, CancellationToken.None);
+            var plain = (await store.SettingsAsync(CancellationToken.None))!;
+            Assert.Equal((10, "driving", (string?)null), (plain.LeaveBufferMinutes, plain.TravelMode, plain.HomeAddress));
+
+            await store.SaveSettingsAsync(plain with { LeaveBufferMinutes = 25, TravelMode = "transit", HomeAddress = "1 Main St" }, Now, CancellationToken.None);
+        }
+
+        await using (var context = Context())
+        {
+            var read = (await new DatabaseAlertStore(context).SettingsAsync(CancellationToken.None))!;
+            Assert.Equal((25, "transit", "1 Main St"), (read.LeaveBufferMinutes, read.TravelMode, read.HomeAddress));
         }
     }
 

@@ -35,8 +35,12 @@ public static class AlertsEndpoints
     /// <summary>Presses a minute per address. The e2e suite raises it (compose.yaml).</summary>
     public const int DefaultActionsPerMinute = 10;
 
-    /// <summary>How many upcoming alerts the page lists.</summary>
-    public const int Listed = 25;
+    /// <summary>
+    /// How many upcoming alerts the status lists. The page shows the first
+    /// 25. The phone's day view checks every event for a ring inside it, so
+    /// it takes up to 100. Neb chose 100 on 2026-12-15.
+    /// </summary>
+    public const int Listed = 100;
 
     public static IEndpointRouteBuilder MapAlertsEndpoints(
         this IEndpointRouteBuilder routes, AlertsOptions options, IReadOnlyList<string> missing)
@@ -185,7 +189,13 @@ public static class AlertsEndpoints
                 request.DefaultType!,
                 request.BackupDelaySeconds!.Value,
                 request.PhoneSound!,
-                request.PhoneSnoozeMinutes!.Value);
+                request.PhoneSnoozeMinutes!.Value)
+            {
+                // The page's form has no travel fields: the phone sets them.
+                LeaveBufferMinutes = saved.LeaveBufferMinutes,
+                TravelMode = saved.TravelMode,
+                HomeAddress = saved.HomeAddress,
+            };
             await store.SaveSettingsAsync(settings, clock.GetCurrentInstant(), cancellationToken);
 
             // The phones hold the sound and the snooze, so a change to
@@ -212,10 +222,24 @@ public static class AlertsEndpoints
             CancellationToken cancellationToken) =>
         {
             var errors = AlertSettings.ValidatePhone(request.Sound, request.SnoozeMinutes, "sound", "snoozeMinutes");
+            foreach (var (field, messages) in AlertSettings.ValidateTravel(request.LeaveBufferMinutes, request.TravelMode, request.HomeAddress))
+            {
+                errors[field] = messages;
+            }
+
             if (errors.Count > 0) return Results.ValidationProblem(errors);
 
             var saved = await AlertSettings.CurrentAsync(store, options, cancellationToken);
-            var settings = saved with { PhoneSound = request.Sound!, PhoneSnoozeMinutes = request.SnoozeMinutes!.Value };
+            var settings = saved with
+            {
+                PhoneSound = request.Sound!,
+                PhoneSnoozeMinutes = request.SnoozeMinutes!.Value,
+                LeaveBufferMinutes = request.LeaveBufferMinutes ?? saved.LeaveBufferMinutes,
+                TravelMode = request.TravelMode ?? saved.TravelMode,
+                HomeAddress = request.HomeAddress is null
+                    ? saved.HomeAddress
+                    : string.IsNullOrWhiteSpace(request.HomeAddress) ? null : request.HomeAddress.Trim(),
+            };
             if (PhoneChanged(saved, settings))
             {
                 await store.SaveSettingsAsync(settings, clock.GetCurrentInstant(), cancellationToken);
@@ -1255,8 +1279,22 @@ public static class AlertsEndpoints
             detail: outcome.Problem,
             statusCode: outcome.Conflict ? StatusCodes.Status409Conflict : StatusCodes.Status502BadGateway);
 
+    /// <summary>
+    /// How far the listed events reach: the last read of the calendar plus
+    /// the look-ahead, or the start of the last event listed when the list
+    /// is full, since events after it are not sent.
+    /// </summary>
+    private static Instant Horizon(IReadOnlyList<PlannedAlert> plan, Instant now, AlertsSnapshot snapshot, AlertSettings settings)
+    {
+        var listed = plan.Where(alert => alert.ListedUntil > now && !alert.Routine).ToList();
+        var read = (snapshot.LastSuccessAt ?? now) + Duration.FromHours(settings.LookaheadHours);
+        return listed.Count >= Listed ? Instant.Min(read, listed[Listed - 1].StartsAt) : read;
+    }
+
     private static bool PhoneChanged(AlertSettings before, AlertSettings after) =>
-        before.PhoneSound != after.PhoneSound || before.PhoneSnoozeMinutes != after.PhoneSnoozeMinutes;
+        before.PhoneSound != after.PhoneSound || before.PhoneSnoozeMinutes != after.PhoneSnoozeMinutes
+        || before.LeaveBufferMinutes != after.LeaveBufferMinutes || before.TravelMode != after.TravelMode
+        || before.HomeAddress != after.HomeAddress;
 
     private static bool Valid(string? key) =>
         !string.IsNullOrWhiteSpace(key) && key.Length <= AlertPlanner.MaxKeyLength;
@@ -1317,7 +1355,10 @@ public static class AlertsEndpoints
                 settings.DefaultType,
                 settings.BackupDelaySeconds,
                 settings.PhoneSound,
-                settings.PhoneSnoozeMinutes),
+                settings.PhoneSnoozeMinutes,
+                settings.LeaveBufferMinutes,
+                settings.TravelMode,
+                settings.HomeAddress),
             Bounds: SettingsBounds.For(await sounds.CurrentAsync(cancellationToken)),
             MutedUntil: mutedUntil?.ToDateTimeOffset(),
             LastFetchAt: snapshot.LastFetchAt?.ToDateTimeOffset(),
@@ -1326,6 +1367,7 @@ public static class AlertsEndpoints
             LastSend: snapshot.LastSend is { } send
                 ? new SendView(send.At.ToDateTimeOffset(), send.Title, send.Outcome)
                 : null,
+            Horizon: Horizon(plan, now, snapshot, settings).ToDateTimeOffset(),
             Alerts:
             [
                 .. plan
@@ -1353,7 +1395,8 @@ public static class AlertsEndpoints
                             alert.Recurring,
                             alert.EndsAt?.ToDateTimeOffset(),
                             alert.Until.ToDateTimeOffset(),
-                            alert.Organizer);
+                            alert.Organizer,
+                            alert.AllDay);
                     })
             ],
             Push: new PushView(options.ApnsMissing().Count == 0, options.ApnsMissing()),
@@ -1423,8 +1466,13 @@ public static class AlertsEndpoints
 
     public sealed record DeviceRequest(string? Name);
 
-    /// <summary>The phone's alarm sound, one of <see cref="AlertSettings.PhoneSounds"/>, and its snooze, 1 to 30 minutes. Both required.</summary>
-    public sealed record PhoneSettingsRequest(string? Sound, int? SnoozeMinutes);
+    /// <summary>
+    /// The phone's alarm sound, one of <see cref="AlertSettings.PhoneSounds"/>,
+    /// and its snooze, 1 to 30 minutes. Both required. The travel fields may be
+    /// left out, which keeps the saved values. A blank home address clears it.
+    /// </summary>
+    public sealed record PhoneSettingsRequest(
+        string? Sound, int? SnoozeMinutes, int? LeaveBufferMinutes = null, string? TravelMode = null, string? HomeAddress = null);
 
     /// <summary>A paired phone as the list shows it. Never the token, its hash or the push token.</summary>
     /// <param name="Push">True when the phone has registered a push token.</param>
@@ -1545,6 +1593,7 @@ public static class AlertsEndpoints
         string? LastFetchError,
         DateTimeOffset? LastSuccessAt,
         SendView? LastSend,
+        DateTimeOffset Horizon,
         IReadOnlyList<AlertView> Alerts,
         PushView Push,
         IReadOnlyList<RoutineView> Routines,
@@ -1660,16 +1709,19 @@ public static class AlertsEndpoints
                     RoutineRepeats.Format(exception.To)!,
                     exception.Hour,
                     exception.Hour is null ? null : exception.Minute ?? 0,
-                    exception.Off)),
+                    exception.Off,
+                    exception.Days)),
             ]);
     }
 
     /// <summary>
     /// An exception as the page and the phone read it: from and to
     /// "yyyy-MM-dd", both included, and the time it rings at on those dates.
-    /// Off true rings nothing, and Hour and Minute are null.
+    /// Off true rings nothing, and Hour and Minute are null. Days null
+    /// changes the dates the schedule rings on. Set, it applies on those ISO
+    /// weekdays only, and with a time it rings on each of them.
     /// </summary>
-    public sealed record RoutineExceptionView(Guid Id, string From, string To, int? Hour, int? Minute, bool Off);
+    public sealed record RoutineExceptionView(Guid Id, string From, string To, int? Hour, int? Minute, bool Off, IReadOnlyList<int>? Days);
 
     /// <summary>A step as the page and the phone read it. Never its creation time.</summary>
     /// <summary>
@@ -1694,7 +1746,10 @@ public static class AlertsEndpoints
         string DefaultType,
         int BackupDelaySeconds,
         string PhoneSound,
-        int PhoneSnoozeMinutes);
+        int PhoneSnoozeMinutes,
+        int LeaveBufferMinutes,
+        string TravelMode,
+        string? HomeAddress);
 
     public sealed record Bound(int Min, int Max);
 
@@ -1751,7 +1806,8 @@ public static class AlertsEndpoints
         bool Recurring,
         DateTimeOffset? EndsAt,
         DateTimeOffset RingsUntil,
-        string? Organizer);
+        string? Organizer,
+        bool AllDay = false);
 
     /// <summary>
     /// An edit of a listed occurrence. Key, scope, title and startsAt are
