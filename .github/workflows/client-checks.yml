@@ -67,7 +67,7 @@ jobs:
       # CLI build below can keep using the same type=gha cache scope the
       # docker/build-push-action step used before it.
       - name: Expose GitHub runtime for the buildx cache
-        uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+        uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
 
       # Builds only the stages the target needs, so this never builds the
       # .NET server or the final image. A CLI build rather than
@@ -304,7 +304,7 @@ jobs:
       # CLI build below can keep using the same type=gha cache scope the
       # docker/build-push-action step used before it.
       - name: Expose GitHub runtime for the buildx cache
-        uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+        uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
 
       # The daylight saving arithmetic, the queue projection and the delivery
       # retry schedule. Its own job rather than a step on the client one, so a
