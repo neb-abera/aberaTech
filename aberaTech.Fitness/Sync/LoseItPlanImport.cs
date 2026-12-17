@@ -67,17 +67,44 @@ public static class LoseItPlanImport
             return (null, "profile.csv has no Start Date.");
         }
 
+        // Lose It writes weights in the unit the account is set to. On
+        // 17 Dec 2026 the account changed to metric and the export read
+        // "Goal Weight,68.0388555" and "Plan,1 kg per week". Read as pounds,
+        // that set a 68 lb goal. The Plan row names the unit, and a Height
+        // over 100 is centimeters when there is no Plan row.
+        var plan = profile.TryGetValue("Plan", out var planText) ? ParsePlan(planText) : null;
+        var metric = plan?.Metric
+                     ?? (profile.TryGetValue("Height", out var heightText)
+                         && double.TryParse(heightText, NumberStyles.Float, CultureInfo.InvariantCulture, out var height)
+                         && height > 100);
+        var toLb = metric ? BodyMass.PoundsPerKg : 1.0;
+
         if (!profile.TryGetValue("Goal Weight", out var goalText)
-            || !double.TryParse(goalText, NumberStyles.Float, CultureInfo.InvariantCulture, out var goal)
-            || goal is <= 60 or > 550)
+            || !double.TryParse(goalText, NumberStyles.Float, CultureInfo.InvariantCulture, out var goalInUnit)
+            || goalInUnit * toLb is <= 60 or > 550)
         {
             return (null, "profile.csv has no usable Goal Weight.");
         }
+
+        var goal = goalInUnit * toLb;
 
         var days = ParseDays(export.DailyCalories ?? "")
             .Where(d => d.Day >= start && d.Day <= today)
             .OrderByDescending(d => d.Day)
             .ToArray();
+
+        if (plan is { } stated)
+        {
+            // The rate as Lose It states it. Its daily deficit is 7,700 kcal a
+            // kilogram or 3,500 a pound, over 7 days, and a newest budget away
+            // from that is held, as at a measured resting rate.
+            var lbPerWeek = stated.PerWeek * (stated.Metric ? BodyMass.PoundsPerKg : 1.0);
+            var deficit = stated.PerWeek * (stated.Metric ? KcalPerKg : KcalPerLb) / 7;
+            (LocalDate, double)? heldByPlan = days.Length > 0 && Math.Abs(days[0].Eer - days[0].Budget - deficit) > 1
+                ? (days[0].Day, days[0].Budget)
+                : null;
+            return (new LoseItPlan(start, goal, lbPerWeek, null, heldByPlan), null);
+        }
 
         double? rate = null;
         LocalDate? rateOn = null;
@@ -93,6 +120,18 @@ public static class LoseItPlanImport
 
         (LocalDate, double)? held = days.Length > 0 && rateOn != days[0].Day ? (days[0].Day, days[0].Budget) : null;
         return (new LoseItPlan(start, goal, rate, rateOn, held), null);
+    }
+
+    /// <summary>Kilocalories in a pound and in a kilogram of loss, as Lose It counts them.</summary>
+    public const double KcalPerLb = 3500, KcalPerKg = 7700;
+
+    /// <summary>Lose It's Plan row, such as "1 kg per week" or "1.5 lb per week"; null when it names no rate.</summary>
+    internal static (double PerWeek, bool Metric)? ParsePlan(string text)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(text, @"^\s*([0-9]+(?:\.[0-9]+)?)\s*(kg|kgs|lb|lbs)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!match.Success) return null;
+        var perWeek = double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+        return perWeek > 0 ? (perWeek, match.Groups[2].Value.StartsWith("kg", StringComparison.OrdinalIgnoreCase)) : null;
     }
 
     /// <summary>A gap within a kilocalorie of 1 to 8 whole steps, as the number of half pounds; null otherwise.</summary>
@@ -130,7 +169,7 @@ public static class LoseItPlanImport
     public static string Describe(LoseItPlan plan)
     {
         var text = plan.LbPerWeek is { } lb
-            ? Text($"Plan from {Day(plan.StartedOn)}: {lb:0.#} lb a week to {plan.GoalLb:0.#} lb, the rate from the budget on {Day(plan.RateOn!.Value)}.")
+            ? Text($"Plan from {Day(plan.StartedOn)}: {lb:0.##} lb a week to {plan.GoalLb:0.#} lb, the rate {(plan.RateOn is { } on ? $"from the budget on {Day(on)}" : "on Lose It's plan")}.")
             : Text($"Plan from {Day(plan.StartedOn)} to {plan.GoalLb:0.#} lb. No day's budget showed a plan step, so the rate was left as it was.");
         if (plan.Held is { } held)
         {

@@ -106,6 +106,59 @@ public sealed class LoseItPlanTests
     }
 
     // The test app's clock reads 15 Jun 2026 (FitnessApp.Now).
+    // The export after the account changed to metric, 17 Dec 2026: weights in
+    // kilograms, height in centimeters, and the plan as a row.
+    private const string MetricProfile = """
+        Name,Value
+        Height,175.26
+        Start Weight,79.37866475
+        Current Weight,77.20142137399999
+        Goal Weight,68.0388555
+        Current EER,2039.3006394315116
+        Plan,1 kg per week
+        Start Date,10/30/2026
+        """;
+
+    private const string MetricDays = """
+        Date,Food cals,Exercise cals,Budget cals,EER
+        12/16/2026,1441.0,1335.0,939.301,2464.16
+        12/17/2026,652.0,0.0,939.301,2039.3
+        """;
+
+    [Fact]
+    public void A_metric_export_reads_kilograms_and_the_plan_row()
+    {
+        var (plan, problem) = LoseItPlanImport.Read(new LoseItExport(MetricProfile, MetricDays), new LocalDate(2026, 12, 17));
+
+        Assert.Null(problem);
+        Assert.Equal(150.0, plan!.GoalLb, 1);
+        Assert.Equal(BodyMass.PoundsPerKg, plan.LbPerWeek!.Value, 3);
+        Assert.Null(plan.RateOn);
+        // 2039.3 - 939.3 is 1,100 kcal, the plan's own deficit, so nothing is held.
+        Assert.Null(plan.Held);
+        Assert.Contains("on Lose It's plan", LoseItPlanImport.Describe(plan));
+    }
+
+    [Theory]
+    [InlineData("1 kg per week", 1.0, true)]
+    [InlineData("1.5 lb per week", 1.5, false)]
+    [InlineData("0.5 lbs per week", 0.5, false)]
+    [InlineData("Maintain weight", null, null)]
+    public void The_plan_row_gives_the_rate_and_its_unit(string text, double? perWeek, bool? metric)
+    {
+        var parsed = LoseItPlanImport.ParsePlan(text);
+        Assert.Equal(perWeek, parsed?.PerWeek);
+        Assert.Equal(metric, parsed?.Metric);
+    }
+
+    [Fact]
+    public void A_metric_export_without_a_plan_row_is_read_by_its_height()
+    {
+        var profile = MetricProfile.Replace("Plan,1 kg per week\n", "", StringComparison.Ordinal);
+        var (plan, _) = LoseItPlanImport.Read(new LoseItExport(profile, MetricDays), new LocalDate(2026, 12, 17));
+        Assert.Equal(150.0, plan!.GoalLb, 1);
+    }
+
     private const string JuneProfile = "Name,Value\nStart Weight,175.0\nGoal Weight,165.0\nStart Date,05/01/2026\n";
     private const string JuneDays = "Date,Food cals,Exercise cals,Budget cals,EER\n06/14/2026,2000,0,1714.15,2464.16\n06/20/2026,0,0,1670,2039.3\n";
 
