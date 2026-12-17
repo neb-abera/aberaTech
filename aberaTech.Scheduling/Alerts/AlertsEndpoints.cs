@@ -112,13 +112,14 @@ public static class AlertsEndpoints
         shared.MapPost("/skip", async (
             SkipRequest request, AlertPushWorker pushes, AlertsStatus status, PushoverSounds sounds, IAlertDeviceStore devices, IAlertStore store, IClock clock, CancellationToken cancellationToken) =>
         {
-            if (!Valid(request.Key)) return Results.BadRequest("key is required");
+            if (!ValidNotification(request.Key)) return Results.BadRequest("key is required");
 
-            // Only what is on the list: a skip is for an alert the owner can see.
-            var alert = await FindAsync(request.Key!, status, store, clock, options, cancellationToken);
+            // Only what is on the list: a skip is for an alert the owner can see,
+            // an occurrence or one of its notifications.
+            var alert = await FindOccurrenceAsync(request.Key!, status, store, clock, options, cancellationToken);
             if (alert is null) return Results.NotFound();
 
-            await store.SkipAsync(alert.Key, alert.StartsAt, clock.GetCurrentInstant(), cancellationToken);
+            await store.SkipAsync(request.Key!, alert.StartsAt, clock.GetCurrentInstant(), cancellationToken);
             await pushes.PlanChangedAsync(cancellationToken);
             return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
         }).RequireRateLimiting(ActionsPolicy);
@@ -126,7 +127,7 @@ public static class AlertsEndpoints
         shared.MapPost("/unskip", async (
             SkipRequest request, AlertPushWorker pushes, AlertsStatus status, PushoverSounds sounds, IAlertDeviceStore devices, IAlertStore store, IClock clock, CancellationToken cancellationToken) =>
         {
-            if (!Valid(request.Key)) return Results.BadRequest("key is required");
+            if (!ValidNotification(request.Key)) return Results.BadRequest("key is required");
 
             await store.UnskipAsync(request.Key!, cancellationToken);
             await pushes.PlanChangedAsync(cancellationToken);
@@ -195,6 +196,8 @@ public static class AlertsEndpoints
                 LeaveBufferMinutes = saved.LeaveBufferMinutes,
                 TravelMode = saved.TravelMode,
                 HomeAddress = saved.HomeAddress,
+                ArrivalBufferMinutes = saved.ArrivalBufferMinutes,
+                GetReadyMinutes = saved.GetReadyMinutes,
             };
             await store.SaveSettingsAsync(settings, clock.GetCurrentInstant(), cancellationToken);
 
@@ -222,7 +225,8 @@ public static class AlertsEndpoints
             CancellationToken cancellationToken) =>
         {
             var errors = AlertSettings.ValidatePhone(request.Sound, request.SnoozeMinutes, "sound", "snoozeMinutes");
-            foreach (var (field, messages) in AlertSettings.ValidateTravel(request.LeaveBufferMinutes, request.TravelMode, request.HomeAddress))
+            foreach (var (field, messages) in AlertSettings.ValidateTravel(
+                         request.LeaveBufferMinutes, request.TravelMode, request.HomeAddress, request.ArrivalBufferMinutes, request.GetReadyMinutes))
             {
                 errors[field] = messages;
             }
@@ -235,6 +239,8 @@ public static class AlertsEndpoints
                 PhoneSound = request.Sound!,
                 PhoneSnoozeMinutes = request.SnoozeMinutes!.Value,
                 LeaveBufferMinutes = request.LeaveBufferMinutes ?? saved.LeaveBufferMinutes,
+                ArrivalBufferMinutes = request.ArrivalBufferMinutes ?? saved.ArrivalBufferMinutes,
+                GetReadyMinutes = request.GetReadyMinutes ?? saved.GetReadyMinutes,
                 TravelMode = request.TravelMode ?? saved.TravelMode,
                 HomeAddress = request.HomeAddress is null
                     ? saved.HomeAddress
@@ -325,12 +331,13 @@ public static class AlertsEndpoints
             CancellationToken cancellationToken) =>
         {
             var errors = new Dictionary<string, string[]>();
-            if (!Valid(request.Key)) errors["key"] = ["Required, at most 200 characters."];
+            if (!ValidNotification(request.Key)) errors["key"] = [$"Required, at most {AlertNotifications.MaxKeyLength} characters."];
             if (!AlertAcknowledgementVia.FromClient(request.Via)) errors["via"] = ["\"phone\" or \"browser\"."];
             if (errors.Count > 0) return Results.ValidationProblem(errors);
 
             // A routine ring the status lists, a listed event, or anything that was sent.
             Instant? startsAt;
+            IReadOnlyList<string> notified = [];
             if (RoutineRings.IsKey(request.Key))
             {
                 var settings = await AlertSettings.CurrentAsync(store, options, cancellationToken);
@@ -339,7 +346,12 @@ public static class AlertsEndpoints
             }
             else
             {
-                startsAt = (await FindAsync(request.Key!, status, store, clock, options, cancellationToken))?.StartsAt;
+                // An occurrence, or one of its notifications. Done on the
+                // occurrence is Done on every notification of it.
+                var occurrence = await FindAsync(request.Key!, status, store, clock, options, cancellationToken);
+                startsAt = occurrence?.StartsAt
+                           ?? (await FindOccurrenceAsync(request.Key!, status, store, clock, options, cancellationToken))?.StartsAt;
+                if (occurrence is not null) notified = [.. AlertNotifications.Of(occurrence).Select(notification => notification.Key)];
             }
 
             startsAt ??= (await store.DeliveryAsync(request.Key!, cancellationToken))?.StartsAt;
@@ -352,12 +364,68 @@ public static class AlertsEndpoints
                     store, devices, await AlertSettings.CurrentAsync(store, options, cancellationToken), now, cancellationToken);
                 await pushes.PlanChangedAsync(cancellationToken);
                 await dispatcher.CancelRepeatsAsync(request.Key!, cancellationToken);
+                foreach (var key in notified) await dispatcher.CancelRepeatsAsync(key, cancellationToken);
             }
             else
             {
                 await AlertAcknowledgementLog.LateAsync(store, loggers, request.Key!, request.Via!, now, cancellationToken);
             }
 
+            return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
+        }).RequireRateLimiting(ActionsPolicy);
+
+        // Delay: one notification of a listed occurrence rings again later,
+        // minutes after now or after the time it rings now, whichever is
+        // later. A notification already sent or marked Done is sent again
+        // at the new time. Neb asked for Done, Delay and Skip on each
+        // reminder on 2026-12-17.
+        shared.MapPost("/delay", async (
+            NotificationDelayRequest request,
+            CalendarAlertWorker worker,
+            AlertPushWorker pushes,
+            AlertsStatus status,
+            PushoverSounds sounds,
+            IAlertDeviceStore devices,
+            IAlertStore store,
+            IClock clock,
+            CancellationToken cancellationToken) =>
+        {
+            var errors = new Dictionary<string, string[]>();
+            if (!ValidNotification(request.Key)) errors["key"] = [$"Required, at most {AlertNotifications.MaxKeyLength} characters."];
+            if (request.Minutes is not (>= RoutineDelays.MinMinutes and <= RoutineDelays.MaxMinutes))
+            {
+                errors["minutes"] = [$"{RoutineDelays.MinMinutes} to {RoutineDelays.MaxMinutes}."];
+            }
+
+            if (errors.Count > 0) return Results.ValidationProblem(errors);
+
+            var now = clock.GetCurrentInstant();
+            var delays = await store.NotificationDelaysAsync(cancellationToken);
+            var key = request.Key!;
+            Instant? already = delays.TryGetValue(key, out var stored) ? stored : null;
+            PlannedAlert alert;
+            Instant delayedTo;
+            if (await FindNotificationAsync(key, status, store, clock, options, cancellationToken) is { } found)
+            {
+                alert = found.Alert;
+                delayedTo = AlertNotifications.DelayedTo(found.Notification, already, now, request.Minutes!.Value);
+            }
+            else if (await FindPhoneAsync(key, status, store, clock, options, cancellationToken) is { } phone)
+            {
+                // Get ready or the time to leave: the phone knows when it rang, so the delay counts from now or the last delay.
+                alert = phone;
+                delayedTo = (already is { } last && last > now ? last : now) + Duration.FromMinutes(request.Minutes!.Value);
+            }
+            else
+            {
+                return Results.NotFound();
+            }
+
+            await store.SetNotificationDelayAsync(key, alert.StartsAt, delayedTo, now, cancellationToken);
+            await store.ReleaseRingsAsync([key], cancellationToken);
+            worker.Release([key]);
+            await pushes.PlanChangedAsync(cancellationToken);
+            worker.Wake();
             return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
         }).RequireRateLimiting(ActionsPolicy);
 
@@ -391,6 +459,9 @@ public static class AlertsEndpoints
 
             await store.AddCreatedEventAsync(created, now, cancellationToken);
             await store.SetEventTypeAsync(AlertPlanner.EventIdFor(created.EventId), valid.Type, now, cancellationToken);
+            // Google holds the popup reminder written with it, so its reminders are its own.
+            await store.SetEventChoiceAsync(
+                AlertPlanner.EventIdFor(created.EventId), new AlertEventChoiceChange(RemindersSet: true), now, cancellationToken);
             await pushes.PlanChangedAsync(cancellationToken);
 
             // This replica plans it on its next pass, now rather than at the
@@ -429,12 +500,32 @@ public static class AlertsEndpoints
             if (alert is null) return Results.NotFound();
 
             var series = request.Scope == EventScopes.Series && alert.Recurring;
+            // Time to leave is the phone's, kept here. An edit of it alone
+            // changes nothing on the calendar and goes nowhere near Google.
+            var choice = new AlertEventChoiceChange(
+                request.LeaveBy,
+                request.Mode is not null,
+                request.Mode == EventModes.Auto ? null : request.Mode,
+                RemindersSet: edit.Leads is not null || edit.LeadMinutes is not null);
+            var phoneOnly = choice.LeaveBy is not null || choice.ModeGiven;
+            if (phoneOnly && AlertEventWrites.LeadOnly(alert, edit) && !AlertEventWrites.ChangesReminders(alert, edit))
+            {
+                await store.SetEventChoiceAsync(alert.EventId, choice with { RemindersSet = false }, now, cancellationToken);
+                await pushes.PlanChangedAsync(cancellationToken);
+                return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
+            }
+
             var outcome = await AlertEventWrites.EditAsync(alert, before, series, edit, snapshot.Zone, google, store, now, cancellationToken);
             // An invitation: Google lets only its organizer change it. A
             // lead alone is the invitee's own, and it is kept here.
-            if (outcome.Problem == CalendarWriteMessages.OnlyOrganizer && edit.LeadMinutes is { } lead && AlertEventWrites.LeadOnly(alert, edit))
+            if (outcome.Problem == CalendarWriteMessages.OnlyOrganizer
+                && (edit.Leads is not null || edit.LeadMinutes is not null)
+                && AlertEventWrites.LeadOnly(alert, edit))
             {
-                await store.SetEventLeadAsync(alert.Recurring && !series ? alert.Key : alert.EventId, lead, now, cancellationToken);
+                var kept = alert.Recurring && !series ? alert.Key : alert.EventId;
+                if (edit.Leads is { } leads) await store.SetEventLeadsAsync(kept, leads, now, cancellationToken);
+                else await store.SetEventLeadAsync(kept, edit.LeadMinutes!.Value, now, cancellationToken);
+                await store.SetEventChoiceAsync(alert.EventId, choice, now, cancellationToken);
                 await pushes.PlanChangedAsync(cancellationToken);
                 worker.Wake();
                 return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
@@ -442,6 +533,7 @@ public static class AlertsEndpoints
 
             if (outcome.Problem is not null) return WriteProblem(outcome);
 
+            if (phoneOnly || choice.RemindersSet) await store.SetEventChoiceAsync(alert.EventId, choice, now, cancellationToken);
             await pushes.PlanChangedAsync(cancellationToken);
             worker.Wake();
             return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
@@ -1294,10 +1386,40 @@ public static class AlertsEndpoints
     private static bool PhoneChanged(AlertSettings before, AlertSettings after) =>
         before.PhoneSound != after.PhoneSound || before.PhoneSnoozeMinutes != after.PhoneSnoozeMinutes
         || before.LeaveBufferMinutes != after.LeaveBufferMinutes || before.TravelMode != after.TravelMode
-        || before.HomeAddress != after.HomeAddress;
+        || before.HomeAddress != after.HomeAddress
+        || before.ArrivalBufferMinutes != after.ArrivalBufferMinutes || before.GetReadyMinutes != after.GetReadyMinutes;
 
     private static bool Valid(string? key) =>
         !string.IsNullOrWhiteSpace(key) && key.Length <= AlertPlanner.MaxKeyLength;
+
+    /// <summary>An occurrence's key, or a notification's, which is longer by "#" and its lead.</summary>
+    private static bool ValidNotification(string? key) =>
+        !string.IsNullOrWhiteSpace(key) && key.Length <= AlertNotifications.MaxKeyLength;
+
+    /// <summary>The occurrence of the phone's get-ready or time-to-leave key.</summary>
+    private static async Task<PlannedAlert?> FindPhoneAsync(
+        string key, AlertsStatus status, IAlertStore store, IClock clock, AlertsOptions options, CancellationToken cancellationToken)
+    {
+        var settings = await AlertSettings.CurrentAsync(store, options, cancellationToken);
+        var plan = await AlertsPlan.CurrentAsync(status.Snapshot(), store, settings, clock.GetCurrentInstant(), cancellationToken);
+        return AlertNotifications.FindPhone(plan, key)?.Alert;
+    }
+
+    /// <summary>The occurrence a key names: its own, one of its notifications, or the phone's get-ready or time to leave.</summary>
+    private static async Task<PlannedAlert?> FindOccurrenceAsync(
+        string key, AlertsStatus status, IAlertStore store, IClock clock, AlertsOptions options, CancellationToken cancellationToken) =>
+        await FindAsync(key, status, store, clock, options, cancellationToken)
+        ?? (await FindNotificationAsync(key, status, store, clock, options, cancellationToken))?.Alert
+        ?? await FindPhoneAsync(key, status, store, clock, options, cancellationToken);
+
+    /// <summary>One notification of a planned occurrence by its key, with the occurrence.</summary>
+    private static async Task<(PlannedAlert Alert, AlertNotification Notification)?> FindNotificationAsync(
+        string key, AlertsStatus status, IAlertStore store, IClock clock, AlertsOptions options, CancellationToken cancellationToken)
+    {
+        var settings = await AlertSettings.CurrentAsync(store, options, cancellationToken);
+        var plan = await AlertsPlan.CurrentAsync(status.Snapshot(), store, settings, clock.GetCurrentInstant(), cancellationToken);
+        return AlertNotifications.Find(plan, key);
+    }
 
     /// <summary>One planned occurrence by key: from the feed, or created here and not in the feed yet.</summary>
     private static async Task<PlannedAlert?> FindAsync(
@@ -1326,6 +1448,8 @@ public static class AlertsEndpoints
         var skipped = await store.SkippedAsync(cancellationToken);
         var chosen = await store.EventTypesAsync(cancellationToken);
         var acknowledged = await store.AcknowledgementsAsync(cancellationToken);
+        var notificationDelays = await store.NotificationDelaysAsync(cancellationToken);
+        var phoneNotes = await store.NotificationDelaysAsync(cancellationToken);
         // A delay of up to RoutineDelays.Longest moves a cycle from before the
         // two listed days into them. Its delay, completions, and outcome are
         // listed while its moved ring is, so the phone keeps them.
@@ -1358,7 +1482,9 @@ public static class AlertsEndpoints
                 settings.PhoneSnoozeMinutes,
                 settings.LeaveBufferMinutes,
                 settings.TravelMode,
-                settings.HomeAddress),
+                settings.HomeAddress,
+                settings.ArrivalBufferMinutes,
+                settings.GetReadyMinutes),
             Bounds: SettingsBounds.For(await sounds.CurrentAsync(cancellationToken)),
             MutedUntil: mutedUntil?.ToDateTimeOffset(),
             LastFetchAt: snapshot.LastFetchAt?.ToDateTimeOffset(),
@@ -1376,7 +1502,7 @@ public static class AlertsEndpoints
                     .Select(alert =>
                     {
                         var type = AlertTypes.Resolve(alert, chosen.GetValueOrDefault(alert.EventId), settings);
-                        var acknowledgement = acknowledged.GetValueOrDefault(alert.Key);
+                        var acknowledgement = AlertNotifications.Acknowledged(alert, acknowledged);
                         return new AlertView(
                             alert.Key,
                             alert.Title,
@@ -1384,7 +1510,7 @@ public static class AlertsEndpoints
                             alert.StartsAt.ToDateTimeOffset(),
                             alert.AlertAt.ToDateTimeOffset(),
                             alert.Source == AlertSource.Reminder ? "reminder" : "default",
-                            skipped.Contains(alert.Key),
+                            AlertNotifications.Skipped(alert, skipped),
                             mutedUntil is { } muted && alert.AlertAt < muted,
                             alert.Critical,
                             type.Type,
@@ -1396,7 +1522,33 @@ public static class AlertsEndpoints
                             alert.EndsAt?.ToDateTimeOffset(),
                             alert.Until.ToDateTimeOffset(),
                             alert.Organizer,
-                            alert.AllDay);
+                            alert.AllDay)
+                        {
+                            Notifications =
+                            [
+                                .. AlertNotifications.Of(alert).Select(notification => new NotificationView(
+                                    notification.Key,
+                                    AlertNotifications.Before,
+                                    notification.LeadMinutes,
+                                    notification.AlertAt.ToDateTimeOffset(),
+                                    acknowledged.ContainsKey(alert.Key) || acknowledged.ContainsKey(notification.Key),
+                                    skipped.Contains(alert.Key) || skipped.Contains(notification.Key),
+                                    notificationDelays.TryGetValue(notification.Key, out var delayedTo) ? delayedTo.ToDateTimeOffset() : null)),
+                                // Get ready and the time to leave: the phone works out when, from the trip.
+                                .. AlertNotifications.PhoneKeys(alert).Select(phone => new NotificationView(
+                                    phone.Key,
+                                    phone.Kind,
+                                    null,
+                                    null,
+                                    acknowledged.ContainsKey(alert.Key) || acknowledged.ContainsKey(phone.Key),
+                                    skipped.Contains(alert.Key) || skipped.Contains(phone.Key),
+                                    phoneNotes.TryGetValue(phone.Key, out var moved) ? moved.ToDateTimeOffset() : null)),
+                            ],
+                            LeaveBy = alert.LeaveBy,
+                            Mode = alert.Mode,
+                            MeetingLink = alert.MeetingLink,
+                            RemindersSet = alert.RemindersSet,
+                        };
                     })
             ],
             Push: new PushView(options.ApnsMissing().Count == 0, options.ApnsMissing()),
@@ -1472,7 +1624,13 @@ public static class AlertsEndpoints
     /// left out, which keeps the saved values. A blank home address clears it.
     /// </summary>
     public sealed record PhoneSettingsRequest(
-        string? Sound, int? SnoozeMinutes, int? LeaveBufferMinutes = null, string? TravelMode = null, string? HomeAddress = null);
+        string? Sound,
+        int? SnoozeMinutes,
+        int? LeaveBufferMinutes = null,
+        string? TravelMode = null,
+        string? HomeAddress = null,
+        int? ArrivalBufferMinutes = null,
+        int? GetReadyMinutes = null);
 
     /// <summary>A paired phone as the list shows it. Never the token, its hash or the push token.</summary>
     /// <param name="Push">True when the phone has registered a push token.</param>
@@ -1710,7 +1868,13 @@ public static class AlertsEndpoints
                     exception.Hour,
                     exception.Hour is null ? null : exception.Minute ?? 0,
                     exception.Off,
-                    exception.Days)),
+                    exception.Days)
+                {
+                    StepId = exception.StepId,
+                    OffsetMinutes = exception.OffsetMinutes,
+                    UntilTime = RoutineExceptionFields.FormatTime(exception.UntilTime),
+                    Span = exception.Span,
+                }),
             ]);
     }
 
@@ -1721,7 +1885,22 @@ public static class AlertsEndpoints
     /// changes the dates the schedule rings on. Set, it applies on those ISO
     /// weekdays only, and with a time it rings on each of them.
     /// </summary>
-    public sealed record RoutineExceptionView(Guid Id, string From, string To, int? Hour, int? Minute, bool Off, IReadOnlyList<int>? Days);
+    /// <remarks>
+    /// StepId names the step a change is for, and is null for the whole
+    /// alarm. OffsetMinutes is that step's offset while it holds, null when
+    /// off. UntilTime, "HH:mm", ends it at that time on the To date. Span,
+    /// {count, unit}, says back how it was entered.
+    /// </remarks>
+    public sealed record RoutineExceptionView(Guid Id, string From, string To, int? Hour, int? Minute, bool Off, IReadOnlyList<int>? Days)
+    {
+        public Guid? StepId { get; init; }
+
+        public int? OffsetMinutes { get; init; }
+
+        public string? UntilTime { get; init; }
+
+        public RoutineExceptionSpan? Span { get; init; }
+    }
 
     /// <summary>A step as the page and the phone read it. Never its creation time.</summary>
     /// <summary>
@@ -1749,7 +1928,9 @@ public static class AlertsEndpoints
         int PhoneSnoozeMinutes,
         int LeaveBufferMinutes,
         string TravelMode,
-        string? HomeAddress);
+        string? HomeAddress,
+        int ArrivalBufferMinutes,
+        int GetReadyMinutes);
 
     public sealed record Bound(int Min, int Max);
 
@@ -1807,7 +1988,46 @@ public static class AlertsEndpoints
         DateTimeOffset? EndsAt,
         DateTimeOffset RingsUntil,
         string? Organizer,
-        bool AllDay = false);
+        bool AllDay = false)
+    {
+        /// <summary>
+        /// Each reminder of the occurrence, soonest planned first: one per
+        /// popup or sound reminder on the event, or one at the default lead.
+        /// AlertAt is the earliest. Each is done, skipped and delayed on its own.
+        /// </summary>
+        public IReadOnlyList<NotificationView> Notifications { get; init; } = [];
+
+        /// <summary>The owner's choice to ring the time to leave. Null follows the mode: on for an event in person.</summary>
+        public bool? LeaveBy { get; init; }
+
+        /// <summary>The owner's mode, "inPerson" or "virtual". Null detects it from the location and the description.</summary>
+        public string? Mode { get; init; }
+
+        /// <summary>The location or the description holds a Teams, Zoom, Google Meet or Webex meeting.</summary>
+        public bool MeetingLink { get; init; }
+
+        /// <summary>The owner set the event's reminders. False: the defaults for its mode.</summary>
+        public bool RemindersSet { get; init; }
+    }
+
+    /// <summary>
+    /// One notification of an occurrence. Key is the occurrence's key, "#",
+    /// and LeadMinutes, kind "before". The phone's own are "#ready", kind
+    /// "getReady", and "#leave", kind "leaveBy", with no lead and no alertAt:
+    /// the phone works out their times. Acknowledged and Skipped count the
+    /// occurrence's own Done and Skip too. DelayedTo is when Delay moved it to.
+    /// </summary>
+    public sealed record NotificationView(
+        string Key,
+        string Kind,
+        int? LeadMinutes,
+        DateTimeOffset? AlertAt,
+        bool Acknowledged,
+        bool Skipped,
+        DateTimeOffset? DelayedTo);
+
+    /// <summary>Delay one notification: its key and the minutes, 1 to 10080.</summary>
+    public sealed record NotificationDelayRequest(string? Key, int? Minutes);
 
     /// <summary>
     /// An edit of a listed occurrence. Key, scope, title and startsAt are
@@ -1845,6 +2065,20 @@ public static class AlertsEndpoints
 
         public int? LeadMinutes { get; init; }
 
+        /// <summary>
+        /// Every reminder, minutes before the start: at most 5, each 0 to
+        /// 40320 and once. Sent to Google as popup reminders in place of its
+        /// defaults. Null leaves the reminders to leadMinutes, which is then
+        /// not read.
+        /// </summary>
+        public IReadOnlyList<int>? Leads { get; init; }
+
+        /// <summary>The phone rings the time to leave for every occurrence of the event. Null keeps the setting.</summary>
+        public bool? LeaveBy { get; init; }
+
+        /// <summary>"inPerson" or "virtual" for every occurrence, or "auto" to detect it. Null keeps the setting.</summary>
+        public string? Mode { get; init; }
+
         /// <param name="listedStart">The occurrence's start. A start equal to it passes even once it is past.</param>
         public static (Dictionary<string, string[]> Errors, AlertEventEdit? Valid) Validate(
             EditEventRequest request, Instant now, Instant? listedStart = null)
@@ -1862,14 +2096,28 @@ public static class AlertsEndpoints
             }
 
             var location = EventFields.Location(request.Location, errors);
-            if (request.LeadMinutes is { } lead && lead is < CreatedEvents.MinLeadMinutes or > CreatedEvents.MaxLeadMinutes)
+            if (request.Mode is not (null or EventModes.InPerson or EventModes.Virtual or EventModes.Auto))
+            {
+                errors["mode"] = ["\"inPerson\", \"virtual\" or \"auto\"."];
+            }
+
+            if (request.Leads is { } leads)
+            {
+                // The phone sends leadMinutes as the earliest lead too, for an older server. The list wins.
+                if (AlertNotifications.LeadsProblem(leads) is { } problem) errors["leads"] = [problem];
+            }
+            else if (request.LeadMinutes is { } lead && lead is < CreatedEvents.MinLeadMinutes or > CreatedEvents.MaxLeadMinutes)
             {
                 errors["leadMinutes"] = [$"{CreatedEvents.MinLeadMinutes} to {CreatedEvents.MaxLeadMinutes}."];
             }
 
             return errors.Count > 0
                 ? (errors, null)
-                : (errors, new AlertEventEdit(title!, request.LocationGiven, location, start!.Value, request.DurationMinutes, request.LeadMinutes));
+                : (errors, new AlertEventEdit(
+                    title!, request.LocationGiven, location, start!.Value, request.DurationMinutes, request.Leads is null ? request.LeadMinutes : null)
+                {
+                    Leads = request.Leads is { } given ? [.. given.OrderDescending()] : null,
+                });
         }
     }
 

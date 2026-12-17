@@ -454,6 +454,45 @@ public sealed class AlertPhoneSettingsRouteTests : IDisposable
         Assert.True(errors.TryGetProperty("homeAddress", out _));
     }
 
+    // ------------------------------------------------------------------ arrival and get ready (2026-12-17)
+
+    [Fact]
+    public async Task The_arrival_buffer_and_get_ready_default_to_15_and_30_save_and_are_listed()
+    {
+        using var owner = Owner();
+        var before = (await owner.GetFromJsonAsync<JsonElement>("/api/alerts/status")).GetProperty("settings");
+        Assert.Equal(15, before.GetProperty("arrivalBufferMinutes").GetInt32());
+        Assert.Equal(30, before.GetProperty("getReadyMinutes").GetInt32());
+
+        using var changed = await Put(owner, "/api/alerts/phone-settings",
+            "{\"sound\":\"rise\",\"snoozeMinutes\":9,\"arrivalBufferMinutes\":120,\"getReadyMinutes\":0}");
+
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var settings = (await changed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("settings");
+        Assert.Equal(120, settings.GetProperty("arrivalBufferMinutes").GetInt32());
+        Assert.Equal(0, settings.GetProperty("getReadyMinutes").GetInt32());
+
+        using var older = await Put(owner, "/api/alerts/phone-settings", "{\"sound\":\"chime\",\"snoozeMinutes\":9}");
+        var kept = (await _store.SettingsAsync(CancellationToken.None))!;
+        Assert.Equal((120, 0), (kept.ArrivalBufferMinutes, kept.GetReadyMinutes));
+    }
+
+    [Theory]
+    [InlineData(-1, 30, "arrivalBufferMinutes")]
+    [InlineData(121, 30, "arrivalBufferMinutes")]
+    [InlineData(15, -1, "getReadyMinutes")]
+    [InlineData(15, 241, "getReadyMinutes")]
+    public async Task The_arrival_buffer_takes_0_to_120_and_get_ready_0_to_240(int arrival, int ready, string field)
+    {
+        using var owner = Owner();
+
+        using var response = await Put(owner, "/api/alerts/phone-settings",
+            $"{{\"sound\":\"rise\",\"snoozeMinutes\":9,\"arrivalBufferMinutes\":{arrival},\"getReadyMinutes\":{ready}}}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty(field, out _));
+    }
+
     [Fact]
     public async Task The_settings_form_keeps_the_travel_fields_the_phone_set()
     {

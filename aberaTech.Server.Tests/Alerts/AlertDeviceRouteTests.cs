@@ -31,7 +31,8 @@ public sealed class AlertDeviceRouteTests : IDisposable
     private static readonly Instant AlertTime = Instant.FromUtc(2026, 10, 28, 12, 45);
 
     private readonly FakeClock _clock = new(Eight);
-    private readonly InMemoryAlertStore _store = new();
+    private readonly InMemoryAlertStore _store = new InMemoryAlertStore().OwnReminders(
+        "standup@google.com", "review@google.com", "daily@google.com", "dentist@google.com", "next-month@google.com", "late@google.com", "weekly@google.com");
     private readonly InMemoryAlertDeviceStore _devices = new();
     private readonly CapturedLogs _logs = new();
 

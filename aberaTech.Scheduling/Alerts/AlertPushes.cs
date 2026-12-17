@@ -331,7 +331,7 @@ public sealed class AlertPushWorker(
 
     /// <summary>
     /// The alarms a phone schedules, as a SHA-256: each alarm's key, alert
-    /// time, start and title, sorted. Notifications and events that send
+    /// time, start, title and reminders, sorted. Notifications and events that send
     /// nothing are left out: a phone holds only alarms.
     /// </summary>
     public static byte[] Fingerprint(
@@ -343,7 +343,12 @@ public sealed class AlertPushWorker(
                 alert.Key,
                 alert.AlertAt.ToUnixTimeTicks().ToString(System.Globalization.CultureInfo.InvariantCulture),
                 alert.StartsAt.ToUnixTimeTicks().ToString(System.Globalization.CultureInfo.InvariantCulture),
-                alert.Title))
+                alert.Title,
+                // Each reminder rings on the phone: a new or removed one is a change.
+                string.Join(',', AlertNotifications.Of(alert).Select(notification => notification.Key)),
+                // The mode and the time to leave decide the phone's get-ready and leave-by alarms.
+                EventModes.Effective(alert),
+                EventModes.RingsLeaveBy(alert) ? "leave" : ""))
             .Order(StringComparer.Ordinal);
         return SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\u001e', lines)));
     }

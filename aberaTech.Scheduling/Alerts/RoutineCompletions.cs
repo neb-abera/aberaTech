@@ -152,7 +152,7 @@ public static class RoutineCompletions
                 var entry = new HistoryCycle(
                     routine.Id, routine.Label, cycle, ringAt, acknowledged.GetValueOrDefault(RoutineRings.Key(routine.Id, scheduled)),
                     marked.GetValueOrDefault((routine.Id, cycle)));
-                foreach (var (step, minutes) in AlertRoutines.Offsets(routine, scheduled.Date))
+                foreach (var (step, minutes) in AlertRoutines.Offsets(routine, scheduled))
                 {
                     var stepAt = ringAt + Duration.FromMinutes(minutes);
                     var key = RoutineRings.StepKey(routine.Id, cycle, step.Id);

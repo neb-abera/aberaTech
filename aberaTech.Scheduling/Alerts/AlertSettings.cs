@@ -53,8 +53,21 @@ public sealed record AlertSettings(
     /// <summary>Where the trip starts when the phone may not read its location. Null when none is set.</summary>
     public string? HomeAddress { get; init; }
 
+    /// <summary>
+    /// How early the phone plans to arrive at an event in person: the time to
+    /// leave is the start, less this, less the trip. Neb set 15 on 2026-12-17.
+    /// </summary>
+    public int ArrivalBufferMinutes { get; init; } = DefaultArrivalBufferMinutes;
+
+    /// <summary>How long before the time to leave the phone rings its get-ready alarm. Neb set 30 on 2026-12-17.</summary>
+    public int GetReadyMinutes { get; init; } = DefaultGetReadyMinutes;
+
     public const int DefaultLeaveBufferMinutes = 10;
     public const int MaxLeaveBufferMinutes = 240;
+    public const int DefaultArrivalBufferMinutes = 15;
+    public const int MaxArrivalBufferMinutes = 120;
+    public const int DefaultGetReadyMinutes = 30;
+    public const int MaxGetReadyMinutes = 240;
     public const string DefaultTravelMode = "driving";
     public static readonly IReadOnlyList<string> TravelModes = ["driving", "walking", "transit"];
     public const int MaxTravelModeLength = 16;
@@ -64,9 +77,16 @@ public sealed record AlertSettings(
     /// The travel settings, checked. A null field is left out of the body and
     /// keeps the saved value. A blank home address clears it.
     /// </summary>
-    public static Dictionary<string, string[]> ValidateTravel(int? leaveBufferMinutes, string? travelMode, string? homeAddress)
+    public static Dictionary<string, string[]> ValidateTravel(
+        int? leaveBufferMinutes, string? travelMode, string? homeAddress, int? arrivalBufferMinutes = null, int? getReadyMinutes = null)
     {
         var errors = new Dictionary<string, string[]>();
+        if (arrivalBufferMinutes is < 0 or > MaxArrivalBufferMinutes)
+        {
+            errors["arrivalBufferMinutes"] = [$"0 to {MaxArrivalBufferMinutes} minutes."];
+        }
+
+        if (getReadyMinutes is < 0 or > MaxGetReadyMinutes) errors["getReadyMinutes"] = [$"0 to {MaxGetReadyMinutes} minutes."];
         if (leaveBufferMinutes is < 0 or > MaxLeaveBufferMinutes)
         {
             errors["leaveBufferMinutes"] = [$"0 to {MaxLeaveBufferMinutes} minutes."];

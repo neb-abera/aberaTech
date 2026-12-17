@@ -511,4 +511,58 @@ public sealed class AlertPlannerTests
             ["cancelled@google.com", "next-month@google.com", "standup@google.com"],
             plan.EventIds.Order(StringComparer.Ordinal));
     }
+
+    // ----- Every reminder is a notification (2026-12-17) -----
+
+    [Fact]
+    public void Every_popup_and_sound_reminder_is_kept_with_the_lead_it_states_and_a_mail_reminder_is_not()
+    {
+        var alert = Assert.Single(Plan(Ics(Event(
+            "dentist@google.com", "Dentist", "20261028T100000", "20261028T110000",
+            alarms: [Popup("-PT60M"), Popup("-PT15M"), Mail("-PT2H"), Popup("-PT15M")]))));
+
+        Assert.Equal(
+            [new AlertReminder(60, Duration.FromMinutes(60)), new AlertReminder(15, Duration.FromMinutes(15))],
+            alert.Reminders);
+        Assert.Equal(alert.StartsAt - Duration.FromMinutes(60), alert.AlertAt);
+        Assert.Equal(
+            ["dentist@google.com|20261028T140000Z#60", "dentist@google.com|20261028T140000Z#15"],
+            AlertNotifications.Of(alert).Select(notification => notification.Key));
+    }
+
+    [Fact]
+    public void A_day_before_across_the_clock_change_is_1440_minutes_rung_25_hours_ahead()
+    {
+        // 09:00 New York on Sunday 1 November 2026, the day the clocks go back at 02:00.
+        var alert = Assert.Single(Plan(
+            Ics(Event("flight@google.com", "Flight", "20261101T090000", "20261101T120000", alarms: [Popup("-P1D")])),
+            now: Instant.FromUtc(2026, 10, 31, 0, 0)));
+
+        var reminder = Assert.Single(alert.Reminders);
+        Assert.Equal(1440, reminder.LeadMinutes);
+        Assert.Equal(Duration.FromHours(25), reminder.Before);
+        Assert.Equal("flight@google.com|20261101T140000Z#1440", Assert.Single(AlertNotifications.Of(alert)).Key);
+    }
+
+    [Fact]
+    public void A_reminder_from_the_end_takes_the_whole_minutes_to_the_start()
+    {
+        var alert = Assert.Single(Plan(Ics(Event(
+            "long@google.com", "Long", "20261028T100000", "20261028T110000",
+            alarms: ["BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:x\r\nTRIGGER;RELATED=END:-PT90M\r\nEND:VALARM"]))));
+
+        Assert.Equal(30, Assert.Single(alert.Reminders).LeadMinutes);
+    }
+
+    [Fact]
+    public void An_event_with_no_reminder_has_one_notification_at_the_default_lead()
+    {
+        var alert = Assert.Single(Plan(Standup(), options: new AlertsOptions { DefaultLeadMinutes = 3 }));
+
+        Assert.Empty(alert.Reminders);
+        var notification = Assert.Single(AlertNotifications.Of(alert));
+        Assert.Equal(alert.Key + "#3", notification.Key);
+        Assert.Equal(alert.AlertAt, notification.AlertAt);
+    }
 }
+

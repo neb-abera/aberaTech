@@ -43,6 +43,8 @@ public static class CountdownEvents
         if (outcome.Event is not { } created) return (null, outcome);
 
         await store.AddCreatedEventAsync(created, now, cancellationToken);
+        // Its alarm at the target is its own reminder, never a mode's default.
+        await store.SetEventChoiceAsync(AlertPlanner.EventIdFor(created.EventId), new AlertEventChoiceChange(RemindersSet: true), now, cancellationToken);
         await store.SetEventTypeAsync(AlertPlanner.EventIdFor(created.EventId), TypeFor(countdown.Alarm), now, cancellationToken);
         return (countdown with { CalendarEventId = created.EventId }, outcome);
     }

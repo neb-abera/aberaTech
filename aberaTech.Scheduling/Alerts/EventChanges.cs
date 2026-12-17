@@ -51,6 +51,12 @@ public sealed record AlertEventChange(
     bool Recurring = false,
     string? PickedLocation = null)
 {
+    /// <summary>For the rest of a series: every reminder's lead. Null keeps each occurrence's own, or takes LeadMinutes.</summary>
+    public IReadOnlyList<int>? Leads { get; init; }
+
+    /// <summary>The picked occurrence's reminders after the change, when it has more than one. Null when it has one, at AlertAt.</summary>
+    public IReadOnlyList<int>? PickedLeads { get; init; }
+
     /// <summary>
     /// The later of the two starts: past it, nothing the change hides or
     /// moves can alert. A deletion, or an edit whose alert is at its start,
@@ -92,7 +98,12 @@ public sealed record AlertEventChange(
                 EventId,
                 Critical,
                 EndsAt,
-                Recurring);
+                Recurring)
+            {
+                Reminders = PickedLeads is { Count: > 0 } leads
+                    ? [.. leads.Select(lead => new AlertReminder(lead, Duration.FromMinutes(lead)))]
+                    : [],
+            };
 
     /// <summary>
     /// An edit of <paramref name="picked"/>, with the picked occurrence as it
@@ -119,12 +130,16 @@ public sealed record AlertEventChange(
             edit.StartsAt,
             EndsAt: null,
             edit.DurationMinutes,
-            edit.LeadMinutes,
+            edit.Leads is null ? edit.LeadMinutes : null,
             timeZone,
-            now);
+            now)
+        {
+            Leads = edit.Leads,
+        };
         var after = EventChanges.Moved(picked, change, fallback);
         return change with
         {
+            PickedLeads = after.Reminders.Count > 0 ? [.. after.Reminders.Select(reminder => reminder.LeadMinutes)] : null,
             EndsAt = after.EndsAt,
             AlertAt = after.AlertAt,
             Reminder = after.Source == AlertSource.Reminder,
@@ -271,7 +286,7 @@ public static class EventChanges
             ? (start - Duration.FromMinutes(lead), AlertSource.Reminder)
             : (start - (alert.StartsAt - alert.AlertAt), alert.Source);
 
-        return alert with
+        var moved = alert with
         {
             Key = start == alert.StartsAt ? alert.Key : KeyAt(alert.EventId, start),
             Title = AlertPlanner.DisplayTitle(change.Title),
@@ -279,8 +294,11 @@ public static class EventChanges
             StartsAt = start,
             EndsAt = end,
             AlertAt = alertAt,
-            Source = source
+            Source = source,
+            // One new lead replaces every reminder. None keeps each the same time before the start.
+            Reminders = change.LeadMinutes is null ? alert.Reminders : [],
         };
+        return change.Leads is { Count: > 0 } leads ? AlertNotifications.WithLeads(moved, leads) : moved;
     }
 
     private static List<AlertEventChange> Ordered(IEnumerable<AlertEventChange> changes) =>
@@ -308,7 +326,12 @@ public static class EventChanges
                 else if (change.Series && alert.StartsAt != change.OriginalStartsAt) next.Add(Moved(alert, change, fallback));
             }
 
-            if (!next.Any(alert => alert.Key == picked.Key)) next.Add(picked);
+            // The description, which the change does not hold, may carry a meeting link.
+            var before = alerts.FirstOrDefault(change.Picks);
+            if (!next.Any(alert => alert.Key == picked.Key))
+            {
+                next.Add(picked with { MeetingLink = before?.MeetingLink ?? EventModes.IsMeetingLink(picked.Location) });
+            }
             alerts = next;
         }
 
@@ -357,6 +380,49 @@ public static class EventMoves
             if (acknowledged.GetValueOrDefault(from.Key) is { } acknowledgement)
             {
                 await store.AcknowledgeAsync(to.Key, to.StartsAt, acknowledgement.Via, acknowledgement.At, cancellationToken);
+            }
+        }
+
+        await CarryNotificationsAsync(before, change, zone, store, now, cancellationToken);
+    }
+
+    /// <summary>
+    /// The same for each notification of a moved occurrence, matched by its
+    /// lead: a skip goes with it, and a send and a Done go with it once the
+    /// moved notification's time has come.
+    /// </summary>
+    private static async Task CarryNotificationsAsync(
+        IReadOnlyList<PlannedAlert> before,
+        AlertEventChange change,
+        DateTimeZone zone,
+        IAlertStore store,
+        Instant now,
+        CancellationToken cancellationToken)
+    {
+        foreach (var from in before.Where(change.Picks))
+        {
+            var to = from.StartsAt == change.OriginalStartsAt && change.Picked() is { } picked
+                ? picked
+                : EventChanges.Moved(from, change, zone);
+            if (from.Key == to.Key) continue;
+
+            var moved = AlertNotifications.Of(to).ToDictionary(notification => notification.LeadMinutes);
+            foreach (var old in AlertNotifications.Of(from))
+            {
+                if (!moved.TryGetValue(old.LeadMinutes, out var next)) continue;
+                if (await store.IsSkippedAsync(old.Key, cancellationToken)) await store.SkipAsync(next.Key, to.StartsAt, now, cancellationToken);
+                if (next.AlertAt > now) continue;
+
+                if (await store.DeliveryAsync(old.Key, cancellationToken) is { } delivery
+                    && await store.TryClaimAsync(next.Key, to.StartsAt, now, cancellationToken))
+                {
+                    await store.RecordOutcomeAsync(next.Key, delivery.Outcome, now, cancellationToken, delivery.Receipt);
+                }
+
+                if ((await store.AcknowledgementsAsync(cancellationToken)).GetValueOrDefault(old.Key) is { } acknowledgement)
+                {
+                    await store.AcknowledgeAsync(next.Key, to.StartsAt, acknowledgement.Via, acknowledgement.At, cancellationToken);
+                }
             }
         }
     }

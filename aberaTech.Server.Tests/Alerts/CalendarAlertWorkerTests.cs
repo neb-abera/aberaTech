@@ -31,9 +31,13 @@ public sealed class CalendarAlertWorkerTests : IDisposable
 
     private readonly List<Harness> _harnesses = [];
 
+    /// <summary>The fixture events: their reminders are the owner's own, so the send path rings what the feed gives.</summary>
+    private static readonly string[] Fixtures = ["standup@google.com", "review@google.com", "daily@google.com", "dentist@google.com", "next-month@google.com", "late@google.com", "weekly@google.com"];
+
     private Harness New(string? feed = null, IAlertStore? store = null, Instant? now = null)
     {
-        var harness = new Harness(feed ?? CriticalStandup(Popup("-PT15M")), store ?? new InMemoryAlertStore(), now ?? Eight);
+        (store as InMemoryAlertStore)?.OwnReminders(Fixtures);
+        var harness = new Harness(feed ?? CriticalStandup(Popup("-PT15M")), store ?? new InMemoryAlertStore().OwnReminders(Fixtures), now ?? Eight);
         _harnesses.Add(harness);
         return harness;
     }
@@ -765,7 +769,7 @@ public sealed class CalendarAlertWorkerTests : IDisposable
     /// <summary>The in-memory store with a settings read that can be made to fail.</summary>
     private sealed class SettingsOutageStore : IAlertStore
     {
-        private readonly InMemoryAlertStore _inner = new();
+        private readonly InMemoryAlertStore _inner = new InMemoryAlertStore().OwnReminders(Fixtures);
 
         public bool SettingsDown { get; set; }
 
@@ -831,6 +835,15 @@ public sealed class CalendarAlertWorkerTests : IDisposable
 
         public Task<IReadOnlyDictionary<string, int>> EventLeadsAsync(CancellationToken cancellationToken) =>
             _inner.EventLeadsAsync(cancellationToken);
+
+        public Task<IReadOnlyDictionary<string, IReadOnlyList<int>>> EventLeadListsAsync(CancellationToken cancellationToken) =>
+            _inner.EventLeadListsAsync(cancellationToken);
+
+        public Task<IReadOnlyDictionary<string, AlertEventChoice>> EventChoicesAsync(CancellationToken cancellationToken) =>
+            _inner.EventChoicesAsync(cancellationToken);
+
+        public Task<IReadOnlyDictionary<string, Instant>> NotificationDelaysAsync(CancellationToken cancellationToken) =>
+            _inner.NotificationDelaysAsync(cancellationToken);
 
         public Task SetEventLeadAsync(string key, int leadMinutes, Instant now, CancellationToken cancellationToken) =>
             _inner.SetEventLeadAsync(key, leadMinutes, now, cancellationToken);
@@ -1023,7 +1036,7 @@ public sealed class CalendarAlertWorkerTests : IDisposable
         box.Clock.Now = AlertTime;
         await box.Worker.TickAsync(CancellationToken.None);
 
-        var delivery = await box.Store.DeliveryAsync("standup@google.com|20261028T130000Z", CancellationToken.None);
+        var delivery = await box.Store.DeliveryAsync("standup@google.com|20261028T130000Z#15", CancellationToken.None);
         Assert.Equal("keptreceipt0000000000000000001", delivery?.Receipt);
 
         var high = New(Standup(Popup("-PT15M")));
@@ -1033,7 +1046,7 @@ public sealed class CalendarAlertWorkerTests : IDisposable
             HttpStatusCode.OK, "{\"status\":1,\"request\":\"r\",\"receipt\":\"notkept0000000000000000000001\"}", "application/json"));
         high.Clock.Now = AlertTime;
         await high.Worker.TickAsync(CancellationToken.None);
-        Assert.Null((await high.Store.DeliveryAsync("standup@google.com|20261028T130000Z", CancellationToken.None))?.Receipt);
+        Assert.Null((await high.Store.DeliveryAsync("standup@google.com|20261028T130000Z#15", CancellationToken.None))?.Receipt);
     }
 
     [Theory]
@@ -1077,7 +1090,8 @@ public sealed class CalendarAlertWorkerTests : IDisposable
         var sent = Assert.Single(box.Pushover.Requests);
         Assert.Equal("Dentist", sent.Form["title"]);
         Assert.Equal("2", sent.Form["priority"]);
-        Assert.Equal("sent", box.Store.Claims["dentist@google.com|20261028T133000Z"]);
+        // Each reminder is claimed under its own key: the occurrence, "#", and the lead.
+        Assert.Equal("sent", box.Store.Claims["dentist@google.com|20261028T133000Z#20"]);
     }
 
     [Fact]
@@ -1224,7 +1238,7 @@ public sealed class CalendarAlertWorkerTests : IDisposable
             throw new TimeoutException("database down");
         }
 
-        private readonly InMemoryAlertStore _inner = new();
+        private readonly InMemoryAlertStore _inner = new InMemoryAlertStore().OwnReminders(Fixtures);
 
         public Task<AlertSettings?> SettingsAsync(CancellationToken cancellationToken) => _inner.SettingsAsync(cancellationToken);
 
@@ -1286,6 +1300,15 @@ public sealed class CalendarAlertWorkerTests : IDisposable
 
         public Task<IReadOnlyDictionary<string, int>> EventLeadsAsync(CancellationToken cancellationToken) =>
             _inner.EventLeadsAsync(cancellationToken);
+
+        public Task<IReadOnlyDictionary<string, IReadOnlyList<int>>> EventLeadListsAsync(CancellationToken cancellationToken) =>
+            _inner.EventLeadListsAsync(cancellationToken);
+
+        public Task<IReadOnlyDictionary<string, AlertEventChoice>> EventChoicesAsync(CancellationToken cancellationToken) =>
+            _inner.EventChoicesAsync(cancellationToken);
+
+        public Task<IReadOnlyDictionary<string, Instant>> NotificationDelaysAsync(CancellationToken cancellationToken) =>
+            _inner.NotificationDelaysAsync(cancellationToken);
 
         public Task SetEventLeadAsync(string key, int leadMinutes, Instant now, CancellationToken cancellationToken) =>
             _inner.SetEventLeadAsync(key, leadMinutes, now, cancellationToken);

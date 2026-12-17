@@ -69,6 +69,12 @@ public class AlertSettingsRecord
     /// <summary>Minutes the morning routine should end before the time to leave. A row saved before the column existed reads 10.</summary>
     public int LeaveBufferMinutes { get; set; } = AlertSettings.DefaultLeaveBufferMinutes;
 
+    /// <summary>Minutes the phone plans to arrive before an event in person. A row saved before the column existed reads 15.</summary>
+    public int ArrivalBufferMinutes { get; set; } = AlertSettings.DefaultArrivalBufferMinutes;
+
+    /// <summary>Minutes before the time to leave the phone rings get ready. A row saved before the column existed reads 30.</summary>
+    public int GetReadyMinutes { get; set; } = AlertSettings.DefaultGetReadyMinutes;
+
     /// <summary>"driving", "walking" or "transit". A row saved before the column existed reads "driving".</summary>
     public string TravelMode { get; set; } = AlertSettings.DefaultTravelMode;
 
@@ -123,7 +129,11 @@ public class AlertEventLeadRecord
     /// <summary>The event's UID, or one occurrence's key: see <see cref="AlertPlanner"/>.</summary>
     public string Key { get; set; } = string.Empty;
 
+    /// <summary>The earliest reminder's lead, which a release before several reminders reads.</summary>
     public int LeadMinutes { get; set; }
+
+    /// <summary>Every reminder's lead, earliest first. Null when one was kept, in LeadMinutes.</summary>
+    public int[]? Leads { get; set; }
 
     public Instant UpdatedAt { get; set; }
 
@@ -289,6 +299,12 @@ public class AlertEventChangeRecord
     public bool Recurring { get; set; }
 
     public string? PickedLocation { get; set; }
+
+    /// <summary>For the rest of a series: every reminder's lead. Null keeps each one's own.</summary>
+    public int[]? Leads { get; set; }
+
+    /// <summary>The picked occurrence's reminders, when it has more than one.</summary>
+    public int[]? PickedLeads { get; set; }
 }
 
 /// <summary>
@@ -405,6 +421,21 @@ public class AlertRoutineExceptionRecord
 
     /// <summary>ISO weekdays it covers, sorted. Null covers the schedule's own dates.</summary>
     public short[]? Days { get; set; }
+
+    /// <summary>The step it changes. Null changes the whole alarm. No foreign key: a save that drops the step drops the change.</summary>
+    public Guid? StepId { get; set; }
+
+    /// <summary>The step's offset while the change holds, 0 to 1440. Null with a step is off.</summary>
+    public short? OffsetMinutes { get; set; }
+
+    /// <summary>On the last date, only rings planned before this time change. Null covers the whole date.</summary>
+    public LocalTime? UntilTime { get; set; }
+
+    /// <summary>"For the next N": N, 1 to 366. Null when the dates were entered as dates.</summary>
+    public short? SpanCount { get; set; }
+
+    /// <summary>rings, days or weeks. Null with SpanCount.</summary>
+    public string? SpanUnit { get; set; }
 }
 
 /// <summary>
@@ -559,4 +590,45 @@ public class CloudRoutineFireRecord
     public string Outcome { get; set; } = "claimed";
 
     public Instant? CompletedAt { get; set; }
+}
+
+/// <summary>
+/// One notification of an event occurrence moved later by Delay. It rings at
+/// DelayedTo. Forgotten with its occurrence, by StartsAt.
+/// </summary>
+public class AlertNotificationDelayRecord
+{
+    /// <summary>The occurrence's key, "#", and the lead: see <see cref="AlertNotifications"/>.</summary>
+    public string NotificationKey { get; set; } = string.Empty;
+
+    public Instant StartsAt { get; set; }
+
+    public Instant DelayedTo { get; set; }
+
+    public Instant UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// The owner's choices for one event that the phone and abera.tech hold, for
+/// every occurrence: its time to leave, its mode, and whether its reminders
+/// are its own. Kept and forgotten as the type chosen for an event is.
+/// </summary>
+public class AlertEventChoiceRecord
+{
+    /// <summary>The event's UID, or its hash when it is longer than a key: see <see cref="AlertPlanner"/>.</summary>
+    public string EventId { get; set; } = string.Empty;
+
+    /// <summary>Ring the time to leave. Null follows the mode.</summary>
+    public bool? LeaveBy { get; set; }
+
+    /// <summary>"inPerson" or "virtual". Null detects it.</summary>
+    public string? Mode { get; set; }
+
+    /// <summary>The owner set the event's reminders, so the defaults for its mode no longer apply.</summary>
+    public bool RemindersSet { get; set; }
+
+    public Instant UpdatedAt { get; set; }
+
+    /// <summary>The last calendar read that had the event. A row unseen for 60 days is forgotten.</summary>
+    public Instant LastSeenAt { get; set; }
 }

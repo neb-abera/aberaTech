@@ -56,6 +56,12 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
     /// <summary>The leads kept here for events someone else organized.</summary>
     public DbSet<AlertEventLeadRecord> AlertEventLeads => Set<AlertEventLeadRecord>();
 
+    /// <summary>Notifications of event occurrences moved later by Delay, by notification key.</summary>
+    public DbSet<AlertNotificationDelayRecord> AlertNotificationDelays => Set<AlertNotificationDelayRecord>();
+
+    /// <summary>Each event's time to leave, mode, and whether its reminders are its own, by event id.</summary>
+    public DbSet<AlertEventChoiceRecord> AlertEventChoices => Set<AlertEventChoiceRecord>();
+
     /// <summary>The phones paired on /alerts, by the hash of their tokens.</summary>
     public DbSet<AlertDeviceRecord> AlertDevices => Set<AlertDeviceRecord>();
 
@@ -276,6 +282,23 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
             entity.Property(rule => rule.Type).HasMaxLength(AlertTypes.MaxLength).IsRequired();
         });
 
+        builder.Entity<AlertNotificationDelayRecord>(entity =>
+        {
+            entity.HasKey(delay => delay.NotificationKey);
+            entity.Property(delay => delay.NotificationKey).HasMaxLength(AlertNotifications.MaxKeyLength);
+            // The prune deletes by it.
+            entity.HasIndex(delay => delay.StartsAt);
+        });
+
+        builder.Entity<AlertEventChoiceRecord>(entity =>
+        {
+            entity.HasKey(choice => choice.EventId);
+            entity.Property(choice => choice.EventId).HasMaxLength(AlertPlanner.MaxKeyLength);
+            entity.Property(choice => choice.Mode).HasMaxLength(EventModes.MaxLength);
+            // The prune deletes by it.
+            entity.HasIndex(choice => choice.LastSeenAt);
+        });
+
         builder.Entity<AlertEventLeadRecord>(entity =>
         {
             entity.HasKey(lead => lead.Key);
@@ -306,7 +329,7 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
         builder.Entity<AlertAcknowledgementRecord>(entity =>
         {
             entity.HasKey(acknowledgement => acknowledgement.OccurrenceKey);
-            entity.Property(acknowledgement => acknowledgement.OccurrenceKey).HasMaxLength(AlertPlanner.MaxKeyLength);
+            entity.Property(acknowledgement => acknowledgement.OccurrenceKey).HasMaxLength(AlertNotifications.MaxKeyLength);
             entity.Property(acknowledgement => acknowledgement.Via).HasMaxLength(16).IsRequired();
         });
 
@@ -352,6 +375,8 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
         builder.Entity<AlertSettingsRecord>(entity =>
         {
             entity.Property(settings => settings.LeaveBufferMinutes).HasDefaultValue(Alerts.AlertSettings.DefaultLeaveBufferMinutes);
+            entity.Property(settings => settings.ArrivalBufferMinutes).HasDefaultValue(Alerts.AlertSettings.DefaultArrivalBufferMinutes);
+            entity.Property(settings => settings.GetReadyMinutes).HasDefaultValue(Alerts.AlertSettings.DefaultGetReadyMinutes);
             entity.Property(settings => settings.TravelMode).HasMaxLength(Alerts.AlertSettings.MaxTravelModeLength).HasDefaultValue(Alerts.AlertSettings.DefaultTravelMode).IsRequired();
             entity.Property(settings => settings.HomeAddress).HasMaxLength(Alerts.AlertSettings.MaxHomeAddressLength);
         });
@@ -359,6 +384,7 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
         builder.Entity<AlertRoutineExceptionRecord>(entity =>
         {
             entity.HasKey(exception => new { exception.RoutineId, exception.Id });
+            entity.Property(exception => exception.SpanUnit).HasMaxLength(Alerts.RoutineSpans.MaxUnitLength);
             entity.HasOne<AlertRoutineRecord>().WithMany().HasForeignKey(exception => exception.RoutineId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -412,14 +438,14 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
         builder.Entity<AlertSkipRecord>(entity =>
         {
             entity.HasKey(skip => skip.OccurrenceKey);
-            entity.Property(skip => skip.OccurrenceKey).HasMaxLength(AlertPlanner.MaxKeyLength);
+            entity.Property(skip => skip.OccurrenceKey).HasMaxLength(AlertNotifications.MaxKeyLength);
         });
 
         builder.Entity<AlertDeliveryRecord>(entity =>
         {
             // The key is the dedupe: one row per occurrence, ever.
             entity.HasKey(delivery => delivery.OccurrenceKey);
-            entity.Property(delivery => delivery.OccurrenceKey).HasMaxLength(AlertPlanner.MaxKeyLength);
+            entity.Property(delivery => delivery.OccurrenceKey).HasMaxLength(AlertNotifications.MaxKeyLength);
             entity.Property(delivery => delivery.Outcome).HasMaxLength(64).IsRequired();
             entity.Property(delivery => delivery.Receipt).HasMaxLength(PushoverClient.MaxReceiptLength);
             entity.HasIndex(delivery => delivery.ClaimedAt);

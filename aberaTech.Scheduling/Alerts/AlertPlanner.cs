@@ -67,6 +67,36 @@ public sealed record PlannedAlert(
     /// list and the phone until it is over. Sending still stops at <see cref="Until"/>.
     /// </summary>
     public Instant ListedUntil => EndsAt is { } end && end > Until ? end : Until;
+
+    /// <summary>
+    /// Every popup or sound reminder on the occurrence. Empty when it has one
+    /// alert only, at <see cref="AlertAt"/>. AlertAt is always the earliest.
+    /// See <see cref="AlertNotifications"/>.
+    /// </summary>
+    public IReadOnlyList<AlertReminder> Reminders { get; init; } = [];
+
+    /// <summary>
+    /// The occurrence's key when this is one notification of it, as the
+    /// send path expands it (<see cref="AlertNotifications.Expand"/>). Null
+    /// for an occurrence and for a routine ring.
+    /// </summary>
+    public string? NotificationOf { get; init; }
+
+    /// <summary>The location or the description holds a Teams, Zoom, Google Meet or Webex meeting.</summary>
+    public bool MeetingLink { get; init; }
+
+    /// <summary>The owner's mode for the event, "inPerson" or "virtual". Null detects it (<see cref="EventModes"/>).</summary>
+    public string? Mode { get; init; }
+
+    /// <summary>The owner's choice to ring the time to leave. Null follows the mode.</summary>
+    public bool? LeaveBy { get; init; }
+
+    /// <summary>
+    /// The owner set the event's reminders. False takes the defaults for its
+    /// mode (<see cref="AlertNotifications.Of"/>). True outside the plan's
+    /// merge, which reads the choices.
+    /// </summary>
+    public bool RemindersSet { get; init; } = true;
 }
 
 /// <summary>
@@ -92,7 +122,8 @@ public sealed class CalendarFeedException(string message, Exception? inner = nul
 /// at 09:00 local on both sides of a clock change.
 ///
 /// One alert per occurrence. Of the event's popup and sound reminders the
-/// earliest is the alert. Mail reminders are ignored: they are for the
+/// earliest is the alert, and each is a notification of its own
+/// (<see cref="PlannedAlert.Reminders"/>). Mail reminders are ignored: they are for the
 /// inbox, not the phone. With no usable reminder the alert is the default
 /// lead before the start. An event marked #critical is flagged as an alarm.
 /// </remarks>
@@ -228,7 +259,8 @@ public static partial class AlertPlanner
         Instant? shownEnd = calendarEvent.DtEnd is null && calendarEvent.Duration is null ? null : end;
         // A reminder "one day before" is a day on the event's own clock.
         var eventZone = ZoneOf(startTime) ?? zone;
-        var reminder = EarliestReminder(calendarEvent, start, end, eventZone);
+        var reminders = Reminders(calendarEvent, start, end, eventZone);
+        Instant? reminder = reminders.Count == 0 ? null : start - reminders.Max(one => one.Before);
 
         var summary = calendarEvent.Summary ?? "";
         var critical = Mark().IsMatch(summary) || Mark().IsMatch(calendarEvent.Description ?? "");
@@ -245,13 +277,23 @@ public static partial class AlertPlanner
             shownEnd,
             calendarEvent.RecurrenceRule is not null || calendarEvent.RecurrenceIdentifier is not null,
             Organizer: Address(calendarEvent.Organizer?.Value)?.Trim(),
-            AllDay: calendarEvent.IsAllDay);
+            AllDay: calendarEvent.IsAllDay)
+        {
+            Reminders = reminders,
+            MeetingLink = EventModes.IsMeetingLink(calendarEvent.Location) || EventModes.IsMeetingLink(calendarEvent.Description),
+        };
         return alert.ListedUntil <= now ? null : alert;
     }
 
-    private static Instant? EarliestReminder(CalendarEvent calendarEvent, Instant start, Instant end, DateTimeZone zone)
+    /// <summary>
+    /// The event's popup and sound reminders, one per lead. A reminder
+    /// relative to the start keeps the lead it states, "1 day before" as
+    /// 1440 minutes. One relative to the end, or at a fixed time, takes the
+    /// whole minutes from it to the start.
+    /// </summary>
+    private static IReadOnlyList<AlertReminder> Reminders(CalendarEvent calendarEvent, Instant start, Instant end, DateTimeZone zone)
     {
-        Instant? earliest = null;
+        var reminders = new List<AlertReminder>();
         foreach (var alarm in calendarEvent.Alarms)
         {
             if (!string.Equals(alarm.Action, "DISPLAY", StringComparison.OrdinalIgnoreCase)
@@ -260,19 +302,38 @@ public static partial class AlertPlanner
                 continue;
             }
 
+            var fromEnd = alarm.Trigger is { IsRelative: true, Related: { } related }
+                          && string.Equals(related, "END", StringComparison.OrdinalIgnoreCase);
             Instant? at = alarm.Trigger switch
             {
-                { IsRelative: true, Duration: { } offset } trigger => Shift(
-                    string.Equals(trigger.Related, "END", StringComparison.OrdinalIgnoreCase) ? end : start, offset, zone),
+                { IsRelative: true, Duration: { } offset } => Shift(fromEnd ? end : start, offset, zone),
                 { DateTime: { } fixedTime } => ToInstant(fixedTime, zone),
                 _ => null
             };
+            if (at is not { } value) continue;
 
-            if (at is { } value && (earliest is null || value < earliest)) earliest = value;
+            var before = start - value;
+            var lead = alarm.Trigger is { IsRelative: true, Duration: { } stated } && !fromEnd
+                ? -Nominal(stated)
+                : (int)Math.Round(before.TotalMinutes);
+            reminders.Add(new AlertReminder(lead, before));
         }
 
-        return earliest;
+        return
+        [
+            .. reminders
+                .GroupBy(reminder => reminder.LeadMinutes)
+                .Select(group => group.MaxBy(reminder => reminder.Before)!)
+                .OrderByDescending(reminder => reminder.Before)
+        ];
     }
+
+    /// <summary>A trigger offset in whole minutes as it is written: a day is 1440, whatever the clocks do.</summary>
+    private static int Nominal(IcalDuration offset) =>
+        (int)Math.Round(((offset.Weeks ?? 0) * 7 + (offset.Days ?? 0)) * 1440d
+                        + (offset.Hours ?? 0) * 60d
+                        + (offset.Minutes ?? 0)
+                        + (offset.Seconds ?? 0) / 60d);
 
     /// <summary>
     /// A trigger offset from a start or end. Weeks and days are calendar days

@@ -17,7 +17,7 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216024524_DayViewSettings";
+    public override string LastMigrationId => "20261217195401_NotificationsAndStepChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -51,8 +51,8 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertAcknowledgementRecord", b =>
             {
                 b.Property<string>("OccurrenceKey")
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasMaxLength(207)
+                    .HasColumnType("character varying(207)");
 
                 b.Property<Instant>("AcknowledgedAt")
                     .HasColumnType("timestamp with time zone");
@@ -156,8 +156,8 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertDeliveryRecord", b =>
             {
                 b.Property<string>("OccurrenceKey")
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasMaxLength(207)
+                    .HasColumnType("character varying(207)");
 
                 b.Property<Instant>("ClaimedAt")
                     .HasColumnType("timestamp with time zone");
@@ -264,6 +264,9 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("LeadMinutes")
                     .HasColumnType("integer");
 
+                b.PrimitiveCollection<int[]>("Leads")
+                    .HasColumnType("integer[]");
+
                 b.Property<string>("Location")
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
@@ -273,6 +276,9 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Instant>("OriginalStartsAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.PrimitiveCollection<int[]>("PickedLeads")
+                    .HasColumnType("integer[]");
 
                 b.Property<string>("PickedLocation")
                     .HasMaxLength(200)
@@ -303,6 +309,35 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AlertEventChanges");
             });
 
+        modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertEventChoiceRecord", b =>
+            {
+                b.Property<string>("EventId")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<Instant>("LastSeenAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool?>("LeaveBy")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Mode")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<bool>("RemindersSet")
+                    .HasColumnType("boolean");
+
+                b.Property<Instant>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("EventId");
+
+                b.HasIndex("LastSeenAt");
+
+                b.ToTable("AlertEventChoices");
+            });
+
         modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertEventLeadRecord", b =>
             {
                 b.Property<string>("Key")
@@ -314,6 +349,9 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("LeadMinutes")
                     .HasColumnType("integer");
+
+                b.PrimitiveCollection<int[]>("Leads")
+                    .HasColumnType("integer[]");
 
                 b.Property<Instant>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
@@ -388,6 +426,28 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("AlertMutes");
+            });
+
+        modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertNotificationDelayRecord", b =>
+            {
+                b.Property<string>("NotificationKey")
+                    .HasMaxLength(207)
+                    .HasColumnType("character varying(207)");
+
+                b.Property<Instant>("DelayedTo")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Instant>("StartsAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Instant>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("NotificationKey");
+
+                b.HasIndex("StartsAt");
+
+                b.ToTable("AlertNotificationDelays");
             });
 
         modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertPushStateRecord", b =>
@@ -506,8 +566,24 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                 b.Property<short?>("Minute")
                     .HasColumnType("smallint");
 
+                b.Property<short?>("OffsetMinutes")
+                    .HasColumnType("smallint");
+
+                b.Property<short?>("SpanCount")
+                    .HasColumnType("smallint");
+
+                b.Property<string>("SpanUnit")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)");
+
+                b.Property<Guid?>("StepId")
+                    .HasColumnType("uuid");
+
                 b.Property<LocalDate>("ToDate")
                     .HasColumnType("date");
+
+                b.Property<LocalTime?>("UntilTime")
+                    .HasColumnType("time");
 
                 b.HasKey("RoutineId", "Id");
 
@@ -649,6 +725,11 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Id")
                     .HasColumnType("integer");
 
+                b.Property<int>("ArrivalBufferMinutes")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(15);
+
                 b.Property<int>("BackupDelaySeconds")
                     .HasColumnType("integer");
 
@@ -661,6 +742,11 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(16)
                     .HasColumnType("character varying(16)")
                     .HasDefaultValue("none");
+
+                b.Property<int>("GetReadyMinutes")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(30);
 
                 b.Property<string>("HomeAddress")
                     .HasMaxLength(200)
@@ -738,8 +824,8 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("aberaTech.Scheduling.Alerts.AlertSkipRecord", b =>
             {
                 b.Property<string>("OccurrenceKey")
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasMaxLength(207)
+                    .HasColumnType("character varying(207)");
 
                 b.Property<Instant>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
