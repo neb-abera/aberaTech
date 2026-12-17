@@ -282,7 +282,10 @@ jobs:
     # job-level env for the Codecov step below.
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-    timeout-minutes: 30
+    # The whole server suite, 3,050 tests on 17 Dec 2026, ran 26 to 29
+    # minutes on the hosted runner that day, and two runs were canceled at
+    # 30 with every test passed.
+    timeout-minutes: 45
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
