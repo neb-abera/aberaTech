@@ -27,7 +27,11 @@ describe("BodyCompositionGoals", () => {
 
   it("leaves out the lean mass line when the weight goal already allows the body fat goal", () => {
     expect(
-      tiedSentence({ ...neb, weightGoalLb: 140, leanForGoalAtWeightGoalLb: 126 }),
+      tiedSentence({
+        ...neb,
+        weightGoalLb: 140,
+        leanForGoalAtWeightGoalLb: 126,
+      }),
     ).not.toContain("more than today");
   });
 

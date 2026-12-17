@@ -94,7 +94,12 @@ function GoalField({
 
   const save = () => {
     const value = Number(text);
-    if (text.trim() === "" || !Number.isFinite(value) || value < min || value > max) {
+    if (
+      text.trim() === "" ||
+      !Number.isFinite(value) ||
+      value < min ||
+      value > max
+    ) {
       setStatus({ ok: false, text: `${label} must be ${min}-${max} ${unit}.` });
       return;
     }
@@ -176,100 +181,105 @@ export default function BodyCompositionGoals({
   return (
     <Box>
       <Collapse in={open} id={BODY_GOALS_ID}>
-    <Stack spacing={2} sx={{ mt: 1 }}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-        <GoalField
-          label="Goal weight"
-          unit="lb"
-          initial={weight?.goal ?? null}
-          min={66}
-          max={550}
-          onSave={saveWeight}
-        />
-        <GoalField
-          label="Goal body fat"
-          unit="%"
-          initial={fat?.goal ?? null}
-          min={3}
-          max={50}
-          onSave={saveFat}
-          reset={
-            fatSetHere ? { label: "Use the sheet's", run: resetToSheet } : undefined
-          }
-        />
-      </Stack>
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+            <GoalField
+              label="Goal weight"
+              unit="lb"
+              initial={weight?.goal ?? null}
+              min={66}
+              max={550}
+              onSave={saveWeight}
+            />
+            <GoalField
+              label="Goal body fat"
+              unit="%"
+              initial={fat?.goal ?? null}
+              min={3}
+              max={50}
+              onSave={saveFat}
+              reset={
+                fatSetHere
+                  ? { label: "Use the sheet's", run: resetToSheet }
+                  : undefined
+              }
+            />
+          </Stack>
 
-      {b ? (
-        <Box component="section" aria-label="Weight and body fat together">
-          <Typography variant="subtitle1" component="h3">
-            Weight and body fat together
-          </Typography>
-          <Typography variant="body2" sx={{ mb: 1 }}>
-            {tiedSentence(b)}
-          </Typography>
-          <Box sx={{ overflowX: "auto" }}>
-            <Table
-              size="small"
-              sx={{ "& td, & th": { py: 0.5, px: { xs: 0.5, sm: 1.5 } } }}
-            >
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ pl: 0 }}>Weight (lb)</TableCell>
-                  <TableCell align="right">Body fat, lifting (%)</TableCell>
-                  <TableCell align="right">Body fat, all lean kept (%)</TableCell>
-                  <TableCell align="right">
-                    At {b.rateLbPerWeek} lb a week
-                  </TableCell>
-                  <TableCell align="right" sx={{ pr: 0 }}>
-                    At {b.planRateLbPerWeek} lb a week
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {b.rows.map((r) => (
-                  <TableRow key={`${r.weightLb}-${r.label ?? ""}`}>
-                    <TableCell sx={{ pl: 0 }}>
-                      {r.weightLb}
-                      {r.label ? (
-                        <Typography
-                          component="span"
-                          variant="caption"
-                          color="text.secondary"
-                        >
-                          {" "}
-                          {r.label}
-                        </Typography>
-                      ) : null}
-                    </TableCell>
-                    <TableCell align="right">{r.bodyFat}</TableCell>
-                    <TableCell align="right">{r.bodyFatLeanHeld}</TableCell>
-                    <TableCell align="right">{monthYear(r.on)}</TableCell>
-                    <TableCell align="right" sx={{ pr: 0 }}>
-                      {monthYear(r.onPlanRate)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Box>
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            component="p"
-            sx={{ mt: 1 }}
-          >
-            Body fat, lifting: 83% of each pound lost is fat when you lift
-            through a cut (Heymsfield 2014). All lean kept: today's lean mass
-            over the weight. {b.rateLbPerWeek} lb a week is your rate from here
-            on the Bodyweight row, from your weigh-ins and your plan.{" "}
-            {b.planRateLbPerWeek} lb a week is your plan's {b.planLbPerWeek} lb
-            at the share dieters reach (Thomas 2013). Each pound of lean mass you
-            gain raises the weight for {b.targetPercent}% by{" "}
-            {(1 / (1 - b.targetPercent / 100)).toFixed(2)} lb.
-          </Typography>
-        </Box>
-      ) : null}
-    </Stack>
+          {b ? (
+            <Box component="section" aria-label="Weight and body fat together">
+              <Typography variant="subtitle1" component="h3">
+                Weight and body fat together
+              </Typography>
+              <Typography variant="body2" sx={{ mb: 1 }}>
+                {tiedSentence(b)}
+              </Typography>
+              <Box sx={{ overflowX: "auto" }}>
+                <Table
+                  size="small"
+                  sx={{ "& td, & th": { py: 0.5, px: { xs: 0.5, sm: 1.5 } } }}
+                >
+                  <TableHead>
+                    <TableRow>
+                      <TableCell sx={{ pl: 0 }}>Weight (lb)</TableCell>
+                      <TableCell align="right">Body fat, lifting (%)</TableCell>
+                      <TableCell align="right">
+                        Body fat, all lean kept (%)
+                      </TableCell>
+                      <TableCell align="right">
+                        At {b.rateLbPerWeek} lb a week
+                      </TableCell>
+                      <TableCell align="right" sx={{ pr: 0 }}>
+                        At {b.planRateLbPerWeek} lb a week
+                      </TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {b.rows.map((r) => (
+                      <TableRow key={`${r.weightLb}-${r.label ?? ""}`}>
+                        <TableCell sx={{ pl: 0 }}>
+                          {r.weightLb}
+                          {r.label ? (
+                            <Typography
+                              component="span"
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              {" "}
+                              {r.label}
+                            </Typography>
+                          ) : null}
+                        </TableCell>
+                        <TableCell align="right">{r.bodyFat}</TableCell>
+                        <TableCell align="right">{r.bodyFatLeanHeld}</TableCell>
+                        <TableCell align="right">{monthYear(r.on)}</TableCell>
+                        <TableCell align="right" sx={{ pr: 0 }}>
+                          {monthYear(r.onPlanRate)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Box>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                component="p"
+                sx={{ mt: 1 }}
+              >
+                Body fat, lifting: 83% of each pound lost is fat when you lift
+                through a cut (Heymsfield 2014). All lean kept: today's lean
+                mass over the weight. {b.rateLbPerWeek} lb a week is your rate
+                from here on the Bodyweight row, from your weigh-ins and your
+                plan. {b.planRateLbPerWeek} lb a week is your plan's{" "}
+                {b.planLbPerWeek} lb at the share dieters reach (Thomas 2013).
+                Each pound of lean mass you gain raises the weight for{" "}
+                {b.targetPercent}% by{" "}
+                {(1 / (1 - b.targetPercent / 100)).toFixed(2)} lb.
+              </Typography>
+            </Box>
+          ) : null}
+        </Stack>
       </Collapse>
     </Box>
   );
