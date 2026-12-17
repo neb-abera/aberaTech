@@ -623,7 +623,7 @@ export async function saveGoal(goal: {
   metric: string;
   targetValue: number;
   targetDate: string;
-  distanceMeters: number;
+  distanceMeters?: number | null;
   label: string;
 }): Promise<void> {
   const response = await fetch("/api/fitness/goals", {
@@ -1254,6 +1254,38 @@ export interface Goals {
   dueSource?: "settings" | "sheet" | null;
   /** The years a lifetime goal is read over, since it has no due date. */
   lifetimeHorizonYears?: number;
+  /** Weight and body fat together, when there is a body fat goal, reading, and weight plan. */
+  bodyComposition?: BodyComposition | null;
+}
+
+/** One weight on the way to the body fat goal. */
+export interface BodyCompositionRow {
+  weightLb: number;
+  /** With 83% of each pound lost as fat (Heymsfield 2014). */
+  bodyFat: number;
+  /** Keeping all of today's lean mass. */
+  bodyFatLeanHeld: number;
+  /** When the weight comes at the rate from here; null past ten years. */
+  on: string | null;
+  /** When it comes at the plan's rate as dieters reach it; null past ten years. */
+  onPlanRate: string | null;
+  label: string | null;
+}
+
+export interface BodyComposition {
+  readingOn: string;
+  readingPercent: number;
+  readingWeightLb: number;
+  leanLb: number;
+  targetPercent: number;
+  weightGoalLb: number;
+  neededLb: number;
+  neededLeanHeldLb: number;
+  leanForGoalAtWeightGoalLb: number;
+  rateLbPerWeek: number;
+  planRateLbPerWeek: number;
+  planLbPerWeek: number;
+  rows: BodyCompositionRow[];
 }
 
 export function fetchGoals(signal?: AbortSignal): Promise<Goals> {

@@ -173,6 +173,15 @@ public static class WeightForecast
         return days > 3650 ? null : state.LevelOn.PlusDays((int)Math.Ceiling(days));
     }
 
+    /// <summary>The days from the latest level to a weight at a given rate; null when the rate is not a loss or it is over ten years.</summary>
+    public static int? DaysAt(WeightState state, double goalLb, double lbPerWeek)
+    {
+        if (state.LevelLb <= goalLb) return 0;
+        if (lbPerWeek <= 0) return null;
+        var days = (state.LevelLb - goalLb) / lbPerWeek * 7;
+        return days > 3650 ? null : (int)Math.Ceiling(days);
+    }
+
     /// <summary>The arithmetic, line by line.</summary>
     public static IReadOnlyList<CalculationStep> Explain(
         WeightPlan plan, WeightState state, double goalLb, LocalDate date, (double Projected, double Sd) at, double chance)
@@ -256,13 +265,26 @@ public static class BodyFatForecast
     public const double LeanShareSd = 0.14;
 
     public const string Model =
-        "Your latest body fat reading and the weight your plan reaches: 83% of the weight lost is fat when you lift through it (Heymsfield 2014)";
+        "Your latest body fat reading, the weight that reading puts at your goal, and how fast your weight is falling: 83% of the weight lost is fat when you lift through it (Heymsfield 2014)";
 
     /// <summary>Body fat at a weight, in percent.</summary>
     public static double At(BodyFatReading reading, double weightLb, double leanShare = LeanShare)
     {
         var fat = reading.Percent / 100 * reading.WeightLb - (1 - leanShare) * (reading.WeightLb - weightLb);
         return Math.Max(0, fat) / weightLb * 100;
+    }
+
+    /// <summary>
+    /// The weight at which the body fat reaches a target, losing <paramref name="leanShare"/>
+    /// of each pound as lean tissue. Pass 0 for a cut that keeps all lean mass.
+    /// </summary>
+    public static double WeightFor(BodyFatReading reading, double targetPercent, double leanShare = LeanShare)
+    {
+        var fat = reading.Percent / 100 * reading.WeightLb;
+        var target = targetPercent / 100;
+        if (fat <= target * reading.WeightLb) return reading.WeightLb;
+        var fatShare = 1 - leanShare;
+        return (fatShare * reading.WeightLb - fat) / (fatShare - target);
     }
 
     /// <summary>Body fat at a projected weight, with the spread the lean share and the weight add.</summary>
@@ -275,27 +297,39 @@ public static class BodyFatForecast
     }
 
     public static IReadOnlyList<CalculationStep> Explain(
-        BodyFatReading reading, (double Projected, double Sd) weight, (double Projected, double Sd) at, LocalDate date, double targetPercent, double chance)
+        BodyFatReading reading,
+        (double Projected, double Sd) weight,
+        (double Projected, double Sd) at,
+        LocalDate date,
+        double targetPercent,
+        double chance,
+        double neededLb,
+        double heldLb,
+        WeightState state)
     {
         var fat = reading.Percent / 100 * reading.WeightLb;
+        var lean = reading.WeightLb - fat;
         var lost = reading.WeightLb - weight.Projected;
         var trace = new CalculationTrace();
         trace.Add("Fat at the reading",
             Text($"{reading.Percent:0.#}% × {reading.WeightLb:0.0} lb on {WeightForecast.Day(reading.Date)}"),
             Text($"{fat:0.0} lb"));
-        trace.Add(Text($"Weight on {WeightForecast.Day(date)}"), "from the Bodyweight row", Text($"{weight.Projected:0.0} ± {weight.Sd:0.0} lb"));
-        trace.Add("Fat lost",
-            Text($"({reading.WeightLb:0.0} − {weight.Projected:0.0}) × (1 − {LeanShare:0.00})"),
-            Text($"{(1 - LeanShare) * lost:0.0} lb"), Citations.HeymsfieldWeightLoss.Id);
+        trace.Add("Lean mass at the reading", Text($"{reading.WeightLb:0.0} − {fat:0.0}"), Text($"{lean:0.0} lb"));
+        trace.Add(Text($"Weight that gives {targetPercent:0.#}%"),
+            Text($"({1 - LeanShare:0.00} × {reading.WeightLb:0.0} − {fat:0.0}) ÷ ({1 - LeanShare:0.00} − {targetPercent / 100:0.00})"),
+            Text($"{neededLb:0.0} lb"), Citations.HeymsfieldWeightLoss.Id);
+        trace.Add(Text($"Same, keeping all lean mass"),
+            Text($"{lean:0.0} ÷ (1 − {targetPercent / 100:0.00})"),
+            Text($"{heldLb:0.0} lb"));
+        trace.Add(Text($"Weight on {WeightForecast.Day(date)}"),
+            Text($"{state.LevelLb:0.0} lb falling {state.RateLbPerWeek:0.00} lb a week, as on the Bodyweight row, stopped at {neededLb:0.0} lb"),
+            Text($"{weight.Projected:0.0} ± {weight.Sd:0.0} lb"));
         trace.Add("Body fat then",
-            Text($"({fat:0.0} − {(1 - LeanShare) * lost:0.0}) ÷ {weight.Projected:0.0}"),
-            Text($"{at.Projected:0.0}% ± {at.Sd:0.0}"));
-        trace.Add(Text($"Chance of {targetPercent:0.#}% by then"),
-            Text($"({targetPercent:0.#} − {at.Projected:0.0}) ÷ {at.Sd:0.0} = {(targetPercent - at.Projected) / at.Sd:0.0} spreads"),
+            Text($"({fat:0.0} − {1 - LeanShare:0.00} × {lost:0.0}) ÷ {weight.Projected:0.0}"),
+            Text($"{at.Projected:0.0}% ± {at.Sd:0.0}"), Citations.HeymsfieldWeightLoss.Id);
+        trace.Add(Text($"Chance of {neededLb:0.0} lb, so {targetPercent:0.#}%, by then"),
+            "the chance on the Bodyweight row's model that the weight has fallen that far",
             Text($"{chance:0%}"));
-        trace.Add(Text($"Fat to lose for {targetPercent:0.#}% at {weight.Projected:0.0} lb"),
-            Text($"{fat - (1 - LeanShare) * lost:0.0} − {targetPercent / 100:0.00} × {weight.Projected:0.0}"),
-            Text($"{fat - (1 - LeanShare) * lost - targetPercent / 100 * weight.Projected:0.0} lb"));
         return trace.Steps;
     }
 

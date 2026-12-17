@@ -30,6 +30,10 @@ import {
   saveGoalsDue,
 } from "../core/api";
 import { formatChance, formatSeconds } from "../core/format";
+import BodyCompositionGoals, {
+  BODY_GOALS_ID,
+  holdsBodyGoals,
+} from "./BodyCompositionGoals";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
 
@@ -78,7 +82,11 @@ export function standardLabel(row: GoalRow, standard: GoalStandard): string {
 /** The tag a goal earns from the athlete's own note in column I. */
 export function goalTag(row: GoalRow): string | null {
   const note = row.note ?? "";
-  if (/inferred/i.test(note)) return "inferred";
+  // A pinned goal is worked out from the 3200 m goal, so the sheet's note on
+  // its old number no longer describes it. On 17 Dec 2026 the 10-mile kept
+  // "inferred" from its 2 Nov note while the 5-mile and ruck showed none.
+  const pinned = row.goalBasisLabel?.startsWith("pinned") ?? false;
+  if (!pinned && /inferred/i.test(note)) return "inferred";
   // The note's own claim decides: "FBI PFT 10-point mark" names the FBI.
   if (/FBI PFT (maximum|10-point mark)/i.test(note)) return "FBI max";
   // Evoke is tagged from its published standards (the server's list),
@@ -516,8 +524,20 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
   );
 }
 
-function SectionCard({ section }: { section: GoalSection }) {
+function SectionCard({
+  section,
+  goals,
+  onSaved,
+}: {
+  section: GoalSection;
+  goals: Goals;
+  onSaved: () => void;
+}) {
   const headingId = `goal-section-${section.name.replace(/\W+/g, "-").toLowerCase()}`;
+  const bodyGoals = holdsBodyGoals(section.rows);
+  // Closed at first, and opened from the heading row, so the goals still
+  // fit about one desktop screen.
+  const [bodyOpen, setBodyOpen] = React.useState(false);
   return (
     <Card variant="outlined" component="section" aria-labelledby={headingId}>
       <CardContent sx={{ "&:last-child": { pb: 1.5 } }}>
@@ -532,6 +552,16 @@ function SectionCard({ section }: { section: GoalSection }) {
           <Typography variant="h6" component="h2" id={headingId}>
             {section.name}
           </Typography>
+          {bodyGoals ? (
+            <Button
+              size="small"
+              onClick={() => setBodyOpen((v) => !v)}
+              aria-expanded={bodyOpen}
+              aria-controls={BODY_GOALS_ID}
+            >
+              {bodyOpen ? "Hide goals" : "Set goals"}
+            </Button>
+          ) : null}
           {section.test ? (
             <Typography variant="body2" color="text.secondary">
               <Typography
@@ -587,6 +617,14 @@ function SectionCard({ section }: { section: GoalSection }) {
           >
             {section.scoringNote}
           </Typography>
+        ) : null}
+        {bodyGoals ? (
+          <BodyCompositionGoals
+            goals={goals}
+            rows={section.rows}
+            onSaved={onSaved}
+            open={bodyOpen}
+          />
         ) : null}
       </CardContent>
     </Card>
@@ -906,7 +944,12 @@ export default function GoalsPanel({
         {splitByRows(goals.sections).map((column) => (
           <Stack key={column[0]?.name ?? "empty"} spacing={2}>
             {column.map((section) => (
-              <SectionCard key={section.name} section={section} />
+              <SectionCard
+                key={section.name}
+                section={section}
+                goals={goals}
+                onSaved={() => setVersion((v) => v + 1)}
+              />
             ))}
           </Stack>
         ))}
