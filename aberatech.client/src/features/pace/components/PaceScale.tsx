@@ -205,7 +205,10 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
       }
       if (box.y + box.height > frame.bottom) {
         outside = true;
-        next.bottom = Math.max(next.bottom, Math.ceil(box.y + box.height + pad));
+        next.bottom = Math.max(
+          next.bottom,
+          Math.ceil(box.y + box.height + pad),
+        );
       }
     }
     if (outside) setFrame(next);
