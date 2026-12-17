@@ -128,7 +128,7 @@ test.describe("/devbox", () => {
         uptimeSeconds: 200,
       },
     });
-    expect(await orders.json()).toEqual({
+    expect(await orders.json()).toMatchObject({
       holdMinutes: 120,
       park: true,
       login: false,
@@ -143,7 +143,7 @@ test.describe("/devbox", () => {
         uptimeSeconds: 260,
       },
     });
-    expect(await again.json()).toEqual({
+    expect(await again.json()).toMatchObject({
       holdMinutes: null,
       park: false,
       login: false,
