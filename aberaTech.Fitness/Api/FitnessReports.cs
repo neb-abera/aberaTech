@@ -1153,7 +1153,7 @@ public static class FitnessReports
     }
 
     /// <summary>The lifts the goals workbook names; any other exercise stays in the log and raises nothing.</summary>
-    internal static readonly string[] TrackedLifts = ["deadlift", "bench press", "front squat", "back squat"];
+    internal static readonly string[] TrackedLifts = ["deadlift", "bench press", "back squat"];
 
     private static IReadOnlyList<E1RmDto> StrengthTrend(IReadOnlyList<DatedSet> sets, DateTimeZone zone)
     {
