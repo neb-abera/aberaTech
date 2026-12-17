@@ -41,7 +41,8 @@ public sealed class AlertEventEditRouteTests : IDisposable
         extra: ["RRULE:FREQ=DAILY;COUNT=7", .. extra], alarms: [Popup("-PT10M")]);
 
     private readonly FakeClock _clock = new(Eight);
-    private readonly InMemoryAlertStore _store = new();
+    private readonly InMemoryAlertStore _store = new InMemoryAlertStore().OwnReminders(
+        "standup@google.com", "review@google.com", "daily@google.com", "dentist@google.com", "next-month@google.com", "late@google.com", "weekly@google.com");
     private readonly InMemoryAlertDeviceStore _devices = new();
     private readonly FakeGoogleCalendar _google = new();
     private readonly RecordingHandler _pushover = new(() => RecordingHandler.Text(
@@ -743,8 +744,8 @@ public sealed class AlertEventEditRouteTests : IDisposable
         await Worker.TickAsync(CancellationToken.None);
         await Worker.TickAsync(CancellationToken.None);
         Assert.Single(Sends);
-        Assert.NotNull(await _store.DeliveryAsync("standup@google.com|20261028T140000Z", CancellationToken.None));
-        Assert.Null(await _store.DeliveryAsync(StandupKey, CancellationToken.None));
+        Assert.NotNull(await _store.DeliveryAsync("standup@google.com|20261028T140000Z#15", CancellationToken.None));
+        Assert.Null(await _store.DeliveryAsync(StandupKey + "#15", CancellationToken.None));
     }
 
     [Fact]

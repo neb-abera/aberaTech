@@ -250,6 +250,159 @@ public sealed class DatabaseAlertStoreTests : IDisposable
     }
 
     [PostgresFact]
+    public async Task A_step_change_until_a_time_with_its_span_reads_back_whole()
+    {
+        var id = Guid.NewGuid();
+        var step = Guid.NewGuid();
+        var moved = new RoutineException(Guid.NewGuid(), new LocalDate(2026, 12, 17), new LocalDate(2026, 12, 19), null, null)
+        {
+            StepId = step,
+            OffsetMinutes = 20,
+            UntilTime = new LocalTime(7, 0),
+            Span = new RoutineExceptionSpan(3, RoutineSpans.Days),
+        };
+        var off = new RoutineException(Guid.NewGuid(), new LocalDate(2026, 12, 24), new LocalDate(2026, 12, 24), null, null) { StepId = step };
+        var whole = new RoutineException(Guid.NewGuid(), new LocalDate(2026, 12, 17), new LocalDate(2026, 12, 18), 5, 30)
+        {
+            Span = new RoutineExceptionSpan(2, RoutineSpans.Rings),
+        };
+        await using (var context = Context())
+        {
+            Assert.True(await new DatabaseAlertStore(context).AddRoutineAsync(
+                Routine("Wake up", id: id) with
+                {
+                    Steps = [new AlertRoutineStep(step, "Take medication", 5, Now)],
+                    Exceptions = [moved, whole, off],
+                },
+                CancellationToken.None));
+        }
+
+        await using var restarted = Context();
+        var read = Assert.Single(await new DatabaseAlertStore(restarted).RoutinesAsync(CancellationToken.None)).Exceptions;
+        Assert.Equal([moved, whole, off], read);
+        Assert.True(read[2].Off);
+        Assert.False(read[0].Off);
+    }
+
+    [PostgresFact]
+    public async Task Several_leads_are_one_row_per_key_and_a_release_before_them_reads_the_earliest()
+    {
+        await using (var context = Context())
+        {
+            var store = new DatabaseAlertStore(context);
+            await store.SetEventLeadsAsync("dentist@army.mil", [15, 60], Now, CancellationToken.None);
+            await store.SetEventLeadsAsync("dentist@army.mil", [15, 60, 1440], Now, CancellationToken.None);
+            await store.SetEventLeadAsync("standup@army.mil", 10, Now, CancellationToken.None);
+        }
+
+        await using var restarted = Context();
+        var store2 = new DatabaseAlertStore(restarted);
+        var lists = await store2.EventLeadListsAsync(CancellationToken.None);
+        Assert.Equal([1440, 60, 15], lists["dentist@army.mil"]);
+        Assert.Equal([10], lists["standup@army.mil"]);
+        Assert.Equal(1440, (await store2.EventLeadsAsync(CancellationToken.None))["dentist@army.mil"]);
+
+        // A single lead saved later replaces the list.
+        await store2.SetEventLeadAsync("dentist@army.mil", 30, Now, CancellationToken.None);
+        Assert.Equal([30], (await store2.EventLeadListsAsync(CancellationToken.None))["dentist@army.mil"]);
+    }
+
+    [PostgresFact]
+    public async Task A_notification_delay_is_one_row_per_key_moved_again_in_place_and_pruned_with_its_occurrence()
+    {
+        var key = "dentist@army.mil|20261028T130000Z#15";
+        await using (var context = Context())
+        {
+            var store = new DatabaseAlertStore(context);
+            await store.SetNotificationDelayAsync(key, Start, Start - Duration.FromMinutes(5), Now, CancellationToken.None);
+            await store.SetNotificationDelayAsync(key, Start, Start, Now, CancellationToken.None);
+            await store.SetNotificationDelayAsync("old@army.mil|20261001T130000Z#15", Now - Duration.FromDays(20), Now, Now, CancellationToken.None);
+            await store.PruneAsync(Now - Duration.FromDays(14), CancellationToken.None);
+        }
+
+        await using var restarted = Context();
+        var delays = await new DatabaseAlertStore(restarted).NotificationDelaysAsync(CancellationToken.None);
+        Assert.Equal(key, Assert.Single(delays).Key);
+        Assert.Equal(Start, delays[key]);
+    }
+
+    [PostgresFact]
+    public async Task An_events_choices_are_one_row_kept_field_by_field_and_forgotten_like_a_type()
+    {
+        var longAgo = Now - Duration.FromDays(61);
+        await using (var context = Context())
+        {
+            var store = new DatabaseAlertStore(context);
+            await store.SetEventChoiceAsync("dentist@army.mil", new AlertEventChoiceChange(LeaveBy: true), longAgo, CancellationToken.None);
+            await store.SetEventChoiceAsync(
+                "dentist@army.mil", new AlertEventChoiceChange(ModeGiven: true, Mode: EventModes.Virtual, RemindersSet: true), longAgo, CancellationToken.None);
+            // A later change of the mode alone keeps the time to leave, and reminders once set stay set.
+            await store.SetEventChoiceAsync("dentist@army.mil", new AlertEventChoiceChange(ModeGiven: true, Mode: null), longAgo, CancellationToken.None);
+            await store.SetEventChoiceAsync("gone@army.mil", new AlertEventChoiceChange(LeaveBy: false), longAgo, CancellationToken.None);
+            await store.SeenEventsAsync(["dentist@army.mil"], Now, Now - Duration.FromDays(60), CancellationToken.None);
+        }
+
+        await using var restarted = Context();
+        var choices = await new DatabaseAlertStore(restarted).EventChoicesAsync(CancellationToken.None);
+        Assert.Equal(["dentist@army.mil"], choices.Keys);
+        Assert.Equal(new AlertEventChoice(true, null, true), choices["dentist@army.mil"]);
+    }
+
+    [PostgresFact]
+    public async Task The_arrival_buffer_and_get_ready_read_back_and_default_to_15_and_30()
+    {
+        await using (var context = Context())
+        {
+            var store = new DatabaseAlertStore(context);
+            await store.SaveSettingsAsync(new AlertSettings(45, 20, "", 15, 3, 24, true, "", []), Now, CancellationToken.None);
+            var saved = (await store.SettingsAsync(CancellationToken.None))!;
+            Assert.Equal((15, 30), (saved.ArrivalBufferMinutes, saved.GetReadyMinutes));
+            await store.SaveSettingsAsync(saved with { ArrivalBufferMinutes = 20, GetReadyMinutes = 45 }, Now, CancellationToken.None);
+        }
+
+        await using var restarted = Context();
+        var read = (await new DatabaseAlertStore(restarted).SettingsAsync(CancellationToken.None))!;
+        Assert.Equal((20, 45), (read.ArrivalBufferMinutes, read.GetReadyMinutes));
+    }
+
+    [PostgresFact]
+    public async Task A_notification_key_longer_than_an_occurrence_key_is_skipped_claimed_and_acknowledged()
+    {
+        var key = new string('k', AlertPlanner.MaxKeyLength) + "#-40320";
+        Assert.Equal(AlertNotifications.MaxKeyLength, key.Length);
+        await using var context = Context();
+        var store = new DatabaseAlertStore(context);
+
+        await store.SkipAsync(key, Start, Now, CancellationToken.None);
+        Assert.True(await store.TryClaimAsync(key, Start, Now, CancellationToken.None));
+        Assert.True(await store.AcknowledgeAsync(key, Start, "phone", Now, CancellationToken.None));
+
+        Assert.True(await store.IsSkippedAsync(key, CancellationToken.None));
+        Assert.True(await store.IsAcknowledgedAsync(key, CancellationToken.None));
+    }
+
+    [PostgresFact]
+    public async Task An_edit_with_several_leads_reads_back_its_leads()
+    {
+        var edit = new AlertEventChange(
+            Guid.NewGuid(), "daily@google.com", Series: true, Start, Deleted: false, "Daily", LocationSet: false, null,
+            Start, Start + Duration.FromMinutes(30), null, null, null, Now, AlertAt: Start - Duration.FromMinutes(60), Reminder: true)
+        {
+            Leads = [60, 15],
+            PickedLeads = [60, 15],
+        };
+        await using (var context = Context())
+        {
+            await new DatabaseAlertStore(context).AddEventChangeAsync(edit, CancellationToken.None);
+        }
+
+        await using var check = Context();
+        var read = Assert.Single(await new DatabaseAlertStore(check).EventChangesAsync(CancellationToken.None));
+        Assert.Equal([60, 15], read.Leads);
+        Assert.Equal([60, 15], read.PickedLeads);
+    }
+
+    [PostgresFact]
     public async Task The_travel_settings_read_back_and_a_row_from_before_them_reads_the_defaults()
     {
         await using (var context = Context())

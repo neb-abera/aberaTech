@@ -83,7 +83,10 @@ public static class CreatedEvents
             AlertSource.Reminder,
             AlertPlanner.EventIdFor(stored.EventId),
             stored.Critical,
-            stored.EndsAt);
+            stored.EndsAt)
+        {
+            MeetingLink = EventModes.IsMeetingLink(stored.Location),
+        };
 }
 
 /// <summary>
@@ -104,34 +107,48 @@ public static class AlertsPlan
             await store.EventChangesAsync(cancellationToken),
             now,
             settings,
-            await store.EventLeadsAsync(cancellationToken));
+            await store.EventLeadListsAsync(cancellationToken),
+            await store.EventChoicesAsync(cancellationToken));
 
     /// <summary>The same plan from rows already read.</summary>
-    /// <param name="leads">The leads kept here, by occurrence key or event UID. An occurrence's own wins.</param>
+    /// <param name="leads">The leads kept here, by occurrence key or event UID, each reminder's minutes. An occurrence's own wins.</param>
     public static IReadOnlyList<PlannedAlert> Merge(
         AlertsSnapshot snapshot,
         IEnumerable<CreatedAlertEvent> created,
         IEnumerable<AlertEventChange> changes,
         Instant now,
         AlertSettings settings,
-        IReadOnlyDictionary<string, int>? leads = null)
+        IReadOnlyDictionary<string, IReadOnlyList<int>>? leads = null,
+        IReadOnlyDictionary<string, AlertEventChoice>? choices = null)
     {
         var plan = EventChanges.Apply(
             CreatedEvents.Merge(snapshot.Plan, snapshot.FeedEventIds, created, now, settings),
             snapshot.Plan,
             changes,
             snapshot.Zone);
-        if (leads is null || leads.Count == 0) return plan;
+        if (leads is { Count: > 0 }) plan = WithLeads(plan, leads);
+        if (choices is null) return plan;
 
+        // Each event's mode, time to leave, and the defaults until its reminders are its own.
         return
         [
-            .. plan
-                .Select(alert => leads.TryGetValue(alert.Key, out var lead) || leads.TryGetValue(alert.EventId, out lead)
-                    ? alert with { AlertAt = alert.StartsAt - Duration.FromMinutes(lead), Source = AlertSource.Reminder }
-                    : alert)
+            .. AlertNotifications.WithChoices(plan, choices, leads)
                 .OrderBy(alert => alert.AlertAt)
                 .ThenBy(alert => alert.StartsAt)
                 .ThenBy(alert => alert.Key, StringComparer.Ordinal)
         ];
     }
+
+    private static IReadOnlyList<PlannedAlert> WithLeads(IReadOnlyList<PlannedAlert> plan, IReadOnlyDictionary<string, IReadOnlyList<int>> leads) =>
+        [
+            .. plan
+                .Select(alert => (leads.TryGetValue(alert.Key, out var kept) || leads.TryGetValue(alert.EventId, out kept)) && kept.Count > 0
+                    ? kept.Count == 1
+                        ? alert with { AlertAt = alert.StartsAt - Duration.FromMinutes(kept[0]), Source = AlertSource.Reminder, Reminders = [] }
+                        : AlertNotifications.WithLeads(alert, kept)
+                    : alert)
+                .OrderBy(alert => alert.AlertAt)
+                .ThenBy(alert => alert.StartsAt)
+                .ThenBy(alert => alert.Key, StringComparer.Ordinal)
+        ];
 }

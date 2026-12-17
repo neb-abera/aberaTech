@@ -93,9 +93,9 @@ public sealed class FakeAlertServices(IClock clock)
     /// Adds an alarm that is due now, until the next <see cref="Reanchor"/>:
     /// "E2E drill", marked #critical, starting in 30 minutes with a reminder
     /// an hour before. Each call is a new event, so an earlier engine's
-    /// acknowledgment of the last one does not carry over.
+    /// acknowledgment of the last one does not carry over. Returns its UID.
     /// </summary>
-    public void AddDue()
+    public string AddDue()
     {
         int count;
         lock (_lock)
@@ -105,6 +105,7 @@ public sealed class FakeAlertServices(IClock clock)
         }
 
         Google.Seed($"e2e-drill-{count}");
+        return $"e2e-drill-{count}";
     }
 
     /// <summary>

@@ -340,7 +340,83 @@ internal sealed class InMemoryAlertStore : IAlertStore
 
     public Task SetEventLeadAsync(string key, int leadMinutes, Instant now, CancellationToken cancellationToken)
     {
-        lock (_lock) _leads[key] = leadMinutes;
+        lock (_lock)
+        {
+            _leads[key] = leadMinutes;
+            _leadLists.Remove(key);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private readonly Dictionary<string, IReadOnlyList<int>> _leadLists = new(StringComparer.Ordinal);
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<int>>> EventLeadListsAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            var all = _leads.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<int>)[pair.Value], StringComparer.Ordinal);
+            foreach (var (key, leads) in _leadLists) all[key] = leads;
+            return Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<int>>>(all);
+        }
+    }
+
+    public Task SetEventLeadsAsync(string key, IReadOnlyList<int> leads, Instant now, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            _leadLists[key] = [.. leads.Distinct().OrderDescending()];
+            _leads[key] = leads.Count == 0 ? 0 : leads.Max();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private readonly Dictionary<string, Instant> _notificationDelays = new(StringComparer.Ordinal);
+
+    public Task<IReadOnlyDictionary<string, Instant>> NotificationDelaysAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock) return Task.FromResult<IReadOnlyDictionary<string, Instant>>(new Dictionary<string, Instant>(_notificationDelays, StringComparer.Ordinal));
+    }
+
+    public Task SetNotificationDelayAsync(string key, Instant startsAt, Instant delayedTo, Instant now, CancellationToken cancellationToken)
+    {
+        lock (_lock) _notificationDelays[key] = delayedTo;
+        return Task.CompletedTask;
+    }
+
+    private readonly Dictionary<string, AlertEventChoice> _choices = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Marks these events' reminders as the owner's own, so they ring the
+    /// reminders their feed gives and not the defaults for their mode. For
+    /// the tests of the send path, whose fixtures have a room and so read as
+    /// in person.
+    /// </summary>
+    public InMemoryAlertStore OwnReminders(params string[] eventIds)
+    {
+        lock (_lock)
+        {
+            foreach (var id in eventIds) _choices[id] = new AlertEventChoice(null, null, true);
+        }
+
+        return this;
+    }
+
+    public Task<IReadOnlyDictionary<string, AlertEventChoice>> EventChoicesAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock) return Task.FromResult<IReadOnlyDictionary<string, AlertEventChoice>>(new Dictionary<string, AlertEventChoice>(_choices, StringComparer.Ordinal));
+    }
+
+    public Task SetEventChoiceAsync(string eventId, AlertEventChoiceChange change, Instant now, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            var old = _choices.GetValueOrDefault(eventId) ?? new AlertEventChoice(null, null, false);
+            _choices[eventId] = new AlertEventChoice(
+                change.LeaveBy ?? old.LeaveBy, change.ModeGiven ? change.Mode : old.Mode, old.RemindersSet || change.RemindersSet);
+        }
+
         return Task.CompletedTask;
     }
 

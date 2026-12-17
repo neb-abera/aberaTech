@@ -66,8 +66,17 @@ public sealed record AlertRoutine(
     public bool KeepsClockTime =>
         !RingsOnce && !(Repeat == RoutineRepeats.Interval && Unit is RoutineRepeats.Minutes or RoutineRepeats.Hours);
 
-    /// <summary>The exception that applies on <paramref name="date"/>, or null.</summary>
-    public RoutineException? ExceptionOn(LocalDate date) => Exceptions.FirstOrDefault(exception => exception.Applies(date));
+    /// <summary>
+    /// The change to the whole alarm that applies to the ring planned at
+    /// <paramref name="scheduled"/>, or null. A change to one step never
+    /// moves the ring.
+    /// </summary>
+    public RoutineException? ExceptionOn(LocalDateTime scheduled) =>
+        Exceptions.FirstOrDefault(exception => exception.IsWhole && exception.Applies(scheduled));
+
+    /// <summary>The change to <paramref name="stepId"/> that applies to the cycle planned at <paramref name="scheduled"/>, or null.</summary>
+    public RoutineException? StepChangeOn(Guid stepId, LocalDateTime scheduled) =>
+        Exceptions.FirstOrDefault(exception => exception.StepId == stepId && exception.Applies(scheduled));
 }
 
 /// <summary>
@@ -78,6 +87,8 @@ public sealed record AlertRoutine(
 /// with the routine's own hour:minute, so check-offs, outcomes and delays
 /// still find it. Neb asked for this on 2026-12-15: an earlier wake-up for a
 /// day or a couple of weeks that returns to the normal time on its own.
+/// With <see cref="StepId"/> it changes that step alone. Neb asked for that
+/// on 2026-12-17.
 /// </summary>
 public sealed record RoutineException(Guid Id, LocalDate From, LocalDate To, int? Hour, int? Minute)
 {
@@ -90,14 +101,43 @@ public sealed record RoutineException(Guid Id, LocalDate From, LocalDate To, int
     /// </summary>
     public IReadOnlyList<int>? Days { get; init; }
 
-    public bool Off => Hour is null;
+    /// <summary>
+    /// The step it changes, or null for the whole alarm. A step's change
+    /// gives it another offset from the item before it, or turns it off. The
+    /// ring and the other steps keep their own offsets. Hour and Minute are
+    /// null with a step.
+    /// </summary>
+    public Guid? StepId { get; init; }
+
+    /// <summary>The step's offset in minutes while the change holds. Null with a step is off. Always null for the whole alarm.</summary>
+    public int? OffsetMinutes { get; init; }
+
+    /// <summary>
+    /// On the last date, only the rings planned before this time change.
+    /// Null covers the whole last date. The planned time is the cycle's
+    /// stamp, the routine's own time.
+    /// </summary>
+    public LocalTime? UntilTime { get; init; }
+
+    /// <summary>How the change was entered, "the next 3 rings", kept to say it back. To already holds the last date.</summary>
+    public RoutineExceptionSpan? Span { get; init; }
+
+    /// <summary>It changes the whole alarm.</summary>
+    public bool IsWhole => StepId is null;
+
+    /// <summary>Nothing rings: the alarm with its steps, or the one step.</summary>
+    public bool Off => IsWhole ? Hour is null : OffsetMinutes is null;
 
     /// <summary>True when it applies on <paramref name="date"/>: in the range, and on one of its weekdays when it names them.</summary>
     public bool Applies(LocalDate date) =>
         From <= date && date <= To && (Days is null || Days.Contains((int)date.DayOfWeek));
 
+    /// <summary>True when it applies to the ring planned at <paramref name="scheduled"/>: on the last date, only before <see cref="UntilTime"/>.</summary>
+    public bool Applies(LocalDateTime scheduled) =>
+        Applies(scheduled.Date) && (scheduled.Date != To || UntilTime is not { } until || scheduled.TimeOfDay < until);
+
     /// <summary>It rings on its weekdays whether or not the schedule does.</summary>
-    public bool AddsDays => Days is not null && !Off;
+    public bool AddsDays => Days is not null && !Off && IsWhole;
 
     /// <summary>The weekdays it covers: its own, or all seven.</summary>
     public IReadOnlyList<int> Weekdays => Days ?? [1, 2, 3, 4, 5, 6, 7];
@@ -105,13 +145,37 @@ public sealed record RoutineException(Guid Id, LocalDate From, LocalDate To, int
     /// <summary>Equal by value, the weekdays included.</summary>
     public bool Equals(RoutineException? other) =>
         other is not null && Id == other.Id && From == other.From && To == other.To && Hour == other.Hour && Minute == other.Minute
-        && (Days is null ? other.Days is null : other.Days is not null && Days.SequenceEqual(other.Days));
+        && (Days is null ? other.Days is null : other.Days is not null && Days.SequenceEqual(other.Days))
+        && StepId == other.StepId && OffsetMinutes == other.OffsetMinutes && UntilTime == other.UntilTime && Span == other.Span;
 
-    public override int GetHashCode() => HashCode.Combine(Id, From, To, Hour, Minute, Days?.Count);
+    public override int GetHashCode() => HashCode.Combine(Id, From, To, Hour, Minute, Days?.Count, StepId, OffsetMinutes);
 
-    /// <summary>The time it rings at on a date in the range. Null when Off.</summary>
-    public LocalTime? Time => Hour is { } hour ? new LocalTime(hour, Minute ?? 0) : null;
+    /// <summary>The time it rings at on a date in the range. Null when Off or for a step.</summary>
+    public LocalTime? Time => IsWhole && Hour is { } hour ? new LocalTime(hour, Minute ?? 0) : null;
 }
+
+/// <summary>"For the next 3 rings": a count, 1 to 366, and rings, days, or weeks.</summary>
+public sealed record RoutineExceptionSpan(int Count, string Unit);
+
+/// <summary>The units a span is entered in, as the phone spells them.</summary>
+public static class RoutineSpans
+{
+    public const string Rings = "rings";
+
+    public const string Days = "days";
+
+    public const string Weeks = "weeks";
+
+    public const int MaxCount = 366;
+
+    /// <summary>The column width of the unit.</summary>
+    public const int MaxUnitLength = 8;
+
+    public static readonly IReadOnlyList<string> Units = [Rings, Days, Weeks];
+}
+
+/// <summary>"For the next N rings, days, or weeks", as the phone sends it.</summary>
+public sealed record RoutineSpanRequest(int? Count, string? Unit);
 
 /// <summary>
 /// An exception as the page and the phone send it. From and To are
@@ -119,10 +183,23 @@ public sealed record RoutineException(Guid Id, LocalDate From, LocalDate To, int
 /// Minute are left out. A missing id gets a new one. Days, ISO weekdays,
 /// limits it to those weekdays of the range and, with a time, rings on them
 /// even where the schedule does not. Missing or null changes the schedule's
-/// own dates.
+/// own dates. StepId changes that step alone: OffsetMinutes, 0 to 1440, or
+/// off when OffsetMinutes is left out. UntilTime is "HH:mm" and ends the
+/// change at that time on the To date. Span says back how it was entered.
+/// Every field after Days is optional, so an older phone keeps working.
 /// </summary>
 public sealed record RoutineExceptionRequest(
-    Guid? Id, string? From, string? To, int? Hour, int? Minute, bool? Off = null, IReadOnlyList<int>? Days = null);
+    Guid? Id,
+    string? From,
+    string? To,
+    int? Hour,
+    int? Minute,
+    bool? Off = null,
+    IReadOnlyList<int>? Days = null,
+    Guid? StepId = null,
+    int? OffsetMinutes = null,
+    string? UntilTime = null,
+    RoutineSpanRequest? Span = null);
 
 /// <summary>How a routine alarm repeats, as the page and the phone spell it.</summary>
 public static class RoutineRepeats
@@ -192,6 +269,18 @@ public sealed record AlertRoutineStep(Guid Id, string Label, int OffsetMinutes, 
 /// EveryDays missing is 1. StartsOn is "yyyy-MM-dd", and needed when EveryDays is above 1.
 /// </summary>
 public sealed record RoutineStepRequest(Guid? Id, string? Label, int? OffsetMinutes, int? EveryDays = null, string? StartsOn = null);
+
+/// <summary>"HH:mm" as the page and the phone send an exception's end time.</summary>
+public static class RoutineExceptionFields
+{
+    private static readonly LocalTimePattern Time = LocalTimePattern.CreateWithInvariantCulture("HH':'mm");
+
+    /// <summary>The time "HH:mm" names, or null when it names none.</summary>
+    public static LocalTime? ParseTime(string? text) =>
+        text is { Length: 5 } && Time.Parse(text) is { Success: true } parsed ? parsed.Value : null;
+
+    public static string? FormatTime(LocalTime? time) => time is { } given ? Time.Format(given) : null;
+}
 
 /// <summary>The bounds of a routine alarm, and the check a create or an update passes before it is stored.</summary>
 public static class AlertRoutines
@@ -272,7 +361,8 @@ public static class AlertRoutines
         }
 
         var steps = ValidateSteps(request.Steps, errors, now);
-        var exceptions = ValidateExceptions(request.Exceptions, repeat, unit, days, errors);
+        var stepIds = (steps ?? saved?.Steps ?? []).Select(step => step.Id).ToHashSet();
+        var exceptions = ValidateExceptions(request.Exceptions, repeat, unit, days, stepIds, errors);
 
         if (errors.Count > 0) return (errors, null);
 
@@ -291,7 +381,11 @@ public static class AlertRoutines
             now)
         {
             Steps = steps ?? [],
-            Exceptions = exceptions ?? (repeat == RoutineRepeats.Weekdays && days.Length == 0 ? [] : saved?.Exceptions ?? []),
+            // Kept changes lose the ones to steps this save removed: they change nothing.
+            Exceptions = exceptions
+                         ?? (repeat == RoutineRepeats.Weekdays && days.Length == 0
+                             ? []
+                             : [.. (saved?.Exceptions ?? []).Where(exception => exception.StepId is not { } step || stepIds.Contains(step))]),
             Repeat = repeat,
             Every = every,
             Unit = unit,
@@ -350,11 +444,19 @@ public static class AlertRoutines
     /// The exceptions to store, or null when the body sent none, which keeps
     /// the stored ones. Errors go under "exceptions" for the list and
     /// "exceptions[i].from" and the like for one. A routine that rings once
-    /// takes none. One every N minutes or hours takes Off only: its rings
-    /// have no single time to move. Ranges may not overlap.
+    /// takes none. One every N minutes or hours takes Off only for the whole
+    /// alarm: its rings have no single time to move. A change to one step is
+    /// taken on any repeating alarm, and names a step it has. Two changes to
+    /// the same target may not share a date. A whole change and a step
+    /// change may.
     /// </summary>
     private static List<RoutineException>? ValidateExceptions(
-        IReadOnlyList<RoutineExceptionRequest?>? given, string repeat, string unit, int[] days, Dictionary<string, string[]> errors)
+        IReadOnlyList<RoutineExceptionRequest?>? given,
+        string repeat,
+        string unit,
+        int[] days,
+        IReadOnlySet<Guid> stepIds,
+        Dictionary<string, string[]> errors)
     {
         if (given is null) return null;
         if (given.Count == 0) return [];
@@ -393,35 +495,73 @@ public static class AlertRoutines
                 else if (Period.DaysBetween(start, end) >= MaxExceptionDays) errors[$"{name}.to"] = [$"At most {MaxExceptionDays} days, from included."];
             }
 
-            var off = exception.Off == true;
-            if (off)
+            var step = exception.StepId is { } named && named != Guid.Empty ? named : (Guid?)null;
+            bool off;
+            if (step is { } stepId)
             {
-                if (exception.Hour is not null || exception.Minute is not null) errors[$"{name}.hour"] = ["Left out when off."];
-            }
-            else if (elapsed)
-            {
-                errors[$"{name}.off"] = ["An alarm every few minutes or hours takes off only."];
+                if (!stepIds.Contains(stepId)) errors[$"{name}.stepId"] = ["A step of this alarm."];
+                if (exception.Hour is not null || exception.Minute is not null) errors[$"{name}.hour"] = ["Left out with a step: a step takes offsetMinutes."];
+                // As the phone reads it: a step change with no offset is off.
+                off = exception.Off ?? exception.OffsetMinutes is null;
+                if (off && exception.OffsetMinutes is not null) errors[$"{name}.offsetMinutes"] = ["Left out when off."];
+                else if (!off && exception.OffsetMinutes is not (>= 0 and <= MaxStepOffsetMinutes))
+                {
+                    errors[$"{name}.offsetMinutes"] = [$"0 to {MaxStepOffsetMinutes} minutes after the item before it, or off."];
+                }
             }
             else
             {
-                if (exception.Hour is not (>= 0 and <= 23)) errors[$"{name}.hour"] = ["0 to 23, or off."];
-                if (exception.Minute is not (>= 0 and <= 59)) errors[$"{name}.minute"] = ["0 to 59."];
+                off = exception.Off == true;
+                if (exception.OffsetMinutes is not null) errors[$"{name}.offsetMinutes"] = ["Only with a stepId."];
+                if (off)
+                {
+                    if (exception.Hour is not null || exception.Minute is not null) errors[$"{name}.hour"] = ["Left out when off."];
+                }
+                else if (elapsed)
+                {
+                    errors[$"{name}.off"] = ["An alarm every few minutes or hours takes off only."];
+                }
+                else
+                {
+                    if (exception.Hour is not (>= 0 and <= 23)) errors[$"{name}.hour"] = ["0 to 23, or off."];
+                    if (exception.Minute is not (>= 0 and <= 59)) errors[$"{name}.minute"] = ["0 to 59."];
+                }
             }
 
             int[]? weekdays = null;
-            if (exception.Days is { } named)
+            if (exception.Days is { } listed)
             {
-                if (named.Count == 0 || named.Any(day => day is < 1 or > 7) || named.Distinct().Count() != named.Count)
+                if (listed.Count == 0 || listed.Any(day => day is < 1 or > 7) || listed.Distinct().Count() != listed.Count)
                 {
                     errors[$"{name}.days"] = ["Weekdays 1 (Monday) to 7 (Sunday), each once, at least one."];
                 }
-                else if (elapsed && !off)
+                else if (elapsed && !off && step is null)
                 {
                     errors[$"{name}.days"] = ["An alarm every few minutes or hours can only be off on chosen weekdays."];
                 }
                 else
                 {
-                    weekdays = [.. named.Order()];
+                    weekdays = [.. listed.Order()];
+                }
+            }
+
+            LocalTime? until = null;
+            if (exception.UntilTime is { } text)
+            {
+                until = RoutineExceptionFields.ParseTime(text);
+                if (until is null) errors[$"{name}.untilTime"] = ["A time as HH:mm."];
+            }
+
+            RoutineExceptionSpan? span = null;
+            if (exception.Span is { } entered)
+            {
+                if (entered.Count is not (>= 1 and <= RoutineSpans.MaxCount) || !RoutineSpans.Units.Contains(entered.Unit ?? ""))
+                {
+                    errors[$"{name}.span"] = [$"A count of 1 to {RoutineSpans.MaxCount} and \"rings\", \"days\" or \"weeks\"."];
+                }
+                else
+                {
+                    span = new RoutineExceptionSpan(entered.Count.Value, entered.Unit!);
                 }
             }
 
@@ -429,9 +569,14 @@ public static class AlertRoutines
             if (!ids.Add(id)) errors["exceptions"] = ["Each exception id once."];
             if (from is { } first && to is { } last && last >= first)
             {
-                exceptions.Add(new RoutineException(id, first, last, off ? null : exception.Hour, off ? null : exception.Minute)
+                exceptions.Add(new RoutineException(
+                    id, first, last, off || step is not null ? null : exception.Hour, off || step is not null ? null : exception.Minute)
                 {
                     Days = weekdays,
+                    StepId = step,
+                    OffsetMinutes = off || step is null ? null : exception.OffsetMinutes,
+                    UntilTime = until,
+                    Span = span,
                 });
             }
         }
@@ -455,9 +600,10 @@ public static class AlertRoutines
         return sorted;
     }
 
-    /// <summary>True when one date of both ranges is a weekday both cover.</summary>
+    /// <summary>True when both change the same target, the whole alarm or one step, and one date of both ranges is a weekday both cover.</summary>
     private static bool Overlap(RoutineException a, RoutineException b)
     {
+        if (a.StepId != b.StepId) return false;
         var first = a.From > b.From ? a.From : b.From;
         var last = a.To < b.To ? a.To : b.To;
         for (var date = first; date <= last && Period.DaysBetween(first, date) < 7; date = date.PlusDays(1))
@@ -564,15 +710,39 @@ public static class AlertRoutines
     /// before it by its own offset. Neb asked on 2026-11-26 for one night
     /// routine with tretinoin and night serum on alternate days.
     /// </summary>
-    public static IReadOnlyList<(AlertRoutineStep Step, int Minutes)> Offsets(AlertRoutine routine, LocalDate date)
+    /// <remarks>
+    /// A change to one step (<see cref="RoutineException.StepId"/>) that
+    /// applies to the cycle planned at <paramref name="scheduled"/> turns
+    /// that step off, and it is left out the same way, or gives it another
+    /// offset. Neb asked for that on 2026-12-17.
+    /// </remarks>
+    public static IReadOnlyList<(AlertRoutineStep Step, int Minutes)> Offsets(AlertRoutine routine, LocalDateTime scheduled)
     {
         var total = 0;
-        return [.. routine.Steps.Where(step => step.RingsOn(date)).Select(step => (step, total += step.OffsetMinutes))];
+        var result = new List<(AlertRoutineStep, int)>();
+        foreach (var step in routine.Steps)
+        {
+            if (!step.RingsOn(scheduled.Date)) continue;
+            var change = routine.StepChangeOn(step.Id, scheduled);
+            if (change is { Off: true }) continue;
+            result.Add((step, total += change?.OffsetMinutes ?? step.OffsetMinutes));
+        }
+
+        return result;
     }
 
     /// <summary>The steps of the ring with this stamp, or none when the stamp is not one.</summary>
     public static IReadOnlyList<(AlertRoutineStep Step, int Minutes)> Offsets(AlertRoutine routine, string cycle) =>
-        RoutineRings.ParseStamp(cycle) is { } scheduled ? Offsets(routine, scheduled.Date) : [];
+        RoutineRings.ParseStamp(cycle) is { } scheduled ? Offsets(routine, scheduled) : [];
+
+    /// <summary>
+    /// The longest a step of the routine can ring after its ring: each
+    /// step's largest offset, saved or changed, added up.
+    /// </summary>
+    public static Duration Reach(AlertRoutine routine) =>
+        Duration.FromMinutes(routine.Steps.Sum(step => Math.Max(
+            step.OffsetMinutes,
+            routine.Exceptions.Where(exception => exception.StepId == step.Id).Max(exception => exception.OffsetMinutes) ?? 0)));
 
     /// <summary>The order the status lists them in: hour, minute, then label.</summary>
     public static IReadOnlyList<AlertRoutine> Sorted(IEnumerable<AlertRoutine> routines) =>

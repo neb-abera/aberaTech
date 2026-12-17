@@ -37,7 +37,8 @@ public sealed class AlertsRouteTests : IDisposable
     private static readonly Instant Eight = Instant.FromUtc(2026, 10, 28, 12, 0);
 
     private readonly FakeClock _clock = new(Eight);
-    private readonly InMemoryAlertStore _store = new();
+    private readonly InMemoryAlertStore _store = new InMemoryAlertStore().OwnReminders(
+        "standup@google.com", "review@google.com", "daily@google.com", "dentist@google.com", "next-month@google.com", "late@google.com", "weekly@google.com");
     private readonly RecordingHandler _pushover =
         new(() => RecordingHandler.Text(HttpStatusCode.OK, "{\"status\":1,\"request\":\"r\"}", "application/json"));
     private readonly RecordingHandler _calendar = new(() => RecordingHandler.Text(
@@ -323,7 +324,8 @@ public sealed class AlertsRouteTests : IDisposable
         await _app.Factory.Services.GetRequiredService<CalendarAlertWorker>().TickAsync(CancellationToken.None);
 
         Assert.Equal(["Test: Standup", "Standup"], _pushover.Requests.Select(request => request.Form["title"]));
-        Assert.Equal("sent", _store.Claims[key]);
+        // Claimed under the reminder's own key: the occurrence, "#", and its lead.
+        Assert.Equal("sent", _store.Claims[key + "#15"]);
     }
 
     [Fact]

@@ -69,7 +69,8 @@ public static class PushoverCallback
         if (delivery is null) return Results.NotFound();
 
         // A second call, or one after the phone or a browser answered: nothing more to do.
-        if (await store.IsAcknowledgedAsync(delivery.Key, cancellationToken))
+        if (await store.IsAcknowledgedAsync(delivery.Key, cancellationToken)
+            || (AlertNotifications.OccurrenceOf(delivery.Key) is { } occurrence && await store.IsAcknowledgedAsync(occurrence, cancellationToken)))
         {
             await AlertAcknowledgementLog.LateAsync(
                 store, loggers, delivery.Key, AlertAcknowledgementVia.Pushover, clock.GetCurrentInstant(), cancellationToken);

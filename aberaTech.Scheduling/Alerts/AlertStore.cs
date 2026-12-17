@@ -108,6 +108,35 @@ public interface IAlertStore
     /// <summary>Keeps a lead for an event UID or one occurrence's key.</summary>
     Task SetEventLeadAsync(string key, int leadMinutes, Instant now, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Every list of leads kept here, by event UID or occurrence key, each
+    /// reminder's minutes before the start. A store that keeps one lead
+    /// gives it as a list of one.
+    /// </summary>
+    async Task<IReadOnlyDictionary<string, IReadOnlyList<int>>> EventLeadListsAsync(CancellationToken cancellationToken) =>
+        (await EventLeadsAsync(cancellationToken)).ToDictionary(
+            pair => pair.Key, pair => (IReadOnlyList<int>)[pair.Value], StringComparer.Ordinal);
+
+    /// <summary>Keeps every reminder's lead for an event UID or one occurrence's key. A store that keeps one lead keeps the earliest.</summary>
+    Task SetEventLeadsAsync(string key, IReadOnlyList<int> leads, Instant now, CancellationToken cancellationToken) =>
+        SetEventLeadAsync(key, leads.Max(), now, cancellationToken);
+
+    /// <summary>The time each delayed notification rings at, by notification key.</summary>
+    Task<IReadOnlyDictionary<string, Instant>> NotificationDelaysAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, Instant>>(new Dictionary<string, Instant>(StringComparer.Ordinal));
+
+    /// <summary>Moves one notification to <paramref name="delayedTo"/>, or moves it again. Forgotten with its occurrence.</summary>
+    Task SetNotificationDelayAsync(string key, Instant startsAt, Instant delayedTo, Instant now, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This store keeps no delays.");
+
+    /// <summary>Each event's time to leave, mode, and whether its reminders are its own, by event id.</summary>
+    Task<IReadOnlyDictionary<string, AlertEventChoice>> EventChoicesAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, AlertEventChoice>>(new Dictionary<string, AlertEventChoice>(StringComparer.Ordinal));
+
+    /// <summary>Changes an event's choices for every occurrence. Kept and forgotten as the type is.</summary>
+    Task SetEventChoiceAsync(string eventId, AlertEventChoiceChange change, Instant now, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This store keeps no event choices.");
+
     /// <summary>The events created on /alerts that are still kept, soonest first.</summary>
     Task<IReadOnlyList<CreatedAlertEvent>> CreatedEventsAsync(CancellationToken cancellationToken);
 
@@ -247,6 +276,8 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                 row.PhoneSnoozeMinutes)
             {
                 LeaveBufferMinutes = row.LeaveBufferMinutes,
+                ArrivalBufferMinutes = row.ArrivalBufferMinutes,
+                GetReadyMinutes = row.GetReadyMinutes,
                 TravelMode = row.TravelMode,
                 HomeAddress = row.HomeAddress,
             };
@@ -261,13 +292,15 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
              INSERT INTO "AlertSettings" ("Id", "RepeatSeconds", "StopAfterMinutes", "Sound",
                  "DefaultLeadMinutes", "PollMinutes", "LookaheadHours", "IncludeAllDay", "TimeZone", "OwnerEmails",
                  "NotificationPriority", "NotificationSound", "DefaultType", "BackupDelaySeconds",
-                 "PhoneSound", "PhoneSnoozeMinutes", "LeaveBufferMinutes", "TravelMode", "HomeAddress", "UpdatedAt")
+                 "PhoneSound", "PhoneSnoozeMinutes", "LeaveBufferMinutes", "TravelMode", "HomeAddress",
+                 "ArrivalBufferMinutes", "GetReadyMinutes", "UpdatedAt")
              VALUES ({AlertSettingsRecord.SingleId}, {settings.RepeatSeconds}, {settings.StopAfterMinutes},
                  {settings.Sound}, {settings.DefaultLeadMinutes}, {settings.PollMinutes}, {settings.LookaheadHours},
                  {settings.IncludeAllDay}, {settings.TimeZone}, {emails},
                  {settings.NotificationPriority}, {settings.NotificationSound}, {settings.DefaultType},
                  {settings.BackupDelaySeconds}, {settings.PhoneSound}, {settings.PhoneSnoozeMinutes},
-                 {settings.LeaveBufferMinutes}, {settings.TravelMode}, {settings.HomeAddress}, {now})
+                 {settings.LeaveBufferMinutes}, {settings.TravelMode}, {settings.HomeAddress},
+                 {settings.ArrivalBufferMinutes}, {settings.GetReadyMinutes}, {now})
              ON CONFLICT ("Id") DO UPDATE SET
                  "RepeatSeconds" = EXCLUDED."RepeatSeconds",
                  "StopAfterMinutes" = EXCLUDED."StopAfterMinutes",
@@ -285,6 +318,8 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                  "PhoneSound" = EXCLUDED."PhoneSound",
                  "PhoneSnoozeMinutes" = EXCLUDED."PhoneSnoozeMinutes",
                  "LeaveBufferMinutes" = EXCLUDED."LeaveBufferMinutes",
+                 "ArrivalBufferMinutes" = EXCLUDED."ArrivalBufferMinutes",
+                 "GetReadyMinutes" = EXCLUDED."GetReadyMinutes",
                  "TravelMode" = EXCLUDED."TravelMode",
                  "HomeAddress" = EXCLUDED."HomeAddress",
                  "UpdatedAt" = EXCLUDED."UpdatedAt"
@@ -449,6 +484,7 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
         await database.AlertRoutineCompletions.Where(row => row.CycleAt < before).ExecuteDeleteAsync(cancellationToken);
         await database.AlertRoutineOutcomes.Where(row => row.CycleAt < before).ExecuteDeleteAsync(cancellationToken);
         await database.AlertRoutineDelays.Where(row => row.CycleAt < before).ExecuteDeleteAsync(cancellationToken);
+        await database.AlertNotificationDelays.Where(row => row.StartsAt < before).ExecuteDeleteAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyDictionary<string, string>> EventTypesAsync(CancellationToken cancellationToken) =>
@@ -492,6 +528,10 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
             .Where(lead => ids.Contains(lead.Key))
             .ExecuteUpdateAsync(set => set.SetProperty(lead => lead.LastSeenAt, now), cancellationToken);
         await database.AlertEventLeads.Where(lead => lead.LastSeenAt < forgetBefore).ExecuteDeleteAsync(cancellationToken);
+        await database.AlertEventChoices
+            .Where(choice => ids.Contains(choice.EventId))
+            .ExecuteUpdateAsync(set => set.SetProperty(choice => choice.LastSeenAt, now), cancellationToken);
+        await database.AlertEventChoices.Where(choice => choice.LastSeenAt < forgetBefore).ExecuteDeleteAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyDictionary<string, int>> EventLeadsAsync(CancellationToken cancellationToken) =>
@@ -504,7 +544,7 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
             .Where(lead => lead.Key == key)
             .ExecuteUpdateAsync(
                 set => set.SetProperty(lead => lead.LeadMinutes, leadMinutes).SetProperty(lead => lead.UpdatedAt, now)
-                    .SetProperty(lead => lead.LastSeenAt, now),
+                    .SetProperty(lead => lead.LastSeenAt, now).SetProperty(lead => lead.Leads, (int[]?)null),
                 cancellationToken);
         if (updated > 0) return;
         database.AlertEventLeads.Add(new AlertEventLeadRecord { Key = key, LeadMinutes = leadMinutes, UpdatedAt = now, LastSeenAt = now });
@@ -518,8 +558,78 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
             database.ChangeTracker.Clear();
             await database.AlertEventLeads
                 .Where(lead => lead.Key == key)
-                .ExecuteUpdateAsync(set => set.SetProperty(lead => lead.LeadMinutes, leadMinutes), cancellationToken);
+                .ExecuteUpdateAsync(
+                    set => set.SetProperty(lead => lead.LeadMinutes, leadMinutes).SetProperty(lead => lead.Leads, (int[]?)null),
+                    cancellationToken);
         }
+    }
+
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<int>>> EventLeadListsAsync(CancellationToken cancellationToken) =>
+        await database.AlertEventLeads.AsNoTracking()
+            .ToDictionaryAsync(
+                lead => lead.Key,
+                lead => (IReadOnlyList<int>)(lead.Leads ?? new[] { lead.LeadMinutes }),
+                StringComparer.Ordinal,
+                cancellationToken);
+
+    public async Task SetEventLeadsAsync(string key, IReadOnlyList<int> leads, Instant now, CancellationToken cancellationToken)
+    {
+        var kept = leads.Distinct().OrderDescending().ToArray();
+        var earliest = kept.Length == 0 ? 0 : kept[0];
+        // One statement: two saves on two replicas cannot both insert.
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             INSERT INTO "AlertEventLeads" ("Key", "LeadMinutes", "Leads", "UpdatedAt", "LastSeenAt")
+             VALUES ({key}, {earliest}, {kept}, {now}, {now})
+             ON CONFLICT ("Key") DO UPDATE SET
+                 "LeadMinutes" = EXCLUDED."LeadMinutes", "Leads" = EXCLUDED."Leads",
+                 "UpdatedAt" = EXCLUDED."UpdatedAt", "LastSeenAt" = EXCLUDED."LastSeenAt"
+             """,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<string, Instant>> NotificationDelaysAsync(CancellationToken cancellationToken) =>
+        await database.AlertNotificationDelays.AsNoTracking()
+            .ToDictionaryAsync(delay => delay.NotificationKey, delay => delay.DelayedTo, StringComparer.Ordinal, cancellationToken);
+
+    public async Task SetNotificationDelayAsync(
+        string key, Instant startsAt, Instant delayedTo, Instant now, CancellationToken cancellationToken)
+    {
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             INSERT INTO "AlertNotificationDelays" ("NotificationKey", "StartsAt", "DelayedTo", "UpdatedAt")
+             VALUES ({key}, {startsAt}, {delayedTo}, {now})
+             ON CONFLICT ("NotificationKey") DO UPDATE SET
+                 "StartsAt" = EXCLUDED."StartsAt", "DelayedTo" = EXCLUDED."DelayedTo", "UpdatedAt" = EXCLUDED."UpdatedAt"
+             """,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<string, AlertEventChoice>> EventChoicesAsync(CancellationToken cancellationToken) =>
+        await database.AlertEventChoices.AsNoTracking()
+            .ToDictionaryAsync(
+                choice => choice.EventId,
+                choice => new AlertEventChoice(choice.LeaveBy, choice.Mode, choice.RemindersSet),
+                StringComparer.Ordinal,
+                cancellationToken);
+
+    public async Task SetEventChoiceAsync(string eventId, AlertEventChoiceChange change, Instant now, CancellationToken cancellationToken)
+    {
+        // One statement: a field the change leaves out keeps the stored value,
+        // and two saves on two replicas cannot both insert.
+        var leaveBySet = change.LeaveBy is not null;
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             INSERT INTO "AlertEventChoices" ("EventId", "LeaveBy", "Mode", "RemindersSet", "UpdatedAt", "LastSeenAt")
+             VALUES ({eventId}, {change.LeaveBy}, {change.Mode}, {change.RemindersSet}, {now}, {now})
+             ON CONFLICT ("EventId") DO UPDATE SET
+                 "LeaveBy" = CASE WHEN {leaveBySet} THEN EXCLUDED."LeaveBy" ELSE "AlertEventChoices"."LeaveBy" END,
+                 "Mode" = CASE WHEN {change.ModeGiven} THEN EXCLUDED."Mode" ELSE "AlertEventChoices"."Mode" END,
+                 "RemindersSet" = "AlertEventChoices"."RemindersSet" OR EXCLUDED."RemindersSet",
+                 "UpdatedAt" = EXCLUDED."UpdatedAt",
+                 "LastSeenAt" = EXCLUDED."LastSeenAt"
+             """,
+            cancellationToken);
     }
 
     public async Task<IReadOnlyList<CreatedAlertEvent>> CreatedEventsAsync(CancellationToken cancellationToken) =>
@@ -583,21 +693,28 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                 row.Reminder,
                 row.Critical,
                 row.Recurring,
-                row.PickedLocation))
+                row.PickedLocation)
+            {
+                Leads = row.Leads,
+                PickedLeads = row.PickedLeads,
+            })
             .ToListAsync(cancellationToken);
 
     public async Task AddEventChangeAsync(AlertEventChange change, CancellationToken cancellationToken)
     {
         // The id is new for each request, so two replicas never write one row.
+        var leads = change.Leads?.ToArray();
+        var pickedLeads = change.PickedLeads?.ToArray();
         await database.Database.ExecuteSqlAsync(
             $"""
              INSERT INTO "AlertEventChanges" ("Id", "EventId", "Series", "OriginalStartsAt", "Deleted", "Title",
                  "LocationSet", "Location", "StartsAt", "EndsAt", "DurationMinutes", "LeadMinutes", "TimeZone", "CreatedAt",
-                 "AlertAt", "Reminder", "Critical", "Recurring", "PickedLocation")
+                 "AlertAt", "Reminder", "Critical", "Recurring", "PickedLocation", "Leads", "PickedLeads")
              VALUES ({change.Id}, {change.EventId}, {change.Series}, {change.OriginalStartsAt}, {change.Deleted},
                  {change.Title}, {change.LocationSet}, {change.Location}, {change.StartsAt}, {change.EndsAt},
                  {change.DurationMinutes}, {change.LeadMinutes}, {change.TimeZone}, {change.CreatedAt},
-                 {change.AlertAt}, {change.Reminder}, {change.Critical}, {change.Recurring}, {change.PickedLocation})
+                 {change.AlertAt}, {change.Reminder}, {change.Critical}, {change.Recurring}, {change.PickedLocation},
+                 {leads}, {pickedLeads})
              """,
             cancellationToken);
     }
@@ -643,9 +760,17 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                 Exceptions =
                 [
                     .. exceptions[row.Id].Select(exception => new RoutineException(
-                        exception.Id, exception.FromDate, exception.ToDate, exception.Hour, exception.Hour is null ? null : exception.Minute)
+                        exception.Id,
+                        exception.FromDate,
+                        exception.ToDate,
+                        exception.StepId is null ? exception.Hour : null,
+                        exception.StepId is null && exception.Hour is not null ? exception.Minute : null)
                     {
                         Days = exception.Days is { } days ? [.. days.Select(day => (int)day)] : null,
+                        StepId = exception.StepId,
+                        OffsetMinutes = exception.StepId is null ? null : exception.OffsetMinutes,
+                        UntilTime = exception.UntilTime,
+                        Span = exception is { SpanCount: { } count, SpanUnit: { } unit } ? new RoutineExceptionSpan(count, unit) : null,
                     }),
                 ],
                 Repeat = row.Repeat,
@@ -663,10 +788,15 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
             short? hour = exception.Hour is { } given ? (short)given : null;
             short? minute = exception.Hour is null ? null : (short)(exception.Minute ?? 0);
             short[]? days = exception.Days is { } named ? [.. named.Select(day => (short)day)] : null;
+            short? offset = exception.OffsetMinutes is { } minutes ? (short)minutes : null;
+            short? spanCount = exception.Span is { } span ? (short)span.Count : null;
+            var spanUnit = exception.Span?.Unit;
             await database.Database.ExecuteSqlAsync(
                 $"""
-                 INSERT INTO "AlertRoutineExceptions" ("RoutineId", "Id", "FromDate", "ToDate", "Hour", "Minute", "Days")
-                 VALUES ({routine.Id}, {exception.Id}, {exception.From}, {exception.To}, {hour}, {minute}, {days})
+                 INSERT INTO "AlertRoutineExceptions" ("RoutineId", "Id", "FromDate", "ToDate", "Hour", "Minute", "Days",
+                     "StepId", "OffsetMinutes", "UntilTime", "SpanCount", "SpanUnit")
+                 VALUES ({routine.Id}, {exception.Id}, {exception.From}, {exception.To}, {hour}, {minute}, {days},
+                     {exception.StepId}, {offset}, {exception.UntilTime}, {spanCount}, {spanUnit})
                  """,
                 cancellationToken);
         }

@@ -172,7 +172,9 @@ public sealed class AlertRoutineExceptionRouteTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var exception = (await StateOf(response)).GetProperty("routines")[0].GetProperty("exceptions").EnumerateArray().Single();
-        Assert.Equal(["id", "from", "to", "hour", "minute", "off", "days"], exception.EnumerateObject().Select(field => field.Name));
+        Assert.Equal(
+            ["id", "from", "to", "hour", "minute", "off", "days", "stepId", "offsetMinutes", "untilTime", "span"],
+            exception.EnumerateObject().Select(field => field.Name));
         Assert.Equal("2026-10-29", exception.GetProperty("from").GetString());
         Assert.Equal("2026-10-29", exception.GetProperty("to").GetString());
         Assert.Equal(9, exception.GetProperty("hour").GetInt32());
@@ -276,5 +278,54 @@ public sealed class AlertRoutineExceptionRouteTests : IDisposable
         using var cleared = await Send(phone, "DELETE", CompletionPath(id, Meds, "2026-10-28T11:45"), null);
         Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
         Assert.Empty(await _store.CompletionsAsync(Instant.MinValue, CancellationToken.None));
+    }
+
+    // ----- A change to one step, until a time, and its span (2026-12-17) -----
+
+    [Fact]
+    public async Task The_phone_saves_a_step_change_and_reads_back_every_field_and_the_step_alone_moves()
+    {
+        using var phone = await PhoneAsync();
+        var id = await CreateAsync(phone);
+        var change = $"[{{\"from\":\"2026-10-29\",\"to\":\"2026-10-29\",\"stepId\":\"{Meds}\",\"offsetMinutes\":20,"
+                     + "\"untilTime\":\"13:00\",\"span\":{\"count\":1,\"unit\":\"rings\"},\"off\":false}]";
+
+        using var response = await SaveAsync(phone, id, WithExceptions(change));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var exception = (await StateOf(response)).GetProperty("routines")[0].GetProperty("exceptions").EnumerateArray().Single();
+        Assert.Equal(Meds, exception.GetProperty("stepId").GetGuid());
+        Assert.Equal(20, exception.GetProperty("offsetMinutes").GetInt32());
+        Assert.Equal("13:00", exception.GetProperty("untilTime").GetString());
+        Assert.Equal(1, exception.GetProperty("span").GetProperty("count").GetInt32());
+        Assert.Equal("rings", exception.GetProperty("span").GetProperty("unit").GetString());
+        Assert.Equal(JsonValueKind.Null, exception.GetProperty("hour").ValueKind);
+        Assert.False(exception.GetProperty("off").GetBoolean());
+
+        // The status lists the next 24 hours: from 06:00 on the changed day.
+        _clock.Now = Instant.FromUtc(2026, 10, 29, 6, 0);
+        var rings = await RingsIn(phone);
+        Assert.Equal(
+            Instant.FromUtc(2026, 10, 29, 12, 0),
+            Instant.FromDateTimeOffset(rings.Single(ring => ring.GetProperty("key").GetString() == Key(id, "2026-10-29T12:00")).GetProperty("alertAt").GetDateTimeOffset()));
+        Assert.Equal(
+            Instant.FromUtc(2026, 10, 29, 12, 20),
+            Instant.FromDateTimeOffset(rings.Single(ring => ring.GetProperty("key").GetString() == Key(id, "2026-10-29T12:00", Meds)).GetProperty("alertAt").GetDateTimeOffset()));
+        Assert.Equal(
+            Instant.FromUtc(2026, 10, 29, 12, 25),
+            Instant.FromDateTimeOffset(rings.Single(ring => ring.GetProperty("key").GetString() == Key(id, "2026-10-29T12:00", Beauty)).GetProperty("alertAt").GetDateTimeOffset()));
+    }
+
+    [Fact]
+    public async Task A_step_change_for_a_step_the_alarm_lacks_is_refused()
+    {
+        using var phone = await PhoneAsync();
+        var id = await CreateAsync(phone);
+
+        using var response = await SaveAsync(
+            phone, id, WithExceptions($"[{{\"from\":\"2026-10-29\",\"to\":\"2026-10-29\",\"stepId\":\"{Guid.NewGuid()}\"}}]"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty("exceptions[0].stepId", out _));
     }
 }

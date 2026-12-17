@@ -51,7 +51,7 @@ public static class AlertEventWrites
                     Location = edit.LocationSet ? edit.Location : row.Location,
                     StartsAt = start,
                     EndsAt = start + (edit.DurationMinutes is { } minutes ? Duration.FromMinutes(minutes) : row.EndsAt - row.StartsAt),
-                    LeadMinutes = edit.LeadMinutes ?? row.LeadMinutes
+                    LeadMinutes = edit.Leads is { Count: > 0 } leads ? leads.Max() : edit.LeadMinutes ?? row.LeadMinutes
                 },
                 cancellationToken);
         }
@@ -70,6 +70,15 @@ public static class AlertEventWrites
         && Math.Abs((edit.StartsAt - alert.StartsAt).TotalSeconds) < 1
         && (edit.DurationMinutes is not { } minutes || alert.EndsAt is { } end && (end - alert.StartsAt).TotalMinutes == minutes)
         && (!edit.LocationSet || (edit.Location ?? "") == (alert.Location ?? ""));
+
+    /// <summary>
+    /// True when the edit sets a lead or reminders other than the
+    /// occurrence's own. A list of leads is compared as a set.
+    /// </summary>
+    public static bool ChangesReminders(PlannedAlert alert, AlertEventEdit edit) =>
+        edit.Leads is { } leads
+            ? !leads.ToHashSet().SetEquals(AlertNotifications.Leads(alert))
+            : edit.LeadMinutes is not null;
 
     /// <summary>
     /// Deletes on Google, then stores the deletion, forgets a created event
@@ -98,7 +107,9 @@ public static class AlertEventWrites
         if (pending.Count > 0) await store.ForgetCreatedEventsAsync(pending, cancellationToken);
 
         if (pushes is not null) await pushes.PlanChangedAsync(cancellationToken);
-        var gone = outcome.Series ? plan.Where(planned => planned.EventId == alert.EventId).Select(planned => planned.Key) : [alert.Key];
+        // Each notification of each occurrence was sent under its own key.
+        var gone = (outcome.Series ? plan.Where(planned => planned.EventId == alert.EventId) : [alert])
+            .SelectMany(planned => AlertNotifications.Of(planned).Select(notification => notification.Key).Prepend(planned.Key));
         if (dispatcher is not null) foreach (var key in gone) await dispatcher.CancelRepeatsAsync(key, cancellationToken);
         return outcome;
     }

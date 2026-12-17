@@ -25,7 +25,13 @@ public static partial class AlertAcknowledgementLog
         if (!logger.IsEnabled(LogLevel.Information)) return;
         // Only a second acknowledgment reads this. The table holds a few days.
         var acknowledgements = await store.AcknowledgementsAsync(cancellationToken);
-        if (!acknowledgements.TryGetValue(key, out var first)) return;
+        // A notification's Done may have come as a Done of its whole occurrence.
+        if (!acknowledgements.TryGetValue(key, out var first)
+            && !(AlertNotifications.OccurrenceOf(key) is { } occurrence && acknowledgements.TryGetValue(occurrence, out first)))
+        {
+            return;
+        }
+
         Late(logger, key, via, (long)Math.Round((now - first.At).TotalSeconds), first.Via);
     }
 

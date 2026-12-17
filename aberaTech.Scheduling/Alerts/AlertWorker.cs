@@ -112,8 +112,19 @@ public sealed class AlertDispatcher(
 
         var now = clock.GetCurrentInstant();
         if (alert.Until <= now) return DeliveryOutcome.Started;
-        if (await store.IsSkippedAsync(alert.Key, cancellationToken)) return DeliveryOutcome.Skipped;
-        if (await store.IsAcknowledgedAsync(alert.Key, cancellationToken)) return DeliveryOutcome.Acknowledged;
+        // A notification of an occurrence: a skip or a Done of the whole occurrence stops it too.
+        if (await store.IsSkippedAsync(alert.Key, cancellationToken)
+            || (alert.NotificationOf is { } skippedOccurrence && await store.IsSkippedAsync(skippedOccurrence, cancellationToken)))
+        {
+            return DeliveryOutcome.Skipped;
+        }
+
+        if (await store.IsAcknowledgedAsync(alert.Key, cancellationToken)
+            || (alert.NotificationOf is { } doneOccurrence && await store.IsAcknowledgedAsync(doneOccurrence, cancellationToken)))
+        {
+            return DeliveryOutcome.Acknowledged;
+        }
+
         if (await store.MutedUntilAsync(cancellationToken) is { } until && until > now) return DeliveryOutcome.Muted;
         var settings = await AlertSettings.CurrentAsync(store, options, cancellationToken);
         var type = AlertTypes.Resolve(alert, await store.EventTypeAsync(alert.EventId, cancellationToken), settings);
@@ -136,7 +147,9 @@ public sealed class AlertDispatcher(
 
         // Acknowledged while the message was on its way: the acknowledgment
         // found no receipt to cancel, so cancel here.
-        if (result.Receipt is not null && await store.IsAcknowledgedAsync(alert.Key, cancellationToken))
+        if (result.Receipt is not null
+            && (await store.IsAcknowledgedAsync(alert.Key, cancellationToken)
+                || (alert.NotificationOf is { } occurrence && await store.IsAcknowledgedAsync(occurrence, cancellationToken))))
         {
             await CancelRepeatsAsync(alert.Key, cancellationToken);
         }
@@ -444,7 +457,10 @@ public sealed class CalendarAlertWorker(
             if (finished.Count > 0) await store.ForgetEventChangesAsync(finished, cancellationToken);
             var plan = AlertsPlan.Merge(
                 snapshot, kept, changes.Where(change => !finished.Contains(change.Id)), now, settings,
-                await store.EventLeadsAsync(cancellationToken));
+                await store.EventLeadListsAsync(cancellationToken),
+                await store.EventChoicesAsync(cancellationToken));
+            // Each reminder of an occurrence is sent on its own, at its delayed time when Delay moved it.
+            var notifications = AlertNotifications.Expand(plan, await store.NotificationDelaysAsync(cancellationToken));
 
             // The routine alarms' rings, from the one ringing now to the look-ahead.
             var rings = await RoutineRings.CurrentAsync(
@@ -454,12 +470,12 @@ public sealed class CalendarAlertWorker(
                 now - Duration.FromMinutes(settings.StopAfterMinutes),
                 now + settings.Lookahead,
                 cancellationToken);
-            return [.. plan, .. rings.Select(ring => ring.ToPlanned())];
+            return [.. notifications, .. rings.Select(ring => ring.ToPlanned())];
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning("Reading the events created on /alerts failed ({Failure}).", exception.GetType().Name);
-            return snapshot.Plan;
+            return AlertNotifications.Expand(snapshot.Plan, new Dictionary<string, Instant>());
         }
     }
 
@@ -491,8 +507,10 @@ public sealed class CalendarAlertWorker(
             plan = AlertPlanner.Plan(ics, now, settings);
             status.Planned(plan, now);
 
+            // A notification's key is its occurrence's key, "#", and its lead.
             var keys = plan.Alerts.Select(alert => alert.Key).ToHashSet(StringComparer.Ordinal);
-            _handled.IntersectWith(keys);
+            _handled.RemoveWhere(key => !keys.Contains(key) && !(key.LastIndexOf(AlertNotifications.Separator) is var at
+                                                                 && at > 0 && keys.Contains(key[..at])));
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {

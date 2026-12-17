@@ -170,7 +170,11 @@ public sealed record AlertEventEdit(
     string? Location,
     Instant StartsAt,
     int? DurationMinutes,
-    int? LeadMinutes);
+    int? LeadMinutes)
+{
+    /// <summary>A popup reminder at each of these leads, in place of LeadMinutes. Null leaves the reminders to LeadMinutes.</summary>
+    public IReadOnlyList<int>? Leads { get; init; }
+}
 
 /// <summary>
 /// How an edit or a deletion went. Problem is null when Google took it.
@@ -416,7 +420,15 @@ public sealed class GoogleAlertEvents(
             // location clears it.
             if (edit.LocationSet) body["location"] = edit.Location ?? "";
             if (recurrence is not null) body["recurrence"] = recurrence;
-            if (edit.LeadMinutes is { } lead)
+            if (edit.Leads is { } leads)
+            {
+                body["reminders"] = new
+                {
+                    useDefault = false,
+                    overrides = leads.Order().Select(minutes => new { method = "popup", minutes }).ToArray(),
+                };
+            }
+            else if (edit.LeadMinutes is { } lead)
             {
                 body["reminders"] = new { useDefault = false, overrides = new[] { new { method = "popup", minutes = lead } } };
             }

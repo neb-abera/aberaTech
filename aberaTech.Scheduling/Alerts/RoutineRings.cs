@@ -133,7 +133,7 @@ public static class RoutineRings
         {
             if (!routine.Enabled) continue;
             // A delayed cycle from before the window can ring inside it.
-            var reach = Duration.FromMinutes(routine.Steps.Sum(step => step.OffsetMinutes))
+            var reach = AlertRoutines.Reach(routine)
                         + (delays is { Count: > 0 } ? RoutineDelays.Longest : Duration.Zero);
 
             void Add(Instant at, string key, string label, Guid? stepId)
@@ -147,7 +147,7 @@ public static class RoutineRings
                 var cycle = Stamp(scheduled);
                 var at = planned + RoutineDelays.Shift(delays, routine.Id, cycle);
                 if (!RoutineOutcomes.Silences(outcomes, routine.Id, cycle, null)) Add(at, Key(routine.Id, scheduled), routine.Label, null);
-                foreach (var (step, minutes) in AlertRoutines.Offsets(routine, scheduled.Date))
+                foreach (var (step, minutes) in AlertRoutines.Offsets(routine, scheduled))
                 {
                     var key = StepKey(routine.Id, cycle, step.Id);
                     if (completed?.Contains(key) == true || RoutineOutcomes.Silences(outcomes, routine.Id, cycle, step.Id)) continue;
@@ -195,7 +195,9 @@ public static class RoutineRings
             var end = exception.To < last ? exception.To : last;
             for (var date = start; date <= end; date = date.PlusDays(1))
             {
-                if (!exception.Applies(date) || !dates.Add(date)) continue;
+                // An end time on the last date that falls before the
+                // routine's own time leaves that date out.
+                if (!exception.Applies(date.At(time)) || !dates.Add(date)) continue;
                 if (Rung(routine, zone, date.At(time)) is { } ring) rings.Add(ring);
             }
         }
@@ -248,7 +250,7 @@ public static class RoutineRings
                              : Duration.FromHours(every), from, until))
                 {
                     // Its rings have no one time to move. An exception turns them off for its dates.
-                    if (routine.ExceptionOn(ring.Scheduled.Date) is not { Off: true }) yield return ring;
+                    if (routine.ExceptionOn(ring.Scheduled) is not { Off: true }) yield return ring;
                 }
 
                 break;
@@ -288,7 +290,7 @@ public static class RoutineRings
     /// </summary>
     private static (LocalDateTime Scheduled, Instant At)? Rung(AlertRoutine routine, DateTimeZone zone, LocalDateTime scheduled)
     {
-        var exception = routine.ExceptionOn(scheduled.Date);
+        var exception = routine.ExceptionOn(scheduled);
         if (exception is { Off: true }) return null;
         var rings = exception?.Time is { } moved ? scheduled.Date.At(moved) : scheduled;
         return (scheduled, zone.ResolveLocal(rings, PhoneRules).ToInstant());
@@ -411,7 +413,7 @@ public static class RoutineRings
         // moves a cycle up to RoutineDelays.Longest. A cycle moved into the
         // window is read with its check-offs and its outcome, or a step
         // checked off, or a ring marked Done, would ring at the moved time.
-        var cyclesFrom = from - Duration.FromMinutes(AlertRoutines.MaxStepOffsetMinutes) - RoutineDelays.Longest - Duration.FromDays(1);
+        var cyclesFrom = from - Longest(routines) - RoutineDelays.Longest - Duration.FromDays(1);
         // A record saved before the alarm's time changed names its cycle by
         // the old time. It still belongs to the cycle on its date.
         var canonical = Canonical(routines);
@@ -437,6 +439,10 @@ public static class RoutineRings
                 .ThenBy(ring => ring.Key, StringComparer.Ordinal)
         ];
     }
+
+    /// <summary>The longest any routine's steps ring after its ring: a day, or more when changed steps add up past it.</summary>
+    private static Duration Longest(IEnumerable<AlertRoutine> routines) =>
+        routines.Select(AlertRoutines.Reach).Append(Duration.FromMinutes(AlertRoutines.MaxStepOffsetMinutes)).Max();
 
     /// <summary>The rings ringing now or still to ring within the next 24 hours, as the status lists them.</summary>
     public static Task<IReadOnlyList<RoutineRing>> ListedAsync(
