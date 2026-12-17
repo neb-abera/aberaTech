@@ -204,6 +204,20 @@ public static class AlertNotifications
         return plan.FirstOrDefault(alert => !alert.Routine && alert.Key == eventKey) is { } found ? (found, kind) : null;
     }
 
+    /// <summary>
+    /// The occurrence's get-ready and time-to-leave keys: when the phone
+    /// rings them (get ready only in person), and any the phone marked Done,
+    /// skipped or delayed, which <paramref name="stored"/> says.
+    /// </summary>
+    public static IReadOnlyList<(string Key, string Kind)> PhoneKeys(PlannedAlert alert, Func<string, bool> stored)
+    {
+        if (alert.Routine) return [];
+        var ready = (string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{alert.Key}{Separator}{ReadySuffix}"), GetReady);
+        var leave = (string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{alert.Key}{Separator}{LeaveSuffix}"), LeaveBy);
+        var rung = PhoneKeys(alert);
+        return [.. new[] { ready, leave }.Where(phone => rung.Contains(phone) || stored(phone.Item1))];
+    }
+
     /// <summary>The occurrence's get-ready and time-to-leave keys, when the phone rings them: get ready only in person.</summary>
     public static IReadOnlyList<(string Key, string Kind)> PhoneKeys(PlannedAlert alert)
     {

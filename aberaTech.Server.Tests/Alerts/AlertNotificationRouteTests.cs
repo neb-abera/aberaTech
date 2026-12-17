@@ -614,5 +614,59 @@ public sealed class AlertNotificationRouteTests : IDisposable
     [InlineData(null, false)]
     public void A_meeting_link_is_a_teams_zoom_meet_or_webex_link_or_name(string? text, bool link) =>
         Assert.Equal(link, EventModes.IsMeetingLink(text));
+
+    // ----- Delay until a time, and the phone's keys kept on first use -----
+
+    [Fact]
+    public async Task Delay_until_a_time_sets_that_time_for_the_phones_keys_and_the_virtual_defaults()
+    {
+        ReadModes();
+        using var phone = await PhoneAsync();
+
+        using var leave = await phone.PostAsJsonAsync("/api/alerts/delay", new { key = OfficeKey + "#leave", until = "2026-10-28T17:40:00Z" });
+        using var ten = await phone.PostAsJsonAsync("/api/alerts/delay", new { key = TeamsKey + "#10", minutes = 5, until = "2026-10-28T15:57:00-00:00" });
+
+        Assert.Equal(HttpStatusCode.OK, leave.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ten.StatusCode);
+        var alerts = await AlertsOf(ten);
+        Assert.Equal(At(28, 17, 40), Notification(alerts, OfficeKey + "#leave").GetProperty("delayedTo").GetDateTimeOffset());
+        var teamsTen = Notification(alerts, TeamsKey + "#10");
+        Assert.Equal("before", teamsTen.GetProperty("kind").GetString());
+        Assert.Equal(At(28, 15, 57), teamsTen.GetProperty("delayedTo").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public async Task Done_or_Delay_on_a_phone_key_the_server_does_not_list_keeps_it_and_lists_it_from_then_on()
+    {
+        ReadModes();
+        using var phone = await PhoneAsync();
+        // A virtual event: no time to leave and no get ready by default.
+        Assert.Equal([TeamsKey + "#10", TeamsKey + "#2"], AllNotificationsOf(ByKey(await StatusAlerts(), TeamsKey)).Select(note => note.GetProperty("key").GetString()));
+
+        using var done = await phone.PostAsJsonAsync("/api/alerts/ack", new { key = TeamsKey + "#ready", via = "phone" });
+        using var delayed = await phone.PostAsJsonAsync("/api/alerts/delay", new { key = TeamsKey + "#leave", until = "2026-10-28T15:30:00Z" });
+
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        var alerts = await AlertsOf(delayed);
+        var ready = Notification(alerts, TeamsKey + "#ready");
+        Assert.Equal("getReady", ready.GetProperty("kind").GetString());
+        Assert.True(ready.GetProperty("acknowledged").GetBoolean());
+        var leave = Notification(alerts, TeamsKey + "#leave");
+        Assert.Equal("leaveBy", leave.GetProperty("kind").GetString());
+        Assert.Equal(At(28, 15, 30), leave.GetProperty("delayedTo").GetDateTimeOffset());
+    }
+
+    [Theory]
+    [InlineData("tomorrow")]
+    [InlineData("2026-11-05T12:00:00Z")]
+    public async Task Until_is_a_date_and_time_at_most_a_week_ahead(string until)
+    {
+        using var phone = await PhoneAsync();
+
+        using var response = await phone.PostAsJsonAsync("/api/alerts/delay", new { key = PlainKey + "#10", until });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty("until", out _));
+    }
 }
 
