@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using aberaTech.Fitness.Data;
 using aberaTech.Fitness.Domain;
@@ -115,7 +116,43 @@ public sealed record GoalsDto(
     string? ModeledAt = null,
     string? WorkoutsThrough = null,
     string? DueSource = null,
-    int LifetimeHorizonYears = GoalReports.LifetimeHorizonYears);
+    int LifetimeHorizonYears = GoalReports.LifetimeHorizonYears,
+    BodyCompositionDto? BodyComposition = null);
+
+/// <summary>One weight on the way to the body fat goal.</summary>
+/// <param name="WeightLb">The weight.</param>
+/// <param name="BodyFat">Body fat there, with 83% of each pound lost as fat (Heymsfield 2014).</param>
+/// <param name="BodyFatLeanHeld">Body fat there, keeping all lean mass.</param>
+/// <param name="On">When the weight comes at the rate from here, the Bodyweight row's model; null past ten years.</param>
+/// <param name="OnPlanRate">When it comes at the plan's rate as dieters reach it; null past ten years.</param>
+/// <param name="Label">What the row is: now, the bodyweight goal, or the weight a body fat goal needs.</param>
+public sealed record BodyCompositionRowDto(
+    double WeightLb,
+    double BodyFat,
+    double BodyFatLeanHeld,
+    string? On,
+    string? OnPlanRate,
+    string? Label);
+
+/// <summary>
+/// Weight and body fat together: the body fat each weight gives from the
+/// latest reading, and when each weight comes. Neb, 2026-12-17: make it
+/// obvious that the two goals are tied, and what is possible.
+/// </summary>
+public sealed record BodyCompositionDto(
+    string ReadingOn,
+    double ReadingPercent,
+    double ReadingWeightLb,
+    double LeanLb,
+    double TargetPercent,
+    double WeightGoalLb,
+    double NeededLb,
+    double NeededLeanHeldLb,
+    double LeanForGoalAtWeightGoalLb,
+    double RateLbPerWeek,
+    double PlanRateLbPerWeek,
+    double PlanLbPerWeek,
+    IReadOnlyList<BodyCompositionRowDto> Rows);
 
 /// <summary>
 /// The Goals tab: the workbook's essential rows, in its groups and order,
@@ -138,10 +175,13 @@ internal static class GoalReports
     {
         var read = await source.ReadAsync(cancellationToken);
         var history = await TrainingHistory.LoadAsync(database, cancellationToken);
+        var setHere = await database.Goals.AsNoTracking()
+            .Where(g => g.Metric == SelectionReadiness.Metrics.BodyFat)
+            .ToDictionaryAsync(g => g.Metric, g => g.TargetValue, cancellationToken);
         var evidence = await ReadinessEvidence.LoadAsync(database, cancellationToken);
         var posterior = await FitnessReports.PosteriorAsync(
             FitnessReports.Snapshot(history, now, now.InUtc().Date.Year), cache, cancellationToken);
-        return Build(read, history, evidence, weeklyHours, compliance, now.InUtc().Date, now, posterior);
+        return Build(read, history, evidence, weeklyHours, compliance, now.InUtc().Date, now, posterior, setHere);
     }
 
     internal static GoalsDto Build(
@@ -152,7 +192,8 @@ internal static class GoalReports
         double compliance,
         LocalDate today,
         Instant now,
-        PosteriorSamples? posterior = null)
+        PosteriorSamples? posterior = null,
+        IReadOnlyDictionary<string, double>? setHere = null)
     {
         var sourceDto = new GoalSourceDto(
             read.Origin,
@@ -211,7 +252,26 @@ internal static class GoalReports
             var pin = lifetimeRun is { } pinAnchor && !GoalCatalog.IsLifetime(workbookRow.Group)
                 ? Pinned(pinAnchor, definition, frame.Context.BodyKg)
                 : null;
-            var (dto, points) = RowFor(workbookRow, definition, test, frame, months, female, ageNow, ageThen, runLog, today, pin?.Seconds);
+            var set = SetHere(definition, row, setHere);
+            var (dto, points) = RowFor(workbookRow, definition, test, frame, months, female, ageNow, ageThen, runLog, today, pin?.Seconds ?? set);
+            if (set is { } setValue && pin is null)
+            {
+                // Tagged only when it differs from the sheet: a goal weight
+                // that matches the sheet's number is not news.
+                var sheetGoal = GoalCatalog.Read(workbookRow.Goal.Number is null && workbookRow.Ideal.Number is not null ? workbookRow.Ideal : workbookRow.Goal, definition!.Unit);
+                if (sheetGoal is not { } said || Math.Abs(said - setValue) >= 0.05)
+                {
+                    dto = dto with
+                    {
+                        GoalBasisLabel = SetHereLabel,
+                        GoalBasis = sheetGoal is { } sheetSaid
+                            ? Text($"Set on this page. Your sheet says {sheetSaid:0.#}.")
+                            : "Set on this page. Your sheet has none.",
+                        SheetGoal = sheetGoal,
+                    };
+                }
+            }
+
             if (pin is { } pinned)
             {
                 dto = dto with { GoalBasis = pinned.Basis, GoalBasisLabel = PinnedLabel, SheetGoal = pinned.SheetGoal(workbookRow, definition!) };
@@ -225,6 +285,9 @@ internal static class GoalReports
             section.Points.Add(points);
         }
 
+        var fatGoal = sections.SelectMany(s => s.Rows)
+            .FirstOrDefault(r => r.Metric == SelectionReadiness.Metrics.BodyFat)?.Goal;
+
         return new GoalsDto(
             sourceDto,
             dueOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -233,7 +296,86 @@ internal static class GoalReports
             sections.Select(s => Section(s.Name, s.Test, s.Rows, s.Points, female, ageNow, ageThen)).ToArray(),
             modeledAt,
             workoutsThrough,
-            dueSource);
+            dueSource,
+            BodyComposition: fatGoal is { } percent ? BodyCompositionTable(frame.Context, percent) : null);
+    }
+
+    /// <summary><see cref="GoalRowDto.GoalBasisLabel"/> for a goal set on the Goals tab.</summary>
+    internal const string SetHereLabel = "set on this page";
+
+    /// <summary>
+    /// A body composition goal set on the Goals tab, which wins over the
+    /// sheet. Neb, 2026-12-17: the body fat goal could not be changed on the
+    /// page. The bodyweight goal is the profile's goal weight, which the
+    /// weight plan stops at, so one number serves all three.
+    /// </summary>
+    private static double? SetHere(GoalDefinition? definition, AthleteSettings row, IReadOnlyDictionary<string, double>? setHere)
+    {
+        if (definition is null) return null;
+        if (definition.Metric == SelectionReadiness.Metrics.BodyweightLb)
+        {
+            return row.GoalWeightKg is { } kg ? Math.Round(kg * BodyMass.PoundsPerKg, 1) : null;
+        }
+
+        return setHere is not null && setHere.TryGetValue(definition.Metric, out var value) ? value : null;
+    }
+
+    /// <summary>The weights between now and the body fat goal, each with its body fat and date.</summary>
+    internal static BodyCompositionDto? BodyCompositionTable(OutlookContext context, double targetPercent)
+    {
+        if (context.WeightPlan is not { } plan || GateOutlook.LatestFat(context) is not { } reading) return null;
+        var weighIns = context.Histories.GetValueOrDefault(SelectionReadiness.Metrics.BodyweightLb) ?? [];
+        if (WeightForecast.Fit(plan, weighIns) is not { } state) return null;
+
+        var needed = BodyFatForecast.WeightFor(reading, targetPercent);
+        var held = BodyFatForecast.WeightFor(reading, targetPercent, leanShare: 0);
+        var lean = reading.WeightLb * (1 - reading.Percent / 100);
+        var marks = new List<(double Lb, string? Label)>
+        {
+            (state.LevelLb, "now"),
+            (plan.GoalLb, "bodyweight goal"),
+            (held, Text($"{targetPercent:0.#}% keeping all lean mass")),
+            (needed, Text($"{targetPercent:0.#}% losing lean as most lifters do")),
+        };
+        for (var lb = Math.Floor(state.LevelLb / 5) * 5; lb > needed; lb -= 5) marks.Add((lb, null));
+
+        string? On(int? days) => days is { } d ? Iso(state.LevelOn.PlusDays(d)) : null;
+        var rows = marks
+            .Where(m => m.Lb <= state.LevelLb + 0.05)
+            .OrderByDescending(m => m.Lb)
+            .ThenByDescending(m => m.Label is not null)
+            .Aggregate(new List<(double Lb, string? Label)>(), (kept, m) =>
+            {
+                if (kept.Count > 0 && Math.Abs(kept[^1].Lb - m.Lb) < 1.0)
+                {
+                    if (kept[^1].Label is null && m.Label is not null) kept[^1] = m;
+                }
+                else kept.Add(m);
+                return kept;
+            })
+            .Select(m => new BodyCompositionRowDto(
+                Math.Round(m.Lb, 1),
+                Math.Round(BodyFatForecast.At(reading, m.Lb), 1),
+                Math.Round(100 - lean / m.Lb * 100, 1),
+                On(WeightForecast.DaysAt(state, m.Lb, state.RateLbPerWeek)),
+                On(WeightForecast.DaysAt(state, m.Lb, state.PriorLbPerWeek)),
+                m.Label))
+            .ToArray();
+
+        return new BodyCompositionDto(
+            Iso(reading.Date)!,
+            reading.Percent,
+            Math.Round(reading.WeightLb, 1),
+            Math.Round(lean, 1),
+            targetPercent,
+            Math.Round(plan.GoalLb, 1),
+            Math.Round(needed, 1),
+            Math.Round(held, 1),
+            Math.Round(plan.GoalLb * (1 - targetPercent / 100), 1),
+            Math.Round(state.RateLbPerWeek, 2),
+            Math.Round(state.PriorLbPerWeek, 2),
+            Math.Round(plan.LbPerWeek, 2),
+            rows);
     }
 
     /// <summary><see cref="GoalsDto.DueSource"/> when the date was set on the Goals tab.</summary>

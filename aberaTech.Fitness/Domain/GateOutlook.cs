@@ -203,34 +203,39 @@ public static class GateOutlook
             return Blank("No forecast: the log holds no body fat reading. Enter one with a weigh-in on the Log tab.");
         }
 
-        var fat = BodyFatForecast.At(reading, weight);
-        var fatChance = TrendProbability(requirement, fat);
+        // The body fat goal sets the weight to reach, and weight follows it
+        // (Neb, 16 Dec 2026, workbook note). Until 17 Dec 2026 the cut
+        // stopped at the plan's 165 lb, which gives 23.7% from his DXA, so
+        // 10% read as under 1% on any date.
+        var needed = BodyFatForecast.WeightFor(reading, requirement.Target);
+        var held = BodyFatForecast.WeightFor(reading, requirement.Target, leanShare: 0);
+        var path = WeightForecast.At(state, needed, due);
+        var fat = BodyFatForecast.At(reading, path);
+        var fatChance = WeightForecast.ChanceReached(state, needed, due);
+        var fatReachOn = WeightForecast.ReachOn(state, needed);
+        double? fatReach = fatReachOn is { } reached ? MonthsFrom(context.Today, reached) : null;
 
-        // Body fat falls only while the weight does, so it is reached when
-        // the weight that gives it is, or not by this plan.
-        double? fatReach = null;
-        for (var m = 0.0; m <= TrendHorizonMonths; m += 0.25)
-        {
-            var then = WeightForecast.At(state, goalWeight, context.Today.PlusDays((int)Math.Round(m * DaysPerMonth)));
-            if (BodyFatForecast.At(reading, then.Projected) <= requirement.Target)
-            {
-                fatReach = m;
-                break;
-            }
-        }
-
-        var floor = BodyFatForecast.At(reading, Math.Min(goalWeight, state.LevelLb));
+        var weightGoal = plan.GoalLb;
+        var atWeightGoal = BodyFatForecast.At(reading, weightGoal);
+        var leanNow = reading.WeightLb * (1 - reading.Percent / 100);
+        var leanForGoal = weightGoal * (1 - requirement.Target / 100);
         var fatEvidence = Text(
-            $"From {reading.Percent:0.#}% at {reading.WeightLb:0.0} lb on {WeightForecast.Day(reading.Date)}: {BodyFatForecast.At(reading, weight.Projected):0.0}% at {weight.Projected:0.0} lb. ")
-            + (floor > requirement.Target
-                ? Text($"The plan stops at {goalWeight:0.#} lb, which gives {floor:0.0}%. {requirement.Target:0.#}% there needs {(floor - requirement.Target) / 100 * goalWeight:0.0} lb more fat lost at the same weight. ")
+            $"{requirement.Target:0.#}% needs about {needed:0} lb, with 83% of the weight lost as fat while you lift (Heymsfield 2014), or {held:0} lb if you keep all {leanNow:0} lb of your lean mass. ")
+            + Text($"Your bodyweight goal of {weightGoal:0.#} lb gives {atWeightGoal:0.0}%. ")
+            + (leanForGoal > leanNow
+                ? Text($"{requirement.Target:0.#}% at {weightGoal:0.#} lb needs {leanForGoal:0} lb of lean mass, {leanForGoal - leanNow:0} lb more than today. ")
                 : "")
-            + "The forecast moves point for point with the reading it starts from.";
+            + (fatReachOn is { } fatDay
+                ? Text($"At {state.RateLbPerWeek:0.00} lb a week, {needed:0} lb comes on about {WeightForecast.Day(fatDay)}. ")
+                : Text($"At {state.RateLbPerWeek:0.00} lb a week, {needed:0} lb is more than ten years away. "))
+            + (WeightForecast.DaysAt(state, needed, state.PriorLbPerWeek) is { } planDays
+                ? Text($"At your plan's rate as dieters reach it, {state.PriorLbPerWeek:0.00} lb a week, it comes on about {WeightForecast.Day(state.LevelOn.PlusDays(planDays))}.")
+                : "");
 
         return new LineOutlook(requirement.Metric, requirement.Label, fatChance, OutlookMethod.Plan, fatEvidence, fat.Projected, null, null,
             requirement.Target, requirement.Unit, requirement.Comparison,
             fatReach,
-            BodyFatForecast.Explain(reading, weight, fat, due, requirement.Target, fatChance));
+            BodyFatForecast.Explain(reading, path, fat, due, requirement.Target, fatChance, needed, held, state));
     }
 
     /// <summary>The newest body fat reading, with the weight logged the same day.</summary>

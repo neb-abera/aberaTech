@@ -508,6 +508,18 @@ describe("columns", () => {
     ).toBe("FBI max");
   });
 
+  it("drops the sheet's inferred tag from a goal pinned to the 3200 m goal", () => {
+    const tenMile = row({
+      row: 8,
+      label: "10 mile run",
+      note: "inferred from the Army Ten-Miler, 2:00:55 on 12 Oct 2025",
+    });
+    expect(goalTag(tenMile)).toBe("inferred");
+    expect(
+      goalTag({ ...tenMile, goalBasisLabel: "pinned to 3200 m goal" }),
+    ).toBeNull();
+  });
+
   it("tags Evoke from its standards, with the set count where the row is a one-rep max", () => {
     const squat = {
       ...row({

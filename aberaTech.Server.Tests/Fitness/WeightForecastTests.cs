@@ -153,26 +153,78 @@ public sealed class WeightForecastTests
     }
 
     [Fact]
-    public void Body_fat_follows_the_weight_and_stops_where_the_plan_stops()
+    public void The_body_fat_goal_sets_the_weight_the_cut_reaches()
     {
-        var line = GateOutlook.Line(Fat, Months(Due), Context(Plan));
+        // Until 17 Dec 2026 the cut stopped at the plan's 165 lb, which gives
+        // 16.2% here, so 10% read as under 1% on any date (Neb: obviously an
+        // error). The goal now sets the weight: 20% of 175.0 lb is 35.0 lb of
+        // fat and 140.0 lb lean. With 83% of each pound lost as fat,
+        // (0.83 × 175.0 − 35.0) ÷ (0.83 − 0.10) = 151.0 lb. Keeping all lean
+        // mass, 140.0 ÷ 0.90 = 155.6 lb.
+        var reading = new BodyFatReading(new LocalDate(2026, 8, 30), 20, 175.0);
+        Assert.Equal((0.83 * 175.0 - 35.0) / 0.73, BodyFatForecast.WeightFor(reading, 10), precision: 6);
+        Assert.Equal(140.0 / 0.9, BodyFatForecast.WeightFor(reading, 10, leanShare: 0), precision: 6);
+        Assert.Equal(10, BodyFatForecast.At(reading, BodyFatForecast.WeightFor(reading, 10)), precision: 6);
 
+        var line = GateOutlook.Line(Fat, Months(Due), Context(Plan));
         Assert.Equal(OutlookMethod.Plan, line.Method);
 
-        // 20% of 175.0 lb is 35.0 lb of fat. Ten pounds lost, 83% of it fat:
-        // (35.0 − 8.3) ÷ 165 = 16.2%.
-        Assert.Equal((35.0 - 0.83 * 10) / 165 * 100, line.Projected!.Value, precision: 6);
-        Assert.True(line.Probability < 0.01);
-        Assert.Null(line.ReachMonths);
-        Assert.Contains("The plan stops at 165 lb, which gives 16.2%.", line.Evidence);
-        Assert.Contains("10% there needs 10.2 lb more fat lost at the same weight.", line.Evidence);
+        var state = WeightForecast.Fit(Plan, WeighIns)!;
+        var needed = BodyFatForecast.WeightFor(reading, 10);
+        Assert.Equal(WeightForecast.ChanceReached(state, needed, Due), line.Probability!.Value, precision: 9);
+        Assert.Equal(BodyFatForecast.At(reading, WeightForecast.At(state, needed, Due)).Projected, line.Projected!.Value, precision: 6);
+        Assert.True(line.Probability > 0.5);
+        Assert.NotNull(line.ReachMonths);
 
-        // The forecast moves with the reading: the sheet's 15% gives 10.9%.
-        var lean = GateOutlook.Line(Fat, Months(Due), Context(Plan, fat: 15));
-        Assert.Equal((26.25 - 8.3) / 165 * 100, lean.Projected!.Value, precision: 6);
+        Assert.Contains("10% needs about 151 lb", line.Evidence);
+        Assert.Contains("or 156 lb if you keep all 140 lb of your lean mass", line.Evidence);
+        Assert.Contains("Your bodyweight goal of 165 lb gives 16.2%.", line.Evidence);
+        Assert.Contains("10% at 165 lb needs 149 lb of lean mass, 9 lb more than today.", line.Evidence);
 
         // No reading, no forecast.
         var blank = GateOutlook.Line(Fat, Months(Due), Context(Plan, fat: null));
         Assert.Equal(OutlookMethod.None, blank.Method);
     }
+
+    [Fact]
+    public void A_stalled_cut_makes_the_body_fat_goal_far_away_and_says_when_the_plan_would_reach_it()
+    {
+        // Flat weigh-ins: the rate from here falls toward zero, and the
+        // evidence gives the plan's date beside it.
+        var flat = Enumerable.Range(0, 8)
+            .Select(i => new DatedValue(new LocalDate(2026, 10, 30).PlusDays(i * 3), 175.0))
+            .Prepend(new DatedValue(new LocalDate(2026, 8, 30), 175.0))
+            .ToArray();
+        var line = GateOutlook.Line(Fat, Months(Due), Context(Plan, flat, fat: 20));
+        var state = WeightForecast.Fit(Plan, flat)!;
+        Assert.Contains(Formattable($"At your plan's rate as dieters reach it, {state.PriorLbPerWeek:0.00} lb a week, it comes on about"), line.Evidence);
+        Assert.True(line.Probability < 0.5);
+    }
+
+    [Fact]
+    public void The_weight_and_body_fat_table_runs_from_now_to_the_goal()
+    {
+        var table = aberaTech.Fitness.Api.GoalReports.BodyCompositionTable(Context(Plan), 10)!;
+        var state = WeightForecast.Fit(Plan, WeighIns)!;
+
+        Assert.Equal(140.0, table.LeanLb);
+        Assert.Equal(151.0, table.NeededLb);
+        Assert.Equal(155.6, table.NeededLeanHeldLb);
+        Assert.Equal(148.5, table.LeanForGoalAtWeightGoalLb);
+
+        // Heaviest first, from today's level down to the weight that gives 10%.
+        Assert.Equal("now", table.Rows[0].Label);
+        Assert.Equal(Math.Round(state.LevelLb, 1), table.Rows[0].WeightLb);
+        Assert.Equal(151.0, table.Rows[^1].WeightLb);
+        Assert.Equal(10.0, table.Rows[^1].BodyFat);
+        Assert.True(table.Rows.Zip(table.Rows.Skip(1)).All(p => p.First.WeightLb > p.Second.WeightLb));
+
+        // Keeping all lean mass, 10% comes at 155.6 lb, and the column is
+        // body fat, not lean mass: 100 − 140 ÷ 155.6 × 100 = 10.0%.
+        var held = table.Rows.Single(r => r.Label == "10% keeping all lean mass");
+        Assert.Equal(10.0, held.BodyFatLeanHeld);
+        Assert.Contains(table.Rows, r => r.Label == "bodyweight goal" && r.WeightLb == 165);
+    }
+
+    private static string Formattable(FormattableString value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

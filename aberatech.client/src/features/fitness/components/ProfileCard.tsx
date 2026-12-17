@@ -120,6 +120,7 @@ export default function ProfileCard({
       : String(Math.round(kgToLb(settings.goalWeightKg))),
   );
   const [aboutStatus, setAboutStatus] = React.useState<Status>(null);
+  const [weightStatus, setWeightStatus] = React.useState<Status>(null);
 
   const send = async (
     changes: Partial<SettingsUpdate>,
@@ -178,25 +179,34 @@ export default function ProfileCard({
   };
 
   const saveAbout = () => {
+    void send(
+      {
+        female: book === "unstated" ? null : book === "women",
+        birthYear: birthYear.trim() === "" ? null : Number(birthYear),
+      },
+      "Saved. Nothing else changed.",
+      setAboutStatus,
+    );
+  };
+
+  // The goal weight saves alone. Until 2026-12-17 it shared About you's
+  // Save, so setting it sent the record book and birth year again (Neb).
+  const saveWeight = () => {
     const goal = Number(goalWeightLb);
     if (
       goalWeightLb.trim() !== "" &&
       (!Number.isFinite(goal) || goal < 66 || goal > 550)
     ) {
-      setAboutStatus({
+      setWeightStatus({
         ok: false,
-        text: "Goal race weight must be 66-550 lb.",
+        text: "Goal weight must be 66-550 lb.",
       });
       return;
     }
     void send(
-      {
-        female: book === "unstated" ? null : book === "women",
-        birthYear: birthYear.trim() === "" ? null : Number(birthYear),
-        goalWeightKg: goalWeightLb.trim() === "" ? null : lbToKg(goal),
-      },
-      "Saved. Nothing else changed.",
-      setAboutStatus,
+      { goalWeightKg: goalWeightLb.trim() === "" ? null : lbToKg(goal) },
+      "Saved the goal weight. Nothing else changed.",
+      setWeightStatus,
     );
   };
 
@@ -207,7 +217,7 @@ export default function ProfileCard({
           Athlete profile
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-          Four parts. Each Save sends only its own part.
+          Each Save sends only its own part.
         </Typography>
 
         <Stack spacing={2.5} divider={<Divider flexItem />}>
@@ -271,7 +281,7 @@ export default function ProfileCard({
 
           <Part
             title="About you"
-            help="Age, record book, and the weight the projection opens at. Altitude is set by the place log."
+            help="Age and record book. Altitude is set by the place log."
             status={aboutStatus}
             onSave={saveAbout}
           >
@@ -294,8 +304,16 @@ export default function ProfileCard({
               onChange={(event) => setBirthYear(event.target.value)}
               sx={{ width: 140 }}
             />
+          </Part>
+
+          <Part
+            title="Goal weight"
+            help="The weight the projection opens at and the weight plan stops at. The Goals tab sets it too."
+            status={weightStatus}
+            onSave={saveWeight}
+          >
             <TextField
-              label="Goal race weight (lb)"
+              label="Goal weight (lb)"
               type="number"
               value={goalWeightLb}
               onChange={(event) => setGoalWeightLb(event.target.value)}
