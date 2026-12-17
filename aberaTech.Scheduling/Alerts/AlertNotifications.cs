@@ -115,16 +115,16 @@ public static class AlertNotifications
     /// </summary>
     /// <remarks>
     /// Until the owner sets the event's reminders, a virtual event has two,
-    /// 10 and 2 minutes before, in place of its own, and an event in person
-    /// has none: the phone rings get ready and the time to leave, which need
-    /// the trip only the phone knows.
+    /// 10 and 2 minutes before, in place of its own. An event in person keeps
+    /// its own, and the phone rings get ready and the time to leave on top of
+    /// them. Until 2026-12-17 an event in person had none from the server,
+    /// and with no phone build that rings get ready, it rang nothing.
     /// </remarks>
     public static IReadOnlyList<AlertNotification> Of(PlannedAlert alert)
     {
         if (alert.Routine) return [];
-        if (!alert.RemindersSet)
+        if (!alert.RemindersSet && EventModes.Effective(alert) == EventModes.Virtual)
         {
-            if (EventModes.Effective(alert) != EventModes.Virtual) return [];
             return [.. VirtualLeads.Select(lead => new AlertNotification(
                 Key(alert.Key, lead), alert.Key, lead, alert.StartsAt - Duration.FromMinutes(lead)))];
         }

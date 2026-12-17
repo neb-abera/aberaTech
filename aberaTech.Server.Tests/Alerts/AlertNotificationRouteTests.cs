@@ -80,11 +80,9 @@ public sealed class AlertNotificationRouteTests : IDisposable
             services.AddHttpClient<GoogleAlertEvents>().ConfigurePrimaryHttpMessageHandler(_google.Handler);
         });
         _google.Seed("dentist@google.com", summary: "Dentist", start: Instant.FromUtc(2026, 10, 28, 14, 0), minutes: 60);
-        // The owner set these two events' reminders: they ring their own, not the defaults for their mode.
-        foreach (var uid in new[] { "dentist@google.com", "flight@google.com" })
-        {
-            _store.SetEventChoiceAsync(uid, new AlertEventChoiceChange(RemindersSet: true), Eight, CancellationToken.None).GetAwaiter().GetResult();
-        }
+        // The owner set the flight's reminder: with no place it is virtual, and would otherwise ring the defaults.
+        _store.SetEventChoiceAsync("flight@google.com", new AlertEventChoiceChange(RemindersSet: true), Eight, CancellationToken.None)
+            .GetAwaiter().GetResult();
 
         Read();
     }
@@ -165,7 +163,8 @@ public sealed class AlertNotificationRouteTests : IDisposable
             Assert.Equal(JsonValueKind.Null, note.GetProperty("delayedTo").ValueKind);
         });
         Assert.Equal(At(28, 13), dentist.GetProperty("alertAt").GetDateTimeOffset());
-        Assert.True(dentist.GetProperty("remindersSet").GetBoolean());
+        // In person, its reminders its own though the owner never set them.
+        Assert.False(dentist.GetProperty("remindersSet").GetBoolean());
     }
 
     [Fact]
@@ -492,11 +491,15 @@ public sealed class AlertNotificationRouteTests : IDisposable
     }
 
     [Fact]
-    public async Task An_event_in_person_on_the_defaults_has_no_reminders_before_and_lists_get_ready_and_the_time_to_leave()
+    public async Task An_event_in_person_on_the_defaults_keeps_its_own_reminder_and_lists_get_ready_and_the_time_to_leave()
     {
         ReadModes();
 
-        var notes = AllNotificationsOf(ByKey(await StatusAlerts(), OfficeKey));
+        var all = AllNotificationsOf(ByKey(await StatusAlerts(), OfficeKey));
+        var own = Assert.Single(all, note => note.GetProperty("kind").GetString() == "before");
+        Assert.Equal(OfficeKey + "#30", own.GetProperty("key").GetString());
+        Assert.Equal(At(28, 17, 30), own.GetProperty("alertAt").GetDateTimeOffset());
+        var notes = all.Where(note => note.GetProperty("kind").GetString() != "before").ToList();
 
         Assert.Equal([OfficeKey + "#ready", OfficeKey + "#leave"], notes.Select(note => note.GetProperty("key").GetString()));
         Assert.Equal(["getReady", "leaveBy"], notes.Select(note => note.GetProperty("kind").GetString()));
@@ -508,7 +511,7 @@ public sealed class AlertNotificationRouteTests : IDisposable
     }
 
     [Fact]
-    public async Task Pushover_sends_the_virtual_defaults_and_nothing_for_an_event_in_person()
+    public async Task Pushover_sends_the_virtual_defaults_and_an_event_in_person_its_own_reminder()
     {
         ReadModes();
 
@@ -518,10 +521,10 @@ public sealed class AlertNotificationRouteTests : IDisposable
         await TickAt(15, 59);
         Assert.Equal(2, Sends.Count);
 
-        // The office at 14:00 New York is 18:00Z, with its own 30 minute popup: the phone rings it, not Pushover.
+        // The office at 14:00 New York is 18:00Z, with its own 30 minute popup: Pushover sends it once.
         await TickAt(17, 31);
         await TickAt(17, 59);
-        Assert.Equal(2, Sends.Count);
+        Assert.Equal(3, Sends.Count);
     }
 
     [Fact]
@@ -547,7 +550,7 @@ public sealed class AlertNotificationRouteTests : IDisposable
         var again = ByKey(await AlertsOf(auto), OfficeKey);
         Assert.Equal(JsonValueKind.Null, again.GetProperty("mode").ValueKind);
         Assert.False(again.GetProperty("leaveBy").GetBoolean());
-        Assert.Empty(NotificationsOf(again));
+        Assert.Equal([OfficeKey + "#30"], NotificationsOf(again).Select(note => note.GetProperty("key").GetString()));
     }
 
     [Fact]
@@ -667,6 +670,24 @@ public sealed class AlertNotificationRouteTests : IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty("until", out _));
+    }
+
+    // ----- In person keeps its own reminders (regression of #589, 2026-12-17) -----
+
+    [Fact]
+    public async Task An_event_in_person_with_its_reminders_not_set_sends_its_own_popup_through_Pushover()
+    {
+        ReadModes();
+        var office = ByKey(await StatusAlerts(), OfficeKey);
+        Assert.False(office.GetProperty("remindersSet").GetBoolean());
+
+        // The office at 14:00 New York is 18:00Z, with its own popup 30 minutes before.
+        await TickAt(17, 29);
+        var before = Sends.Count;
+        await TickAt(17, 31);
+
+        Assert.Equal(before + 1, Sends.Count);
+        Assert.Equal("Office", Sends[^1].Form["title"]);
     }
 }
 

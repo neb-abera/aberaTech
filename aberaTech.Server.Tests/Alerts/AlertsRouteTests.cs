@@ -37,8 +37,7 @@ public sealed class AlertsRouteTests : IDisposable
     private static readonly Instant Eight = Instant.FromUtc(2026, 10, 28, 12, 0);
 
     private readonly FakeClock _clock = new(Eight);
-    private readonly InMemoryAlertStore _store = new InMemoryAlertStore().OwnReminders(
-        "standup@google.com", "review@google.com", "daily@google.com", "dentist@google.com", "next-month@google.com", "late@google.com", "weekly@google.com");
+    private readonly InMemoryAlertStore _store = new();
     private readonly RecordingHandler _pushover =
         new(() => RecordingHandler.Text(HttpStatusCode.OK, "{\"status\":1,\"request\":\"r\"}", "application/json"));
     private readonly RecordingHandler _calendar = new(() => RecordingHandler.Text(
@@ -708,6 +707,9 @@ public sealed class AlertsRouteTests : IDisposable
     [Fact]
     public async Task A_new_lead_moves_the_planned_alert_in_the_answer_to_the_save()
     {
+        // The review has no place, so it is virtual: until its reminders are its own it rings the
+        // virtual defaults, and the default lead is for an event whose reminders are its own.
+        await _store.SetEventChoiceAsync("review@google.com", new AlertEventChoiceChange(RemindersSet: true), Eight, CancellationToken.None);
         using var owner = Owner();
 
         using var saved = await owner.PutAsJsonAsync("/api/alerts/settings", Form(("defaultLeadMinutes", 30)));
