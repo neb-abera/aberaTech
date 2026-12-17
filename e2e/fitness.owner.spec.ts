@@ -220,7 +220,7 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   await page.goto("/fitness?tab=plan&open=weight");
   const card = page.getByRole("region", { name: "Weight plan" });
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await expect(card).toContainText("stop at 165 lb");
+  await expect(card).toContainText("stops at 165 lb");
 
   await card.getByLabel("Loss (lb a week)").fill("1.5");
   await card.getByLabel("Began").fill(began);
