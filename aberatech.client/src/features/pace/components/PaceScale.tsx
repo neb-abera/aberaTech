@@ -1,4 +1,5 @@
 import { useTheme } from "@mui/material/styles";
+import * as React from "react";
 import HoverReadout from "../../../components/HoverReadout";
 import {
   boltPeak,
@@ -164,9 +165,27 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
     strokeLinejoin: "round",
   } as const;
 
+  // A label's length is known only once it is drawn. On 14 Dec 2026
+  // "Hains Point certified course, Dec 3, 2026" ran past the left edge.
+  // So the frame is measured after drawing and widened to hold every label.
+  const ref = React.useRef<SVGSVGElement>(null);
+  const [frame, setFrame] = React.useState(`0 0 ${WIDTH} ${HEIGHT}`);
+  React.useLayoutEffect(() => {
+    const svg = ref.current;
+    if (!svg || typeof svg.getBBox !== "function") return;
+    const box = svg.getBBox();
+    const pad = 4;
+    const left = Math.min(0, Math.floor(box.x - pad));
+    const top = Math.min(0, Math.floor(box.y - pad));
+    const right = Math.max(WIDTH, Math.ceil(box.x + box.width + pad));
+    const bottom = Math.max(HEIGHT, Math.ceil(box.y + box.height + pad));
+    setFrame(`${left} ${top} ${right - left} ${bottom - top}`);
+  });
+
   return (
     <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      ref={ref}
+      viewBox={frame}
       width="100%"
       role="img"
       aria-label="Running pace scale from 5 to 100 km/h, with pace per km, pace per mile, men's world records, car speeds and my own marks"

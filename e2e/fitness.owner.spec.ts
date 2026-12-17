@@ -497,3 +497,55 @@ test("the pace calculator compares a what-if race with now and resets", async ({
   );
   await expect(card.getByLabel("Race time")).toHaveValue("");
 });
+
+test("a long race name stays inside the pace scale", async ({ page }) => {
+  // On 14 Dec 2026 "Hains Point certified course, Dec 3, 2026" ran past the
+  // scale's left edge. The scale now widens its frame to hold every label.
+  const name = `Hains Point certified course e2e ${Date.now()}`;
+  const day = new Date().toISOString().slice(0, 10);
+  await page.goto("/fitness?tab=pace");
+  const entered = await page.request.post("/api/fitness/races", {
+    data: {
+      date: day,
+      name,
+      distanceMeters: 8046.72,
+      seconds: 41 * 60 + 31,
+      altitudeMeters: null,
+    },
+  });
+  expect(entered.ok()).toBe(true);
+
+  try {
+    await page.reload();
+    const scale = page.locator('svg[aria-label^="Running pace scale"]');
+    await expect(scale.getByText(name, { exact: false })).toBeVisible({
+      timeout: 15_000,
+    });
+    const outside = await scale.evaluate((svg) => {
+      const box = (svg as SVGSVGElement).viewBox.baseVal;
+      return [...svg.querySelectorAll("text")]
+        .filter((text) => {
+          const b = (text as SVGTextElement).getBBox();
+          return (
+            b.x < box.x ||
+            b.y < box.y ||
+            b.x + b.width > box.x + box.width ||
+            b.y + b.height > box.y + box.height
+          );
+        })
+        .map((text) => text.textContent);
+    });
+    expect(outside).toEqual([]);
+  } finally {
+    const summary = await (
+      await page.request.get("/api/fitness/summary")
+    ).json();
+    for (const effort of summary.efforts ?? []) {
+      if (effort.name === name && effort.id) {
+        await page.request.delete(
+          `/api/fitness/races/${encodeURIComponent(effort.id)}`,
+        );
+      }
+    }
+  }
+});
