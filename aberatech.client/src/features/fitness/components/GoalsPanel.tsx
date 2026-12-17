@@ -30,7 +30,10 @@ import {
   saveGoalsDue,
 } from "../core/api";
 import { formatChance, formatSeconds } from "../core/format";
-import BodyCompositionGoals from "./BodyCompositionGoals";
+import BodyCompositionGoals, {
+  BODY_GOALS_ID,
+  holdsBodyGoals,
+} from "./BodyCompositionGoals";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
 
@@ -531,6 +534,10 @@ function SectionCard({
   onSaved: () => void;
 }) {
   const headingId = `goal-section-${section.name.replace(/\W+/g, "-").toLowerCase()}`;
+  const bodyGoals = holdsBodyGoals(section.rows);
+  // Closed at first, and opened from the heading row, so the goals still
+  // fit about one desktop screen.
+  const [bodyOpen, setBodyOpen] = React.useState(false);
   return (
     <Card variant="outlined" component="section" aria-labelledby={headingId}>
       <CardContent sx={{ "&:last-child": { pb: 1.5 } }}>
@@ -545,6 +552,16 @@ function SectionCard({
           <Typography variant="h6" component="h2" id={headingId}>
             {section.name}
           </Typography>
+          {bodyGoals ? (
+            <Button
+              size="small"
+              onClick={() => setBodyOpen((v) => !v)}
+              aria-expanded={bodyOpen}
+              aria-controls={BODY_GOALS_ID}
+            >
+              {bodyOpen ? "Hide goals" : "Set goals"}
+            </Button>
+          ) : null}
           {section.test ? (
             <Typography variant="body2" color="text.secondary">
               <Typography
@@ -601,13 +618,12 @@ function SectionCard({
             {section.scoringNote}
           </Typography>
         ) : null}
-        {section.rows.some(
-          (r) => r.metric === "body-fat" || r.metric === "bodyweight-lb",
-        ) ? (
+        {bodyGoals ? (
           <BodyCompositionGoals
             goals={goals}
             rows={section.rows}
             onSaved={onSaved}
+            open={bodyOpen}
           />
         ) : null}
       </CardContent>

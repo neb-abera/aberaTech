@@ -1,6 +1,7 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Collapse from "@mui/material/Collapse";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -24,6 +25,14 @@ type Status = { ok: boolean; text: string } | null;
 
 const BODY_FAT = "body-fat";
 const BODYWEIGHT = "bodyweight-lb";
+
+/** The id of the opening part, for the heading's button. */
+export const BODY_GOALS_ID = "body-composition-goals";
+
+/** Whether a section holds the body composition goals. */
+export function holdsBodyGoals(rows: GoalRow[]): boolean {
+  return rows.some((r) => r.metric === BODY_FAT || r.metric === BODYWEIGHT);
+}
 
 /** A month and year, for a table that spans years. */
 export function monthYear(on: string | null): string {
@@ -128,10 +137,13 @@ export default function BodyCompositionGoals({
   goals,
   rows,
   onSaved,
+  open,
 }: {
   goals: Goals;
   rows: GoalRow[];
   onSaved: () => void;
+  /** Opened from the section's heading row, so closed it adds no height. */
+  open: boolean;
 }) {
   const fat = rows.find((r) => r.metric === BODY_FAT);
   const weight = rows.find((r) => r.metric === BODYWEIGHT);
@@ -155,14 +167,16 @@ export default function BodyCompositionGoals({
     return `Saved the body fat goal, ${percent}%. Nothing else changed.`;
   };
 
-  const useSheet = async () => {
+  const resetToSheet = async () => {
     await deleteGoal(BODY_FAT);
     onSaved();
     return "The body fat goal is your sheet's again.";
   };
 
   return (
-    <Stack spacing={2} sx={{ mt: 2 }}>
+    <Box>
+      <Collapse in={open} id={BODY_GOALS_ID}>
+    <Stack spacing={2} sx={{ mt: 1 }}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
         <GoalField
           label="Goal weight"
@@ -180,7 +194,7 @@ export default function BodyCompositionGoals({
           max={50}
           onSave={saveFat}
           reset={
-            fatSetHere ? { label: "Use the sheet's", run: useSheet } : undefined
+            fatSetHere ? { label: "Use the sheet's", run: resetToSheet } : undefined
           }
         />
       </Stack>
@@ -256,5 +270,7 @@ export default function BodyCompositionGoals({
         </Box>
       ) : null}
     </Stack>
+      </Collapse>
+    </Box>
   );
 }
