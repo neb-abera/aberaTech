@@ -176,6 +176,37 @@ public static class RoutineRings
     public static IEnumerable<(LocalDateTime Scheduled, Instant At)> Cycles(
         AlertRoutine routine, DateTimeZone zone, Instant from, Instant until)
     {
+        if (!routine.KeepsClockTime || !routine.Exceptions.Any(exception => exception.AddsDays))
+        {
+            return Scheduled(routine, zone, from, until);
+        }
+
+        // An exception with weekdays and a time rings on them, on a day the
+        // schedule skips too. The added ring keeps the date's stamp with the
+        // routine's own time, as a moved ring does.
+        var rings = Scheduled(routine, zone, from, until).ToList();
+        var dates = rings.Select(ring => ring.Scheduled.Date).ToHashSet();
+        var first = from.InZone(zone).Date.PlusDays(-1);
+        var last = until.InZone(zone).Date.PlusDays(1);
+        var time = new LocalTime(routine.Hour, routine.Minute);
+        foreach (var exception in routine.Exceptions.Where(exception => exception.AddsDays))
+        {
+            var start = exception.From > first ? exception.From : first;
+            var end = exception.To < last ? exception.To : last;
+            for (var date = start; date <= end; date = date.PlusDays(1))
+            {
+                if (!exception.Applies(date) || !dates.Add(date)) continue;
+                if (Rung(routine, zone, date.At(time)) is { } ring) rings.Add(ring);
+            }
+        }
+
+        return rings.OrderBy(ring => ring.At);
+    }
+
+    /// <summary>The cycles of the schedule itself, each moved or left out by an exception on its date.</summary>
+    private static IEnumerable<(LocalDateTime Scheduled, Instant At)> Scheduled(
+        AlertRoutine routine, DateTimeZone zone, Instant from, Instant until)
+    {
         if (routine.RingsOnce)
         {
             if (Once(routine, zone) is { } once) yield return once;
@@ -199,8 +230,7 @@ public static class RoutineRings
             {
                 if (!routine.Days.Contains((int)date.DayOfWeek)) continue;
                 if (start is { } counted && WeeksBetween(counted, date) % every != 0) continue;
-                var scheduled = date.At(time);
-                yield return (scheduled, zone.ResolveLocal(scheduled, PhoneRules).ToInstant());
+                if (Rung(routine, zone, date.At(time)) is { } ring) yield return ring;
             }
 
             yield break;
@@ -217,7 +247,8 @@ public static class RoutineRings
                              ? Duration.FromMinutes(every)
                              : Duration.FromHours(every), from, until))
                 {
-                    yield return ring;
+                    // Its rings have no one time to move. An exception turns them off for its dates.
+                    if (routine.ExceptionOn(ring.Scheduled.Date) is not { Off: true }) yield return ring;
                 }
 
                 break;
@@ -227,8 +258,7 @@ public static class RoutineRings
                 var behind = Period.DaysBetween(anchor, first);
                 for (var date = behind <= 0 ? anchor : anchor.PlusDays((behind + step - 1) / step * step); date <= last; date = date.PlusDays(step))
                 {
-                    var scheduled = date.At(time);
-                    yield return (scheduled, zone.ResolveLocal(scheduled, PhoneRules).ToInstant());
+                    if (Rung(routine, zone, date.At(time)) is { } ring) yield return ring;
                 }
 
                 break;
@@ -244,13 +274,51 @@ public static class RoutineRings
                     if (date > last) break;
                     // A month or year without the day is skipped, as a countdown skips it.
                     if (date.Day != anchor.Day || date < first) continue;
-                    var scheduled = date.At(time);
-                    yield return (scheduled, zone.ResolveLocal(scheduled, PhoneRules).ToInstant());
+                    if (Rung(routine, zone, date.At(time)) is { } ring) yield return ring;
                 }
 
                 break;
         }
     }
+
+    /// <summary>
+    /// The ring of a clock-time schedule on <paramref name="scheduled"/>'s
+    /// date. An exception on that date moves it to the exception's time, or
+    /// leaves it out when Off. The stamp stays the scheduled date and time.
+    /// </summary>
+    private static (LocalDateTime Scheduled, Instant At)? Rung(AlertRoutine routine, DateTimeZone zone, LocalDateTime scheduled)
+    {
+        var exception = routine.ExceptionOn(scheduled.Date);
+        if (exception is { Off: true }) return null;
+        var rings = exception?.Time is { } moved ? scheduled.Date.At(moved) : scheduled;
+        return (scheduled, zone.ResolveLocal(rings, PhoneRules).ToInstant());
+    }
+
+    /// <summary>
+    /// The stamp a cycle has under the routine's current time. A clock-time
+    /// routine has one cycle a date, so a stamp saved under an earlier time
+    /// (07:00 before the alarm moved to 06:45) names today's cycle by its
+    /// date. Any other stamp is returned as it is.
+    /// </summary>
+    public static string Canonical(AlertRoutine routine, string cycle) =>
+        routine.KeepsClockTime
+        && ParseStamp(cycle) is { } named
+        && (named.Hour != routine.Hour || named.Minute != routine.Minute)
+            ? Stamp(named.Date.At(new LocalTime(routine.Hour, routine.Minute)))
+            : cycle;
+
+    /// <summary><see cref="Canonical(AlertRoutine, string)"/> by routine id. A routine that is gone keeps its stamps.</summary>
+    public static Func<Guid, string, string> Canonical(IEnumerable<AlertRoutine> routines)
+    {
+        var byId = routines.ToDictionary(routine => routine.Id);
+        return (id, cycle) => byId.TryGetValue(id, out var routine) ? Canonical(routine, cycle) : cycle;
+    }
+
+    /// <summary>A ring key with its cycle under the routine's current time. Any other key is returned as it is.</summary>
+    public static string CanonicalKey(Func<Guid, string, string> canonical, string key) =>
+        ParseKey(key) is { } parsed && canonical(parsed.RoutineId, parsed.Cycle) is var cycle && cycle != parsed.Cycle
+            ? parsed.StepId is { } step ? StepKey(parsed.RoutineId, cycle, step) : $"{KeyPrefix}{parsed.RoutineId:D}:{cycle}"
+            : key;
 
     /// <summary>Whole weeks from the Monday of <paramref name="start"/>'s week to the Monday of <paramref name="date"/>'s.</summary>
     private static int WeeksBetween(LocalDate start, LocalDate date) =>
@@ -344,11 +412,14 @@ public static class RoutineRings
         // window is read with its check-offs and its outcome, or a step
         // checked off, or a ring marked Done, would ring at the moved time.
         var cyclesFrom = from - Duration.FromMinutes(AlertRoutines.MaxStepOffsetMinutes) - RoutineDelays.Longest - Duration.FromDays(1);
+        // A record saved before the alarm's time changed names its cycle by
+        // the old time. It still belongs to the cycle on its date.
+        var canonical = Canonical(routines);
         var completed = (await store.CompletionsAsync(cyclesFrom, cancellationToken))
-            .Select(completion => completion.StepKey)
+            .Select(completion => StepKey(completion.RoutineId, canonical(completion.RoutineId, completion.Cycle), completion.StepId))
             .ToHashSet(StringComparer.Ordinal);
-        var outcomes = RoutineOutcomes.ByCycle(await store.OutcomesAsync(cyclesFrom, cancellationToken));
-        var delays = RoutineDelays.ByCycle(await store.DelaysAsync(cyclesFrom, cancellationToken));
+        var outcomes = RoutineOutcomes.ByCycle(await store.OutcomesAsync(cyclesFrom, cancellationToken), canonical);
+        var delays = RoutineDelays.ByCycle(await store.DelaysAsync(cyclesFrom, cancellationToken), canonical);
         var planned = Plan(routines, zone, from, until, Duration.FromMinutes(settings.StopAfterMinutes), completed, outcomes, delays);
 
         var enabled = routines.Where(routine => routine.Enabled).Select(routine => routine.Id).ToHashSet();

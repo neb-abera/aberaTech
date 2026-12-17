@@ -420,7 +420,49 @@ internal sealed class InMemoryAlertStore : IAlertStore
         {
             if (!_routines.TryGetValue(routine.Id, out var saved)) return Task.FromResult(false);
             _routines[routine.Id] = routine with { CreatedAt = saved.CreatedAt };
+            Restamp(routine);
             return Task.FromResult(true);
+        }
+    }
+
+    /// <summary>As the database store renames cycles to the routine's current time, the record under that time winning a date.</summary>
+    private void Restamp(AlertRoutine routine)
+    {
+        var moved = _completions
+            .Where(pair => pair.Key.Item1 == routine.Id && RoutineRings.Canonical(routine, pair.Key.Item3) != pair.Key.Item3)
+            .OrderBy(pair => pair.Value.Completion.CompletedAt)
+            .ToList();
+        foreach (var (key, _) in moved) _completions.Remove(key);
+        var staying = _completions.Keys.ToHashSet();
+        foreach (var (key, row) in moved)
+        {
+            var cycle = RoutineRings.Canonical(routine, key.Item3);
+            // Later check-offs overwrite earlier ones. One saved under the current time stays.
+            if (!staying.Contains((key.Item1, key.Item2, cycle))) _completions[(key.Item1, key.Item2, cycle)] = (row.Completion with { Cycle = cycle }, row.Photo);
+        }
+
+        var movedoutcome = _outcomes
+            .Where(pair => pair.Key.Item1 == routine.Id && RoutineRings.Canonical(routine, pair.Key.Item2) != pair.Key.Item2)
+            .OrderBy(pair => pair.Value.At)
+            .ToList();
+        foreach (var (key, _) in movedoutcome) _outcomes.Remove(key);
+        var stayingoutcome = _outcomes.Keys.ToHashSet();
+        foreach (var (key, outcome) in movedoutcome)
+        {
+            var cycle = RoutineRings.Canonical(routine, key.Item2);
+            if (!stayingoutcome.Contains((key.Item1, cycle))) _outcomes[(key.Item1, cycle)] = outcome with { Cycle = cycle };
+        }
+
+        var moveddelay = _delays
+            .Where(pair => pair.Key.Item1 == routine.Id && RoutineRings.Canonical(routine, pair.Key.Item2) != pair.Key.Item2)
+            .OrderBy(pair => pair.Value.At)
+            .ToList();
+        foreach (var (key, _) in moveddelay) _delays.Remove(key);
+        var stayingdelay = _delays.Keys.ToHashSet();
+        foreach (var (key, delay) in moveddelay)
+        {
+            var cycle = RoutineRings.Canonical(routine, key.Item2);
+            if (!stayingdelay.Contains((key.Item1, cycle))) _delays[(key.Item1, cycle)] = delay with { Cycle = cycle };
         }
     }
 

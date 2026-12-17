@@ -167,7 +167,7 @@ public sealed class AlertRoutineStepRouteTests : IDisposable
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var routine = (await StateOf(response)).GetProperty("routines").EnumerateArray().Single();
         Assert.Equal(
-            ["id", "label", "hour", "minute", "days", "repeat", "every", "unit", "startsOn", "enabled", "snoozeMinutes", "updatedAt", "steps"],
+            ["id", "label", "hour", "minute", "days", "repeat", "every", "unit", "startsOn", "enabled", "snoozeMinutes", "updatedAt", "steps", "exceptions"],
             routine.EnumerateObject().Select(field => field.Name));
         var steps = routine.GetProperty("steps").EnumerateArray().ToList();
         Assert.All(steps, step => Assert.Equal(
@@ -558,7 +558,7 @@ public sealed class AlertRoutineStepRouteTests : IDisposable
     [Theory]
     [InlineData("2026-10-28T12:01")]
     [InlineData("2026-10-13T12:00")]
-    [InlineData("2026-10-31T12:00")]
+    [InlineData("2026-11-06T12:00")]
     [InlineData("tomorrow")]
     [InlineData("2026-10-28T12:00:00")]
     public async Task A_cycle_that_is_not_a_ring_of_the_routine_in_the_window_is_400(string cycle)
@@ -577,7 +577,7 @@ public sealed class AlertRoutineStepRouteTests : IDisposable
     public async Task A_weekday_routine_has_no_cycle_on_the_weekend()
     {
         using var phone = await PhoneAsync();
-        // Monday to Friday. 31 October 2026 is a Saturday, within the two days ahead.
+        // Monday to Friday. 31 October 2026 is a Saturday, within the eight days ahead.
         var id = await CreateAsync(phone, days: "[1,2,3,4,5]");
 
         using var saturday = await Send(phone, "PUT", CompletionPath(id, Meds, "2026-10-31T12:00"), "{}");

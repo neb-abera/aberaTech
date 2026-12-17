@@ -155,7 +155,7 @@ public sealed class AlertRoutineRepeatRouteTests : IDisposable
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var routine = await RoutineIn(response);
         Assert.Equal(
-            ["id", "label", "hour", "minute", "days", "repeat", "every", "unit", "startsOn", "enabled", "snoozeMinutes", "updatedAt", "steps"],
+            ["id", "label", "hour", "minute", "days", "repeat", "every", "unit", "startsOn", "enabled", "snoozeMinutes", "updatedAt", "steps", "exceptions"],
             routine.EnumerateObject().Select(field => field.Name));
         Assert.Equal(("weekdays", 1, "weeks", null), RepeatOf(routine));
         // The field is there and null, never left out.

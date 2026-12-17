@@ -226,6 +226,78 @@ public sealed class DatabaseAlertStoreTests : IDisposable
         }
     }
 
+    [PostgresFact]
+    public async Task A_routines_exceptions_read_back_sorted_are_replaced_on_update_and_go_with_the_routine()
+    {
+        var id = Guid.NewGuid();
+        var early = new RoutineException(Guid.NewGuid(), new LocalDate(2026, 12, 16), new LocalDate(2026, 12, 18), 5, 30) { Days = [3, 6] };
+        var off = new RoutineException(Guid.NewGuid(), new LocalDate(2026, 12, 24), new LocalDate(2026, 12, 26), null, null);
+        await using (var context = Context())
+        {
+            Assert.True(await new DatabaseAlertStore(context).AddRoutineAsync(
+                Routine("Wake up", id: id) with { Exceptions = [early, off] }, CancellationToken.None));
+        }
+
+        await using (var context = Context())
+        {
+            var store = new DatabaseAlertStore(context);
+            Assert.Equal([early, off], Assert.Single(await store.RoutinesAsync(CancellationToken.None)).Exceptions);
+            Assert.True(await store.UpdateRoutineAsync(Routine("Wake up", id: id) with { Exceptions = [off] }, CancellationToken.None));
+            Assert.Equal([off], Assert.Single(await store.RoutinesAsync(CancellationToken.None)).Exceptions);
+            Assert.True(await store.DeleteRoutineAsync(id, CancellationToken.None));
+            Assert.Empty(await context.AlertRoutineExceptions.AsNoTracking().ToListAsync());
+        }
+    }
+
+    [PostgresFact]
+    public async Task The_travel_settings_read_back_and_a_row_from_before_them_reads_the_defaults()
+    {
+        await using (var context = Context())
+        {
+            var store = new DatabaseAlertStore(context);
+            await store.SaveSettingsAsync(new AlertSettings(45, 20, "", 15, 3, 24, true, "", []), Now, CancellationToken.None);
+            var plain = (await store.SettingsAsync(CancellationToken.None))!;
+            Assert.Equal((10, "driving", (string?)null), (plain.LeaveBufferMinutes, plain.TravelMode, plain.HomeAddress));
+
+            await store.SaveSettingsAsync(plain with { LeaveBufferMinutes = 25, TravelMode = "transit", HomeAddress = "1 Main St" }, Now, CancellationToken.None);
+        }
+
+        await using (var context = Context())
+        {
+            var read = (await new DatabaseAlertStore(context).SettingsAsync(CancellationToken.None))!;
+            Assert.Equal((25, "transit", "1 Main St"), (read.LeaveBufferMinutes, read.TravelMode, read.HomeAddress));
+        }
+    }
+
+    [PostgresFact]
+    public async Task Moving_a_routines_time_renames_its_records_cycles_and_a_date_keeps_one_record()
+    {
+        var id = Guid.NewGuid();
+        var meds = Guid.NewGuid();
+        await using (var context = Context())
+        {
+            var store = new DatabaseAlertStore(context);
+            Assert.True(await store.AddRoutineAsync(Routine("Wake up", 7, 0, [1, 2, 3, 4, 5, 6, 7], id), CancellationToken.None));
+            await store.SaveCompletionAsync(Completion(id, meds, "2026-10-27T07:00", Now, "old day"), null, false, CancellationToken.None);
+            await store.SaveCompletionAsync(Completion(id, meds, "2026-10-28T07:00", Now, "under 07:00"), null, false, CancellationToken.None);
+            await store.SaveCompletionAsync(Completion(id, meds, "2026-10-28T06:45", Now, "under 06:45"), null, false, CancellationToken.None);
+            await store.SaveOutcomeAsync(new RoutineOutcome(id, "2026-10-28T07:00", RoutineOutcomes.SkippedStatus, "Wake up", Now, Now, null), CancellationToken.None);
+            await store.SaveOutcomeAsync(new RoutineOutcome(id, "2026-10-29T07:00", RoutineOutcomes.DoneStatus, "Wake up", Now, Now, null), CancellationToken.None);
+            await store.SaveDelayAsync(new RoutineDelay(id, "2026-10-29T07:00", 20, Now, Now), CancellationToken.None);
+
+            Assert.True(await store.UpdateRoutineAsync(Routine("Wake up", 6, 45, [1, 2, 3, 4, 5, 6, 7], id), CancellationToken.None));
+
+            var completions = await store.CompletionsAsync(Instant.MinValue, CancellationToken.None);
+            Assert.Equal(
+                [("2026-10-27T06:45", "old day"), ("2026-10-28T06:45", "under 06:45")],
+                completions.Select(completion => (completion.Cycle, completion.Note)).OrderBy(pair => pair.Cycle));
+            Assert.Equal(
+                ["2026-10-28T06:45", "2026-10-29T06:45"],
+                (await store.OutcomesAsync(Instant.MinValue, CancellationToken.None)).Select(outcome => outcome.Cycle).Order());
+            Assert.Equal(["2026-10-29T06:45"], (await store.DelaysAsync(Instant.MinValue, CancellationToken.None)).Select(delay => delay.Cycle));
+        }
+    }
+
     private static RoutineCompletion Completion(Guid routine, Guid step, string cycle, Instant cycleAt, string? note = null) =>
         new(Guid.NewGuid(), routine, step, cycle, "Wake up", "Take medication", cycleAt, cycleAt + Duration.FromMinutes(5), cycleAt, note, false);
 

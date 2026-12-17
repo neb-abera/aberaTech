@@ -46,8 +46,12 @@ public static class RoutineCompletions
     /// <summary>How far back the status lists completions, for the phone to skip completed step alarms.</summary>
     public static readonly Duration ListedFor = Duration.FromDays(2);
 
-    /// <summary>How far ahead a cycle may be checked off: the next one may be done early.</summary>
-    public static readonly Duration EarlyFor = Duration.FromDays(2);
+    /// <summary>
+    /// How far ahead a cycle may be checked off, marked Done or Skipped, or
+    /// delayed. Eight days, so every day the phone's day view lists can be
+    /// fixed. Neb chose 8 over 2 on 2026-12-15.
+    /// </summary>
+    public static readonly Duration EarlyFor = Duration.FromDays(8);
 
     /// <summary>How far a ring can be from the local time its stamp names: a clock change, with room to spare.</summary>
     private static readonly Duration Near = Duration.FromDays(2);
@@ -105,12 +109,35 @@ public static class RoutineCompletions
         IReadOnlyList<RoutineOutcome>? outcomes = null)
     {
         var from = now - KeepFor;
+        // Every record by the cycle of its date under the routine's current
+        // time. Before 2026-12-15 history rebuilt each past cycle from the
+        // current schedule only: after the wake-up alarm moved from 07:00 to
+        // 06:45, a 07:00 check-off sat apart from its day's 06:45 cycle and
+        // every day was listed twice, so 11 of 24 steps read as done.
+        var canonical = RoutineRings.Canonical(routines);
         var marked = (outcomes ?? [])
             .Where(outcome => outcome.CycleAt >= from && outcome.CycleAt <= now)
-            .ToDictionary(outcome => (outcome.RoutineId, outcome.Cycle));
+            .Select(outcome => outcome with { Cycle = canonical(outcome.RoutineId, outcome.Cycle) })
+            .GroupBy(outcome => (outcome.RoutineId, outcome.Cycle))
+            .ToDictionary(group => group.Key, group => group.MaxBy(outcome => outcome.At)!);
         var byKey = completions
             .Where(completion => completion.CycleAt >= from && completion.CycleAt <= now)
-            .ToDictionary(completion => completion.StepKey, StringComparer.Ordinal);
+            .Select(completion => completion with { Cycle = canonical(completion.RoutineId, completion.Cycle) })
+            .GroupBy(completion => completion.StepKey, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.MaxBy(completion => completion.CompletedAt)!, StringComparer.Ordinal);
+        // The ring each record was planned at: the time it rang, which the current schedule may not hold.
+        var rang = byKey.Values.Select(completion => (completion.RoutineId, completion.Cycle, completion.CycleAt))
+            .Concat(marked.Values.Select(outcome => (outcome.RoutineId, outcome.Cycle, outcome.CycleAt)))
+            .GroupBy(record => (record.RoutineId, record.Cycle))
+            .ToDictionary(group => group.Key, group => group.Min(record => record.CycleAt));
+        var stopped = new Dictionary<string, AlertAcknowledgement>(StringComparer.Ordinal);
+        foreach (var (key, acknowledgement) in acknowledged)
+        {
+            var named = RoutineRings.CanonicalKey(canonical, key);
+            if (named == key || !stopped.ContainsKey(named)) stopped[named] = acknowledgement;
+        }
+
+        acknowledged = stopped;
         var used = new HashSet<string>(StringComparer.Ordinal);
         var cycles = new Dictionary<(Guid, string), HistoryCycle>();
 
@@ -121,12 +148,13 @@ public static class RoutineCompletions
             {
                 if (at < from || at > now || at < routine.CreatedAt) continue;
                 var cycle = RoutineRings.Stamp(scheduled);
+                var ringAt = rang.GetValueOrDefault((routine.Id, cycle), at);
                 var entry = new HistoryCycle(
-                    routine.Id, routine.Label, cycle, at, acknowledged.GetValueOrDefault(RoutineRings.Key(routine.Id, scheduled)),
+                    routine.Id, routine.Label, cycle, ringAt, acknowledged.GetValueOrDefault(RoutineRings.Key(routine.Id, scheduled)),
                     marked.GetValueOrDefault((routine.Id, cycle)));
                 foreach (var (step, minutes) in AlertRoutines.Offsets(routine, scheduled.Date))
                 {
-                    var stepAt = at + Duration.FromMinutes(minutes);
+                    var stepAt = ringAt + Duration.FromMinutes(minutes);
                     var key = RoutineRings.StepKey(routine.Id, cycle, step.Id);
                     var completion = byKey.GetValueOrDefault(key);
                     if (step.CreatedAt > stepAt && completion is null) continue;

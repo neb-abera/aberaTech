@@ -244,7 +244,12 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                 row.DefaultType,
                 row.BackupDelaySeconds,
                 row.PhoneSound,
-                row.PhoneSnoozeMinutes);
+                row.PhoneSnoozeMinutes)
+            {
+                LeaveBufferMinutes = row.LeaveBufferMinutes,
+                TravelMode = row.TravelMode,
+                HomeAddress = row.HomeAddress,
+            };
     }
 
     public async Task SaveSettingsAsync(AlertSettings settings, Instant now, CancellationToken cancellationToken)
@@ -256,12 +261,13 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
              INSERT INTO "AlertSettings" ("Id", "RepeatSeconds", "StopAfterMinutes", "Sound",
                  "DefaultLeadMinutes", "PollMinutes", "LookaheadHours", "IncludeAllDay", "TimeZone", "OwnerEmails",
                  "NotificationPriority", "NotificationSound", "DefaultType", "BackupDelaySeconds",
-                 "PhoneSound", "PhoneSnoozeMinutes", "UpdatedAt")
+                 "PhoneSound", "PhoneSnoozeMinutes", "LeaveBufferMinutes", "TravelMode", "HomeAddress", "UpdatedAt")
              VALUES ({AlertSettingsRecord.SingleId}, {settings.RepeatSeconds}, {settings.StopAfterMinutes},
                  {settings.Sound}, {settings.DefaultLeadMinutes}, {settings.PollMinutes}, {settings.LookaheadHours},
                  {settings.IncludeAllDay}, {settings.TimeZone}, {emails},
                  {settings.NotificationPriority}, {settings.NotificationSound}, {settings.DefaultType},
-                 {settings.BackupDelaySeconds}, {settings.PhoneSound}, {settings.PhoneSnoozeMinutes}, {now})
+                 {settings.BackupDelaySeconds}, {settings.PhoneSound}, {settings.PhoneSnoozeMinutes},
+                 {settings.LeaveBufferMinutes}, {settings.TravelMode}, {settings.HomeAddress}, {now})
              ON CONFLICT ("Id") DO UPDATE SET
                  "RepeatSeconds" = EXCLUDED."RepeatSeconds",
                  "StopAfterMinutes" = EXCLUDED."StopAfterMinutes",
@@ -278,6 +284,9 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                  "BackupDelaySeconds" = EXCLUDED."BackupDelaySeconds",
                  "PhoneSound" = EXCLUDED."PhoneSound",
                  "PhoneSnoozeMinutes" = EXCLUDED."PhoneSnoozeMinutes",
+                 "LeaveBufferMinutes" = EXCLUDED."LeaveBufferMinutes",
+                 "TravelMode" = EXCLUDED."TravelMode",
+                 "HomeAddress" = EXCLUDED."HomeAddress",
                  "UpdatedAt" = EXCLUDED."UpdatedAt"
              """,
             cancellationToken);
@@ -606,6 +615,10 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                 .ThenBy(step => step.Position)
                 .ToListAsync(cancellationToken))
             .ToLookup(step => step.RoutineId);
+        var exceptions = (await database.AlertRoutineExceptions.AsNoTracking()
+                .OrderBy(exception => exception.FromDate)
+                .ToListAsync(cancellationToken))
+            .ToLookup(exception => exception.RoutineId);
         return AlertRoutines.Sorted(
             (await database.AlertRoutines.AsNoTracking().ToListAsync(cancellationToken))
             .Select(row => new AlertRoutine(
@@ -627,11 +640,107 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                         StartsOn = step.StartsOn,
                     }),
                 ],
+                Exceptions =
+                [
+                    .. exceptions[row.Id].Select(exception => new RoutineException(
+                        exception.Id, exception.FromDate, exception.ToDate, exception.Hour, exception.Hour is null ? null : exception.Minute)
+                    {
+                        Days = exception.Days is { } days ? [.. days.Select(day => (int)day)] : null,
+                    }),
+                ],
                 Repeat = row.Repeat,
                 Every = row.Every,
                 Unit = row.Unit,
                 StartsOn = row.StartsOn,
             }));
+    }
+
+    /// <summary>Inserts the routine's exceptions. The caller holds the transaction and has removed the old ones.</summary>
+    private async Task InsertExceptionsAsync(AlertRoutine routine, CancellationToken cancellationToken)
+    {
+        foreach (var exception in routine.Exceptions)
+        {
+            short? hour = exception.Hour is { } given ? (short)given : null;
+            short? minute = exception.Hour is null ? null : (short)(exception.Minute ?? 0);
+            short[]? days = exception.Days is { } named ? [.. named.Select(day => (short)day)] : null;
+            await database.Database.ExecuteSqlAsync(
+                $"""
+                 INSERT INTO "AlertRoutineExceptions" ("RoutineId", "Id", "FromDate", "ToDate", "Hour", "Minute", "Days")
+                 VALUES ({routine.Id}, {exception.Id}, {exception.From}, {exception.To}, {hour}, {minute}, {days})
+                 """,
+                cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Renames the cycles of the routine's check-offs, outcomes and delays to
+    /// its current hour:minute, when it keeps clock time. Such a routine has
+    /// one cycle a date, so a record saved under the old time belongs to the
+    /// cycle of its date. Where both names hold a record for one date, the one
+    /// under the current time stays. The caller holds the transaction.
+    /// </summary>
+    private async Task RestampCyclesAsync(AlertRoutine routine, CancellationToken cancellationToken)
+    {
+        if (!routine.KeepsClockTime) return;
+        var time = $"{routine.Hour:00}:{routine.Minute:00}";
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             DELETE FROM "AlertRoutineCompletions" AS old
+             WHERE old."RoutineId" = {routine.Id} AND right(old."Cycle", 5) <> {time}
+               AND EXISTS (SELECT 1 FROM "AlertRoutineCompletions" AS kept
+                           WHERE kept."RoutineId" = old."RoutineId" AND kept."StepId" = old."StepId"
+                             AND kept."Cycle" = left(old."Cycle", 11) || {time})
+             """,
+            cancellationToken);
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             DELETE FROM "AlertRoutineCompletions" AS old
+             WHERE old."RoutineId" = {routine.Id} AND right(old."Cycle", 5) <> {time}
+               AND EXISTS (SELECT 1 FROM "AlertRoutineCompletions" AS later
+                           WHERE later."RoutineId" = old."RoutineId" AND later."StepId" = old."StepId"
+                             AND left(later."Cycle", 10) = left(old."Cycle", 10) AND later."Cycle" <> old."Cycle"
+                             AND right(later."Cycle", 5) <> {time}
+                             AND (later."CompletedAt", later."Id") > (old."CompletedAt", old."Id"))
+             """,
+            cancellationToken);
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             UPDATE "AlertRoutineCompletions" SET "Cycle" = left("Cycle", 11) || {time}
+             WHERE "RoutineId" = {routine.Id} AND right("Cycle", 5) <> {time}
+             """,
+            cancellationToken);
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             DELETE FROM "AlertRoutineOutcomes" AS old
+             WHERE old."RoutineId" = {routine.Id} AND right(old."Cycle", 5) <> {time}
+               AND EXISTS (SELECT 1 FROM "AlertRoutineOutcomes" AS other
+                           WHERE other."RoutineId" = old."RoutineId" AND left(other."Cycle", 10) = left(old."Cycle", 10)
+                             AND other."Cycle" <> old."Cycle"
+                             AND (right(other."Cycle", 5) = {time} OR (other."At", other."Cycle") > (old."At", old."Cycle")))
+             """,
+            cancellationToken);
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             UPDATE "AlertRoutineOutcomes" SET "Cycle" = left("Cycle", 11) || {time}
+             WHERE "RoutineId" = {routine.Id} AND right("Cycle", 5) <> {time}
+             """,
+            cancellationToken);
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             DELETE FROM "AlertRoutineDelays" AS old
+             WHERE old."RoutineId" = {routine.Id} AND right(old."Cycle", 5) <> {time}
+               AND EXISTS (SELECT 1 FROM "AlertRoutineDelays" AS other
+                           WHERE other."RoutineId" = old."RoutineId" AND left(other."Cycle", 10) = left(old."Cycle", 10)
+                             AND other."Cycle" <> old."Cycle"
+                             AND (right(other."Cycle", 5) = {time} OR (other."At", other."Cycle") > (old."At", old."Cycle")))
+             """,
+            cancellationToken);
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             UPDATE "AlertRoutineDelays" SET "Cycle" = left("Cycle", 11) || {time}
+             WHERE "RoutineId" = {routine.Id} AND right("Cycle", 5) <> {time}
+             """,
+            cancellationToken);
     }
 
     /// <summary>Inserts the routine's steps in order. The caller holds the transaction and has removed the old ones.</summary>
@@ -670,6 +779,7 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
              """,
             cancellationToken);
         await InsertStepsAsync(routine, cancellationToken);
+        await InsertExceptionsAsync(routine, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }
@@ -699,6 +809,9 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
         // The whole list, as sent: the creation times came from the stored steps.
         await database.AlertRoutineSteps.Where(step => step.RoutineId == routine.Id).ExecuteDeleteAsync(cancellationToken);
         await InsertStepsAsync(routine, cancellationToken);
+        await database.AlertRoutineExceptions.Where(exception => exception.RoutineId == routine.Id).ExecuteDeleteAsync(cancellationToken);
+        await InsertExceptionsAsync(routine, cancellationToken);
+        await RestampCyclesAsync(routine, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }

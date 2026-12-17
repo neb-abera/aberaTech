@@ -51,7 +51,8 @@ public sealed record PlannedAlert(
     Instant? EndsAt = null,
     bool Recurring = false,
     bool Routine = false,
-    string? Organizer = null)
+    string? Organizer = null,
+    bool AllDay = false)
 {
     /// <summary>
     /// When the alert stops being due: the event's start, or for an alert
@@ -243,7 +244,8 @@ public static partial class AlertPlanner
             critical,
             shownEnd,
             calendarEvent.RecurrenceRule is not null || calendarEvent.RecurrenceIdentifier is not null,
-            Organizer: Address(calendarEvent.Organizer?.Value)?.Trim());
+            Organizer: Address(calendarEvent.Organizer?.Value)?.Trim(),
+            AllDay: calendarEvent.IsAllDay);
         return alert.ListedUntil <= now ? null : alert;
     }
 
