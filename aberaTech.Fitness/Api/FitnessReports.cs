@@ -247,9 +247,13 @@ public static class FitnessReports
             startVdot = BodyMass.AdjustVdot(startVdot, current, target);
             trace.Add(
                 "Race weight, on the anchor",
-                Text($"VDOT {athlete.AnchorVdot:0.0} × {current:0.0} ÷ {target:0.0} kg (absolute VO2 preserved, clamped to ±10%)"),
+                Text($"VDOT {athlete.AnchorVdot:0.0} × {current:0.0} ÷ {target:0.0} kg (absolute VO2 preserved)"),
                 Text($"VDOT {startVdot:0.0}"),
                 Citations.CuretonSparling.Id);
+            if (BodyMass.Disclaimer(current, target) is { } beyond)
+            {
+                trace.Add("Race weight, past the research", beyond, "best case", Citations.CuretonSparling.Id);
+            }
         }
 
         // And on the ceiling. A lifetime best was run at a bodyweight too, so
@@ -1083,7 +1087,7 @@ public static class FitnessReports
             row.PastPeakYear,
             row.PastPeakWeightKg,
             row.GoalWeightKg,
-            BodyMass.MaxAdjustmentFraction,
+            BodyMass.TestedFraction,
             row.HomeAltitudeMeters,
             row.LtHr,
             row.TreadmillGradePercent,

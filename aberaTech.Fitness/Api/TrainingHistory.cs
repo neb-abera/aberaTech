@@ -165,9 +165,13 @@ internal sealed record ReadinessEvidence(
             .Join(database.Activities, s => s.ActivityId, a => a.Id, (s, a) => new DatedSet(s, a.StartedAt))
             .ToListAsync(cancellationToken);
 
-        var bodyMetrics = await database.BodyMetrics.AsNoTracking()
+        // Scale body fat is put on the DXA scale here, the one place the
+        // readiness gates, the forecast and the body composition card read it.
+        var stored = await database.BodyMetrics.AsNoTracking()
             .OrderBy(m => m.Date)
             .ToListAsync(cancellationToken);
+        var scans = await database.DxaScans.AsNoTracking().ToListAsync(cancellationToken);
+        var bodyMetrics = Domain.BodyFatCalibration.Apply(stored, Domain.BodyFatCalibration.Offset(scans, stored));
 
         var aftResults = await database.AftResults.AsNoTracking()
             .OrderByDescending(r => r.Date)

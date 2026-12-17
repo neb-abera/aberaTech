@@ -232,6 +232,46 @@ interface Topic {
   points: string[];
 }
 
+/** Stand-ins in TOPICS for the two lines worked from his lean mass. */
+const PROTEIN = "{protein}";
+const ENERGY_AVAILABILITY = "{energy-availability}";
+
+/** The Lose It budget of 30 Oct 2026, kcal a day. */
+const BUDGET_KCAL = 1714;
+
+/** Exercise energy assumed for the estimate, kcal a day. */
+const EXERCISE_KCAL = 500;
+
+/** The protein and energy availability lines, worked from his newest lean mass. */
+export function leanMassPoints(leanKg: number): {
+  protein: string;
+  energyAvailability: string;
+} {
+  const kg = leanKg.toFixed(1);
+  const low = Math.round(2.3 * leanKg);
+  const high = Math.round(3.1 * leanKg);
+  const ea = Math.round((BUDGET_KCAL - EXERCISE_KCAL) / leanKg);
+  return {
+    protein: `Protein at 2.3 to 3.1 g per kg of lean mass is ${low} to ${high} g a day at your ${kg} kg of lean mass.`,
+    energyAvailability: `Energy availability, estimated: (1,714 kcal minus an assumed 500 kcal of exercise) ÷ ${kg} kg = ${ea} kcal/kg a day. The IOC band where harm can start is 9 to 25. Falling lifts, low libido, or testosterone in the lowest quarter of the range each point to eating more or slowing the rate.`,
+  };
+}
+
+/** TOPICS with the lean mass lines worked from his newest reading. */
+export function topicsFor(leanKg: number): Topic[] {
+  const lines = leanMassPoints(leanKg);
+  return TOPICS.map((topic) => ({
+    ...topic,
+    points: topic.points.map((point) =>
+      point === PROTEIN
+        ? lines.protein
+        : point === ENERGY_AVAILABILITY
+          ? lines.energyAvailability
+          : point,
+    ),
+  }));
+}
+
 export const TOPICS: Topic[] = [
   {
     title: "Why weight and fat matter for running",
@@ -259,8 +299,8 @@ export const TOPICS: Topic[] = [
       "Elite athletes losing 0.7% of body weight a week gained 2.1% lean mass. Those aiming for 1.4% achieved 1.0% a week and held lean mass flat. Both lifted 4 times a week (Garthe et al. 2011, n = 24, DXA).",
       "Lose 0.5 to 1% of body weight a week, slower as you get leaner. Eat 2.3 to 3.1 g of protein per kg of lean mass (Helms, Aragon, and Fitschen 2014).",
       "The Lose It plan of 1.5 lb a week is 0.88% of body weight, inside Helms' range. Garthe's slow arm would be 1.2 lb a week.",
-      "Protein at 2.3 to 3.1 g per kg of lean mass is 145 to 195 g a day at 63 kg lean mass.",
-      "Energy availability, estimated: (1,714 kcal minus an assumed 500 kcal of exercise) ÷ 63.2 kg = 19 kcal/kg a day, inside the IOC band where harm can start. Falling lifts, low libido, or testosterone in the lowest quarter of the range each point to eating more or slowing the rate.",
+      PROTEIN,
+      ENERGY_AVAILABILITY,
     ],
   },
   {
@@ -292,6 +332,7 @@ export default function BodyCompositionResearchCard({
 }) {
   const inPart = useInPart();
   const you = youRows(body);
+  const topics = topicsFor(you[0].leanKg);
   return (
     <Card
       variant="outlined"
@@ -407,7 +448,7 @@ export default function BodyCompositionResearchCard({
             men. Compare DXA rows with DXA rows.
           </li>
         </Typography>
-        {TOPICS.map((topic) => (
+        {topics.map((topic) => (
           <Accordion key={topic.title} disableGutters variant="outlined">
             <AccordionSummary
               expandIcon={<span aria-hidden="true">▾</span>}

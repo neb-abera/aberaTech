@@ -173,6 +173,9 @@ public static class FitnessEndpoints
         api.MapPredictionLedger();
         api.MapIngestEndpoints(intervalsIcu, options.HasHevyApi);
 
+        // The DXA scans that set the scale's body fat offset.
+        api.MapBodyFatCalibrationEndpoints();
+
         // The goals, read from the athlete's own workbook.
         api.MapGoalEndpoints(oneDrive);
 
@@ -673,6 +676,10 @@ public static class FitnessEndpoints
             }
             else
             {
+                // A body fat typed here is the owner's own number. It replaces
+                // a scale's and takes no DXA offset. Left as it was, the
+                // scale's stays the scale's.
+                if (update.BodyFatPercent != existing.BodyFatPercent) existing.BodyFatSource = null;
                 existing.WeightKg = update.WeightKg;
                 existing.BodyFatPercent = update.BodyFatPercent;
             }

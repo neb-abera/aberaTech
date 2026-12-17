@@ -117,7 +117,8 @@ public sealed record GoalsDto(
     string? WorkoutsThrough = null,
     string? DueSource = null,
     int LifetimeHorizonYears = GoalReports.LifetimeHorizonYears,
-    BodyCompositionDto? BodyComposition = null);
+    BodyCompositionDto? BodyComposition = null,
+    string? RaceWeightNote = null);
 
 /// <summary>One weight on the way to the body fat goal.</summary>
 /// <param name="WeightLb">The weight.</param>
@@ -204,7 +205,7 @@ internal static class GoalReports
             read.Error,
             read.Sheet?.SheetName);
 
-        var frame = OutlookReports.FrameFor(history, evidence, weeklyHours, compliance, today, now, posterior);
+        var frame = OutlookReports.FrameFor(history, evidence, weeklyHours, compliance, today, now, posterior, BodyFatGoal(read.Sheet, setHere));
         var modeledAt = now.ToString("uuuu-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         LocalDate? lastWorkout = history.Activities.Count > 0
             ? history.Activities.Max(a => a.StartedAt.InUtc().Date)
@@ -218,7 +219,7 @@ internal static class GoalReports
 
         if (read.Sheet is not { } sheet)
         {
-            return new GoalsDto(sourceDto, null, frame.Hours, frame.Basis, [], modeledAt, workoutsThrough);
+            return new GoalsDto(sourceDto, null, frame.Hours, frame.Basis, [], modeledAt, workoutsThrough, RaceWeightNote: frame.RaceWeightNote);
         }
 
         // The date set on the Goals tab wins (Neb, 2026-12-14: the end of
@@ -297,7 +298,8 @@ internal static class GoalReports
             modeledAt,
             workoutsThrough,
             dueSource,
-            BodyComposition: fatGoal is { } percent ? BodyCompositionTable(frame.Context, percent) : null);
+            BodyComposition: fatGoal is { } percent ? BodyCompositionTable(frame.Context, percent) : null,
+            RaceWeightNote: frame.RaceWeightNote);
     }
 
     /// <summary><see cref="GoalRowDto.GoalBasisLabel"/> for a goal set on the Goals tab.</summary>
@@ -376,6 +378,26 @@ internal static class GoalReports
             Math.Round(state.PriorLbPerWeek, 2),
             Math.Round(plan.LbPerWeek, 2),
             rows);
+    }
+
+    /// <summary>
+    /// The body fat goal race weight is worked from, in percent: the one set on
+    /// the Goals tab when there is one, else the workbook's Body fat % row, so
+    /// the running forecasts and the Body fat row read one goal.
+    /// </summary>
+    internal static double? BodyFatGoal(GoalSheet? sheet, IReadOnlyDictionary<string, double>? setHere = null)
+    {
+        if (setHere is not null && setHere.TryGetValue(SelectionReadiness.Metrics.BodyFat, out var set)) return set;
+        if (sheet is null) return null;
+        foreach (var row in sheet.Rows)
+        {
+            if (GoalCatalog.Find(row.Label) is { Metric: SelectionReadiness.Metrics.BodyFat } definition)
+            {
+                return GoalCatalog.Read(row.Goal, definition.Unit) ?? GoalCatalog.Read(row.Ideal, definition.Unit);
+            }
+        }
+
+        return null;
     }
 
     /// <summary><see cref="GoalsDto.DueSource"/> when the date was set on the Goals tab.</summary>

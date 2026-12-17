@@ -20,6 +20,8 @@ public class FitnessDbContext(DbContextOptions<FitnessDbContext> options) : DbCo
     public DbSet<OwnerDocument> Documents => Set<OwnerDocument>();
     public DbSet<OneDriveConnection> OneDriveConnections => Set<OneDriveConnection>();
 
+    public DbSet<DxaScan> DxaScans => Set<DxaScan>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Idempotent imports: the same external record lands on the same row.
@@ -46,6 +48,8 @@ public class FitnessDbContext(DbContextOptions<FitnessDbContext> options) : DbCo
 
         modelBuilder.Entity<OneDriveConnection>().Property(c => c.Id).ValueGeneratedNever();
         modelBuilder.Entity<OneDriveConnection>().Property(c => c.ProtectedRefreshToken).HasMaxLength(8192);
+        modelBuilder.Entity<DxaScan>().HasIndex(s => s.Date).IsUnique();
+        modelBuilder.Entity<BodyMetric>().Property(m => m.BodyFatSource).HasMaxLength(16);
         modelBuilder.Entity<SyncState>().HasKey(s => s.Source);
         modelBuilder.Entity<SyncState>().Property(s => s.Source).HasMaxLength(32);
         modelBuilder.Entity<SyncState>().Property(s => s.LastOutcome).HasMaxLength(256);

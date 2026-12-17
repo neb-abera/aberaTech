@@ -24,13 +24,61 @@ public sealed class BodyMassTests
     }
 
     [Fact]
-    public void Changes_past_ten_percent_are_clamped_not_extrapolated()
+    public void Changes_past_the_tested_change_are_answered_and_disclaimed()
     {
-        // Asking about a 25% cut answers as if it were 10%: the fat-mass
-        // assumption has no evidence past that.
-        var atClamp = BodyMass.AdjustVdot(43, 80, 72);
-        var wayPast = BodyMass.AdjustVdot(43, 80, 60);
-        Assert.Equal(atClamp, wayPast, precision: 6);
+        // Neb, 16 Dec 2026: answer past the research and say so. 173.4 lb to
+        // 141.9 lb at VDOT 38.0 is 38.0 x 173.4 / 141.9 = 46.4.
+        var now = BodyMass.PoundsToKg(173.4);
+        var tenPercentFat = BodyMass.PoundsToKg(141.9);
+        Assert.Equal(38.0 * 173.4 / 141.9, BodyMass.AdjustVdot(38.0, now, tenPercentFat), precision: 6);
+
+        Assert.True(BodyMass.BeyondEvidence(now, tenPercentFat));
+        Assert.Contains("18.2% under today's 173.4 lb", BodyMass.Disclaimer(now, tenPercentFat));
+
+        // 7.5% is what Cureton and Sparling tested: inside it, no disclaimer.
+        Assert.Null(BodyMass.Disclaimer(80, 80 * 0.93));
+        Assert.NotNull(BodyMass.Disclaimer(80, 80 * 0.92));
+    }
+
+    [Fact]
+    public void Race_weight_is_the_body_fat_goal_with_lean_mass_held_when_lighter()
+    {
+        // DXA 16 Dec 2026: 78.65 kg at 26.6%, so 57.73 kg lean. 10% is
+        // 57.73 / 0.9 = 64.15 kg, lighter than the 165 lb goal weight.
+        var goal = BodyMass.PoundsToKg(165);
+        var race = BodyMass.RaceWeightKg(goal, 78.653, 26.6, 10)!.Value;
+        Assert.Equal(78.653 * (1 - 0.266) / 0.9, race, precision: 6);
+
+        // No body fat goal or reading: the goal weight, as before.
+        Assert.Equal(goal, BodyMass.RaceWeightKg(goal, 78.653, null, 10));
+        Assert.Equal(goal, BodyMass.RaceWeightKg(goal, 78.653, 26.6, null));
+
+        // A body fat goal already lighter than the weight goal keeps the weight goal.
+        Assert.Equal(60.0, BodyMass.RaceWeightKg(60.0, 78.653, 26.6, 10));
+    }
+
+    [Fact]
+    public void The_goals_note_names_the_race_weight_its_basis_and_the_caveat()
+    {
+        var goal = BodyMass.PoundsToKg(165);
+        var race = BodyMass.RaceWeightKg(goal, 78.653, 26.6, 10)!.Value;
+        var note = aberaTech.Fitness.Api.OutlookReports.RaceWeightNote(78.653, race, goal, 10)!;
+
+        Assert.StartsWith("Running goals are forecast at 141.4 lb, 10% body fat with today's lean mass held, lighter than your 165 lb goal weight.", note);
+        Assert.Contains("Past the research", note);
+
+        // At the goal weight and within the tested change: the basis, no caveat.
+        var near = aberaTech.Fitness.Api.OutlookReports.RaceWeightNote(78.653, BodyMass.PoundsToKg(165), goal, null)!;
+        Assert.Equal("Running goals are forecast at 165.0 lb, your goal weight.", near);
+    }
+
+    [Fact]
+    public void Race_weight_reads_the_body_fat_goal_set_on_the_Goals_tab_before_the_sheets()
+    {
+        var set = new Dictionary<string, double> { [SelectionReadiness.Metrics.BodyFat] = 12 };
+        Assert.Equal(12, aberaTech.Fitness.Api.GoalReports.BodyFatGoal(null, set));
+        Assert.Null(aberaTech.Fitness.Api.GoalReports.BodyFatGoal(null, new Dictionary<string, double>()));
+        Assert.Null(aberaTech.Fitness.Api.GoalReports.BodyFatGoal(null));
     }
 }
 

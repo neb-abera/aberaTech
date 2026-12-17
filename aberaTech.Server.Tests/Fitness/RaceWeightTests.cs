@@ -29,14 +29,14 @@ public sealed class RaceWeightTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void The_same_clamp_and_caveat_apply_to_the_peak_as_to_the_anchor()
+    public void The_peak_scales_like_the_anchor_past_the_tested_change()
     {
-        // Past ±10% the fat-mass-only assumption has nothing behind it, so the
-        // adjustment stops rather than extrapolating.
-        var absurd = BodyMass.AtRaceWeight(48.7, Lb(178), Lb(120))!.Value;
-        var atTheClamp = BodyMass.AtRaceWeight(48.7, Lb(178), Lb(178 * 0.9))!.Value;
+        // No clamp since 16 Dec 2026: the peak takes the same ratio as the
+        // anchor, and the page carries the disclaimer.
+        var lighter = BodyMass.AtRaceWeight(48.7, Lb(178), Lb(142))!.Value;
 
-        Assert.Equal(atTheClamp, absurd, precision: 9);
+        Assert.Equal(48.7 * 178 / 142, lighter, precision: 9);
+        Assert.True(BodyMass.BeyondEvidence(Lb(178), Lb(142)));
     }
 
     [Fact]

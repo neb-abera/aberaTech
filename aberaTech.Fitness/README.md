@@ -364,6 +364,60 @@ mapped and `/api/fitness/me` answers `configured: false`.
 | `OneDrive:WorkbookPath`                      | The workbook's path from the drive's root. Defaults to `Documents/physical fitness/physical fitness goals.xlsx`.                                                                                         |
 | `OneDrive:LocalWorkbookPath`                 | A workbook on disk read instead of OneDrive, for `make up` and the e2e suite. Never set in production.                                                                                                   |
 
+## Withings and DXA scans
+
+The Withings scale uploads over Wi-Fi to Withings. Withings' Public API and
+its Apple Health sync both need a Withings+ subscription, $99.50 a year, for
+an account made on or after 13 Oct 2026 ([API plans](https://developer.withings.com/developer-guide/v3/withings-solutions/withings-api-plans),
+API Terms section 5.2). The owner's account was made on 16 Dec 2026. So the
+dev box reads the owner's own data from app.withings.com, signed in in its
+Chrome, with the getmeas call that web app makes, and posts Withings' answer
+for the last 30 days to `POST /api/devbox/withings` with the heartbeat token.
+`WithingsScaleImport` stores one weigh-in a day, the last step on the scale,
+dated in the zone the Withings account names. A weight typed into the
+account (attrib 2 or 4) is left out. The scale's body fat is stored as the
+scale read it, marked `withings`. A second read of the same answer changes
+no row.
+
+A bioimpedance scale reads body fat off by an amount that differs per person.
+A DXA scan logged on the Data tab measures that amount: DXA minus the scale's
+reading on the scan morning, or within 2 days. `BodyFatCalibration` adds it to
+every scale reading when `ReadinessEvidence` loads the weigh-ins. A body fat
+typed on the weigh-in card takes no offset. The newest scan that pairs with a
+scale weigh-in sets the offset.
+
+A DXA body fat is logged as fat over total mass, the share the scale reports.
+A GE Lunar report prints it as Region (%Fat) on the Total row. Its Tissue
+(%Fat) leaves bone out. The 16 Dec 2026 scan read 26.6% and 27.8%.
+
+## The dev box's reads
+
+The box makes two reads for this site, each from a session only its Chrome
+holds: the Withings scale, above, and Lose It's plan, below. `BoxReads` holds
+their schedule.
+
+### Lose It's weight plan
+
+Lose It has no API. Apple Health carries its weigh-ins and not its plan.
+The dev box reads the plan from Lose It's data export in its own Chrome,
+which holds the owner's Lose It sign-in, and posts two files to
+`POST /api/devbox/loseit` with the heartbeat token: `profile.csv` (start
+date and goal weight) and `daily-calorie-summary.csv`. The pounds a week is
+the newest day whose budget sits a whole 250 kcal step under Lose It's
+energy estimate. A budget held above the step, as at a measured resting
+rate, is reported and does not set it. `LoseItPlanImport` writes the start
+date, the rate, and the goal weight to the profile. Weigh-ins are not
+read here, so each has one path.
+
+### Once a day at most, once a week at least
+
+The heartbeat reply orders each read when its last one is a day old, and does
+not repeat the order for 4 hours, so the box reads at most once a day.
+`BoxReadStarter` checks every hour and starts the parked box once either
+read is 6 days old, and not again for 12 hours, so a read lands at
+least once a week. A failed read is recorded on the Data tab, and a new
+failure reaches the owner's phone.
+
 ## Goals
 
 The goals are the athlete's workbook, read at request time. `GET

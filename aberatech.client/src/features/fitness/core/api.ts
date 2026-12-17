@@ -685,6 +685,10 @@ export interface IngestStatus {
   intervalsIcu: SourceStatus;
   /** Weigh-ins the iPhone app sends from Apple Health. */
   appleHealth: SourceStatus;
+  /** The Withings scale, read by the dev box at most once a day. */
+  withings?: SourceStatus;
+  /** Lose It's weight plan, read by the dev box from Lose It's export. */
+  loseIt?: SourceStatus | null;
 }
 
 export const fetchIngestStatus = () => get<IngestStatus>("/api/fitness/ingest");
@@ -703,6 +707,53 @@ export const syncHevy = () => runSync("/api/fitness/ingest/hevy/sync");
 
 export const syncIntervalsIcu = () =>
   runSync("/api/fitness/ingest/intervals-icu/sync");
+
+/** One logged DXA scan. */
+export interface DxaScan {
+  id: string;
+  date: string;
+  bodyFatPercent: number;
+}
+
+/** DXA minus the scale on the scan morning, added to every scale reading. */
+export interface BodyFatOffset {
+  scanDate: string;
+  dxaPercent: number;
+  scaleDate: string;
+  scalePercent: number;
+  points: number;
+}
+
+export interface BodyFatCalibration {
+  scans: DxaScan[];
+  offset: BodyFatOffset | null;
+}
+
+export const fetchBodyFatCalibration = () =>
+  get<BodyFatCalibration>("/api/fitness/body-fat-calibration");
+
+export async function logDxaScan(
+  date: string,
+  bodyFatPercent: number,
+): Promise<void> {
+  const response = await fetch("/api/fitness/dxa-scans", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date, bodyFatPercent }),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text());
+  }
+}
+
+export async function deleteDxaScan(id: string): Promise<void> {
+  const response = await fetch(`/api/fitness/dxa-scans/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text());
+  }
+}
 
 /** Sets only the running hours a week the Goals forecasts assume. */
 export async function saveAvailableHours(hours: number): Promise<void> {
@@ -1256,6 +1307,8 @@ export interface Goals {
   lifetimeHorizonYears?: number;
   /** Weight and body fat together, when there is a body fat goal, reading, and weight plan. */
   bodyComposition?: BodyComposition | null;
+  /** The weight running goals are raced at and why, with the research caveat when it applies. */
+  raceWeightNote?: string | null;
 }
 
 /** One weight on the way to the body fat goal. */

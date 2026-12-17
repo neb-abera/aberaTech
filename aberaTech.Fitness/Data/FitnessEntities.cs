@@ -295,7 +295,7 @@ public class FbiResult
     public double? Run1_5MileSeconds { get; set; }
 }
 
-/// <summary>A dated bodyweight observation. Entered by hand; nutrition lives elsewhere.</summary>
+/// <summary>A dated bodyweight observation: typed on the Log tab, sent by the phone, or read by the dev box from the Withings scale.</summary>
 public class BodyMetric
 {
     public Guid Id { get; set; }
@@ -305,7 +305,27 @@ public class BodyMetric
     public double WeightKg { get; set; }
 
     public double? BodyFatPercent { get; set; }
+
+    /// <summary>
+    /// Where the body fat came from: withings or apple-health for the scale,
+    /// null for a value typed on the Log tab. Scale body fat is moved by the
+    /// DXA offset when it is read (<see cref="Domain.BodyFatCalibration"/>).
+    /// </summary>
+    public string? BodyFatSource { get; set; }
 }
+
+/// <summary>A DXA scan's body fat. Each is logged on its own and kept; the newest that pairs with a scale weigh-in sets the scale's offset.</summary>
+public class DxaScan
+{
+    public Guid Id { get; set; }
+
+    public LocalDate Date { get; set; }
+
+    public double BodyFatPercent { get; set; }
+
+    public Instant RecordedAt { get; set; }
+}
+
 
 /// <summary>A goal: a metric, the value to reach, and when.</summary>
 public class Goal

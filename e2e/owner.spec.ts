@@ -90,12 +90,17 @@ test.describe("/devbox", () => {
       },
     });
     expect(report.status()).toBe(200);
-    expect(await report.json()).toEqual({
+    // The reply also carries the box read orders (loseIt, withings), each
+    // true at most once a day, so an earlier heartbeat may have taken them.
+    const reply = await report.json();
+    expect(reply).toMatchObject({
       holdMinutes: null,
       park: false,
       login: false,
       loginCode: null,
     });
+    expect(typeof reply.loseIt).toBe("boolean");
+    expect(typeof reply.withings).toBe("boolean");
 
     await page.getByRole("button", { name: "Refresh" }).click();
     await expect(
@@ -123,7 +128,7 @@ test.describe("/devbox", () => {
         uptimeSeconds: 200,
       },
     });
-    expect(await orders.json()).toEqual({
+    expect(await orders.json()).toMatchObject({
       holdMinutes: 120,
       park: true,
       login: false,
@@ -138,7 +143,7 @@ test.describe("/devbox", () => {
         uptimeSeconds: 260,
       },
     });
-    expect(await again.json()).toEqual({
+    expect(await again.json()).toMatchObject({
       holdMinutes: null,
       park: false,
       login: false,

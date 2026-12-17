@@ -921,6 +921,18 @@ export default function GoalsPanel({
         )}
         .
       </Typography>
+      {goals.raceWeightNote && (
+        <Alert
+          severity={
+            goals.raceWeightNote.includes("Past the research")
+              ? "warning"
+              : "info"
+          }
+          data-testid="race-weight-note"
+        >
+          {goals.raceWeightNote}
+        </Alert>
+      )}
       {/* Two columns split by row count, in the sheet's order: the first
           sections down the left until it holds half the rows, the rest down
           the right. Every engine lays this out the same way, which CSS

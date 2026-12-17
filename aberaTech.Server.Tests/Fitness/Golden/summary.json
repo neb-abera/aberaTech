@@ -15,7 +15,7 @@
     "pastPeakYear": 2019,
     "pastPeakWeightKg": 78,
     "goalWeightKg": null,
-    "maxWeightAdjustmentFraction": 0.1,
+    "maxWeightAdjustmentFraction": 0.075,
     "homeAltitudeMeters": 300,
     "ltHr": 172,
     "treadmillGradePercent": null,

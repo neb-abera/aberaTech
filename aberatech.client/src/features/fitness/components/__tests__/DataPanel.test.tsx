@@ -17,7 +17,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { SettingsDto } from "../../core/api";
+import type { SettingsDto, SourceStatus } from "../../core/api";
 import DataPanel from "../DataPanel";
 
 afterEach(() => {
@@ -324,5 +324,113 @@ describe("bringing data in", () => {
       const del = calls.find((call) => call.method === "DELETE");
       expect(del?.url).toContain(`/api/fitness/activities/${row.id}`);
     });
+  });
+});
+
+describe("the Withings scale", () => {
+  const idle: SourceStatus = {
+    configured: true,
+    connected: false,
+    lastRunAt: null,
+    lastSyncedAt: null,
+    lastOutcome: null,
+  };
+
+  function stubIngest(withings: SourceStatus, loseIt?: SourceStatus) {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo, init?: RequestInit) => {
+        const url = String(input);
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        if (url.endsWith("/api/fitness/ingest")) {
+          return Promise.resolve(
+            json({
+              hevy: { ...idle, configured: false },
+              intervalsIcu: { ...idle, configured: false },
+              appleHealth: idle,
+              withings,
+              loseIt: loseIt ?? null,
+            }),
+          );
+        }
+        if (url.endsWith("/api/fitness/activities")) {
+          return Promise.resolve(json({ activities: [], total: 0, limit: 50 }));
+        }
+        if (url.endsWith("/api/fitness/body-fat-calibration")) {
+          return Promise.resolve(json({ scans: [], offset: null }));
+        }
+        return Promise.resolve(json({ fetched: 1, added: 1 }));
+      }),
+    );
+    return calls;
+  }
+
+  function mountWithings() {
+    return render(
+      <DataPanel
+        hevyApi={false}
+        settings={settings}
+        onDataChanged={() => {}}
+      />,
+    );
+  }
+
+  it("says the dev box reads the scale, with nothing to connect", async () => {
+    stubIngest(idle);
+    mountWithings();
+
+    const status = await screen.findByTestId("withings-status");
+    expect(status.textContent).toContain(
+      "The dev box reads weight and body fat from your Withings account at most once a day",
+    );
+    expect(screen.queryByRole("link", { name: /Connect Withings/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Withings/ })).toBeNull();
+  });
+
+  it("shows the box's last read of the scale once one has worked", async () => {
+    stubIngest({
+      configured: true,
+      connected: true,
+      lastRunAt: new Date().toISOString(),
+      lastSyncedAt: new Date().toISOString(),
+      lastOutcome:
+        "1 new or changed, 0 already here. Newest weigh-in 2026-12-17.",
+    });
+    mountWithings();
+
+    expect(
+      (await screen.findByTestId("withings-status")).textContent,
+    ).toContain("Newest weigh-in 2026-12-17.");
+    expect(screen.getByTestId("withings-status").textContent).not.toContain(
+      "..",
+    );
+    expect(screen.getByText("daily")).toBeTruthy();
+  });
+
+  it("says how the Lose It plan is read before the first read", async () => {
+    stubIngest(idle);
+    mountWithings();
+
+    const status = await screen.findByTestId("loseit-status");
+    expect(status.textContent).toContain("at most once a day");
+    // The scale and the plan, neither read yet.
+    expect(screen.getAllByText("not read yet")).toHaveLength(2);
+  });
+
+  it("shows the last Lose It read once one has worked", async () => {
+    stubIngest(idle, {
+      configured: true,
+      connected: true,
+      lastRunAt: new Date().toISOString(),
+      lastSyncedAt: new Date().toISOString(),
+      lastOutcome: "Plan from 30 Oct 2026: 1.5 lb a week to 165 lb.",
+    });
+    mountWithings();
+
+    expect((await screen.findByTestId("loseit-status")).textContent).toContain(
+      "1.5 lb a week to 165 lb",
+    );
+    expect(screen.getByText("daily")).toBeTruthy();
   });
 });

@@ -35,6 +35,7 @@ import {
 } from "../core/api";
 import { formatSeconds, lbToKg } from "../core/format";
 import AftEntry from "./AftEntry";
+import DxaScansCard from "./DxaScansCard";
 import FbiEntry from "./FbiEntry";
 import LoadField from "./LoadField";
 import ProfileCard from "./ProfileCard";
@@ -254,6 +255,9 @@ export default function DataPanel({
 
       {/* A weigh-in moves the dashboard too: VDOT is per kilogram. */}
       <WeighIn onSaved={onDataChanged} />
+
+      {/* The scans that put the scale's body fat on the DXA scale. */}
+      <DxaScansCard onSaved={onDataChanged} />
 
       {/* A fitness test is a measurement the goals rank above the
           model with. */}
@@ -500,9 +504,10 @@ function IntegrationsCard({
     try {
       const result =
         source === "hevy" ? await syncHevy() : await syncIntervalsIcu();
+      const label = source === "hevy" ? "Hevy" : "intervals.icu";
       setNote({
         ok: true,
-        text: `${source === "hevy" ? "Hevy" : "intervals.icu"}: ${result.fetched} seen, ${result.added} new.`,
+        text: `${label}: ${result.fetched} seen, ${result.added} new.`,
       });
       refresh();
       onDataChanged();
@@ -513,8 +518,9 @@ function IntegrationsCard({
     }
   };
 
+  // An outcome that ends a sentence keeps its own full stop.
   const line = (s: SourceStatus | undefined) =>
-    `Last sync ${ago(s?.lastSyncedAt ?? s?.lastRunAt ?? null)}${s?.lastOutcome ? `: ${s.lastOutcome}` : ""}.`;
+    `Last sync ${ago(s?.lastSyncedAt ?? s?.lastRunAt ?? null)}${s?.lastOutcome ? `: ${s.lastOutcome.replace(/\.$/, "")}` : ""}.`;
 
   return (
     <Card variant="outlined">
@@ -594,6 +600,54 @@ function IntegrationsCard({
                 Sync intervals.icu now
               </Button>
             )}
+          </Stack>
+
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1}
+            sx={{ alignItems: { sm: "center" } }}
+          >
+            <Typography variant="body2" sx={{ minWidth: 200 }}>
+              <strong>Withings scale</strong>{" "}
+              {status?.withings?.connected ? (
+                <Chip size="small" color="success" label="daily" />
+              ) : (
+                <Chip size="small" label="not read yet" />
+              )}
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{ color: "text.secondary", flex: 1 }}
+              data-testid="withings-status"
+            >
+              {status?.withings?.lastRunAt && status.withings.lastOutcome
+                ? line(status.withings)
+                : "The dev box reads weight and body fat from your Withings account at most once a day. When a week nears with no read, this site starts the box."}
+            </Typography>
+          </Stack>
+
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1}
+            sx={{ alignItems: { sm: "center" } }}
+          >
+            <Typography variant="body2" sx={{ minWidth: 200 }}>
+              <strong>Lose It plan</strong>{" "}
+              {status?.loseIt?.connected ? (
+                <Chip size="small" color="success" label="daily" />
+              ) : (
+                <Chip size="small" label="not read yet" />
+              )}
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{ color: "text.secondary", flex: 1 }}
+              data-testid="loseit-status"
+            >
+              {status?.loseIt?.lastRunAt && status.loseIt.lastOutcome
+                ? line(status.loseIt)
+                : "The dev box reads the plan from Lose It's export at most once a day. When a week nears with no read, this site starts the box. Weigh-ins keep coming through Apple Health."}
+            </Typography>
           </Stack>
 
           <Stack

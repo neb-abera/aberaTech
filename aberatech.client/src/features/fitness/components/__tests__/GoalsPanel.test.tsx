@@ -183,6 +183,29 @@ describe("GoalsPanel", () => {
     );
   });
 
+  it("names the race weight and warns when it is past the research", async () => {
+    serve({
+      ...connected,
+      raceWeightNote:
+        "Running goals are forecast at 141.4 lb, 10% body fat with today's lean mass held, lighter than your 165 lb goal weight. Past the research: 141.4 lb is 18.5% under today's 173.4 lb.",
+    });
+    render(<GoalsPanel />);
+
+    const note = await screen.findByTestId("race-weight-note");
+    expect(note.textContent).toContain(
+      "Running goals are forecast at 141.4 lb",
+    );
+    expect(note.className).toContain("Warning");
+  });
+
+  it("shows no race weight note when the goals are raced at today's weight", async () => {
+    serve(connected);
+    render(<GoalsPanel />);
+
+    await screen.findByTestId("modeled-at");
+    expect(screen.queryByTestId("race-weight-note")).toBeNull();
+  });
+
   it("shows no needs-data mark on a forecast whose data are enough", async () => {
     const enough = structuredClone(connected);
     const forecast = enough.sections[0].rows[0].forecast;

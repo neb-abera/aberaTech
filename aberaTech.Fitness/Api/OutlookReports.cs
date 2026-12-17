@@ -38,7 +38,8 @@ internal static class OutlookReports
         string Basis,
         DoseSchedule Schedule,
         Readings Readings,
-        OutlookContext Context);
+        OutlookContext Context,
+        string? RaceWeightNote = null);
 
     /// <summary>The forecast's inputs, from a log that has already been read. One engine for the outlook and the goals.</summary>
     internal static Frame FrameFor(
@@ -48,7 +49,8 @@ internal static class OutlookReports
         double compliance,
         LocalDate today,
         Instant now,
-        PosteriorSamples? posterior = null)
+        PosteriorSamples? posterior = null,
+        double? bodyFatGoalPercent = null)
     {
         // Responsiveness is the posterior median, as on the Forecast tab, when
         // the posterior is at hand. Tests that build a frame without one read
@@ -57,14 +59,18 @@ internal static class OutlookReports
         if (posterior is not null) athlete = athlete with { Fit = athlete.Fit.WithPosterior(posterior) };
         var row = athlete.Row;
         var weight = evidence.LatestWeight;
+        var fatReading = evidence.BodyMetrics.LastOrDefault(m => m.BodyFatPercent is not null);
+        var raceKg = ModelFactors.IsOn(row.DisabledFactors, ModelFactors.RaceWeight)
+            ? BodyMass.RaceWeightKg(row.GoalWeightKg, fatReading?.WeightKg, fatReading?.BodyFatPercent, bodyFatGoalPercent)
+            : null;
 
         var p = new TrajectoryParameters(
             athlete.AnchorVdot, athlete.ReclaimVdot, athlete.Fit.RatePerMonth.Value, athlete.Fit.Responsiveness.Value,
             FitnessReports.AgeOf(row, today.Year),
-            // Goals are raced at the goal weight the plan is heading to.
-            ModelFactors.IsOn(row.DisabledFactors, ModelFactors.RaceWeight)
-            && weight?.WeightKg is { } nowKg && row.GoalWeightKg is { } raceKg
-                ? BodyMass.AdjustVdot(1, nowKg, raceKg)
+            // Goals are raced at the race weight: the goal weight, or the
+            // body fat goal's weight when that is lighter.
+            weight?.WeightKg is { } nowKg && raceKg is { } race
+                ? BodyMass.AdjustVdot(1, nowKg, race)
                 : 1);
         var limits = FitnessReports.LimitsFor(athlete, athlete.Fit.Responsiveness.Value);
 
@@ -96,7 +102,21 @@ internal static class OutlookReports
                 : null,
             row.DisabledFactors);
 
-        return new Frame(athlete, p, measured, hours, basis, schedule, readings, context);
+        return new Frame(athlete, p, measured, hours, basis, schedule, readings, context, RaceWeightNote(weight?.WeightKg, raceKg, row.GoalWeightKg, bodyFatGoalPercent));
+    }
+
+    /// <summary>What weight the running goals are raced at and why, with the research caveat when it applies.</summary>
+    internal static string? RaceWeightNote(double? nowKg, double? raceKg, double? goalWeightKg, double? bodyFatGoalPercent)
+    {
+        if (nowKg is not { } now || raceKg is not { } race || Math.Abs(race - now) < 0.01) return null;
+        var basis = goalWeightKg is { } g && Math.Abs(g - race) < 0.01
+            ? "your goal weight"
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{bodyFatGoalPercent:0.#}% body fat with today's lean mass held")
+              + (goalWeightKg is { } heavier ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $", lighter than your {heavier * BodyMass.PoundsPerKg:0} lb goal weight") : "");
+        var note = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"Running goals are forecast at {race * BodyMass.PoundsPerKg:0.0} lb, {basis}.");
+        return BodyMass.Disclaimer(now, race) is { } beyond ? note + " " + beyond : note;
     }
 
 }

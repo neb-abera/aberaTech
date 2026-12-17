@@ -107,9 +107,12 @@ public static class HealthWeights
     public static async Task<HealthWeightsResult> ApplyAsync(
         FitnessDbContext database, HealthWeightsUpload upload, CancellationToken cancellationToken)
     {
-        // Body fat comes from the Withings scale through Apple Health
-        // (2026-12-12). A day without one keeps what it held, so a body fat
-        // typed on the Log tab is never cleared by a weigh-in without one.
+        // Body fat from Apple Health is a scale's, so it is marked as one and
+        // takes the DXA offset. The Withings app writes body fat to Apple
+        // Health only with a Withings+ subscription (checked 2026-12-15), so
+        // the Withings scale's body fat arrives through WithingsScaleImport instead.
+        // A day without one keeps what it held, so a body fat typed on the
+        // Log tab is never cleared by a weigh-in without one.
         var byDate = upload.Weights!.ToDictionary(w => Parse(w.Date)!.Value, w => (Kg: w.WeightKg, Fat: w.BodyFatPercent));
         var dates = byDate.Keys.ToList();
         var held = await database.BodyMetrics.Where(m => dates.Contains(m.Date)).ToDictionaryAsync(m => m.Date, cancellationToken);
@@ -120,14 +123,23 @@ public static class HealthWeights
             if (held.TryGetValue(date, out var existing))
             {
                 var sameWeight = Math.Abs(existing.WeightKg - kg) < 0.005;
-                var sameFat = fat is null || (existing.BodyFatPercent is { } was && Math.Abs(was - fat.Value) < 0.05);
+                var sameFat = fat is null || (existing.BodyFatPercent is { } was && Math.Abs(was - fat.Value) < 0.05
+                                              && existing.BodyFatSource == Domain.BodyFatCalibration.AppleHealth);
                 if (sameWeight && sameFat) continue;
                 existing.WeightKg = kg;
-                if (fat is not null) existing.BodyFatPercent = fat;
+                if (fat is not null)
+                {
+                    existing.BodyFatPercent = fat;
+                    existing.BodyFatSource = Domain.BodyFatCalibration.AppleHealth;
+                }
             }
             else
             {
-                database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = date, WeightKg = kg, BodyFatPercent = fat });
+                database.BodyMetrics.Add(new BodyMetric
+                {
+                    Id = Guid.NewGuid(), Date = date, WeightKg = kg, BodyFatPercent = fat,
+                    BodyFatSource = fat is null ? null : Domain.BodyFatCalibration.AppleHealth
+                });
             }
 
             saved++;

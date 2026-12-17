@@ -12,17 +12,20 @@ namespace aberaTech.Fitness.Domain;
 /// added mass cost close to 1% of relative VO2max and a measurable slice of
 /// 12-minute-run distance.
 ///
-/// Two honest limits, both enforced here. The scaling only describes fat-mass
-/// change. Starve off muscle and the numerator falls with the denominator,
-/// so the adjustment is clamped to ±10% of current mass, past which the
-/// assumption has no evidence behind it. And it is symmetric: gaining mass
-/// costs exactly what losing it buys.
+/// The scaling only describes fat-mass change. Starve off muscle and the
+/// numerator falls with the denominator. Cureton and Sparling tested 7.5%
+/// added weight for one test. Up to 16 Dec 2026 the adjustment stopped at
+/// ±10% of current mass. Neb asked that day for the model to answer past
+/// that and say so: <see cref="Disclaimer"/> names a change past the tested
+/// 7.5%, and the page shows it beside the number. It is symmetric: gaining
+/// mass costs exactly what losing it buys.
 ///
 /// Citations: <see cref="Citations.CuretonSparling"/>, <see cref="Citations.DanielsVdot"/>.
 /// </remarks>
 public static class BodyMass
 {
-    public const double MaxAdjustmentFraction = 0.10;
+    /// <summary>The share of body mass Cureton and Sparling changed: 7.5% added for one test.</summary>
+    public const double TestedFraction = 0.075;
 
     /// <summary>
     /// The VDOT after moving from <paramref name="currentKg"/> to
@@ -34,11 +37,45 @@ public static class BodyMass
         if (currentKg <= 0) throw new ArgumentOutOfRangeException(nameof(currentKg));
         if (targetKg <= 0) throw new ArgumentOutOfRangeException(nameof(targetKg));
 
-        var floor = currentKg * (1 - MaxAdjustmentFraction);
-        var stop = currentKg * (1 + MaxAdjustmentFraction);
-        var clamped = Math.Clamp(targetKg, floor, stop);
+        return vdot * (currentKg / targetKg);
+    }
 
-        return vdot * (currentKg / clamped);
+    /// <summary>Whether a move from one mass to another is past the change the research tested.</summary>
+    public static bool BeyondEvidence(double currentKg, double targetKg) =>
+        currentKg > 0 && Math.Abs(targetKg / currentKg - 1) > TestedFraction + 1e-9;
+
+    /// <summary>
+    /// What the page says when a race weight is past the tested change; null
+    /// when it is within it.
+    /// </summary>
+    public static string? Disclaimer(double currentKg, double targetKg)
+    {
+        if (!BeyondEvidence(currentKg, targetKg)) return null;
+        var change = (targetKg / currentKg - 1) * 100;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"Past the research: {targetKg * PoundsPerKg:0.0} lb is {Math.Abs(change):0.0}% {(change < 0 ? "under" : "over")} today's {currentKg * PoundsPerKg:0.0} lb. Cureton and Sparling tested 7.5% added weight for one test. Past that, the model assumes every pound changed is fat and that absolute VO2 holds, which no study has tested. Read these times as the best case.");
+    }
+
+    /// <summary>
+    /// The weight running goals are raced at: the goal weight, or the weight
+    /// that gives the body fat goal with today's lean mass held, whichever is
+    /// lighter.
+    /// </summary>
+    /// <remarks>
+    /// Body fat leads and weight follows (Neb, 16 Dec 2026). Lean mass is
+    /// held, the same engine in a lighter body, which is what
+    /// <see cref="AdjustVdot"/> assumes.
+    /// </remarks>
+    public static double? RaceWeightKg(double? goalWeightKg, double? weightKg, double? bodyFatPercent, double? bodyFatGoalPercent)
+    {
+        if (weightKg is { } w && bodyFatPercent is { } fat && bodyFatGoalPercent is { } goal
+            && goal is > 0 and < 100 && fat is >= 0 and < 100)
+        {
+            var atGoal = w * (1 - fat / 100) / (1 - goal / 100);
+            return goalWeightKg is { } g ? Math.Min(g, atGoal) : atGoal;
+        }
+
+        return goalWeightKg;
     }
 
     /// <summary>

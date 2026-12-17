@@ -118,14 +118,15 @@ public sealed class SummaryEndpointTests : IDisposable
         // one each. Since 2026-11-13 the anchor reads the races, the place
         // log and the AFT results again, three more. It was eighteen, most of
         // them re-reading the same activities. The sync states are one more,
-        // for a source that stopped syncing.
-        Assert.Equal(11, _app.Commands.Count);
+        // for a source that stopped syncing. The DXA scans that set the
+        // scale's body fat offset are one more (since 2026-12-16).
+        Assert.Equal(12, _app.Commands.Count);
     }
 
     [Theory]
     // The digest reads the summary's ten, plus when the iPhone last sent
-    // weigh-ins (since 2026-12-09).
-    [InlineData("/api/fitness/digest", 11)]
+    // weigh-ins (since 2026-12-09) and the DXA scans (since 2026-12-16).
+    [InlineData("/api/fitness/digest", 12)]
     public async Task The_pages_written_from_the_same_log_read_it_once_too(string path, int commands)
     {
         await _app.SeedAsync(FitnessSeed.AthleteAsync);
