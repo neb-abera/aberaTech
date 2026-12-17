@@ -1285,7 +1285,11 @@ public static class AlertsEndpoints
                 IClock clock,
                 CancellationToken cancellationToken) =>
             {
-                fake.AddDue();
+                // Its reminder an hour before is its own, so it is due now
+                // and not moved to a virtual event's defaults.
+                var uid = fake.AddDue();
+                await store.SetEventChoiceAsync(
+                    AlertPlanner.EventIdFor(uid), new AlertEventChoiceChange(RemindersSet: true), clock.GetCurrentInstant(), cancellationToken);
                 await worker.ReadNowAsync(cancellationToken);
                 return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
             }).RequireRateLimiting(ActionsPolicy);
