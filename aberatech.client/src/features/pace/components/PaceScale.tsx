@@ -1,4 +1,5 @@
 import { useTheme } from "@mui/material/styles";
+import * as React from "react";
 import HoverReadout from "../../../components/HoverReadout";
 import {
   boltPeak,
@@ -164,9 +165,60 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
     strokeLinejoin: "round",
   } as const;
 
+  // A label's length is known only once it is drawn. On 14 Dec 2026
+  // "Hains Point certified course, Dec 3, 2026" ran past the left edge.
+  // So the labels are measured after drawing, and the frame widens to hold
+  // every one.
+  //
+  // The frame only widens, and only for a label that is outside it. A
+  // widened frame draws the labels smaller, and WebKit then measures them a
+  // unit or so differently. On 17 Dec 2026 a frame fitted to each new
+  // measure never settled, and React stopped the page (error 185). The pad
+  // is larger than that jitter, so one widening holds.
+  const ref = React.useRef<SVGSVGElement>(null);
+  const [frame, setFrame] = React.useState({
+    left: 0,
+    top: 0,
+    right: WIDTH,
+    bottom: HEIGHT,
+  });
+  React.useLayoutEffect(() => {
+    const svg = ref.current;
+    if (!svg) return;
+    const pad = 4;
+    let outside = false;
+    const next = { ...frame };
+    for (const text of svg.querySelectorAll("text")) {
+      if (typeof text.getBBox !== "function") return;
+      const box = text.getBBox();
+      if (box.x < frame.left) {
+        outside = true;
+        next.left = Math.min(next.left, Math.floor(box.x - pad));
+      }
+      if (box.y < frame.top) {
+        outside = true;
+        next.top = Math.min(next.top, Math.floor(box.y - pad));
+      }
+      if (box.x + box.width > frame.right) {
+        outside = true;
+        next.right = Math.max(next.right, Math.ceil(box.x + box.width + pad));
+      }
+      if (box.y + box.height > frame.bottom) {
+        outside = true;
+        next.bottom = Math.max(
+          next.bottom,
+          Math.ceil(box.y + box.height + pad),
+        );
+      }
+    }
+    if (outside) setFrame(next);
+  });
+  const viewBox = `${frame.left} ${frame.top} ${frame.right - frame.left} ${frame.bottom - frame.top}`;
+
   return (
     <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      ref={ref}
+      viewBox={viewBox}
       width="100%"
       role="img"
       aria-label="Running pace scale from 5 to 100 km/h, with pace per km, pace per mile, men's world records, car speeds and my own marks"

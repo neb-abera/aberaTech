@@ -45,14 +45,73 @@ public static class FitnessOutputCache
 
     internal static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
 
-    public static IServiceCollection AddFitnessOutputCache(this IServiceCollection services) =>
+    public static IServiceCollection AddFitnessOutputCache(this IServiceCollection services)
+    {
         services.AddOutputCache(options => options.AddPolicy(PolicyName, new OwnerReadPolicy()));
+
+        // The stock store, wrapped so a page begun before the latest eviction
+        // is never stored. AddOutputCache registers the store once, by factory.
+        var stock = services.Last(d => d.ServiceType == typeof(IOutputCacheStore));
+        services.Remove(stock);
+        services.AddSingleton<IOutputCacheStore>(provider => new EvictionAwareStore(
+            stock.ImplementationInstance as IOutputCacheStore
+            ?? (IOutputCacheStore?)stock.ImplementationFactory?.Invoke(provider)
+            ?? (IOutputCacheStore)ActivatorUtilities.CreateInstance(provider, stock.ImplementationType!)));
+        return services;
+    }
 
     /// <summary>Forget every cached page: the log, or something the pages read beside it, has changed.</summary>
     public static ValueTask EvictFitnessAsync(this IOutputCacheStore store) =>
         // Not the request's token: a caller who hangs up after their write
         // has been saved must not leave the old page behind.
         store.EvictByTagAsync(Tag, CancellationToken.None);
+
+    /// <summary>The tag that says how many evictions the store had seen when a page began.</summary>
+    internal const string BegunAfterPrefix = "fitness-begun-after:";
+
+    /// <summary>
+    /// The output cache store, refusing a fitness page that began before the
+    /// latest eviction.
+    /// </summary>
+    /// <remarks>
+    /// A page still being written when the log changed holds the old log. On
+    /// 17 Dec 2026 a race saved while the summary was being written was
+    /// missing from the page: the eviction ran first, and the old page was
+    /// stored after it, to be served for the rest of the hour. Each page
+    /// carries the eviction count from when it began, and the store compares
+    /// it with the count when the page arrives.
+    /// </remarks>
+    internal sealed class EvictionAwareStore(IOutputCacheStore inner) : IOutputCacheStore
+    {
+        private long _evictions;
+
+        public long Evictions => Interlocked.Read(ref _evictions);
+
+        public async ValueTask EvictByTagAsync(string tag, CancellationToken cancellationToken)
+        {
+            if (tag == Tag)
+            {
+                Interlocked.Increment(ref _evictions);
+            }
+
+            await inner.EvictByTagAsync(tag, cancellationToken);
+        }
+
+        public ValueTask<byte[]?> GetAsync(string key, CancellationToken cancellationToken) =>
+            inner.GetAsync(key, cancellationToken);
+
+        public ValueTask SetAsync(string key, byte[] value, string[]? tags, TimeSpan validFor, CancellationToken cancellationToken)
+        {
+            var begun = tags?.FirstOrDefault(t => t.StartsWith(BegunAfterPrefix, StringComparison.Ordinal));
+            if (begun is not null
+                && begun != BegunAfterPrefix + Evictions.ToString(CultureInfo.InvariantCulture))
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            return inner.SetAsync(key, value, tags, validFor, cancellationToken);
+        }
+    }
 
     /// <summary>
     /// Evicts after anything that is not a read. Deliberately by method rather
@@ -100,6 +159,10 @@ public static class FitnessOutputCache
             context.CacheVaryByRules.QueryKeys = "*";
             context.CacheVaryByRules.VaryByValues["owner"] = http.User.FindFirstValue(ClaimTypes.Email) ?? "";
             context.CacheVaryByRules.VaryByValues["day"] = today.ToString("uuuu-MM-dd", CultureInfo.InvariantCulture);
+            if (http.RequestServices.GetRequiredService<IOutputCacheStore>() is EvictionAwareStore store)
+            {
+                context.Tags.Add(BegunAfterPrefix + store.Evictions.ToString(CultureInfo.InvariantCulture));
+            }
 
             return ValueTask.CompletedTask;
         }
