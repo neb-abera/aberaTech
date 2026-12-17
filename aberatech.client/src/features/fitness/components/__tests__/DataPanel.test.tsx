@@ -370,43 +370,39 @@ describe("the Withings scale", () => {
     return render(
       <DataPanel
         hevyApi={false}
-        withings
         settings={settings}
         onDataChanged={() => {}}
       />,
     );
   }
 
-  it("offers to connect, as a link to the grant, before it is connected", async () => {
+  it("says the dev box reads the scale, with nothing to connect", async () => {
     stubIngest(idle);
     mountWithings();
 
-    const connect = await screen.findByRole("link", {
-      name: "Connect Withings",
-    });
-    expect(connect.getAttribute("href")).toBe("/api/fitness/withings/connect");
-    expect(screen.getByText("not connected")).toBeTruthy();
+    const status = await screen.findByTestId("withings-status");
+    expect(status.textContent).toContain(
+      "The dev box reads weight and body fat from your Withings account at most once a day",
+    );
+    expect(screen.queryByRole("link", { name: /Connect Withings/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Withings/ })).toBeNull();
   });
 
-  it("once connected, shows the last pull and syncs on its own button", async () => {
-    const calls = stubIngest({
+  it("shows the box's last read of the scale once one has worked", async () => {
+    stubIngest({
       configured: true,
       connected: true,
       lastRunAt: new Date().toISOString(),
       lastSyncedAt: new Date().toISOString(),
-      lastOutcome: "1 new, 0 already here. Newest weigh-in 2026-12-16.",
+      lastOutcome:
+        "1 new or changed, 0 already here. Newest weigh-in 2026-12-17.",
     });
     mountWithings();
 
     expect(
       (await screen.findByTestId("withings-status")).textContent,
-    ).toContain("Newest weigh-in 2026-12-16");
-    fireEvent.click(screen.getByRole("button", { name: "Sync Withings now" }));
-
-    await waitFor(() =>
-      expect(calls).toContain("POST /api/fitness/ingest/withings/sync"),
-    );
-    expect(await screen.findByText("Withings: 1 seen, 1 new.")).toBeTruthy();
+    ).toContain("Newest weigh-in 2026-12-17");
+    expect(screen.getByText("daily")).toBeTruthy();
   });
 
   it("says how the Lose It plan is read before the first read", async () => {
@@ -415,7 +411,8 @@ describe("the Withings scale", () => {
 
     const status = await screen.findByTestId("loseit-status");
     expect(status.textContent).toContain("at most once a day");
-    expect(screen.getByText("not read yet")).toBeTruthy();
+    // The scale and the plan, neither read yet.
+    expect(screen.getAllByText("not read yet")).toHaveLength(2);
   });
 
   it("shows the last Lose It read once one has worked", async () => {

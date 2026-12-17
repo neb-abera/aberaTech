@@ -21,7 +21,8 @@ public sealed record DevBoxCommands(
     [property: JsonPropertyName("park")] bool Park,
     [property: JsonPropertyName("login")] bool Login = false,
     [property: JsonPropertyName("loginCode")] string? LoginCode = null,
-    [property: JsonPropertyName("loseIt")] bool LoseIt = false);
+    [property: JsonPropertyName("loseIt")] bool LoseIt = false,
+    [property: JsonPropertyName("withings")] bool Withings = false);
 
 /// <summary>
 /// The channel between the box and this site: the box reports once a minute

@@ -413,7 +413,6 @@ export default function FitnessPanel() {
             <DataPanel
               hevyApi={me.hevyApi}
               intervalsIcu={me.intervalsIcu}
-              withings={me.withings ?? false}
               settings={summary.settings}
               onDataChanged={reloadSummary}
             />

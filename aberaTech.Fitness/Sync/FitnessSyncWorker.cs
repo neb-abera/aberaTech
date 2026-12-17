@@ -5,8 +5,8 @@ using NodaTime;
 namespace aberaTech.Fitness.Sync;
 
 /// <summary>
-/// Brings the log in on its own: Hevy daily, intervals.icu and Withings hourly,
-/// each only when it is configured or connected.
+/// Brings the log in on its own: Hevy daily, intervals.icu hourly, each only when
+/// it is configured or connected.
 /// </summary>
 /// <remarks>
 /// The same plain hosted service the outbox uses, for the same reason: exact
@@ -100,19 +100,7 @@ public sealed class FitnessSyncWorker(
                     outcome.Fetched, outcome.Added, outcome.Error is null ? "" : $" ({outcome.Error})");
             }, cancellationToken);
         }
-
-        if (Due(SyncSchedule.WithingsSource)) await WithingsAsync(cancellationToken);
     }
-
-    private async Task WithingsAsync(CancellationToken cancellationToken) =>
-        await IsolatedAsync(SyncSchedule.WithingsSource, async services =>
-        {
-            if (services.GetService<WithingsSync>() is not { } withings) return;
-            var outcome = await withings.RunAsync(cancellationToken);
-            if (outcome.Error == WithingsSync.NotConnected) return;
-            logger.LogInformation("Withings sync: {Fetched} weigh-ins, {Saved} saved{Error}.",
-                outcome.Fetched, outcome.Saved, outcome.Error is null ? "" : $" ({outcome.Error})");
-        }, cancellationToken);
 
     private async Task IsolatedAsync(string source, Func<IServiceProvider, Task> run, CancellationToken cancellationToken)
     {

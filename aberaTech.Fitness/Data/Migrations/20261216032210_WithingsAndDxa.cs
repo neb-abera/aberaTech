@@ -33,20 +33,6 @@ public partial class _20261216032210_WithingsAndDxa : Migration
                 table.PrimaryKey("PK_DxaScans", x => x.Id);
             });
 
-        migrationBuilder.CreateTable(
-            name: "WithingsConnections",
-            columns: table => new
-            {
-                Id = table.Column<int>(type: "integer", nullable: false),
-                ProtectedRefreshToken = table.Column<string>(type: "character varying(8192)", maxLength: 8192, nullable: false),
-                WithingsUserId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                ConnectedAt = table.Column<Instant>(type: "timestamp with time zone", nullable: false),
-                LastUpdate = table.Column<long>(type: "bigint", nullable: true)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_WithingsConnections", x => x.Id);
-            });
 
         migrationBuilder.CreateIndex(
             name: "IX_DxaScans_Date",
@@ -60,9 +46,6 @@ public partial class _20261216032210_WithingsAndDxa : Migration
     {
         migrationBuilder.DropTable(
             name: "DxaScans");
-
-        migrationBuilder.DropTable(
-            name: "WithingsConnections");
 
         migrationBuilder.DropColumn(
             name: "BodyFatSource",

@@ -81,12 +81,10 @@ public static class FitnessEndpoints
         FitnessOptions options,
         bool requireOwnerSignIn = true,
         IntervalsIcuOptions? intervalsIcu = null,
-        OneDrive.OneDriveOptions? oneDrive = null,
-        Withings.WithingsOptions? withings = null)
+        OneDrive.OneDriveOptions? oneDrive = null)
     {
         intervalsIcu ??= new IntervalsIcuOptions();
         oneDrive ??= new OneDrive.OneDriveOptions();
-        withings ??= new Withings.WithingsOptions();
         var group = routes.MapGroup("/api/fitness");
 
         // The Development bypass is the one case with no policy: sign-in is
@@ -115,8 +113,7 @@ public static class FitnessEndpoints
                 signedIn,
                 hevyApi = signedIn && options.HasHevyApi,
                 intervalsIcu = signedIn && intervalsIcu.IsConfigured,
-                oneDrive = signedIn && oneDrive.IsConfigured,
-                withings = signedIn && withings.IsConfigured
+                oneDrive = signedIn && oneDrive.IsConfigured
             });
         }).AllowAnonymous();
 
@@ -174,10 +171,10 @@ public static class FitnessEndpoints
 
         api.MapSolverEndpoints();
         api.MapPredictionLedger();
-        api.MapIngestEndpoints(intervalsIcu, options.HasHevyApi, withings.IsConfigured);
+        api.MapIngestEndpoints(intervalsIcu, options.HasHevyApi);
 
-        // The Withings scale, and the DXA scans that set its body fat offset.
-        api.MapWithingsEndpoints(withings);
+        // The DXA scans that set the scale's body fat offset.
+        api.MapBodyFatCalibrationEndpoints();
 
         // The goals, read from the athlete's own workbook.
         api.MapGoalEndpoints(oneDrive);

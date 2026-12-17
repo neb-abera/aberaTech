@@ -25,13 +25,13 @@ public static class WithingsWeighIns
                    ?? DateTimeZoneProviders.Tzdb[FallbackZone];
 
         return groups
-            .Where(g => g.Measures.TryGetValue(WithingsClient.Weight, out var kg) && kg > 0)
+            .Where(g => g.Measures.TryGetValue(WithingsMeasures.Weight, out var kg) && kg > 0)
             .GroupBy(g => g.Taken.InZone(zone).Date)
             .Select(day =>
             {
                 var last = day.MaxBy(g => g.Taken)!;
-                double? fat = last.Measures.TryGetValue(WithingsClient.FatRatio, out var ratio) && ratio > 0 ? Math.Round(ratio, 2) : null;
-                return new ScaleWeighIn(day.Key, Math.Round(last.Measures[WithingsClient.Weight], 3), fat);
+                double? fat = last.Measures.TryGetValue(WithingsMeasures.FatRatio, out var ratio) && ratio > 0 ? Math.Round(ratio, 2) : null;
+                return new ScaleWeighIn(day.Key, Math.Round(last.Measures[WithingsMeasures.Weight], 3), fat);
             })
             .OrderBy(w => w.Date)
             .ToList();

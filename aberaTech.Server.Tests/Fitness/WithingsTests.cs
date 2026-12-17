@@ -5,8 +5,9 @@ using aberaTech.Fitness.Data;
 using aberaTech.Fitness.Domain;
 using aberaTech.Fitness.Sync;
 using aberaTech.Fitness.Withings;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.TestHost;
+using aberaTech.Server.Tests.Admin;
+using aberaTech.Server.Tests.Security;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
@@ -15,13 +16,15 @@ using Xunit;
 namespace aberaTech.Server.Tests.Fitness;
 
 /// <summary>
-/// The Withings scale read from Withings' own API, and the DXA scans that put
-/// its body fat on the DXA scale. Neb, 2026-12-15: the Withings app writes body
-/// fat to Apple Health only with a Withings+ subscription, so abera.tech reads
-/// the scale's cloud directly.
+/// The Withings scale, read by the dev box from Withings' own web app, and the
+/// DXA scans that put its body fat on the DXA scale. Withings' API and its
+/// Apple Health sync both need Withings+ for an account made after 12 Oct 2026,
+/// and Neb's was made on 16 Dec 2026, so the box reads his own session.
 /// </summary>
 public sealed class WithingsTests
 {
+    private const string Token = "box-token-for-withings";
+
     // Two steps on the scale on 15 June in New York, one at 06:10 and one at
     // 06:40, a goal the user typed (category 2), and a step on 14 June at
     // 23:30 New York time, which is 15 June in UTC. Values and units are as
@@ -32,27 +35,27 @@ public sealed class WithingsTests
           {"grpid":1,"date":1781518200,"category":1,"measures":[{"value":79400,"type":1,"unit":-3},{"value":1912,"type":6,"unit":-2}]},
           {"grpid":2,"date":1781520000,"category":1,"measures":[{"value":79250,"type":1,"unit":-3},{"value":1890,"type":6,"unit":-2},{"value":1498,"type":8,"unit":-2}]},
           {"grpid":3,"date":1781520000,"category":2,"measures":[{"value":75000,"type":1,"unit":-3}]},
-          {"grpid":4,"date":1781494200,"category":1,"measures":[{"value":80100,"type":1,"unit":-3}]}
+          {"grpid":4,"date":1781494200,"category":1,"measures":[{"value":80100,"type":1,"unit":-3}]},
+          {"grpid":5,"date":1781521000,"category":1,"attrib":2,"measures":[{"value":70000,"type":1,"unit":-3}]}
          ]}}
         """;
 
     [Fact]
-    public void A_measure_reads_as_value_times_ten_to_its_unit_and_goals_are_left_out()
+    public void A_measure_reads_as_value_times_ten_to_its_unit_and_goals_and_typed_weights_are_left_out()
     {
-        var page = WithingsClient.ParseMeasures(Measures);
+        var page = WithingsMeasures.Parse(Measures);
 
         Assert.Equal(3, page.Groups.Count);
         var last = page.Groups.Single(g => g.Taken == Instant.FromUnixTimeSeconds(1781520000));
-        Assert.Equal(79.25, last.Measures[WithingsClient.Weight], 3);
-        Assert.Equal(18.90, last.Measures[WithingsClient.FatRatio], 2);
+        Assert.Equal(79.25, last.Measures[WithingsMeasures.Weight], 3);
+        Assert.Equal(18.90, last.Measures[WithingsMeasures.FatRatio], 2);
         Assert.Equal("America/New_York", page.TimeZone);
-        Assert.False(page.More);
     }
 
     [Fact]
     public void One_weigh_in_a_day_in_the_accounts_zone_the_last_step_of_the_morning()
     {
-        var page = WithingsClient.ParseMeasures(Measures);
+        var page = WithingsMeasures.Parse(Measures);
         var daily = WithingsWeighIns.Daily(page.Groups, page.TimeZone);
 
         Assert.Equal(
@@ -61,41 +64,13 @@ public sealed class WithingsTests
     }
 
     [Fact]
-    public void A_refused_grant_says_to_connect_again()
+    public void A_refused_session_or_a_page_that_is_not_Withings_says_so()
     {
-        var error = Assert.Throws<WithingsException>(() => WithingsClient.ParseTokens("""{"status":503,"error":"Invalid Params"}"""));
-        Assert.Equal("Withings answered status 503.", error.Message);
+        var error = Assert.Throws<WithingsException>(() => WithingsMeasures.Parse("""{"status":401,"body":{}}"""));
+        Assert.Equal("Withings refused the box's session. Sign in to app.withings.com in the box's Chrome.", error.Message);
 
-        error = Assert.Throws<WithingsException>(() => WithingsClient.ParseMeasures("""{"status":401,"body":{}}"""));
-        Assert.Equal("Withings refused the stored sign-in. Connect Withings again.", error.Message);
-    }
-
-    [Fact]
-    public void A_token_answer_gives_the_rotated_refresh_token_and_the_user()
-    {
-        var tokens = WithingsClient.ParseTokens("""
-            {"status":0,"body":{"userid":363,"access_token":"a1","refresh_token":"r2","scope":"user.metrics","expires_in":10800,"token_type":"Bearer"}}
-            """);
-        Assert.Equal(new WithingsTokens("a1", "r2", 10800, "363"), tokens);
-    }
-
-    [Fact]
-    public void The_authorize_link_asks_for_body_metrics_only()
-    {
-        var url = WithingsClient.AuthorizeRedirect("client", "https://abera.tech/api/fitness/withings/callback", "sealed");
-        Assert.Equal(
-            "https://account.withings.com/oauth2_user/authorize2?response_type=code&client_id=client&scope=user.metrics"
-            + "&redirect_uri=https%3A%2F%2Fabera.tech%2Fapi%2Ffitness%2Fwithings%2Fcallback&state=sealed",
-            url);
-    }
-
-    [Fact]
-    public void Withings_is_due_hourly()
-    {
-        var now = FitnessApp.Now;
-        Assert.True(SyncSchedule.IsDue(SyncSchedule.WithingsSource, null, null, now));
-        Assert.False(SyncSchedule.IsDue(SyncSchedule.WithingsSource, now - Duration.FromMinutes(59), now - Duration.FromMinutes(59), now));
-        Assert.True(SyncSchedule.IsDue(SyncSchedule.WithingsSource, now - Duration.FromMinutes(60), now - Duration.FromMinutes(60), now));
+        error = Assert.Throws<WithingsException>(() => WithingsMeasures.Parse("<html>sign in</html>"));
+        Assert.Equal("Withings' answer was not JSON.", error.Message);
     }
 
     private static BodyMetric Scale(LocalDate date, double fat, string source = BodyFatCalibration.Withings) =>
@@ -150,19 +125,32 @@ public sealed class WithingsTests
 
     // ---------------------------------------------------------------- routes
 
-    private static FitnessApp App(WithingsFake? fake = null) => new(builder =>
+    private static FitnessApp App() => new(builder =>
     {
-        builder.UseSetting("Withings:ClientId", "client");
-        builder.UseSetting("Withings:ClientSecret", "secret");
         builder.UseSetting("Admin:GoogleClientId", "test-client");
         builder.UseSetting("Admin:GoogleClientSecret", "test-secret");
         builder.UseSetting("Admin:AllowedEmails:0", "owner@example.com");
-        if (fake is not null)
-        {
-            builder.ConfigureTestServices(services =>
-                services.AddHttpClient<WithingsClient>().ConfigurePrimaryHttpMessageHandler(() => fake));
-        }
     });
+
+    /// <summary>The site with a box: the heartbeat and the box's read routes answer.</summary>
+    private static FitnessApp BoxApp() => new(builder =>
+    {
+        foreach (var (key, value) in ProbeSurfaceLimitsTests.Configured(DatabaseMigrationsTests.Unreachable))
+        {
+            if (!key.StartsWith("ConnectionStrings:", StringComparison.Ordinal)) builder.UseSetting(key, value);
+        }
+
+        builder.UseSetting("DevBox:SubscriptionId", "00000000-0000-0000-0000-00000000dead");
+        builder.UseSetting("DevBox:HeartbeatToken", Token);
+        builder.UseSetting("DevBox:Fake", "true");
+    });
+
+    private static HttpRequestMessage Post(string path, object body, string token = Token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        return request;
+    }
 
     [Fact]
     public async Task A_DXA_scan_logged_on_the_Data_tab_sets_the_offset_from_that_mornings_weigh_in()
@@ -203,92 +191,71 @@ public sealed class WithingsTests
         Assert.Equal(reason, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
-    [Theory]
-    [InlineData("/api/fitness/withings/callback?code=abc&state=forged")]
-    [InlineData("/api/fitness/withings/callback?error=access_denied")]
-    public async Task Without_the_owner_cookie_the_callback_answers_with_a_redirect_to_the_page(string path)
-    {
-        using var app = new FitnessApp(builder =>
-        {
-            builder.UseSetting("Fitness:DevelopmentOwner", "false");
-            builder.UseSetting("Fitness:AllowedEmails:0", "owner@example.com");
-            builder.UseSetting("Admin:GoogleClientId", "test-client");
-            builder.UseSetting("Admin:GoogleClientSecret", "test-secret");
-            builder.UseSetting("Admin:AllowedEmails:0", "owner@example.com");
-            builder.UseSetting("Withings:ClientId", "client");
-            builder.UseSetting("Withings:ClientSecret", "secret");
-        });
-        var client = app.Factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-
-        var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/fitness?withings=refused", response.Headers.Location?.OriginalString);
-
-        var connect = await client.GetAsync(new Uri("/api/fitness/withings/connect", UriKind.Relative), TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Unauthorized, connect.StatusCode);
-    }
-
     [Fact]
-    public async Task A_sync_stores_the_scales_weigh_ins_keeps_the_rotated_token_and_drops_a_weigh_in_older_than_30_days()
+    public async Task The_heartbeat_orders_a_read_and_the_box_read_stores_the_scales_weigh_ins_once()
     {
-        // The setup weight Withings dated 2018 rides along with today's.
+        // The setup weight Withings dated 2018 rides along with June's.
         var old = Instant.FromUtc(2018, 6, 30, 21, 33).ToUnixTimeSeconds();
-        var fake = new WithingsFake(
-            """{"status":0,"body":{"userid":363,"access_token":"a1","refresh_token":"rotated","expires_in":10800}}""",
-            Measures.Replace("\"grpid\":4,\"date\":1781494200", $"\"grpid\":4,\"date\":{old}", StringComparison.Ordinal));
-        using var app = App(fake);
-        var ct = TestContext.Current.CancellationToken;
-
-        await app.SeedAsync(database =>
+        var measures = Measures.Replace("\"grpid\":4,\"date\":1781494200", $"\"grpid\":4,\"date\":{old}", StringComparison.Ordinal);
+        using var app = BoxApp();
+        await app.SeedAsync(async d => await d.Database.EnsureCreatedAsync());
+        await app.SeedAsync(d =>
         {
-            var protector = app.Factory.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector(WithingsSync.ProtectorPurpose);
-            database.WithingsConnections.Add(new WithingsConnection { Id = 1, ProtectedRefreshToken = protector.Protect("first"), WithingsUserId = "363" });
             // A body fat typed on the Log tab the day before stays.
-            database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = new LocalDate(2026, 6, 14), WeightKg = 80, BodyFatPercent = 20 });
+            d.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = new LocalDate(2026, 6, 14), WeightKg = 80, BodyFatPercent = 20 });
             return Task.CompletedTask;
         });
+        using var box = app.Factory.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
 
-        var response = await app.Factory.CreateClient().PostAsync("/api/fitness/ingest/withings/sync", null, ct);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("refresh_token=first", fake.Requests[0], StringComparison.Ordinal);
-        Assert.Contains("lastupdate=", fake.Requests[1], StringComparison.Ordinal);
+        var first = await (await box.SendAsync(Post("/api/devbox/heartbeat", new { sessions = 0 }), ct)).Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.True(first.GetProperty("withings").GetBoolean());
+        var second = await (await box.SendAsync(Post("/api/devbox/heartbeat", new { sessions = 0 }), ct)).Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.False(second.GetProperty("withings").GetBoolean());
+
+        using var refused = await box.SendAsync(Post("/api/devbox/withings", new { measures }, "not-the-token"), ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+
+        using var read = await box.SendAsync(Post("/api/devbox/withings", new { measures }), ct);
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        Assert.Equal("1 new or changed, 0 already here. Newest weigh-in 2026-06-15.",
+            (await read.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("outcome").GetString());
+
+        using (var scope = app.Factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<FitnessDbContext>();
+            var metrics = await database.BodyMetrics.AsNoTracking().OrderBy(m => m.Date).ToListAsync(ct);
+            Assert.Equal([new LocalDate(2026, 6, 14), new LocalDate(2026, 6, 15)], metrics.Select(m => m.Date));
+            Assert.Equal((80.0, 20.0, (string?)null), (metrics[0].WeightKg, metrics[0].BodyFatPercent!.Value, metrics[0].BodyFatSource));
+            Assert.Equal((79.25, 18.9, BodyFatCalibration.Withings), (metrics[1].WeightKg, metrics[1].BodyFatPercent!.Value, metrics[1].BodyFatSource));
+            var state = await database.SyncStates.AsNoTracking().SingleAsync(s => s.Source == WithingsScaleImport.SyncSource, ct);
+            Assert.NotNull(state.LastSuccessAt);
+        }
+
+        // The same answer again changes nothing: one row a day, no duplicates.
+        using var again = await box.SendAsync(Post("/api/devbox/withings", new { measures }), ct);
+        Assert.Equal("0 new or changed, 1 already here. Newest weigh-in 2026-06-15.",
+            (await again.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("outcome").GetString());
+    }
+
+    [Theory]
+    [InlineData("signed-out", null, "signed out of Withings")]
+    [InlineData(null, "{\"status\":401,\"body\":{}}", "refused the box's session")]
+    public async Task A_read_that_fails_is_recorded_and_stores_nothing(string? error, string? measures, string reason)
+    {
+        using var app = BoxApp();
+        await app.SeedAsync(async d => await d.Database.EnsureCreatedAsync());
+        using var box = app.Factory.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+
+        using var failed = await box.SendAsync(Post("/api/devbox/withings", new { measures, error }), ct);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, failed.StatusCode);
 
         using var scope = app.Factory.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<FitnessDbContext>();
-        var metrics = await database.BodyMetrics.AsNoTracking().OrderBy(m => m.Date).ToListAsync(ct);
-        Assert.Equal([new LocalDate(2026, 6, 14), new LocalDate(2026, 6, 15)], metrics.Select(m => m.Date));
-        Assert.Equal((80.0, 20.0, (string?)null), (metrics[0].WeightKg, metrics[0].BodyFatPercent!.Value, metrics[0].BodyFatSource));
-        Assert.Equal((79.25, 18.9, BodyFatCalibration.Withings), (metrics[1].WeightKg, metrics[1].BodyFatPercent!.Value, metrics[1].BodyFatSource));
-
-        var connection = await database.WithingsConnections.AsNoTracking().SingleAsync(ct);
-        var unsealed = app.Factory.Services.GetRequiredService<IDataProtectionProvider>()
-            .CreateProtector(WithingsSync.ProtectorPurpose).Unprotect(connection.ProtectedRefreshToken);
-        Assert.Equal("rotated", unsealed);
-        Assert.Equal(1781524800, connection.LastUpdate);
-
-        var state = await database.SyncStates.AsNoTracking().SingleAsync(s => s.Source == SyncSchedule.WithingsSource, ct);
-        Assert.Equal("1 new, 0 already here. Newest weigh-in 2026-06-15.", state.LastOutcome);
-    }
-
-    [Fact]
-    public async Task A_sync_before_connecting_says_so_and_records_nothing()
-    {
-        using var app = App(new WithingsFake("{}", "{}"));
-        var response = await app.Factory.CreateClient().PostAsync("/api/fitness/ingest/withings/sync", null, TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
-        Assert.Equal(WithingsSync.NotConnected, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-    }
-
-    /// <summary>Answers the token call, then the measure call, and keeps what each request sent.</summary>
-    internal sealed class WithingsFake(string token, string measures) : HttpMessageHandler
-    {
-        public List<string> Requests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Requests.Add(request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken));
-            var body = request.RequestUri!.AbsolutePath.EndsWith("/oauth2", StringComparison.Ordinal) ? token : measures;
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
-        }
+        var state = await database.SyncStates.AsNoTracking().SingleAsync(s => s.Source == WithingsScaleImport.SyncSource, ct);
+        Assert.Null(state.LastSuccessAt);
+        Assert.Contains(reason, state.LastOutcome, StringComparison.Ordinal);
+        Assert.Empty(await database.BodyMetrics.ToListAsync(ct));
     }
 }

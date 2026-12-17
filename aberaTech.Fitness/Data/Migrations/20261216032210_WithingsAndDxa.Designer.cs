@@ -607,32 +607,6 @@ partial class _20261216032210_WithingsAndDxa
                 b.ToTable("TrainingPlaces");
             });
 
-        modelBuilder.Entity("aberaTech.Fitness.Data.WithingsConnection", b =>
-            {
-                b.Property<int>("Id")
-                    .HasColumnType("integer");
-
-                b.Property<Instant>("ConnectedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<long?>("LastUpdate")
-                    .HasColumnType("bigint");
-
-                b.Property<string>("ProtectedRefreshToken")
-                    .IsRequired()
-                    .HasMaxLength(8192)
-                    .HasColumnType("character varying(8192)");
-
-                b.Property<string>("WithingsUserId")
-                    .IsRequired()
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
-
-                b.HasKey("Id");
-
-                b.ToTable("WithingsConnections");
-            });
-
         modelBuilder.Entity("aberaTech.Fitness.Data.Lap", b =>
             {
                 b.HasOne("aberaTech.Fitness.Data.Activity", null)

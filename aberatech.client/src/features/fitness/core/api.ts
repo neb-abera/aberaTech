@@ -15,8 +15,6 @@ export interface FitnessMe {
   intervalsIcu: boolean;
   /** Whether this deployment can read the goals workbook from OneDrive. */
   oneDrive?: boolean;
-  /** Whether this deployment has a Withings app, so the scale can be connected. */
-  withings?: boolean;
 }
 
 export interface SettingsDto {
@@ -687,7 +685,7 @@ export interface IngestStatus {
   intervalsIcu: SourceStatus;
   /** Weigh-ins the iPhone app sends from Apple Health. */
   appleHealth: SourceStatus;
-  /** The Withings scale, read hourly from Withings' API once connected. */
+  /** The Withings scale, read by the dev box at most once a day. */
   withings?: SourceStatus;
   /** Lose It's weight plan, read by the dev box from Lose It's export. */
   loseIt?: SourceStatus | null;
@@ -709,20 +707,6 @@ export const syncHevy = () => runSync("/api/fitness/ingest/hevy/sync");
 
 export const syncIntervalsIcu = () =>
   runSync("/api/fitness/ingest/intervals-icu/sync");
-
-export const syncWithings = () => runSync("/api/fitness/ingest/withings/sync");
-
-/** Where the browser goes to grant Withings; a full navigation, not a fetch. */
-export const withingsConnectUrl = "/api/fitness/withings/connect";
-
-export async function disconnectWithings(): Promise<void> {
-  const response = await fetch("/api/fitness/withings/disconnect", {
-    method: "POST",
-  });
-  if (!response.ok) {
-    throw new ApiError(response.status, await response.text());
-  }
-}
 
 /** One logged DXA scan. */
 export interface DxaScan {

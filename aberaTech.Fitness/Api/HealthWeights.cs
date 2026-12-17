@@ -110,7 +110,7 @@ public static class HealthWeights
         // Body fat from Apple Health is a scale's, so it is marked as one and
         // takes the DXA offset. The Withings app writes body fat to Apple
         // Health only with a Withings+ subscription (checked 2026-12-15), so
-        // the Withings scale's body fat arrives through WithingsSync instead.
+        // the Withings scale's body fat arrives through WithingsScaleImport instead.
         // A day without one keeps what it held, so a body fat typed on the
         // Log tab is never cleared by a weigh-in without one.
         var byDate = upload.Weights!.ToDictionary(w => Parse(w.Date)!.Value, w => (Kg: w.WeightKg, Fat: w.BodyFatPercent));

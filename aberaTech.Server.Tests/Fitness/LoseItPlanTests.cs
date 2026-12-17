@@ -137,6 +137,7 @@ public sealed class LoseItPlanTests
 
         var first = await (await box.SendAsync(Post("/api/devbox/heartbeat", new { sessions = 0 }))).Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(first.GetProperty("loseIt").GetBoolean());
+        Assert.True(first.GetProperty("withings").GetBoolean());
 
         // The next minute's heartbeat does not ask again.
         var second = await (await box.SendAsync(Post("/api/devbox/heartbeat", new { sessions = 0 }))).Content.ReadFromJsonAsync<JsonElement>();
@@ -195,9 +196,9 @@ public sealed class LoseItPlanTests
         });
 
         var vm = new aberaTech.Server.DevBox.FakeDevBoxClient(TimeProvider.System);
-        var starter = new aberaTech.Server.DevBox.LoseItBoxStarter(
+        var starter = new aberaTech.Server.DevBox.BoxReadStarter(
             app.Factory.Services.GetRequiredService<IServiceScopeFactory>(), vm, new FitnessApp.FixedClock(FitnessApp.Now),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<aberaTech.Server.DevBox.LoseItBoxStarter>.Instance);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<aberaTech.Server.DevBox.BoxReadStarter>.Instance);
 
         Assert.True(await starter.RunOnceAsync(CancellationToken.None));
         Assert.Equal("starting", await vm.GetPowerStateAsync(CancellationToken.None));
@@ -215,13 +216,14 @@ public sealed class LoseItPlanTests
         await app.SeedAsync(d =>
         {
             d.SyncStates.Add(new SyncState { Source = LoseItPlanImport.SyncSource, LastSuccessAt = FitnessApp.Now - Duration.FromDays(2) });
+            d.SyncStates.Add(new SyncState { Source = WithingsScaleImport.SyncSource, LastSuccessAt = FitnessApp.Now - Duration.FromDays(1) });
             return Task.CompletedTask;
         });
 
         var vm = new aberaTech.Server.DevBox.FakeDevBoxClient(TimeProvider.System);
-        var starter = new aberaTech.Server.DevBox.LoseItBoxStarter(
+        var starter = new aberaTech.Server.DevBox.BoxReadStarter(
             app.Factory.Services.GetRequiredService<IServiceScopeFactory>(), vm, new FitnessApp.FixedClock(FitnessApp.Now),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<aberaTech.Server.DevBox.LoseItBoxStarter>.Instance);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<aberaTech.Server.DevBox.BoxReadStarter>.Instance);
 
         Assert.False(await starter.RunOnceAsync(CancellationToken.None));
         Assert.Equal("deallocated", await vm.GetPowerStateAsync(CancellationToken.None));

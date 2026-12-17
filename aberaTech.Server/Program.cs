@@ -234,11 +234,6 @@ var oneDriveOptions = builder.Configuration.GetSection(aberaTech.Fitness.OneDriv
                       ?? new aberaTech.Fitness.OneDrive.OneDriveOptions();
 builder.Services.AddSingleton(oneDriveOptions);
 
-var withingsOptions = builder.Configuration.GetSection(aberaTech.Fitness.Withings.WithingsOptions.Section)
-                          .Get<aberaTech.Fitness.Withings.WithingsOptions>()
-                      ?? new aberaTech.Fitness.Withings.WithingsOptions();
-builder.Services.AddSingleton(withingsOptions);
-
 var fitnessConnection = builder.Configuration.GetConnectionString("Fitness");
 var fitnessRequiresSignIn = FitnessGate.RequiresOwnerSignIn(
     builder.Environment.IsDevelopment(), fitnessOptions);
@@ -316,14 +311,7 @@ if (fitnessEnabled)
         builder.Services.AddHttpClient<aberaTech.Fitness.OneDrive.OneDriveClient>(client => client.Timeout = TimeSpan.FromSeconds(30));
     }
 
-    // The Withings scale, read from its own cloud, when the app is registered.
-    if (withingsOptions.IsConfigured)
-    {
-        builder.Services.AddHttpClient<aberaTech.Fitness.Withings.WithingsClient>(client => client.Timeout = TimeSpan.FromSeconds(30));
-        builder.Services.AddScoped<aberaTech.Fitness.Sync.WithingsSync>();
-    }
-
-    // Hevy daily, intervals.icu and Withings hourly, each only when it is there to sync.
+    // Hevy daily, intervals.icu hourly, each only when it is there to sync.
     builder.Services.AddHostedService<FitnessSyncWorker>();
 }
 
@@ -345,11 +333,12 @@ if (devBoxEnabled)
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<DevBoxAgentState>();
     builder.Services.AddSingleton<DevBoxNotifier>();
-    // At least once a week: start the parked box when Lose It's plan has
-    // not been read for six days. The heartbeat then carries the order.
+    // At least once a week: start the parked box when one of its reads
+    // (Lose It's plan, the Withings scale) has not worked for six days. The
+    // heartbeat then carries the order.
     if (devBoxOptions.HasHeartbeat && !builder.Environment.IsDevelopment())
     {
-        builder.Services.AddHostedService<LoseItBoxStarter>();
+        builder.Services.AddHostedService<BoxReadStarter>();
     }
     if (builder.Environment.IsDevelopment() && devBoxOptions.Fake)
     {
@@ -808,7 +797,7 @@ if (fitnessEnabled)
     // Same single-writer reasoning as the scheduling migration above.
     await app.PrepareAsync<FitnessDbContext>("fitness");
 
-    app.MapFitnessEndpoints(fitnessOptions, fitnessRequiresSignIn, intervalsIcuOptions, oneDriveOptions, withingsOptions);
+    app.MapFitnessEndpoints(fitnessOptions, fitnessRequiresSignIn, intervalsIcuOptions, oneDriveOptions);
 
     // The aberaTech app's fitness view, and the owner's Apple Health weigh-ins.
     if (adminOptions.IsConfigured)

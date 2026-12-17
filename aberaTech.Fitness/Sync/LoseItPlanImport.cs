@@ -45,35 +45,16 @@ public static class LoseItPlanImport
     public const string SyncSource = "loseit";
 
     /// <summary>The SyncState row for the times abera.tech started the box to read it.</summary>
-    public const string BoxStartSource = "loseit-box-start";
-
-    /// <summary>No more than once a day.</summary>
-    public static readonly Duration Interval = Duration.FromHours(24);
-
-    /// <summary>A run that was asked for and did not report is asked for again after this.</summary>
-    public static readonly Duration Retry = Duration.FromHours(4);
-
-    /// <summary>
-    /// Past this since the last read, the site starts the box. A day short of
-    /// a week, so a start that fails once still lands inside the week.
-    /// </summary>
-    public static readonly Duration StartBoxAfter = Duration.FromDays(6);
-
-    /// <summary>A start that did not lead to a read is tried again after this.</summary>
-    public static readonly Duration StartRetry = Duration.FromHours(12);
+    public const string BoxStartSource = BoxReads.StartSource;
 
     /// <summary>Lose It's step: 250 kcal a day for each half pound a week.</summary>
     public const double KcalPerHalfPound = 250;
 
     /// <summary>Whether the box should read Lose It on this heartbeat.</summary>
-    public static bool Due(SyncState? state, Instant now) =>
-        (state?.LastSuccessAt is not { } ok || now - ok >= Interval)
-        && (state?.LastRunAt is not { } asked || now - asked >= Retry);
+    public static bool Due(SyncState? state, Instant now) => BoxReads.Due(state, now);
 
     /// <summary>Whether the site should start a parked box to read Lose It.</summary>
-    public static bool BoxStartDue(SyncState? state, SyncState? starts, Instant now) =>
-        (state?.LastSuccessAt is not { } ok || now - ok >= StartBoxAfter)
-        && (starts?.LastRunAt is not { } started || now - started >= StartRetry);
+    public static bool BoxStartDue(SyncState? state, SyncState? starts, Instant now) => BoxReads.BoxStartDue(state, starts, now);
 
     /// <summary>Reads the plan from the two files; the problem when they do not hold one.</summary>
     public static (LoseItPlan? Plan, string? Problem) Read(LoseItExport export, LocalDate today)
@@ -160,21 +141,9 @@ public static class LoseItPlanImport
     }
 
     /// <summary>Records a read, a failure, or an order, on its SyncState row.</summary>
-    public static async Task RecordAsync(
-        FitnessDbContext database, string source, string? outcome, Instant now, bool success, CancellationToken cancellationToken)
-    {
-        var state = await database.SyncStates.FindAsync([source], cancellationToken);
-        if (state is null)
-        {
-            state = new SyncState { Source = source };
-            database.SyncStates.Add(state);
-        }
-
-        state.LastRunAt = now;
-        if (success) state.LastSuccessAt = now;
-        if (outcome is not null) state.LastOutcome = outcome;
-        await database.SaveChangesAsync(cancellationToken);
-    }
+    public static Task RecordAsync(
+        FitnessDbContext database, string source, string? outcome, Instant now, bool success, CancellationToken cancellationToken) =>
+        BoxReads.RecordAsync(database, source, outcome, now, success, cancellationToken);
 
     private static Dictionary<string, string> ParseProfile(string text)
     {

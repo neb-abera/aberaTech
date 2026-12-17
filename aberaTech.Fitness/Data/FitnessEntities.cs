@@ -295,7 +295,7 @@ public class FbiResult
     public double? Run1_5MileSeconds { get; set; }
 }
 
-/// <summary>A dated bodyweight observation: typed on the Log tab, sent by the phone, or read from the Withings scale.</summary>
+/// <summary>A dated bodyweight observation: typed on the Log tab, sent by the phone, or read by the dev box from the Withings scale.</summary>
 public class BodyMetric
 {
     public Guid Id { get; set; }
@@ -326,24 +326,6 @@ public class DxaScan
     public Instant RecordedAt { get; set; }
 }
 
-/// <summary>
-/// The grant to read weigh-ins from the owner's Withings account. One row.
-/// The refresh token is sealed with ASP.NET Data Protection, so the database
-/// alone cannot read it.
-/// </summary>
-public class WithingsConnection
-{
-    public int Id { get; set; }
-
-    public required string ProtectedRefreshToken { get; set; }
-
-    public required string WithingsUserId { get; set; }
-
-    public Instant ConnectedAt { get; set; }
-
-    /// <summary>Withings' updatetime from the last good read: the next read asks for what changed since.</summary>
-    public long? LastUpdate { get; set; }
-}
 
 /// <summary>A goal: a metric, the value to reach, and when.</summary>
 public class Goal

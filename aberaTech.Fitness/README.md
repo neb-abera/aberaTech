@@ -363,19 +363,21 @@ mapped and `/api/fitness/me` answers `configured: false`.
 | `OneDrive:ClientId`, `OneDrive:ClientSecret` | Optional. The Entra app that reads the goals workbook from the athlete's OneDrive (personal accounts, delegated `Files.Read`). The secret is a container app secret. Without them the Goals tab says so. |
 | `OneDrive:WorkbookPath`                      | The workbook's path from the drive's root. Defaults to `Documents/physical fitness/physical fitness goals.xlsx`.                                                                                         |
 | `OneDrive:LocalWorkbookPath`                 | A workbook on disk read instead of OneDrive, for `make up` and the e2e suite. Never set in production.                                                                                                   |
-| `Withings:ClientId`, `Withings:ClientSecret` | Optional. The Withings Public API app that reads weigh-ins from the athlete's Withings account (scope `user.metrics`). The secret is a container app secret. Without them the Data tab says so.          |
 
 ## Withings and DXA scans
 
-The Withings scale uploads over Wi-Fi to Withings. With the app configured, the
-owner connects once on the Data tab (`GET /api/fitness/withings/connect`), and
-`WithingsSync` reads Measure Getmeas every hour. It stores one weigh-in a day,
-the last step on the scale, dated in the zone the Withings account names. The
-scale's body fat is stored as the scale read it, marked `withings`.
-
-The Withings app writes body fat to Apple Health only with a Withings+
-subscription, checked on 2026-12-15. That is why the site reads Withings
-directly.
+The Withings scale uploads over Wi-Fi to Withings. Withings' Public API and
+its Apple Health sync both need a Withings+ subscription, $99.50 a year, for
+an account made on or after 13 Oct 2026 ([API plans](https://developer.withings.com/developer-guide/v3/withings-solutions/withings-api-plans),
+API Terms section 5.2). The owner's account was made on 16 Dec 2026. So the
+dev box reads the owner's own data from app.withings.com, signed in in its
+Chrome, with the getmeas call that web app makes, and posts Withings' answer
+for the last 30 days to `POST /api/devbox/withings` with the heartbeat token.
+`WithingsScaleImport` stores one weigh-in a day, the last step on the scale,
+dated in the zone the Withings account names. A weight typed into the
+account (attrib 2 or 4) is left out. The scale's body fat is stored as the
+scale read it, marked `withings`. A second read of the same answer changes
+no row.
 
 A bioimpedance scale reads body fat off by an amount that differs per person.
 A DXA scan logged on the Data tab measures that amount: DXA minus the scale's
@@ -388,7 +390,13 @@ A DXA body fat is logged as fat over total mass, the share the scale reports.
 A GE Lunar report prints it as Region (%Fat) on the Total row. Its Tissue
 (%Fat) leaves bone out. The 16 Dec 2026 scan read 26.6% and 27.8%.
 
-## Lose It's weight plan
+## The dev box's reads
+
+The box makes two reads for this site, each from a session only its Chrome
+holds: the Withings scale, above, and Lose It's plan, below. `BoxReads` holds
+their schedule.
+
+### Lose It's weight plan
 
 Lose It has no API. Apple Health carries its weigh-ins and not its plan.
 The dev box reads the plan from Lose It's data export in its own Chrome,
@@ -401,10 +409,12 @@ rate, is reported and does not set it. `LoseItPlanImport` writes the start
 date, the rate, and the goal weight to the profile. Weigh-ins are not
 read here, so each has one path.
 
-The heartbeat reply orders a read when the last one is a day old, and does
+### Once a day at most, once a week at least
+
+The heartbeat reply orders each read when its last one is a day old, and does
 not repeat the order for 4 hours, so the box reads at most once a day.
-`LoseItBoxStarter` checks every hour and starts the parked box once the
-last read is 6 days old, and not again for 12 hours, so a read lands at
+`BoxReadStarter` checks every hour and starts the parked box once either
+read is 6 days old, and not again for 12 hours, so a read lands at
 least once a week. A failed read is recorded on the Data tab, and a new
 failure reaches the owner's phone.
 
