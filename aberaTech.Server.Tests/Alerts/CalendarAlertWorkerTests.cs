@@ -31,13 +31,9 @@ public sealed class CalendarAlertWorkerTests : IDisposable
 
     private readonly List<Harness> _harnesses = [];
 
-    /// <summary>The fixture events: their reminders are the owner's own, so the send path rings what the feed gives.</summary>
-    private static readonly string[] Fixtures = ["standup@google.com", "review@google.com", "daily@google.com", "dentist@google.com", "next-month@google.com", "late@google.com", "weekly@google.com"];
-
     private Harness New(string? feed = null, IAlertStore? store = null, Instant? now = null)
     {
-        (store as InMemoryAlertStore)?.OwnReminders(Fixtures);
-        var harness = new Harness(feed ?? CriticalStandup(Popup("-PT15M")), store ?? new InMemoryAlertStore().OwnReminders(Fixtures), now ?? Eight);
+        var harness = new Harness(feed ?? CriticalStandup(Popup("-PT15M")), store ?? new InMemoryAlertStore(), now ?? Eight);
         _harnesses.Add(harness);
         return harness;
     }
@@ -769,7 +765,7 @@ public sealed class CalendarAlertWorkerTests : IDisposable
     /// <summary>The in-memory store with a settings read that can be made to fail.</summary>
     private sealed class SettingsOutageStore : IAlertStore
     {
-        private readonly InMemoryAlertStore _inner = new InMemoryAlertStore().OwnReminders(Fixtures);
+        private readonly InMemoryAlertStore _inner = new();
 
         public bool SettingsDown { get; set; }
 
@@ -1238,7 +1234,7 @@ public sealed class CalendarAlertWorkerTests : IDisposable
             throw new TimeoutException("database down");
         }
 
-        private readonly InMemoryAlertStore _inner = new InMemoryAlertStore().OwnReminders(Fixtures);
+        private readonly InMemoryAlertStore _inner = new();
 
         public Task<AlertSettings?> SettingsAsync(CancellationToken cancellationToken) => _inner.SettingsAsync(cancellationToken);
 

@@ -31,8 +31,7 @@ public sealed class PushoverCallbackRouteTests : IDisposable
     private const string Origin = "https://abera.tech";
 
     private readonly FakeClock _clock = new(Instant.FromUtc(2026, 10, 28, 12, 0));
-    private readonly InMemoryAlertStore _store = new InMemoryAlertStore().OwnReminders(
-        "standup@google.com", "review@google.com", "daily@google.com", "dentist@google.com", "next-month@google.com", "late@google.com", "weekly@google.com");
+    private readonly InMemoryAlertStore _store = new();
     private readonly InMemoryAlertDeviceStore _devices = new();
     private readonly FakeGoogleCalendar _google = new();
     private readonly CapturedLogs _logs = new();

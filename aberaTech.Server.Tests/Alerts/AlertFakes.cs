@@ -387,22 +387,6 @@ internal sealed class InMemoryAlertStore : IAlertStore
 
     private readonly Dictionary<string, AlertEventChoice> _choices = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Marks these events' reminders as the owner's own, so they ring the
-    /// reminders their feed gives and not the defaults for their mode. For
-    /// the tests of the send path, whose fixtures have a room and so read as
-    /// in person.
-    /// </summary>
-    public InMemoryAlertStore OwnReminders(params string[] eventIds)
-    {
-        lock (_lock)
-        {
-            foreach (var id in eventIds) _choices[id] = new AlertEventChoice(null, null, true);
-        }
-
-        return this;
-    }
-
     public Task<IReadOnlyDictionary<string, AlertEventChoice>> EventChoicesAsync(CancellationToken cancellationToken)
     {
         lock (_lock) return Task.FromResult<IReadOnlyDictionary<string, AlertEventChoice>>(new Dictionary<string, AlertEventChoice>(_choices, StringComparer.Ordinal));
