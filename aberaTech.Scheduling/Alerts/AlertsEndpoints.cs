@@ -391,15 +391,33 @@ public static class AlertsEndpoints
             CancellationToken cancellationToken) =>
         {
             var errors = new Dictionary<string, string[]>();
+            var now = clock.GetCurrentInstant();
             if (!ValidNotification(request.Key)) errors["key"] = [$"Required, at most {AlertNotifications.MaxKeyLength} characters."];
-            if (request.Minutes is not (>= RoutineDelays.MinMinutes and <= RoutineDelays.MaxMinutes))
+            Instant? until = null;
+            if (request.Until is { } text)
             {
-                errors["minutes"] = [$"{RoutineDelays.MinMinutes} to {RoutineDelays.MaxMinutes}."];
+                // The phone's own time: abera.tech does not know when it rings get ready or the time to leave.
+                if (NodaTime.Text.OffsetDateTimePattern.ExtendedIso.Parse(text.Trim()) is not { Success: true } parsed)
+                {
+                    errors["until"] = ["A date and time with its offset, such as 2026-12-17T08:30:00Z."];
+                }
+                else if (parsed.Value.ToInstant() > now + RoutineDelays.Longest)
+                {
+                    errors["until"] = [$"At most {RoutineDelays.MaxMinutes} minutes from now."];
+                }
+                else
+                {
+                    until = parsed.Value.ToInstant();
+                }
+            }
+
+            if (request.Until is null && request.Minutes is not (>= RoutineDelays.MinMinutes and <= RoutineDelays.MaxMinutes))
+            {
+                errors["minutes"] = [$"{RoutineDelays.MinMinutes} to {RoutineDelays.MaxMinutes}, or until."];
             }
 
             if (errors.Count > 0) return Results.ValidationProblem(errors);
 
-            var now = clock.GetCurrentInstant();
             var delays = await store.NotificationDelaysAsync(cancellationToken);
             var key = request.Key!;
             Instant? already = delays.TryGetValue(key, out var stored) ? stored : null;
@@ -408,13 +426,13 @@ public static class AlertsEndpoints
             if (await FindNotificationAsync(key, status, store, clock, options, cancellationToken) is { } found)
             {
                 alert = found.Alert;
-                delayedTo = AlertNotifications.DelayedTo(found.Notification, already, now, request.Minutes!.Value);
+                delayedTo = until ?? AlertNotifications.DelayedTo(found.Notification, already, now, request.Minutes!.Value);
             }
             else if (await FindPhoneAsync(key, status, store, clock, options, cancellationToken) is { } phone)
             {
                 // Get ready or the time to leave: the phone knows when it rang, so the delay counts from now or the last delay.
                 alert = phone;
-                delayedTo = (already is { } last && last > now ? last : now) + Duration.FromMinutes(request.Minutes!.Value);
+                delayedTo = until ?? (already is { } last && last > now ? last : now) + Duration.FromMinutes(request.Minutes!.Value);
             }
             else
             {
@@ -1539,7 +1557,10 @@ public static class AlertsEndpoints
                                     skipped.Contains(alert.Key) || skipped.Contains(notification.Key),
                                     notificationDelays.TryGetValue(notification.Key, out var delayedTo) ? delayedTo.ToDateTimeOffset() : null)),
                                 // Get ready and the time to leave: the phone works out when, from the trip.
-                                .. AlertNotifications.PhoneKeys(alert).Select(phone => new NotificationView(
+                                .. AlertNotifications.PhoneKeys(
+                                        alert,
+                                        key => acknowledged.ContainsKey(key) || skipped.Contains(key) || phoneNotes.ContainsKey(key))
+                                    .Select(phone => new NotificationView(
                                     phone.Key,
                                     phone.Kind,
                                     null,
@@ -2031,7 +2052,8 @@ public static class AlertsEndpoints
         DateTimeOffset? DelayedTo);
 
     /// <summary>Delay one notification: its key and the minutes, 1 to 10080.</summary>
-    public sealed record NotificationDelayRequest(string? Key, int? Minutes);
+    /// <remarks>Until, an ISO date and time, sets the time it rings at and wins over minutes. The phone sends it for get ready and the time to leave.</remarks>
+    public sealed record NotificationDelayRequest(string? Key, int? Minutes, string? Until = null);
 
     /// <summary>
     /// An edit of a listed occurrence. Key, scope, title and startsAt are
