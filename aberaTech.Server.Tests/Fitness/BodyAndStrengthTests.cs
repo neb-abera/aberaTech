@@ -71,6 +71,15 @@ public sealed class BodyMassTests
         var near = aberaTech.Fitness.Api.OutlookReports.RaceWeightNote(78.653, BodyMass.PoundsToKg(165), goal, null)!;
         Assert.Equal("Running goals are forecast at 165.0 lb, your goal weight.", near);
     }
+
+    [Fact]
+    public void Race_weight_reads_the_body_fat_goal_set_on_the_Goals_tab_before_the_sheets()
+    {
+        var set = new Dictionary<string, double> { [SelectionReadiness.Metrics.BodyFat] = 12 };
+        Assert.Equal(12, aberaTech.Fitness.Api.GoalReports.BodyFatGoal(null, set));
+        Assert.Null(aberaTech.Fitness.Api.GoalReports.BodyFatGoal(null, new Dictionary<string, double>()));
+        Assert.Null(aberaTech.Fitness.Api.GoalReports.BodyFatGoal(null));
+    }
 }
 
 public sealed class OneRepMaxTests

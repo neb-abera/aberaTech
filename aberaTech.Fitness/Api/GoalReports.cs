@@ -205,8 +205,7 @@ internal static class GoalReports
             read.Error,
             read.Sheet?.SheetName);
 
-        var fatGoalHere = setHere is not null && setHere.TryGetValue(SelectionReadiness.Metrics.BodyFat, out var setFat) ? setFat : (double?)null;
-        var frame = OutlookReports.FrameFor(history, evidence, weeklyHours, compliance, today, now, posterior, fatGoalHere ?? BodyFatGoal(read.Sheet));
+        var frame = OutlookReports.FrameFor(history, evidence, weeklyHours, compliance, today, now, posterior, BodyFatGoal(read.Sheet, setHere));
         var modeledAt = now.ToString("uuuu-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         LocalDate? lastWorkout = history.Activities.Count > 0
             ? history.Activities.Max(a => a.StartedAt.InUtc().Date)
@@ -381,9 +380,14 @@ internal static class GoalReports
             rows);
     }
 
-    /// <summary>The body fat goal on the workbook's Body fat % row, in percent; null when the sheet has none.</summary>
-    internal static double? BodyFatGoal(GoalSheet? sheet)
+    /// <summary>
+    /// The body fat goal race weight is worked from, in percent: the one set on
+    /// the Goals tab when there is one, else the workbook's Body fat % row, so
+    /// the running forecasts and the Body fat row read one goal.
+    /// </summary>
+    internal static double? BodyFatGoal(GoalSheet? sheet, IReadOnlyDictionary<string, double>? setHere = null)
     {
+        if (setHere is not null && setHere.TryGetValue(SelectionReadiness.Metrics.BodyFat, out var set)) return set;
         if (sheet is null) return null;
         foreach (var row in sheet.Rows)
         {
