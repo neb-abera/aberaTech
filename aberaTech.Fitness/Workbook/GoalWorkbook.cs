@@ -19,10 +19,10 @@ public sealed record WorkbookCell(double? Number, string? Text)
 /// <param name="Group">The label in column A that opened this row's group ("Run calculator", "AFT 428 on 04APR26", "FBI", "Body comp").</param>
 /// <param name="Label">Column B, the exercise.</param>
 /// <param name="Multiple">A number in column A: the bodyweight multiple the row's goal is set at.</param>
-/// <param name="Baseline">Column C.</param>
-/// <param name="Ideal">Column D.</param>
-/// <param name="Goal">Column F, the end-of-2027 goal.</param>
-/// <param name="Evidence">Column I, the athlete's note on where the numbers came from.</param>
+/// <param name="Baseline">The "Baseline" column.</param>
+/// <param name="Ideal">The "Ideal" column.</param>
+/// <param name="Goal">The goal column, whose header names a goal ("End of year goal (2027)").</param>
+/// <param name="Evidence">The "Evidence" column, the athlete's note on where the numbers came from.</param>
 public sealed record WorkbookRow(
     int Row,
     string Group,
@@ -35,7 +35,7 @@ public sealed record WorkbookRow(
 
 /// <summary>The essential rows of the goals sheet, in the sheet's order.</summary>
 /// <param name="SheetName">The first sheet's name.</param>
-/// <param name="GoalYear">The year column F's header names ("End of year goal (2027)"); the goals fall due on 31 December of it.</param>
+/// <param name="GoalYear">The year the goal column's header names ("End of year goal (2027)"); the goals fall due on 31 December of it.</param>
 /// <param name="Rows">The essential rows.</param>
 public sealed record GoalSheet(string SheetName, int? GoalYear, IReadOnlyList<WorkbookRow> Rows);
 
@@ -47,9 +47,11 @@ public sealed class GoalWorkbookException(string message) : Exception(message);
 /// </summary>
 /// <remarks>
 /// The layout is the athlete's, and it is the specification: column A opens a
-/// group with a label or carries a bodyweight multiple, column B names the
-/// exercise, C is the baseline, D the ideal, F the end-of-2027 goal and I the
-/// evidence. The header row is the one whose column B says "Exercise". The
+/// group with a label or carries a bodyweight multiple, and column B names the
+/// exercise. The header row is the one whose column B says "Exercise". The
+/// baseline, ideal, goal, and evidence columns are found by their headers
+/// ("Baseline", "Ideal", the one naming a goal, "Evidence"), so columns can
+/// be added or removed around them. The
 /// essential rows end where column A says "Non-essential"; nothing below that
 /// line is read. Times are Excel day fractions and are read as numbers here;
 /// the goal catalog knows which rows are times. Cached formula results are
@@ -190,6 +192,31 @@ public static class GoalWorkbook
             : new WorkbookCell(null, raw.Trim());
     }
 
+    /// <summary>The letters of the columns read, found by their header text.</summary>
+    private sealed record Columns(string Baseline, string Ideal, string Goal, string Evidence);
+
+    /// <summary>
+    /// Each column is found by its header, so a column inserted or deleted
+    /// in the sheet moves nothing. Neb deleted column H, "Verified current",
+    /// on 2026-12-17, and evidence moved from I to H. A header that is
+    /// missing falls back to the letter the sheet used before.
+    /// </summary>
+    private static Columns ColumnsOf(Dictionary<string, WorkbookCell> header)
+    {
+        string Find(Func<string, bool> match, string fallback) =>
+            header.Where(c => c.Value.Text is { } text && match(text.Trim()))
+                .Select(c => c.Key)
+                .OrderBy(k => k.Length).ThenBy(k => k, StringComparer.Ordinal)
+                .FirstOrDefault() ?? fallback;
+
+        return new Columns(
+            Find(t => t.StartsWith("Baseline", StringComparison.OrdinalIgnoreCase), "C"),
+            Find(t => t.StartsWith("Ideal", StringComparison.OrdinalIgnoreCase), "D"),
+            Find(t => t.Contains("goal", StringComparison.OrdinalIgnoreCase)
+                      && !t.StartsWith("Difference", StringComparison.OrdinalIgnoreCase), "F"),
+            Find(t => t.StartsWith("Evidence", StringComparison.OrdinalIgnoreCase), "I"));
+    }
+
     /// <summary>The rows between the header and the non-essential line, grouped by column A.</summary>
     private static (int? GoalYear, IReadOnlyList<WorkbookRow> Rows) Essential(SortedDictionary<int, Dictionary<string, WorkbookCell>> rows)
     {
@@ -197,7 +224,8 @@ public static class GoalWorkbook
             r.Value.TryGetValue("B", out var b) && string.Equals(b.Text, HeaderLabel, StringComparison.OrdinalIgnoreCase));
         if (header.Value is null) throw new GoalWorkbookException("No header row: column B never says \"Exercise\".");
 
-        int? goalYear = header.Value.GetValueOrDefault("F")?.Text is { } goalHeader
+        var columns = ColumnsOf(header.Value);
+        int? goalYear = header.Value.GetValueOrDefault(columns.Goal)?.Text is { } goalHeader
                         && System.Text.RegularExpressions.Regex.Match(goalHeader, @"\b(20\d\d)\b") is { Success: true } match
             ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)
             : null;
@@ -225,10 +253,10 @@ public static class GoalWorkbook
                 group,
                 label,
                 a.Number,
-                cells.GetValueOrDefault("C") ?? WorkbookCell.Empty,
-                cells.GetValueOrDefault("D") ?? WorkbookCell.Empty,
-                cells.GetValueOrDefault("F") ?? WorkbookCell.Empty,
-                cells.GetValueOrDefault("I")?.Text));
+                cells.GetValueOrDefault(columns.Baseline) ?? WorkbookCell.Empty,
+                cells.GetValueOrDefault(columns.Ideal) ?? WorkbookCell.Empty,
+                cells.GetValueOrDefault(columns.Goal) ?? WorkbookCell.Empty,
+                cells.GetValueOrDefault(columns.Evidence)?.Text));
         }
 
         if (!ended) throw new GoalWorkbookException("No \"Non-essential metrics\" line in column A, so the essential rows have no end.");

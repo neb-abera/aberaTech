@@ -77,6 +77,44 @@ public sealed class GoalWorkbookTests
         Assert.Null(GoalCatalog.Find("Rope climb"));
     }
 
+    /// <summary>
+    /// Neb deleted column H, "Verified current", on 2026-12-17. Evidence then
+    /// sits in H, and every other column read keeps its value.
+    /// </summary>
+    [Fact]
+    public void Columns_are_found_by_header_when_one_is_deleted()
+    {
+        static string Left(string column) => column switch { "I" => "H", "H" => "", _ => column };
+        var lines = WorkbookFixture.Standard()
+            .Select(l => l with
+            {
+                Cells = l.Cells.Where(c => c.Key != "H").ToDictionary(c => Left(c.Key), c => c.Value)
+            })
+            .ToArray();
+
+        var before = Parse(WorkbookFixture.Build());
+        var after = Parse(WorkbookFixture.Build(lines));
+
+        Assert.Equal(before.GoalYear, after.GoalYear);
+        Assert.Equal(before.Rows, after.Rows);
+        Assert.Equal("inferred from the 5-mile", after.Rows.Single(r => r.Label == "10 mile run").Evidence);
+    }
+
+    [Fact]
+    public void A_goal_column_is_not_taken_from_the_difference_from_goal_header()
+    {
+        var lines = WorkbookFixture.Standard()
+            .Select(l => l.Row == 2
+                ? l with { Cells = WorkbookFixture.Cells(("B", "Exercise"), ("C", "Baseline"), ("D", "Ideal"), ("E", "Difference from goal"), ("F", "Goal (2028)"), ("I", "Evidence")) }
+                : l)
+            .ToArray();
+
+        var sheet = Parse(WorkbookFixture.Build(lines));
+
+        Assert.Equal(2028, sheet.GoalYear);
+        Assert.Equal(40.9, GoalCatalog.Read(sheet.Rows.Single(r => r.Label == "300m sprint").Goal, GoalUnit.Seconds));
+    }
+
     [Fact]
     public void No_header_row_is_refused_by_name()
     {
