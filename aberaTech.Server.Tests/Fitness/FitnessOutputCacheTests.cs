@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -98,6 +99,47 @@ public sealed class FitnessOutputCacheTests
 
         Assert.NotEqual(before, after);
         Assert.Contains("79.5", after);
+    }
+
+    [Fact]
+    public async Task A_page_begun_before_a_write_is_not_stored_after_it()
+    {
+        // On 17 Dec 2026 a race saved while the summary was being written was
+        // missing from the page: the eviction ran first, then the old page
+        // was stored. The store now refuses a page begun before the latest
+        // eviction, and keeps one begun after it.
+        using var app = new FitnessApp();
+        var store = app.Factory.Services.GetRequiredService<IOutputCacheStore>();
+        var page = "{}"u8.ToArray();
+        string[] begunBefore = ["fitness", "fitness-begun-after:0"];
+        string[] begunAfter = ["fitness", "fitness-begun-after:1"];
+
+        await store.EvictByTagAsync("fitness", CancellationToken.None);
+
+        await store.SetAsync("old", page, begunBefore, TimeSpan.FromHours(1), CancellationToken.None);
+        await store.SetAsync("new", page, begunAfter, TimeSpan.FromHours(1), CancellationToken.None);
+
+        Assert.Null(await store.GetAsync("old", CancellationToken.None));
+        Assert.NotNull(await store.GetAsync("new", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Every_cached_page_says_when_it_began()
+    {
+        using var app = new FitnessApp();
+        await app.SeedAsync(FitnessSeed.AthleteAsync);
+        using var client = app.Factory.CreateClient();
+
+        await client.GetStringAsync("/api/fitness/summary");
+        var write = await client.PostAsJsonAsync(
+            "/api/fitness/body-metrics", new { date = "2026-06-15", weightKg = 77.7, bodyFatPercent = 14.0 });
+        Assert.Equal(HttpStatusCode.NoContent, write.StatusCode);
+
+        // A page begun after the write is stored as usual.
+        Assert.Contains("77.7", await client.GetStringAsync("/api/fitness/summary"));
+        app.Commands.Reset();
+        Assert.Contains("77.7", await client.GetStringAsync("/api/fitness/summary"));
+        Assert.Equal(0, app.Commands.Count);
     }
 
     [Fact]

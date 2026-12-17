@@ -516,10 +516,9 @@ test("a long race name stays inside the pace scale", async ({ page }) => {
   expect(entered.ok()).toBe(true);
 
   try {
-    await page.reload();
-    await page.getByRole("button", { name: "Pace scale" }).click();
+    await page.goto("/fitness?tab=pace&open=scale");
     const scale = page.locator('svg[aria-label^="Running pace scale"]');
-    await expect(scale.getByText(name, { exact: false })).toBeVisible({
+    await expect(scale.locator("text", { hasText: name })).toBeVisible({
       timeout: 15_000,
     });
     const outside = await scale.evaluate((svg) => {
