@@ -1,3 +1,4 @@
+using aberaTech.Fitness.Api;
 using aberaTech.Fitness.Data;
 using aberaTech.Fitness.Sync;
 using NodaTime;
@@ -63,6 +64,19 @@ public sealed class SyncScheduleTests
         Assert.False(finding.Positive);
         Assert.Contains("Hevy has not synced since 2026-09-06", finding.Headline);
         Assert.Contains("refused the API key", finding.Evidence);
+    }
+
+    [Fact]
+    public void The_phone_row_is_not_reported_as_intervals_icu()
+    {
+        // On 2026-12-17 the Log tab said "intervals.icu has not synced yet"
+        // while intervals.icu had synced 7 minutes before. The phone's row
+        // records runs but no success time, and every source that was not
+        // Hevy was named intervals.icu. The phone has its own 48 h rule.
+        var phone = new SyncState { Source = HealthWeights.SyncSource, LastRunAt = Now - Duration.FromMinutes(94), LastOutcome = "Up to date with abera.tech." };
+        var icu = new SyncState { Source = SyncSchedule.IntervalsIcuSource, LastRunAt = Now, LastSuccessAt = Now - Duration.FromMinutes(7) };
+
+        Assert.Empty(SyncSchedule.StaleFindings([phone, icu], Now));
     }
 
     [Fact]
