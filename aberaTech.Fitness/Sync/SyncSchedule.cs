@@ -55,9 +55,18 @@ public static class SyncSchedule
     public static IReadOnlyList<Highlight> StaleFindings(IEnumerable<SyncState> states, Instant now)
     {
         var findings = new List<Highlight>();
+        // Only the two pulled sources. The phone's row records runs and no
+        // success time, and the digest checks it on its own 48 h rule.
         foreach (var state in states.Where(s => s.LastRunAt is not null))
         {
-            var (label, limit) = state.Source == HevySource ? ("Hevy", HevyStaleAfter) : ("intervals.icu", IntervalsIcuStaleAfter);
+            (string Label, Duration Limit)? source = state.Source switch
+            {
+                HevySource => ("Hevy", HevyStaleAfter),
+                IntervalsIcuSource => ("intervals.icu", IntervalsIcuStaleAfter),
+                _ => null
+            };
+            if (source is not { } known) continue;
+            var (label, limit) = known;
             if (state.LastSuccessAt is { } success && now - success < limit) continue;
 
             var since = state.LastSuccessAt is { } at
