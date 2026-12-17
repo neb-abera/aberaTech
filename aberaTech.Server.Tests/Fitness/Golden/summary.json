@@ -916,11 +916,6 @@
   "strengthTrend": [
     {
       "date": "2025-12-19",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 94
-    },
-    {
-      "date": "2025-12-19",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 123.1
     },
@@ -933,11 +928,6 @@
       "date": "2025-12-21",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 93.8
-    },
-    {
-      "date": "2025-12-26",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 95
     },
     {
       "date": "2025-12-26",
@@ -956,11 +946,6 @@
     },
     {
       "date": "2026-01-02",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 95.9
-    },
-    {
-      "date": "2026-01-02",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 125
     },
@@ -973,11 +958,6 @@
       "date": "2026-01-04",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 94.7
-    },
-    {
-      "date": "2026-01-09",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 96.8
     },
     {
       "date": "2026-01-09",
@@ -996,11 +976,6 @@
     },
     {
       "date": "2026-01-16",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 97.7
-    },
-    {
-      "date": "2026-01-16",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 127
     },
@@ -1013,11 +988,6 @@
       "date": "2026-01-18",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 95.7
-    },
-    {
-      "date": "2026-01-23",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 98.6
     },
     {
       "date": "2026-01-23",
@@ -1036,11 +1006,6 @@
     },
     {
       "date": "2026-01-30",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 99.6
-    },
-    {
-      "date": "2026-01-30",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 128.9
     },
@@ -1053,11 +1018,6 @@
       "date": "2026-02-01",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 96.7
-    },
-    {
-      "date": "2026-02-06",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 100.5
     },
     {
       "date": "2026-02-06",
@@ -1076,11 +1036,6 @@
     },
     {
       "date": "2026-02-13",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 101.4
-    },
-    {
-      "date": "2026-02-13",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 130.9
     },
@@ -1093,11 +1048,6 @@
       "date": "2026-02-15",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 97.7
-    },
-    {
-      "date": "2026-02-20",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 102.3
     },
     {
       "date": "2026-02-20",
@@ -1116,11 +1066,6 @@
     },
     {
       "date": "2026-02-27",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 103.3
-    },
-    {
-      "date": "2026-02-27",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 132.9
     },
@@ -1133,11 +1078,6 @@
       "date": "2026-03-01",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 98.7
-    },
-    {
-      "date": "2026-03-06",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 104.2
     },
     {
       "date": "2026-03-06",
@@ -1156,11 +1096,6 @@
     },
     {
       "date": "2026-03-13",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 105.1
-    },
-    {
-      "date": "2026-03-13",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 134.8
     },
@@ -1173,11 +1108,6 @@
       "date": "2026-03-15",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 99.6
-    },
-    {
-      "date": "2026-03-20",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 106
     },
     {
       "date": "2026-03-20",
@@ -1196,11 +1126,6 @@
     },
     {
       "date": "2026-03-27",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 107
-    },
-    {
-      "date": "2026-03-27",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 136.8
     },
@@ -1213,11 +1138,6 @@
       "date": "2026-03-29",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 100.6
-    },
-    {
-      "date": "2026-04-03",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 107.9
     },
     {
       "date": "2026-04-03",
@@ -1236,11 +1156,6 @@
     },
     {
       "date": "2026-04-10",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 108.8
-    },
-    {
-      "date": "2026-04-10",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 138.7
     },
@@ -1253,11 +1168,6 @@
       "date": "2026-04-12",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 101.6
-    },
-    {
-      "date": "2026-04-17",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 109.7
     },
     {
       "date": "2026-04-17",
@@ -1276,11 +1186,6 @@
     },
     {
       "date": "2026-04-24",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 110.7
-    },
-    {
-      "date": "2026-04-24",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 140.7
     },
@@ -1293,11 +1198,6 @@
       "date": "2026-04-26",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 102.6
-    },
-    {
-      "date": "2026-05-01",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 111.6
     },
     {
       "date": "2026-05-01",
@@ -1316,11 +1216,6 @@
     },
     {
       "date": "2026-05-08",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 112.5
-    },
-    {
-      "date": "2026-05-08",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 142.7
     },
@@ -1333,11 +1228,6 @@
       "date": "2026-05-10",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 103.6
-    },
-    {
-      "date": "2026-05-15",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 113.4
     },
     {
       "date": "2026-05-15",
@@ -1356,11 +1246,6 @@
     },
     {
       "date": "2026-05-22",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 114.4
-    },
-    {
-      "date": "2026-05-22",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 144.6
     },
@@ -1373,11 +1258,6 @@
       "date": "2026-05-24",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 104.5
-    },
-    {
-      "date": "2026-05-29",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 115.3
     },
     {
       "date": "2026-05-29",
@@ -1396,11 +1276,6 @@
     },
     {
       "date": "2026-06-05",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 116.2
-    },
-    {
-      "date": "2026-06-05",
       "exercise": "Squat (Barbell)",
       "e1RmKg": 146.6
     },
@@ -1413,11 +1288,6 @@
       "date": "2026-06-07",
       "exercise": "Bench Press (Barbell)",
       "e1RmKg": 105.5
-    },
-    {
-      "date": "2026-06-12",
-      "exercise": "Front Squat (Barbell)",
-      "e1RmKg": 117.1
     },
     {
       "date": "2026-06-12",
@@ -1436,12 +1306,6 @@
     }
   ],
   "highlights": [
-    {
-      "kind": "strength-pr",
-      "headline": "Front Squat (Barbell): new estimated 1RM 258 lb",
-      "evidence": "Previous best 256 lb; Epley estimate from 2026-06-12.",
-      "positive": true
-    },
     {
       "kind": "strength-pr",
       "headline": "Squat (Barbell): new estimated 1RM 325 lb",
