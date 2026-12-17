@@ -401,7 +401,10 @@ describe("the Withings scale", () => {
 
     expect(
       (await screen.findByTestId("withings-status")).textContent,
-    ).toContain("Newest weigh-in 2026-12-17");
+    ).toContain("Newest weigh-in 2026-12-17.");
+    expect(screen.getByTestId("withings-status").textContent).not.toContain(
+      "..",
+    );
     expect(screen.getByText("daily")).toBeTruthy();
   });
 

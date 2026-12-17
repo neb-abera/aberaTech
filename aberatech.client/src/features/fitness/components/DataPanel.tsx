@@ -518,8 +518,9 @@ function IntegrationsCard({
     }
   };
 
+  // An outcome that ends a sentence keeps its own full stop.
   const line = (s: SourceStatus | undefined) =>
-    `Last sync ${ago(s?.lastSyncedAt ?? s?.lastRunAt ?? null)}${s?.lastOutcome ? `: ${s.lastOutcome}` : ""}.`;
+    `Last sync ${ago(s?.lastSyncedAt ?? s?.lastRunAt ?? null)}${s?.lastOutcome ? `: ${s.lastOutcome.replace(/\.$/, "")}` : ""}.`;
 
   return (
     <Card variant="outlined">
