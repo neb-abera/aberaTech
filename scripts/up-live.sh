@@ -104,7 +104,8 @@ if ! [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
   echo "up-live: no public IPv4 address for this machine: '$ip'" >&2
   exit 1
 fi
-machine="$(hostname | tr 'A-Z_' 'a-z-' | tr -cd 'a-z0-9-')"
+machine="$(hostname)"
+machine="$(printf '%s' "${machine%%.*}" | tr 'A-Z_' 'a-z-' | tr -cd 'a-z0-9-')"
 rule="up-live-$machine"
 az postgres flexible-server firewall-rule create -g "$pg_group" --server-name "$pg_server" \
   --name "$rule" --start-ip-address "$ip" --end-ip-address "$ip" --output none
