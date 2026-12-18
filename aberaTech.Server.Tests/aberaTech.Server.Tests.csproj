@@ -44,6 +44,7 @@
        itself, not a copy of it. -->
   <ItemGroup>
     <None Include="..\aberaTech.Postgres\Sql\least-privilege.sql" Link="Sql\least-privilege.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\aberaTech.Postgres\Sql\preview-reader.sql" Link="Sql\preview-reader.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

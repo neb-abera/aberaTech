@@ -3,10 +3,11 @@
 Two identities touch the `scheduling` and `fitness` databases on
 `abera-postgres`. Neither holds a password.
 
-| Identity                                                                       | Postgres role                      | Rights                                                                                                                                                                             | Used by                                                    |
-| ------------------------------------------------------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `abera-migrator`, a user-assigned managed identity in the app's resource group | `abera-migrator`                   | Owns both databases, every table, sequence and the migration history. `USAGE, CREATE` on schema `public`                                                                           | The `migrate` job of the deploy workflow, and nothing else |
-| The container app's system-assigned identity                                   | `aberatechserver-app-202412211749` | `CONNECT` on each database. `SELECT, INSERT, UPDATE, DELETE` on tables, `USAGE, SELECT` on sequences, `SELECT` on the migration history. No `CREATE`, no `TEMPORARY`, no ownership | Serving requests                                           |
+| Identity                                                                            | Postgres role                      | Rights                                                                                                                                                                             | Used by                                                    |
+| ----------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `abera-migrator`, a user-assigned managed identity in the app's resource group      | `abera-migrator`                   | Owns both databases, every table, sequence and the migration history. `USAGE, CREATE` on schema `public`                                                                           | The `migrate` job of the deploy workflow, and nothing else |
+| The container app's system-assigned identity                                        | `aberatechserver-app-202412211749` | `CONNECT` on each database. `SELECT, INSERT, UPDATE, DELETE` on tables, `USAGE, SELECT` on sequences, `SELECT` on the migration history. No `CREATE`, no `TEMPORARY`, no ownership | Serving requests                                           |
+| None. The Entra administrator sets it for a session with `role` or `pg_dump --role` | `abera-preview-reader`             | `CONNECT` on `fitness`. `SELECT` on its tables and sequences, now and in future. Cannot log in. Nothing in `scheduling`                                                            | `make up-live`, to read `fitness` from the local preview   |
 
 `abera-migrator` holds no Azure role. It trusts one thing: a GitHub token for
 this repository's `master` branch, through two federated credentials, one per
@@ -148,17 +149,53 @@ ALTER DEFAULT PRIVILEGES FOR ROLE CURRENT_USER IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM "aberatechserver-app-202412211749";
 ```
 
+## The local preview
+
+`make up-live` shows the production fitness data on the local site. By
+default the local site reads `fitness` live. It connects as the Entra user
+`az` is signed in as and sets `role=abera-preview-reader` and
+`default_transaction_read_only=on` at startup, so every query runs as a
+role that holds `SELECT` alone. The password is that user's Entra token in
+a pgpass file outside the repository, rewritten every 45 minutes while the
+app runs. No key leaves Azure. A write from the local site fails with
+permission denied. The local site never migrates `fitness`.
+
+Each machine that runs it gets a standing firewall rule,
+`up-live-<host name>`, for its own address. `scripts/up-live.sh` makes the
+rule on the first run and moves it when the address changes. The dev box
+needs none: it is in Azure. `up-live-black-knight` was made on 2026-12-17.
+
+`LIVE_FITNESS=copy make up-live` copies `fitness` instead, with
+`pg_dump --role=abera-preview-reader` in a read-only transaction, into the
+local database `fitness_live`. Use it to test a change that writes.
+
+`DatabasePreviewReaderTests` proves the role reads every table and is
+refused `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `CREATE` and `DROP`.
+The role was made in production on 2026-12-17.
+
+Setup, once, as the Entra administrator, in `fitness`:
+
+```bash
+psql "host=abera-postgres.postgres.database.azure.com dbname=fitness user=neb.abera@outlook.com sslmode=require" \
+  -v ON_ERROR_STOP=1 -f aberaTech.Postgres/Sql/preview-reader.sql
+```
+
+The script holds a membership in `abera-migrator` for its own block, to
+grant on that role's tables and set its default privileges, and revokes it
+before it ends.
+
 ## Rolling back
 
 Each step has its reverse. Run them newest first.
 
-| To undo                                      | Run                                                                                                                                                                                                                                                                                                                        |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The leftover default grant                   | As the gmail admin role, in `scheduling`: `ALTER DEFAULT PRIVILEGES FOR ROLE CURRENT_USER IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES TO "aberatechserver-app-202412211749";` and `... GRANT SELECT, UPDATE, USAGE ON SEQUENCES TO "aberatechserver-app-202412211749";` |
-| The database owner and the admin memberships | As the gmail admin role, in `postgres`: `ALTER DATABASE scheduling OWNER TO facewoofadmin;`, `ALTER DATABASE fitness OWNER TO facewoofadmin;`, then `GRANT "abera-migrator" TO CURRENT_USER WITH ADMIN TRUE, INHERIT FALSE, SET FALSE;` and the same for `"aberatechserver-app-202412211749"`                              |
-| The app's loss of DDL                        | `GRANT "abera-migrator" TO "aberatechserver-app-202412211749";`                                                                                                                                                                                                                                                            |
-| Migrations outside the app                   | `az containerapp update -g "$RG" -n aberatechserver-app-202412211749 --set-env-vars Database__MigrateOnStart=true`, with the grant above                                                                                                                                                                                   |
-| The `migrate` job                            | Revert the workflow change. The app then needs both lines above                                                                                                                                                                                                                                                            |
-| The handover                                 | In each database, `REASSIGN OWNED BY "abera-migrator" TO "aberatechserver-app-202412211749";` then `GRANT CREATE ON SCHEMA public TO "aberatechserver-app-202412211749";`                                                                                                                                                  |
+| To undo                                      | Run                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The preview reader                           | As the Entra administrator, in `fitness`: `GRANT "abera-migrator" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;`, `ALTER DEFAULT PRIVILEGES FOR ROLE "abera-migrator" IN SCHEMA public REVOKE ALL ON TABLES FROM "abera-preview-reader";`, the same `ON SEQUENCES`, `REVOKE "abera-migrator" FROM CURRENT_USER;`, then `DROP OWNED BY "abera-preview-reader"; DROP ROLE "abera-preview-reader";` |
+| The leftover default grant                   | As the gmail admin role, in `scheduling`: `ALTER DEFAULT PRIVILEGES FOR ROLE CURRENT_USER IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES TO "aberatechserver-app-202412211749";` and `... GRANT SELECT, UPDATE, USAGE ON SEQUENCES TO "aberatechserver-app-202412211749";`                                                                      |
+| The database owner and the admin memberships | As the gmail admin role, in `postgres`: `ALTER DATABASE scheduling OWNER TO facewoofadmin;`, `ALTER DATABASE fitness OWNER TO facewoofadmin;`, then `GRANT "abera-migrator" TO CURRENT_USER WITH ADMIN TRUE, INHERIT FALSE, SET FALSE;` and the same for `"aberatechserver-app-202412211749"`                                                                                                   |
+| The app's loss of DDL                        | `GRANT "abera-migrator" TO "aberatechserver-app-202412211749";`                                                                                                                                                                                                                                                                                                                                 |
+| Migrations outside the app                   | `az containerapp update -g "$RG" -n aberatechserver-app-202412211749 --set-env-vars Database__MigrateOnStart=true`, with the grant above                                                                                                                                                                                                                                                        |
+| The `migrate` job                            | Revert the workflow change. The app then needs both lines above                                                                                                                                                                                                                                                                                                                                 |
+| The handover                                 | In each database, `REASSIGN OWNED BY "abera-migrator" TO "aberatechserver-app-202412211749";` then `GRANT CREATE ON SCHEMA public TO "aberatechserver-app-202412211749";`                                                                                                                                                                                                                       |
 
 None of these touches a row.
