@@ -250,6 +250,8 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   await expect(page.getByTestId("forecast-model")).toContainText(
     "Your stated weight plan and the weigh-ins since it began",
   );
+  // The arithmetic sits inside "How it is worked out", closed at first.
+  await page.getByText("How it is worked out").click();
   await page.getByText("Show the arithmetic").click();
   await expect(
     page.getByRole("cell", { name: "Less early water", exact: true }),
