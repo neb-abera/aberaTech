@@ -71,18 +71,18 @@ breaks. With no database the tab explains itself. With no Twilio the dispatcher
 runs against a logging sender. With no Google the admin surface does not exist
 and slots come from rules alone.
 
-| Setting                                        | Purpose                                                                                |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ConnectionStrings:Scheduling`                 | Postgres. Migrations run at start                                                      |
-| `Database:UseEntraAuth`                        | Authenticate as the container's managed identity instead of with a password            |
+| Setting                                        | Purpose                                                                                                    |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `ConnectionStrings:Scheduling`                 | Postgres. Migrations run at start                                                                          |
+| `Database:UseEntraAuth`                        | Authenticate as the container's managed identity instead of with a password                                |
 | `Scheduling:HostName`, `HostZoneId`            | Whose queue, and the last fallback zone for texts to the host, after the paired phone and the weekly hours |
-| `Scheduling:DefaultWindowDays`, `HorizonDays`  | Days sent up front, and the furthest anybody may book                                  |
-| `Twilio:AccountSid`, `AuthToken`, `FromNumber` | Sending                                                                                |
-| `Twilio:StatusCallbackUrl`                     | **Required**. Must be the exact public URL, which is what the signature covers         |
-| `Scheduling:HostPhoneE164`                     | Where to text the host about bookings and cancellations. Empty means they are not told |
-| `Scheduling:EarlyReminderLeadMinutes`          | How far ahead the first reminder goes out. A day by default                            |
-| `Admin:GoogleClientId`, `GoogleClientSecret`   | OAuth client                                                                           |
-| `Admin:AllowedEmails`                          | Who may run the queue. **Empty means nobody**                                          |
+| `Scheduling:DefaultWindowDays`, `HorizonDays`  | Days sent up front, and the furthest anybody may book                                                      |
+| `Twilio:AccountSid`, `AuthToken`, `FromNumber` | Sending                                                                                                    |
+| `Twilio:StatusCallbackUrl`                     | **Required**. Must be the exact public URL, which is what the signature covers                             |
+| `Scheduling:HostPhoneE164`                     | Where to text the host about bookings and cancellations. Empty means they are not told                     |
+| `Scheduling:EarlyReminderLeadMinutes`          | How far ahead the first reminder goes out. A day by default                                                |
+| `Admin:GoogleClientId`, `GoogleClientSecret`   | OAuth client                                                                                               |
+| `Admin:AllowedEmails`                          | Who may run the queue. **Empty means nobody**                                                              |
 
 Secrets belong in container app secrets, never `appsettings.json`. The Twilio
 auth token in particular is the key that signs delivery receipts.
