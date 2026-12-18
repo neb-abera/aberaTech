@@ -8,6 +8,22 @@
 # NOTION_PREVIEW_TOKEN. The page ids are plain settings, read from the
 # production container app with the Azure CLI. Compose gets both in this
 # process's environment only, with compose.live.yaml laid over compose.yaml.
+#
+# /fitness reads the production `fitness` database live, read only, as the
+# role abera-preview-reader (aberaTech.Postgres/Sql/preview-reader.sql): it can
+# SELECT and nothing else, and every transaction is read only. The login is
+# whoever `az` is signed in as, the Entra administrator. The password is that
+# user's Entra token, written to a pgpass file outside the repository and
+# mounted into the container, and refreshed every 45 minutes by a background
+# loop while the app runs. No key leaves Azure. A write on the local site is
+# refused by Postgres. The server admits only Azure's addresses, so this
+# machine gets a standing firewall rule named after it, moved to its current
+# address on every run.
+#
+# LIVE_FITNESS=copy reads a copy instead: pg_dump as the same role into the
+# local database `fitness_live`, made fresh on every run. Use it on a branch
+# that adds a fitness migration, which production does not have yet, or to
+# try a change that writes. `make up` keeps its own `fitness` either way.
 set -euo pipefail
 
 app="${LIVE_APP:-aberatechserver-app-202412211749}"
@@ -39,4 +55,101 @@ if [ -z "$LIVE_NOTION_TOKEN" ]; then
   exit 1
 fi
 
-exec ${COMPOSE:-docker compose} -f compose.yaml -f compose.live.yaml up -d --build --force-recreate --wait app
+compose=(${COMPOSE:-docker compose} -f compose.yaml -f compose.live.yaml)
+mode="${LIVE_FITNESS:-live}"
+pg_group="${LIVE_PG_GROUP:-facewoof-rg}"
+pg_server="${LIVE_PG_SERVER:-abera-postgres}"
+pg_host="${LIVE_PG_HOST:-$pg_server.postgres.database.azure.com}"
+pg_user="${LIVE_PG_USER:-$(az account show --query user.name -o tsv)}"
+config_dir="$HOME/.config/aberatech"
+worktree="$(basename "$PWD" | tr 'A-Z' 'a-z')"
+pgpass="$config_dir/live-pgpass-$worktree"
+refresh_pid="$config_dir/live-refresh-$worktree.pid"
+
+# The pgpass file holds one line for the fitness database. The container's
+# user reads it through the checkout's group (compose.yaml, group_add).
+write_token() {
+  local token tmp
+  token="$(az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv)"
+  if [ -z "$token" ]; then
+    echo "up-live: az returned no Postgres access token" >&2
+    return 1
+  fi
+  mkdir -p "$config_dir"
+  tmp="$(mktemp "$config_dir/.pgpass.XXXXXX")"
+  printf '%s:5432:fitness:%s:%s\n' "$pg_host" "$pg_user" "$token" > "$tmp"
+  chmod 640 "$tmp"
+  mv -f "$tmp" "$pgpass"
+}
+
+if [ "${1:-}" = "--refresh" ]; then
+  # The background loop. It stops when this worktree's app stops.
+  while sleep 2700; do
+    [ -n "$("${compose[@]}" ps -q --status running app 2>/dev/null)" ] || exit 0
+    write_token || true
+  done
+  exit 0
+fi
+
+case "$mode" in
+  live | copy) ;;
+  *)
+    echo "up-live: LIVE_FITNESS is live or copy, not '$mode'" >&2
+    exit 2
+    ;;
+esac
+
+ip="$(curl -fsS --retry 3 --max-time 10 https://api.ipify.org)"
+if ! [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+  echo "up-live: no public IPv4 address for this machine: '$ip'" >&2
+  exit 1
+fi
+machine="$(hostname | tr 'A-Z_' 'a-z-' | tr -cd 'a-z0-9-')"
+rule="up-live-$machine"
+az postgres flexible-server firewall-rule create -g "$pg_group" --server-name "$pg_server" \
+  --name "$rule" --start-ip-address "$ip" --end-ip-address "$ip" --output none
+echo "up-live: firewall rule $rule admits $ip"
+
+write_token
+# Compose reads compose.live.yaml whole on every call, so the fitness
+# settings need a value before the db starts. The real one follows.
+export LIVE_PGPASS="$pgpass" LIVE_FITNESS_CONNECTION=pending LIVE_MIGRATE_ON_START=true
+
+"${compose[@]}" stop app >/dev/null 2>&1 || true
+"${compose[@]}" up -d --wait db
+
+if [ "$mode" = copy ]; then
+  # The local db container runs both tools: pg_dump against production,
+  # pg_restore into its own socket.
+  "${compose[@]}" exec -T db dropdb -U scheduling --if-exists fitness_live
+  "${compose[@]}" exec -T db createdb -U scheduling fitness_live
+  LIVE_PG_TOKEN="$(cut -d: -f5- "$pgpass")" \
+    "${compose[@]}" exec -T -e LIVE_PG_TOKEN -e PG_HOST="$pg_host" -e PG_USER="$pg_user" db sh -euo pipefail -c '
+    PGPASSWORD="$LIVE_PG_TOKEN" PGOPTIONS="-c default_transaction_read_only=on" \
+      pg_dump "host=$PG_HOST port=5432 dbname=fitness user=$PG_USER sslmode=require" \
+        --role=abera-preview-reader --no-owner --no-privileges --format=custom \
+    | pg_restore -U scheduling -d fitness_live --no-owner --no-privileges --exit-on-error
+  '
+  echo "up-live: production fitness copied into fitness_live"
+  export LIVE_FITNESS_CONNECTION="Host=db;Port=5432;Database=fitness_live;Username=scheduling;Password=scheduling"
+  export LIVE_MIGRATE_ON_START=true
+else
+  # Production's schema is the owner's to change, so nothing migrates on
+  # start. The local scheduling database migrates first, as its owner, with
+  # fitness pointed at the local database for that one run.
+  "${compose[@]}" build app
+  "${compose[@]}" run --rm --no-deps \
+    -e ConnectionStrings__Fitness="Host=db;Port=5432;Database=fitness;Username=scheduling;Password=scheduling" \
+    app migrate
+  export LIVE_FITNESS_CONNECTION="Host=$pg_host;Port=5432;Database=fitness;Username=$pg_user;Passfile=/run/live/pgpass;SSL Mode=Require;Maximum Pool Size=3;Options='-c role=abera-preview-reader -c default_transaction_read_only=on'"
+  export LIVE_MIGRATE_ON_START=false
+fi
+
+"${compose[@]}" up -d --build --force-recreate --wait app
+
+if [ "$mode" = live ]; then
+  if [ -r "$refresh_pid" ]; then kill "$(cat "$refresh_pid")" 2>/dev/null || true; fi
+  nohup "$0" --refresh >/dev/null 2>&1 &
+  echo $! > "$refresh_pid"
+  echo "up-live: /fitness reads production live as abera-preview-reader. The token refreshes every 45 minutes while the app runs."
+fi

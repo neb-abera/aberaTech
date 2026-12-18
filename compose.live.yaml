@@ -8,13 +8,25 @@
 # The Notion pages are read only: every Notion route on the site is a GET.
 # Neb asked on 2026-12-14 to preview a change on his real plan, after a
 # local preview of the Evoke plan showed the made-up sample.
+#
+# /fitness reads the production fitness database live, read only, so the
+# local Pace scale shows the marks abera.tech shows. On 2026-12-17 the local
+# scale had none of his Hains Point 5-mile, his AFT 2-mile, or his aerobic
+# threshold, and Neb asked for live reads of production. scripts/up-live.sh
+# fills the connection, the pgpass file and the migrate switch.
+# LIVE_FITNESS=copy reads a local copy instead.
+
 services:
   app:
     environment:
       Notion__Fake: "false"
+      ConnectionStrings__Fitness: ${LIVE_FITNESS_CONNECTION:?run make up-live}
+      Database__MigrateOnStart: ${LIVE_MIGRATE_ON_START:-true}
       Notion__Token: ${LIVE_NOTION_TOKEN:?run make up-live}
       Notion__PlaybookPageId: ${LIVE_NOTION_PLAYBOOK:?run make up-live}
       Notion__FitnessLessonsPageId: ${LIVE_NOTION_FITNESS_LESSONS:?run make up-live}
       Notion__MarksmanshipPlanPageId: ${LIVE_NOTION_MARKSMANSHIP:?run make up-live}
       Notion__TrainingPlanPageId: ${LIVE_NOTION_TRAINING_PLAN:?run make up-live}
       Notion__CareerPlanPageId: ${LIVE_NOTION_CAREER_PLAN:?run make up-live}
+    volumes:
+      - ${LIVE_PGPASS:?run make up-live}:/run/live/pgpass:ro
