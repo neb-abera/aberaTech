@@ -35,7 +35,7 @@ import {
 const busy = "Notion is busy. Reload in a minute.";
 
 /** Where the plan lives: the first section of the fitness Plan tab. */
-export const planHome = "/fitness?tab=plan&open=evoke";
+export const planHome = "/fitness?tab=training&open=evoke";
 
 /**
  * The address with the week set, every other parameter kept. The plan sits

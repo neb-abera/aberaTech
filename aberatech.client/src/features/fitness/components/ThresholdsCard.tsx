@@ -187,8 +187,8 @@ export default function ThresholdsCard({
         <Typography component="ol" variant="body2" sx={{ pl: 2.5, mt: 0.5 }}>
           <li>
             Run the test. The HR drift test sets your AeT heart rate. The 5 mile
-            time trial sets your LT heart rate and LT pace. The Plan tab has the
-            steps and the names to give each run.
+            time trial sets your LT heart rate and LT pace. The Training tab has
+            the steps and the names to give each run.
           </li>
           <li>
             Once the run syncs, the value it gives shows under its threshold

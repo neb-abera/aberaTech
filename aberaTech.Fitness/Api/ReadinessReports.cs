@@ -105,7 +105,7 @@ internal static class ReadinessReports
             measurements[metric] = new Measurement(metric, race.Seconds, Basis.Measured,
                 Text($"{race.Name}, {race.Date:yyyy-MM-dd}"),
                 race.Date,
-                race.Kind == EffortKind.Entered ? "a race entered on the Log tab" : "a recording named as a race or time trial");
+                race.Kind == EffortKind.Entered ? "a race entered on the Data tab" : "a recording named as a race or time trial");
         }
 
         // A fast stretch inside a training run counts toward the run goals
@@ -697,9 +697,9 @@ internal static class ReadinessReports
     internal static class Sources
     {
         public const string Hevy = "Hevy";
-        public const string WeighIn = "a weigh-in from Apple Health or the Log tab";
-        public const string Aft = "an AFT entered on the Log tab";
-        public const string Fbi = "an FBI PFT entered on the Log tab";
+        public const string WeighIn = "a weigh-in from Apple Health or the Data tab";
+        public const string Aft = "an AFT entered on the Data tab";
+        public const string Fbi = "an FBI PFT entered on the Data tab";
     }
 
     /// <summary>An activity's source as its maker names it.</summary>

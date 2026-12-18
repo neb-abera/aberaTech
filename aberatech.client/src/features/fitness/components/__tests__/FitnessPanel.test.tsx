@@ -262,25 +262,28 @@ describe("FitnessPanel", () => {
       }),
     );
 
-    mount("/fitness?tab=log");
+    mount("/fitness?tab=training");
 
-    // The Log tab's sections start closed. Its training section opens on a tap.
-    const training = await screen.findByRole("button", { name: "Training" });
+    // The Training tab's sections start closed. Its trends open on a tap.
+    const training = await screen.findByRole("button", {
+      name: "This week and your trends",
+    });
     expect(training.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(training);
     await screen.findByText(/aerobic base up 8%/i);
     await screen.findByText(/over the 10% deficiency line/i);
-    // The paces are a prescription. They sit in the Pace tab, beside the
-    // pace scale and the calculator.
+    // The paces are a calculator. They sit on the Calculators tab, beside
+    // the run time forecast and the pace calculator.
     expect(screen.queryByText(/training paces \(daniels\)/i)).toBeNull();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Pace" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Calculators" }));
     // Every section on a tab of several starts closed, its heading in view.
     for (const name of [
+      "Run time forecast",
+      "Pace calculator",
+      "Today's training paces (Daniels)",
       "Pace scale",
       "Good times",
-      "Today's training paces (Daniels)",
-      "Pace calculator",
     ]) {
       const heading = await screen.findByRole("button", { name });
       expect(heading.getAttribute("aria-expanded")).toBe("false");
@@ -294,20 +297,19 @@ describe("FitnessPanel", () => {
     await screen.findByText(/7:26\/km to 6:13\/km/);
     expect(paces.getAttribute("aria-expanded")).toBe("true");
 
-    fireEvent.click(screen.getByRole("tab", { name: "Plan" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Data" }));
     expect(
       screen
-        .getByRole("button", { name: "Threshold tests" })
+        .getByRole("button", { name: "Thresholds and treadmill incline" })
         .getAttribute("aria-expanded"),
     ).toBe("false");
 
     await waitFor(() => {
       expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
         "Goals",
-        "Plan",
-        "Pace",
-        "Forecast",
-        "Log",
+        "Training",
+        "Calculators",
+        "Data",
         "Sources",
       ]);
     });
@@ -315,16 +317,16 @@ describe("FitnessPanel", () => {
 
   it("opens the section named in the address", async () => {
     mockOwner();
-    mount("/fitness?tab=plan&open=tests");
+    mount("/fitness?tab=training&open=tests");
     const tests = await screen.findByRole("button", {
-      name: "Threshold tests",
+      name: "How to run a threshold test",
     });
     expect(tests.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("opens the good times on the Pace tab", async () => {
+  it("opens the good times on the Calculators tab", async () => {
     mockOwner();
-    mount("/fitness?tab=pace&open=benchmarks");
+    mount("/fitness?tab=calculators&open=benchmarks");
     const good = await screen.findByRole("button", { name: "Good times" });
     expect(good.getAttribute("aria-expanded")).toBe("true");
     await screen.findByRole("region", { name: "Good times table" });
@@ -361,15 +363,15 @@ describe("FitnessPanel", () => {
       }),
     );
 
-    mount("/fitness?tab=log");
-    await screen.findByRole("tab", { name: "Log" });
+    mount("/fitness?tab=data");
+    await screen.findByRole("tab", { name: "Data" });
 
     // A later refresh fails.
-    fireEvent.click(screen.getByRole("tab", { name: "Plan" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Training" }));
     await waitFor(() => expect(summaryCalls).toBeGreaterThan(0));
 
     // Whatever else happens, the tabs are still there to click.
-    expect(screen.getByRole("tab", { name: "Log" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Data" })).toBeTruthy();
   });
 
   it("opens the tab named in the address, so a reload comes back to it", async () => {
@@ -394,11 +396,11 @@ describe("FitnessPanel", () => {
       }),
     );
 
-    mount("/fitness?tab=data");
+    mount("/fitness?tab=log");
 
-    // An address from before the four tabs lands where its content went.
-    const logTab = await screen.findByRole("tab", { name: "Log" });
-    expect(logTab.getAttribute("aria-selected")).toBe("true");
+    // An address from an earlier layout lands where its content went.
+    const dataTab = await screen.findByRole("tab", { name: "Data" });
+    expect(dataTab.getAttribute("aria-selected")).toBe("true");
   });
 
   it("asks for sign-in again when the session goes, rather than blaming the server", async () => {
@@ -427,8 +429,8 @@ describe("FitnessPanel", () => {
       }),
     );
 
-    mount("/fitness?tab=log");
-    await screen.findByRole("tab", { name: "Log" });
+    mount("/fitness?tab=data");
+    await screen.findByRole("tab", { name: "Data" });
   });
 });
 

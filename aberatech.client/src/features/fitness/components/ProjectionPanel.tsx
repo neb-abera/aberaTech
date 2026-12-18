@@ -408,8 +408,8 @@ export default function ProjectionPanel({
               {summary.settings.pastPeakWeightKg === null && (
                 <>
                   {" "}
-                  Record what your lifetime best was run at, on the Log tab, and
-                  the ceiling will follow this slider too.
+                  Record what your lifetime best was run at, on the Data tab,
+                  and the ceiling will follow this slider too.
                 </>
               )}
             </Typography>

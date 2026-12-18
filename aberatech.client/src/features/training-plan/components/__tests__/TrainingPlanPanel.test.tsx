@@ -97,7 +97,7 @@ function mount(
   );
 }
 
-const home = "/fitness?tab=plan&open=evoke";
+const home = "/fitness?tab=training&open=evoke";
 
 /** What the router's address reads now. */
 function Address() {
@@ -188,7 +188,7 @@ describe("the owner", () => {
     await settle();
     // The tab and its open section stay in the address beside the week.
     expect(screen.getByRole("status", { name: "Address" }).textContent).toBe(
-      "?tab=plan&open=evoke&week=1",
+      "?tab=training&open=evoke&week=1",
     );
     const week = screen.getByRole("region", { name: "Week 1" });
     expect(
@@ -272,7 +272,7 @@ describe("the owner", () => {
     );
     await settle();
     expect(screen.getByRole("status", { name: "Address" }).textContent).toBe(
-      "?tab=plan&open=evoke",
+      "?tab=training&open=evoke",
     );
     const article = screen.getByRole("article", { name: "Linked page" });
     expect(within(article).getByText("Three build weeks.")).toBeTruthy();

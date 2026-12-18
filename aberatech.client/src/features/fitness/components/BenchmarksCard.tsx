@@ -145,7 +145,7 @@ export default function BenchmarksCard() {
           race in the{" "}
           <Link
             component={RouterLink}
-            to="?tab=pace&open=calculator#pace-calculator"
+            to="?tab=calculators&open=calculator#pace-calculator"
           >
             Pace calculator
           </Link>

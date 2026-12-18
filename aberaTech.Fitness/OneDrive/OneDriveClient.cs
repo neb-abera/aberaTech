@@ -12,7 +12,8 @@ namespace aberaTech.Fitness.OneDrive;
 /// </summary>
 /// <remarks>
 /// An app registration in Entra ID for personal Microsoft accounts, with the
-/// delegated <c>Files.Read</c> scope and the callback
+/// delegated <c>Files.ReadWrite</c> scope, so a goal changed on the page is
+/// saved into the workbook, and the callback
 /// <c>https://abera.tech/api/fitness/onedrive/callback</c>. The secret is a
 /// container app secret, never appsettings.
 /// </remarks>
@@ -67,7 +68,14 @@ public sealed class OneDriveClient(HttpClient http, OneDriveOptions options)
 {
     public const string Authority = "https://login.microsoftonline.com/consumers/oauth2/v2.0/";
     public const string Graph = "https://graph.microsoft.com/v1.0/";
-    public const string Scope = "Files.Read offline_access";
+    /// <summary>What a new grant asks for: reading the workbook and saving a goal into it.</summary>
+    public const string Scope = "Files.ReadWrite offline_access";
+
+    /// <summary>
+    /// What a grant made before goals could be saved here holds. Its refresh
+    /// asks for this, so reading keeps working until the owner connects again.
+    /// </summary>
+    public const string ReadScope = "Files.Read offline_access";
 
     /// <summary>The largest file the client will download.</summary>
     public const long MaxDownloadBytes = 5 * 1024 * 1024;
@@ -109,15 +117,53 @@ public sealed class OneDriveClient(HttpClient http, OneDriveOptions options)
             ["scope"] = Scope
         }, cancellationToken);
 
-    public Task<OneDriveTokens> RefreshAsync(string refreshToken, CancellationToken cancellationToken) =>
+    public Task<OneDriveTokens> RefreshAsync(string refreshToken, CancellationToken cancellationToken, string scope = Scope) =>
         TokenAsync(new Dictionary<string, string>
         {
             ["client_id"] = options.ClientId,
             ["client_secret"] = options.ClientSecret,
             ["grant_type"] = "refresh_token",
             ["refresh_token"] = refreshToken,
-            ["scope"] = Scope
+            ["scope"] = scope
         }, cancellationToken);
+
+    /// <summary>
+    /// Replaces the file's bytes, only if it is still the version read. A save
+    /// made in Excel in between changes the ETag, and Graph answers 412, so
+    /// the page never writes over an edit it has not seen.
+    /// </summary>
+    public async Task<DriveFile> UploadAsync(string accessToken, string path, byte[] bytes, string ifMatch, CancellationToken cancellationToken)
+    {
+        if (bytes.LongLength > MaxDownloadBytes) throw new OneDriveException("The workbook is larger than a goals workbook can be.");
+
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"{Graph}me/drive/root:/{EscapePath(path)}:/content")
+        {
+            Content = new ByteArrayContent(bytes)
+        };
+        request.Content.Headers.ContentType = new("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        request.Headers.Authorization = new("Bearer", accessToken);
+        request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+
+        using var response = await http.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.PreconditionFailed)
+        {
+            throw new OneDriveException("The workbook changed in OneDrive since it was read. Nothing was saved. Try again.", response.StatusCode);
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new OneDriveException("OneDrive refused the save. Connect OneDrive again so this page can save goals.", response.StatusCode);
+        }
+
+        await EnsureAsync(response, path, cancellationToken);
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        var root = document.RootElement;
+        var etag = root.TryGetProperty("eTag", out var e) ? e.GetString() ?? "" : "";
+        DateTimeOffset? modified = root.TryGetProperty("lastModifiedDateTime", out var m) && m.TryGetDateTimeOffset(out var when) ? when : null;
+        var size = root.TryGetProperty("size", out var s) && s.TryGetInt64(out var length) ? length : bytes.LongLength;
+        return new DriveFile(etag, modified, size);
+    }
 
     /// <summary>The file's ETag, last change and size.</summary>
     public async Task<DriveFile> MetadataAsync(string accessToken, string path, CancellationToken cancellationToken)

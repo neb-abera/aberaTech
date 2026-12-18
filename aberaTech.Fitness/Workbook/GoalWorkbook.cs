@@ -5,7 +5,10 @@ using DocumentFormat.OpenXml.Spreadsheet;
 namespace aberaTech.Fitness.Workbook;
 
 /// <summary>One cell as the sheet holds it: a number, or text such as "untested", or nothing.</summary>
-public sealed record WorkbookCell(double? Number, string? Text)
+/// <param name="Number">The number shown, a formula's cached result included.</param>
+/// <param name="Text">The text shown.</param>
+/// <param name="Formula">The cell's formula without its "=", when it has one.</param>
+public sealed record WorkbookCell(double? Number, string? Text, string? Formula = null)
 {
     public static readonly WorkbookCell Empty = new(null, null);
 
@@ -37,7 +40,14 @@ public sealed record WorkbookRow(
 /// <param name="SheetName">The first sheet's name.</param>
 /// <param name="GoalYear">The year the goal column's header names ("End of year goal (2027)"); the goals fall due on 31 December of it.</param>
 /// <param name="Rows">The essential rows.</param>
-public sealed record GoalSheet(string SheetName, int? GoalYear, IReadOnlyList<WorkbookRow> Rows);
+/// <param name="GoalColumn">The letter of the goal column, found by its header, so a goal can be written back.</param>
+/// <param name="IdealColumn">The letter of the "Ideal" column.</param>
+public sealed record GoalSheet(
+    string SheetName,
+    int? GoalYear,
+    IReadOnlyList<WorkbookRow> Rows,
+    string GoalColumn = "F",
+    string IdealColumn = "D");
 
 /// <summary>Why a workbook could not be read; the page shows the reason.</summary>
 public sealed class GoalWorkbookException(string message) : Exception(message);
@@ -118,8 +128,8 @@ public static class GoalWorkbook
             .ToArray() ?? [];
 
         var cells = ReadCells(worksheetPart, strings);
-        var (year, rows) = Essential(cells);
-        return new GoalSheet(sheet.Name?.Value ?? "", year, rows);
+        var (year, rows, columns) = Essential(cells);
+        return new GoalSheet(sheet.Name?.Value ?? "", year, rows, columns.Goal, columns.Ideal);
     }
 
     private static void CopyBounded(Stream source, Stream target)
@@ -153,6 +163,7 @@ public static class GoalWorkbook
                 if (cell.CellReference?.Value is not { } reference) continue;
                 var column = new string(reference.TakeWhile(char.IsLetter).ToArray());
                 var value = Value(cell, strings);
+                if (cell.CellFormula?.Text is { Length: > 0 } formula) value = value with { Formula = formula.Trim() };
                 if (!value.IsEmpty) values[column] = value;
             }
 
@@ -218,7 +229,7 @@ public static class GoalWorkbook
     }
 
     /// <summary>The rows between the header and the non-essential line, grouped by column A.</summary>
-    private static (int? GoalYear, IReadOnlyList<WorkbookRow> Rows) Essential(SortedDictionary<int, Dictionary<string, WorkbookCell>> rows)
+    private static (int? GoalYear, IReadOnlyList<WorkbookRow> Rows, Columns Columns) Essential(SortedDictionary<int, Dictionary<string, WorkbookCell>> rows)
     {
         var header = rows.FirstOrDefault(r =>
             r.Value.TryGetValue("B", out var b) && string.Equals(b.Text, HeaderLabel, StringComparison.OrdinalIgnoreCase));
@@ -262,6 +273,145 @@ public static class GoalWorkbook
         if (!ended) throw new GoalWorkbookException("No \"Non-essential metrics\" line in column A, so the essential rows have no end.");
         if (result.Count == 0) throw new GoalWorkbookException("No essential rows between the header and the non-essential line.");
 
-        return (goalYear, result);
+        return (goalYear, result, columns);
     }
+
+    private static readonly System.Text.RegularExpressions.Regex TimeConstant = new(
+        @"^\s*TIME\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)\s*$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Whether a goal cell can be set from the page: a plain value, or a
+    /// formula that only writes a time, such as =TIME(0,34,0). A formula that
+    /// reads other cells, such as =A19*$F$17, is the sheet working the goal
+    /// out, and is changed in the sheet.
+    /// </summary>
+    public static bool CanSet(WorkbookCell cell) => cell.Formula is null || TimeConstant.IsMatch(cell.Formula);
+
+    private static readonly System.Text.RegularExpressions.Regex Product = new(
+        @"^\s*(\$?[A-Z]{1,3}\$?\d+|\d+(?:\.\d+)?)\s*\*\s*(\$?[A-Z]{1,3}\$?\d+|\d+(?:\.\d+)?)\s*$",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The workbook with one cell set, every other part of the sheet as it
+    /// was. A time written as =TIME(h,m,s) stays a formula in that form. A
+    /// cell whose formula reads other cells is refused. Cells that multiply
+    /// the one set, such as a bench goal of =A19*$F$17, get their shown value
+    /// worked out again, and Excel recalculates everything on the next open.
+    /// </summary>
+    /// <param name="time">The value is a fraction of a day, shown as h:mm:ss.</param>
+    public static byte[] SetNumber(byte[] xlsx, int row, string column, double value, bool time = false)
+    {
+        ArgumentNullException.ThrowIfNull(xlsx);
+        if (xlsx.LongLength > MaxBytes) throw new GoalWorkbookException("The file is larger than a goals workbook can be.");
+        if (row < 1 || row > MaxRows) throw new GoalWorkbookException($"Row {row} is outside the goals.");
+        if (string.IsNullOrEmpty(column) || !column.All(char.IsAsciiLetterUpper)) throw new GoalWorkbookException($"Column {column} is not a column.");
+        if (!double.IsFinite(value)) throw new GoalWorkbookException("The goal is not a number.");
+
+        using var buffer = new MemoryStream();
+        buffer.Write(xlsx);
+        buffer.Position = 0;
+
+        SpreadsheetDocument document;
+        try
+        {
+            document = SpreadsheetDocument.Open(buffer, isEditable: true);
+        }
+        catch (Exception e) when (e is not GoalWorkbookException)
+        {
+            throw new GoalWorkbookException("The file is not an Excel workbook.");
+        }
+
+        using (document)
+        {
+            var workbookPart = document.WorkbookPart ?? throw new GoalWorkbookException("The workbook has no sheets.");
+            var sheet = workbookPart.Workbook?.Sheets?.Elements<Sheet>().FirstOrDefault()
+                        ?? throw new GoalWorkbookException("The workbook has no sheets.");
+            if (sheet.Id?.Value is not { } id || workbookPart.GetPartById(id) is not WorksheetPart worksheetPart)
+            {
+                throw new GoalWorkbookException("The first sheet could not be opened.");
+            }
+
+            var data = worksheetPart.Worksheet?.GetFirstChild<SheetData>()
+                       ?? throw new GoalWorkbookException("The first sheet has no cells.");
+            var reference = $"{column}{row}";
+            var rowElement = data.Elements<Row>().FirstOrDefault(r => r.RowIndex?.Value == (uint)row)
+                             ?? throw new GoalWorkbookException($"Row {row} is empty in the sheet.");
+            var cell = rowElement.Elements<Cell>().FirstOrDefault(c => c.CellReference?.Value == reference);
+            if (cell is null)
+            {
+                cell = new Cell { CellReference = reference };
+                // Cells sit in column order, so Excel reads the row.
+                var after = rowElement.Elements<Cell>().FirstOrDefault(c =>
+                    c.CellReference?.Value is { } other && ColumnIndex(other) > ColumnIndex(reference));
+                if (after is null) rowElement.Append(cell);
+                else rowElement.InsertBefore(cell, after);
+            }
+
+            var formula = cell.CellFormula?.Text;
+            if (formula is not null && !TimeConstant.IsMatch(formula))
+            {
+                throw new GoalWorkbookException($"Cell {reference} is worked out by the formula ={formula}. Change it in the sheet.");
+            }
+
+            cell.DataType = null;
+            cell.InlineString = null;
+            var wholeSeconds = Math.Round(value * 86400);
+            if (time && formula is not null && Math.Abs(value * 86400 - wholeSeconds) < 1e-6)
+            {
+                var total = (long)wholeSeconds;
+                cell.CellFormula = new CellFormula(string.Create(CultureInfo.InvariantCulture,
+                    $"TIME({total / 3600},{total / 60 % 60},{total % 60})"));
+            }
+            else
+            {
+                // A fraction of a second does not fit TIME(), so the time is
+                // written as the number Excel stores it as.
+                cell.CellFormula = null;
+            }
+
+            cell.CellValue = new CellValue(value.ToString("R", CultureInfo.InvariantCulture));
+            Recompute(data, reference);
+
+            var calc = workbookPart.Workbook!.CalculationProperties ??= new CalculationProperties();
+            calc.FullCalculationOnLoad = true;
+            workbookPart.Workbook.Save();
+        }
+
+        return buffer.ToArray();
+    }
+
+    /// <summary>The shown value of every cell that multiplies the one just set.</summary>
+    private static void Recompute(SheetData data, string changed)
+    {
+        var numbers = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var cell in data.Descendants<Cell>())
+        {
+            if (cell.CellReference?.Value is not { } at) continue;
+            var type = cell.DataType?.Value;
+            if (type == CellValues.SharedString || type == CellValues.String || type == CellValues.InlineString) continue;
+            if (double.TryParse(cell.CellValue?.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)) numbers[at] = number;
+        }
+
+        double? Factor(string term) =>
+            double.TryParse(term, NumberStyles.Float, CultureInfo.InvariantCulture, out var constant)
+                ? constant
+                : numbers.TryGetValue(term.Replace("$", "", StringComparison.Ordinal), out var cellValue) ? cellValue : null;
+
+        foreach (var cell in data.Descendants<Cell>())
+        {
+            if (cell.CellFormula?.Text is not { } formula || Product.Match(formula) is not { Success: true } match) continue;
+            var left = match.Groups[1].Value;
+            var right = match.Groups[2].Value;
+            if (left.Replace("$", "", StringComparison.Ordinal) != changed && right.Replace("$", "", StringComparison.Ordinal) != changed) continue;
+            if (Factor(left) is { } a && Factor(right) is { } b)
+            {
+                cell.CellValue = new CellValue((a * b).ToString("R", CultureInfo.InvariantCulture));
+            }
+        }
+    }
+
+    /// <summary>A column's position from its letters: A is 1, AA is 27.</summary>
+    private static int ColumnIndex(string reference) =>
+        reference.TakeWhile(char.IsLetter).Aggregate(0, (sum, letter) => sum * 26 + (char.ToUpperInvariant(letter) - 'A' + 1));
 }

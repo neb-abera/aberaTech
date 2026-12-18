@@ -1,6 +1,8 @@
 using System.Globalization;
 using aberaTech.Fitness.Data;
+using aberaTech.Fitness.Domain;
 using aberaTech.Fitness.OneDrive;
+using aberaTech.Fitness.Workbook;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
@@ -37,6 +39,63 @@ public static class GoalEndpoints
 
             return Results.Ok(await GoalReports.BuildAsync(
                 database, source, weeklyHours, compliance ?? 1.0, cache, clock.GetCurrentInstant(), cancellationToken));
+        });
+
+        // A goal changed on the page is saved into the workbook, the one copy
+        // of the goals. Neb, 2026-12-17: edit goals where they are shown.
+        api.MapPut("/goals/workbook/{row:int}", async (
+            int row,
+            WorkbookGoalUpdate update,
+            FitnessDbContext database,
+            IWorkbookSource source,
+            CancellationToken cancellationToken) =>
+        {
+            var read = await source.ReadAsync(cancellationToken);
+            if (read.Sheet is not { } sheet) return Refused(read.Error ?? "The goals workbook could not be read.", !read.Connected);
+
+            var workbookRow = sheet.Rows.FirstOrDefault(r => r.Row == row);
+            if (workbookRow is null) return Results.NotFound();
+            if (GoalCatalog.Find(workbookRow.Label) is not { } definition)
+            {
+                return Refused("The page does not know this row's unit. Change it in the sheet.");
+            }
+
+            var cell = GoalReports.GoalCell(workbookRow);
+            if (!GoalWorkbook.CanSet(cell)) return Refused($"Your sheet works this goal out with ={cell.Formula}. Change it in the sheet.");
+
+            var (min, max) = Bounds(definition.Unit);
+            if (!double.IsFinite(update.Value) || update.Value < min || update.Value > max)
+            {
+                return Refused(string.Create(CultureInfo.InvariantCulture, $"A goal here is between {min:0.#} and {max:0.#}."));
+            }
+
+            var time = definition.Unit is GoalUnit.Seconds or GoalUnit.SecondsPerMile;
+            var ideal = workbookRow.Goal.Number is null && workbookRow.Ideal.Number is not null;
+            var written = await source.WriteAsync(
+                row, ideal ? sheet.IdealColumn : sheet.GoalColumn, time ? update.Value / 86400 : update.Value, time, cancellationToken);
+            if (written.Error is { } error) return Refused(error, written.NeedsGrant);
+
+            // The sheet is now the goal. A body fat goal stored on the page
+            // before goals could be saved into the sheet is dropped, and the
+            // goal weight the weight plan stops at follows the sheet.
+            if (definition.Metric == SelectionReadiness.Metrics.BodyFat)
+            {
+                await database.Goals.Where(g => g.Metric == definition.Metric).ExecuteDeleteAsync(cancellationToken);
+            }
+            else if (definition.Metric == SelectionReadiness.Metrics.BodyweightLb)
+            {
+                var settings = await database.Settings.SingleOrDefaultAsync(s => s.Id == 1, cancellationToken);
+                if (settings is null)
+                {
+                    settings = new AthleteSettings { Id = 1 };
+                    database.Settings.Add(settings);
+                }
+
+                settings.GoalWeightKg = update.Value / BodyMass.PoundsPerKg;
+                await database.SaveChangesAsync(cancellationToken);
+            }
+
+            return Results.NoContent();
         });
 
         if (!oneDrive.IsConfigured) return api;
@@ -108,6 +167,7 @@ public static class GoalEndpoints
             try
             {
                 cache.Forget();
+                cache.CanWrite = true;
                 cache.AccessToken = tokens.AccessToken;
                 cache.AccessTokenExpires = clock.GetCurrentInstant() + Duration.FromSeconds(tokens.ExpiresInSeconds);
             }
@@ -146,7 +206,29 @@ public static class GoalEndpoints
         return api;
     }
 
+    /// <summary>Why a goal was not saved, and whether OneDrive has to be connected again.</summary>
+    private static IResult Refused(string error, bool needsGrant = false) =>
+        Results.Json(new WorkbookGoalRefusal(error, needsGrant), statusCode: StatusCodes.Status409Conflict);
+
+    /// <summary>The goals a row can hold, in the page's units: seconds, pounds, reps, percent, meters.</summary>
+    internal static (double Min, double Max) Bounds(GoalUnit unit) => unit switch
+    {
+        GoalUnit.Seconds => (1, 86399),
+        GoalUnit.SecondsPerMile => (180, 1800),
+        GoalUnit.Reps => (1, 500),
+        GoalUnit.Pounds => (1, 1500),
+        GoalUnit.Percent => (3, 50),
+        GoalUnit.Meters => (1, 10000),
+        _ => (0, 0)
+    };
+
     /// <summary>The callback, on whatever host this request arrived at; registered on the app as-is.</summary>
     internal static string CallbackUri(HttpContext context) =>
         $"{context.Request.Scheme}://{context.Request.Host}{CallbackPath}";
 }
+
+/// <summary>A goal set on the page, in the page's unit: seconds for times.</summary>
+public sealed record WorkbookGoalUpdate(double Value);
+
+/// <summary>Why a goal was not saved into the workbook.</summary>
+public sealed record WorkbookGoalRefusal(string Error, bool NeedsGrant);

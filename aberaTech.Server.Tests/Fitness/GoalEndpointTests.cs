@@ -263,9 +263,15 @@ public sealed class GoalEndpointTests : IDisposable
         {
             database.Activities.Add(new Activity
             {
-                Id = Guid.NewGuid(), Source = "test", Sport = "run", Name = "Easy",
-                StartedAt = FitnessApp.Now - Duration.FromDays(4), DurationSeconds = 3600,
-                DistanceMeters = 9000, Best2MileSeconds = 20 * 60, RecordsVersion = 2
+                Id = Guid.NewGuid(),
+                Source = "test",
+                Sport = "run",
+                Name = "Easy",
+                StartedAt = FitnessApp.Now - Duration.FromDays(4),
+                DurationSeconds = 3600,
+                DistanceMeters = 9000,
+                Best2MileSeconds = 20 * 60,
+                RecordsVersion = 2
             });
             return Task.CompletedTask;
         });
@@ -279,9 +285,15 @@ public sealed class GoalEndpointTests : IDisposable
         {
             database.Activities.Add(new Activity
             {
-                Id = Guid.NewGuid(), Source = "test", Sport = "run", Name = "Track",
-                StartedAt = FitnessApp.Now - Duration.FromDays(2), DurationSeconds = 2400,
-                DistanceMeters = 8000, Best2MileSeconds = 12 * 60, RecordsVersion = 2
+                Id = Guid.NewGuid(),
+                Source = "test",
+                Sport = "run",
+                Name = "Track",
+                StartedAt = FitnessApp.Now - Duration.FromDays(2),
+                DurationSeconds = 2400,
+                DistanceMeters = 8000,
+                Best2MileSeconds = 12 * 60,
+                RecordsVersion = 2
             });
             return Task.CompletedTask;
         });
@@ -453,7 +465,7 @@ public sealed class GoalEndpointTests : IDisposable
         Assert.All(bare, f => Assert.Contains(f.GetProperty("needsData").GetString(), new[]
         {
             "a model for this event; none is built yet",
-            "a weight plan on the Plan tab: its start date and pounds a week",
+            "a weight plan on the bodyweight goal page: its start date and pounds a week",
         }));
     }
 
@@ -479,7 +491,7 @@ public sealed class GoalEndpointTests : IDisposable
             c => Assert.Equal(JsonValueKind.Null, c.GetProperty("model").ValueKind));
 
         var aftPushUps = rows.Single(r => r.GetProperty("label").GetString() == "HR pushups").GetProperty("current");
-        Assert.Equal("an AFT entered on the Log tab", aftPushUps.GetProperty("source").GetString());
+        Assert.Equal("an AFT entered on the Data tab", aftPushUps.GetProperty("source").GetString());
 
         var trajectory = Forecasts(goals).First(f => f.GetProperty("method").GetString() == "trajectory");
         Assert.StartsWith("Banister impulse-response training model (Banister 1975, Busso 2003)", trajectory.GetProperty("model").GetString());
@@ -494,6 +506,133 @@ public sealed class GoalEndpointTests : IDisposable
 
     private static LocalDate LocalDatePattern(string text) =>
         NodaTime.Text.LocalDatePattern.Iso.Parse(text).Value;
+
+    private static JsonElement GoalRow(JsonElement goals, int row) =>
+        goals.GetProperty("sections").EnumerateArray()
+            .SelectMany(s => s.GetProperty("rows").EnumerateArray())
+            .Single(r => r.GetProperty("row").GetInt32() == row);
+
+    [Fact]
+    public async Task A_goal_set_on_the_page_is_saved_into_the_workbook()
+    {
+        using var app = App();
+        await SeedAsync(app);
+        var client = app.Factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync("/api/fitness/goals/workbook/8", new { value = 70 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(70, GoalRow(await GoalsAsync(app), 8).GetProperty("goal").GetDouble());
+        using var file = File.OpenRead(WorkbookPath);
+        Assert.Equal(70, aberaTech.Fitness.Workbook.GoalWorkbook.Parse(file).Rows.Single(r => r.Row == 8).Goal.Number);
+    }
+
+    [Fact]
+    public async Task A_time_goal_is_sent_in_seconds_and_stored_as_a_time()
+    {
+        using var app = App();
+        await SeedAsync(app);
+        var client = app.Factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync("/api/fitness/goals/workbook/3", new { value = 33 * 60 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(1980, GoalRow(await GoalsAsync(app), 3).GetProperty("goal").GetDouble(), 1);
+    }
+
+    [Fact]
+    public async Task A_time_goal_the_sheet_writes_as_TIME_keeps_its_formula()
+    {
+        // His sheet writes most run goals as =TIME(h,m,s). A save from the
+        // page keeps that form, so the sheet reads the same afterward.
+        using var app = App();
+        await SeedAsync(app);
+        var column = GoalRow(await GoalsAsync(app), 3).GetProperty("goalColumn").GetString()!;
+        SetFormula(WorkbookPath, $"{column}3", "TIME(0,34,0)", 34.0 / 1440);
+        var client = app.Factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync("/api/fitness/goals/workbook/3", new { value = 32 * 60 + 30 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using var file = File.OpenRead(WorkbookPath);
+        var cell = aberaTech.Fitness.Workbook.GoalWorkbook.Parse(file).Rows.Single(r => r.Row == 3);
+        var saved = column == "D" ? cell.Ideal : cell.Goal;
+        Assert.Equal("TIME(0,32,30)", saved.Formula);
+        Assert.Equal(1950, saved.Number!.Value * 86400, 3);
+    }
+
+    private static void SetFormula(string path, string reference, string formula, double cached)
+    {
+        using var document = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(path, true);
+        var part = document.WorkbookPart!.WorksheetParts.First();
+        var cell = part.Worksheet!.Descendants<DocumentFormat.OpenXml.Spreadsheet.Cell>().Single(c => c.CellReference == reference);
+        cell.DataType = null;
+        cell.CellFormula = new DocumentFormat.OpenXml.Spreadsheet.CellFormula(formula);
+        cell.CellValue = new DocumentFormat.OpenXml.Spreadsheet.CellValue(cached);
+        part.Worksheet!.Save();
+    }
+
+    [Fact]
+    public async Task Saving_the_body_fat_goal_drops_the_copy_stored_on_the_page()
+    {
+        using var app = App();
+        await SeedAsync(app);
+        await app.SeedAsync(database =>
+        {
+            database.Goals.Add(new Goal { Id = Guid.NewGuid(), Metric = SelectionReadiness.Metrics.BodyFat, TargetValue = 12, TargetDate = new LocalDate(2027, 12, 31) });
+            return Task.CompletedTask;
+        });
+        var client = app.Factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync("/api/fitness/goals/workbook/17", new { value = 11 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var row = GoalRow(await GoalsAsync(app), 17);
+        Assert.Equal(11, row.GetProperty("goal").GetDouble());
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("goalBasisLabel").ValueKind);
+    }
+
+    [Fact]
+    public async Task Saving_the_bodyweight_goal_moves_the_weight_plan_goal_too()
+    {
+        using var app = App();
+        await SeedAsync(app);
+        var client = app.Factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync("/api/fitness/goals/workbook/16", new { value = 160 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        double? kg = null;
+        await app.SeedAsync(async database => kg = (await database.Settings.SingleAsync(s => s.Id == 1)).GoalWeightKg);
+        Assert.Equal(160, kg!.Value * BodyMass.PoundsPerKg, 3);
+        Assert.Equal(160, GoalRow(await GoalsAsync(app), 16).GetProperty("goal").GetDouble(), 1);
+    }
+
+    [Fact]
+    public async Task An_impossible_goal_is_refused_and_says_why()
+    {
+        using var app = App();
+        await SeedAsync(app);
+        var client = app.Factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync("/api/fitness/goals/workbook/17", new { value = 1 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Contains("between 3 and 50", body.GetProperty("error").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_row_the_sheet_does_not_hold_is_not_found()
+    {
+        using var app = App();
+        await SeedAsync(app);
+        var client = app.Factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync("/api/fitness/goals/workbook/2", new { value = 10 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
 }
 
 /// <summary>
@@ -536,4 +675,5 @@ public sealed class OneDriveCallbackTests
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/fitness?onedrive=refused", response.Headers.Location?.OriginalString);
     }
+
 }
