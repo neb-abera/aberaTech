@@ -334,6 +334,15 @@ function GoalEditor({
       </Typography>
     );
   }
+  // A file on the server that cannot be written, such as the read-only
+  // fixture under make up, is read here and changed only in the sheet.
+  if (!fromOneDrive && goals.source.canWrite === false) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        This copy is read-only. Change this goal in cell {cell} of {where}.
+      </Typography>
+    );
+  }
 
   const save = async () => {
     const parsed = parseGoal(row.unit, text);

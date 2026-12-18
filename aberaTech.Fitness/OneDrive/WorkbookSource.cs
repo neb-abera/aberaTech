@@ -155,9 +155,30 @@ public sealed class WorkbookSource(
             await File.WriteAllBytesAsync(path, GoalWorkbook.SetNumber(bytes, row, column, value, time), cancellationToken);
             return WorkbookWrite.Saved;
         }
-        catch (Exception e) when (e is GoalWorkbookException or IOException or UnauthorizedAccessException)
+        catch (GoalWorkbookException e)
         {
             return new WorkbookWrite(e.Message);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new WorkbookWrite("The goals file on this server cannot be written, so the goal was not saved.");
+        }
+    }
+
+    /// <summary>
+    /// Whether a local workbook can be written. A read-only mount, such as the
+    /// synthetic fixture under make up, is read here and never offered for edit.
+    /// </summary>
+    private static bool Writable(string path)
+    {
+        try
+        {
+            using var _ = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
@@ -209,7 +230,7 @@ public sealed class WorkbookSource(
         {
             using var stream = File.OpenRead(path);
             var sheet = GoalWorkbook.Parse(stream);
-            return new WorkbookRead(sheet, "file", clock.GetCurrentInstant(), File.GetLastWriteTimeUtc(path), null, true, true, CanWrite: true, Path: path);
+            return new WorkbookRead(sheet, "file", clock.GetCurrentInstant(), File.GetLastWriteTimeUtc(path), null, true, true, CanWrite: Writable(path), Path: path);
         }
         catch (Exception e) when (e is GoalWorkbookException or IOException or UnauthorizedAccessException)
         {

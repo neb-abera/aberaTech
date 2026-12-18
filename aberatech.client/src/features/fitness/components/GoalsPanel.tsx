@@ -281,6 +281,16 @@ function Terms() {
  */
 const WRAP_ON_PHONE = { xs: "normal", xl: "nowrap" } as const;
 
+// A goal tag wraps inside its cell on a phone, so a long one such as
+// "Evoke SFAS-ready 250 lb ×5" never pushes the Forecast column off the card.
+const TAG_SX = {
+  ml: 0.75,
+  height: "auto",
+  minHeight: 20,
+  maxWidth: "100%",
+  "& .MuiChip-label": { whiteSpace: { xs: "normal", xl: "nowrap" } },
+} as const;
+
 function Points({ value }: { value: number | null }) {
   if (value === null) return null;
   return (
@@ -383,7 +393,7 @@ function GoalLine({
                 label={tag}
                 variant="outlined"
                 tabIndex={0}
-                sx={{ ml: 0.75, height: 20 }}
+                sx={TAG_SX}
               />
             </Tooltip>
           ) : null}
@@ -395,7 +405,7 @@ function GoalLine({
                 color="primary"
                 variant="outlined"
                 tabIndex={0}
-                sx={{ ml: 0.75, height: 20 }}
+                sx={TAG_SX}
               />
             </Tooltip>
           ) : null}
@@ -413,7 +423,7 @@ function GoalLine({
                   label={standardLabel(row, standard)}
                   variant="outlined"
                   tabIndex={0}
-                  sx={{ ml: 0.75, height: 20 }}
+                  sx={TAG_SX}
                 />
               </Tooltip>
             ))}

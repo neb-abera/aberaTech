@@ -248,6 +248,27 @@ describe("GoalPage", () => {
     ).toBeNull();
   });
 
+  it("offers no save when the server's copy is read-only", async () => {
+    const readOnly = goals([row({ row: 4, label: "Pull-ups" })], false);
+    readOnly.source = {
+      ...readOnly.source,
+      origin: "file",
+      path: "/fixtures/goals.xlsx",
+    };
+    serve(readOnly);
+    render(<GoalsPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Pull-ups" }));
+
+    expect(
+      screen.getByText(
+        /^This copy is read-only\. Change this goal in cell F4 of goals\.xlsx, sheet goals, a copy on the server/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Save the Pull-ups goal" }),
+    ).toBeNull();
+  });
+
   it("says a goal pinned to the 3200 m goal moves with it", async () => {
     serve(
       goals([
