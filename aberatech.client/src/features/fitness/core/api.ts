@@ -636,6 +636,45 @@ export async function saveGoal(goal: {
   }
 }
 
+/** Why a goal was not saved into the workbook. */
+export class WorkbookSaveError extends Error {
+  constructor(
+    message: string,
+    /** The grant only reads: connect OneDrive again. */
+    readonly needsGrant: boolean,
+  ) {
+    super(message);
+    this.name = "WorkbookSaveError";
+  }
+}
+
+/**
+ * Saves one goal into the goals workbook, the one copy of the goals. The
+ * value is in the row's unit, seconds for times.
+ */
+export async function saveWorkbookGoal(
+  row: number,
+  value: number,
+): Promise<void> {
+  const response = await fetch(`/api/fitness/goals/workbook/${row}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+  if (response.ok) return;
+  if (response.status === 409) {
+    const body = (await response.json().catch(() => null)) as {
+      error?: string;
+      needsGrant?: boolean;
+    } | null;
+    throw new WorkbookSaveError(
+      body?.error ?? "The goal was not saved.",
+      body?.needsGrant ?? false,
+    );
+  }
+  throw new ApiError(response.status, await response.text());
+}
+
 export async function deleteGoal(metric: string): Promise<void> {
   const response = await fetch(
     `/api/fitness/goals/${encodeURIComponent(metric)}`,
@@ -1210,6 +1249,10 @@ export interface GoalSource {
   modified: string | null;
   error: string | null;
   sheetName: string | null;
+  /** Whether a goal changed on the page can be saved into the workbook. */
+  canWrite?: boolean;
+  /** The workbook's path in OneDrive, or on disk for a local file. */
+  path?: string | null;
 }
 
 /** The forecast for one goal on its due date, under the week the Plan tab states. */
@@ -1268,6 +1311,10 @@ export interface GoalRow {
   note: string | null;
   /** Published standards for the same event, each named by its source and level. */
   standards?: GoalStandard[] | null;
+  /** Whether the goal can be changed on the page and saved into the workbook. */
+  goalEditable?: boolean;
+  /** The goal cell's formula, when the sheet works the goal out. */
+  goalFormula?: string | null;
 }
 
 /** An outside standard: the FBI's or the Army's, at a named level. */

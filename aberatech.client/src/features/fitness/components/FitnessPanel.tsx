@@ -24,7 +24,6 @@ import {
 } from "../core/api";
 import { formatPace, kgToLb } from "../core/format";
 import BenchmarksCard from "./BenchmarksCard";
-import BodyCompositionResearchCard from "./BodyCompositionResearchCard";
 import BuildWeekCard from "./BuildWeekCard";
 import { AerobicTrendChart } from "./charts";
 import DataPanel from "./DataPanel";
@@ -46,15 +45,13 @@ import ThresholdsCard from "./ThresholdsCard";
 import TrainingDoseCard from "./TrainingDoseCard";
 import TrainingPacesCard from "./TrainingPacesCard";
 import TreadmillGradeCard from "./TreadmillGradeCard";
-import WeightPlanCard from "./WeightPlanCard";
 
 /** The tabs, in order. The slug is what goes in the URL. */
-const TAB_SLUGS: readonly string[] = [
+export const TAB_SLUGS: readonly string[] = [
   "goals",
-  "plan",
-  "pace",
-  "forecast",
-  "log",
+  "training",
+  "calculators",
+  "data",
   "sources",
 ];
 
@@ -63,10 +60,20 @@ const TAB_SLUGS: readonly string[] = [
  * The slug goes in the address as `open`, so a link lands on a section.
  */
 const PARTS: Readonly<Record<string, readonly string[]>> = {
-  plan: ["evoke", "outlook", "weight", "build", "research", "tests", "lessons"],
-  pace: ["scale", "benchmarks", "paces", "calculator"],
-  forecast: ["projection"],
-  log: ["training", "body", "data"],
+  // Neb, 2026-12-17: he follows no plan yet. He builds mileage toward a
+  // Daniels 1500 m to 2-mile plan, so the build leads and the Evoke plan,
+  // the AeT pace outlook, and the threshold test go last.
+  training: [
+    "build",
+    "trends",
+    "research",
+    "lessons",
+    "outlook",
+    "tests",
+    "evoke",
+  ],
+  calculators: ["projection", "calculator", "paces", "scale", "benchmarks"],
+  data: ["intake", "efforts", "places", "thresholds", "readiness"],
 };
 
 const PARTS_KEY = "fitness.openParts";
@@ -95,12 +102,15 @@ function initialParts(): Record<string, boolean> {
   return open;
 }
 
-/** Slugs from before the four tabs, so an old link lands where its content went. */
-const FORMER_SLUGS: Readonly<Record<string, string>> = {
-  dashboard: "log",
-  readiness: "log",
-  data: "log",
-  solve: "forecast",
+/** Slugs from earlier layouts, so an old link lands where its content went. */
+export const FORMER_SLUGS: Readonly<Record<string, string>> = {
+  plan: "training",
+  dashboard: "training",
+  pace: "calculators",
+  forecast: "calculators",
+  solve: "calculators",
+  log: "data",
+  readiness: "data",
 };
 
 /**
@@ -195,11 +205,18 @@ export default function FitnessPanel() {
     };
   };
 
-  const showTab = (next: number) => {
+  const showTab = (next: number, open?: string) => {
     const updated = new URLSearchParams(params);
     updated.set("tab", TAB_SLUGS[next]);
-    updated.delete("open");
+    if (open) updated.set("open", open);
+    else updated.delete("open");
     setParams(updated, { replace: false });
+  };
+
+  /** A goal page's link to a tool or a log on another tab. */
+  const openTab = (slug: string, open?: string) => {
+    const index = TAB_SLUGS.indexOf(slug);
+    if (index >= 0) showTab(index, open);
   };
 
   /**
@@ -244,6 +261,12 @@ export default function FitnessPanel() {
         });
       });
   }, []);
+
+  // Anything logged moves both the training charts and the goals.
+  const onDataChanged = () => {
+    reloadSummary();
+    setGoalsVersion((v) => v + 1);
+  };
 
   React.useEffect(() => {
     setVisited((seen) => (seen.has(tab) ? seen : new Set(seen).add(tab)));
@@ -310,81 +333,63 @@ export default function FitnessPanel() {
         allowScrollButtonsMobile
       >
         <Tab label="Goals" />
-        <Tab label="Plan" />
-        <Tab label="Pace" />
-        <Tab label="Forecast" />
-        <Tab label="Log" />
+        <Tab label="Training" />
+        <Tab label="Calculators" />
+        <Tab label="Data" />
         <Tab label="Sources" />
       </Tabs>
 
       <Section index={0} tab={tab} visited={visited}>
-        <GoalsPanel refresh={goalsVersion} onOpenFactors={() => showTab(3)} />
+        <GoalsPanel
+          refresh={goalsVersion}
+          summary={summary}
+          onDataChanged={reloadSummary}
+          onOpenTab={openTab}
+        />
       </Section>
       <Section index={1} tab={tab} visited={visited}>
         <Stack spacing={2}>
-          <Part title="Evoke plan" {...part("plan", "evoke")}>
-            <TrainingPlanPanel />
-          </Part>
-          <Part title="Next 8 weeks: AeT pace" {...part("plan", "outlook")}>
-            <OutlookCard outlook={summary.aerobicOutlook} />
-          </Part>
-          <Part title="Weight plan" {...part("plan", "weight")}>
-            <WeightPlanCard
-              settings={summary.settings}
-              onSaved={() => {
-                reloadSummary();
-                setGoalsVersion((v) => v + 1);
-              }}
-            />
-          </Part>
-          <Part
-            title="Body composition: you against male athletes"
-            {...part("plan", "bodycomp")}
-          >
-            <BodyCompositionResearchCard body={summary.readiness?.body} />
-          </Part>
           <Part
             title="Mileage build toward a Daniels plan"
-            {...part("plan", "build")}
+            {...part("training", "build")}
           >
             <BuildWeekCard summary={summary} />
           </Part>
           <Part
+            title="This week and your trends"
+            {...part("training", "trends")}
+          >
+            <Dashboard summary={summary} />
+          </Part>
+          <Part
             title="Plan research: 2-mile and 5K"
-            {...part("plan", "research")}
+            {...part("training", "research")}
           >
             <PlanResearchCard />
           </Part>
-          <Part title="Threshold tests" {...part("plan", "tests")}>
+          <Part title="Lessons learned" {...part("training", "lessons")}>
+            <LessonsCard />
+          </Part>
+          <Part title="Next 8 weeks: AeT pace" {...part("training", "outlook")}>
+            <OutlookCard outlook={summary.aerobicOutlook} />
+          </Part>
+          <Part
+            title="How to run a threshold test"
+            {...part("training", "tests")}
+          >
             <TestProtocolCard />
           </Part>
-          <Part title="Lessons learned" {...part("plan", "lessons")}>
-            <LessonsCard />
+          <Part title="Evoke plan" {...part("training", "evoke")}>
+            <TrainingPlanPanel />
           </Part>
         </Stack>
       </Section>
       <Section index={2} tab={tab} visited={visited}>
         <Stack spacing={2}>
-          <Part title="Pace scale" {...part("pace", "scale")}>
-            <PaceScaleCard summary={summary} />
-          </Part>
-          <Part title="Good times" {...part("pace", "benchmarks")}>
-            <BenchmarksCard />
-          </Part>
           <Part
-            title="Today's training paces (Daniels)"
-            {...part("pace", "paces")}
+            title="Run time forecast"
+            {...part("calculators", "projection")}
           >
-            <TrainingPacesCard summary={summary} />
-          </Part>
-          <Part title="Pace calculator" {...part("pace", "calculator")}>
-            <PaceCalculatorCard summary={summary} />
-          </Part>
-        </Stack>
-      </Section>
-      <Section index={3} tab={tab} visited={visited}>
-        <Stack spacing={2}>
-          <Part title="Forecast" {...part("forecast", "projection")}>
             <ProjectionPanel
               summary={summary}
               onGoalsChanged={reloadSummary}
@@ -392,34 +397,77 @@ export default function FitnessPanel() {
               onFactorsChanged={onFactorsChanged}
             />
           </Part>
+          <Part title="Pace calculator" {...part("calculators", "calculator")}>
+            <PaceCalculatorCard summary={summary} />
+          </Part>
+          <Part
+            title="Today's training paces (Daniels)"
+            {...part("calculators", "paces")}
+          >
+            <TrainingPacesCard summary={summary} />
+          </Part>
+          <Part title="Pace scale" {...part("calculators", "scale")}>
+            <PaceScaleCard summary={summary} />
+          </Part>
+          <Part title="Good times" {...part("calculators", "benchmarks")}>
+            <BenchmarksCard />
+          </Part>
         </Stack>
       </Section>
-      <Section index={4} tab={tab} visited={visited}>
+      <Section index={3} tab={tab} visited={visited}>
         <Stack spacing={2}>
-          <Part title="Training" {...part("log", "training")}>
-            <Dashboard summary={summary} onSettingsChanged={reloadSummary} />
-          </Part>
-          <Part title="Tests and body" {...part("log", "body")}>
-            <Stack spacing={3}>
-              <EffortsCard summary={summary} onChanged={reloadSummary} />
-              <PlacesCard
-                places={summary.places ?? []}
-                onChanged={reloadSummary}
-              />
-              <ReadinessPanel readiness={summary.readiness} />
-            </Stack>
-          </Part>
-          <Part title="Bring data in" {...part("log", "data")}>
+          <Part
+            title="Sync, latest activities, uploads, and logs"
+            {...part("data", "intake")}
+          >
             <DataPanel
               hevyApi={me.hevyApi}
               intervalsIcu={me.intervalsIcu}
               settings={summary.settings}
-              onDataChanged={reloadSummary}
+              onDataChanged={onDataChanged}
             />
+          </Part>
+          <Part title="Races and time trials" {...part("data", "efforts")}>
+            <EffortsCard summary={summary} onChanged={onDataChanged} />
+          </Part>
+          <Part title="Where you trained" {...part("data", "places")}>
+            <PlacesCard
+              places={summary.places ?? []}
+              onChanged={onDataChanged}
+            />
+          </Part>
+          <Part
+            title="Thresholds and treadmill incline"
+            {...part("data", "thresholds")}
+          >
+            <Stack spacing={3}>
+              <ThresholdsCard
+                settings={summary.settings}
+                tests={summary.fieldTests}
+                suggestion={summary.thresholdSuggestion}
+                onSaved={onDataChanged}
+              />
+              <TreadmillGradeCard
+                settings={summary.settings}
+                examplePace={
+                  summary.aerobicTrend.length > 0
+                    ? summary.aerobicTrend[summary.aerobicTrend.length - 1]
+                        .medianSecPerKm
+                    : null
+                }
+                onSaved={onDataChanged}
+              />
+            </Stack>
+          </Part>
+          <Part
+            title="Rucking, calisthenics, body, and AFT readouts"
+            {...part("data", "readiness")}
+          >
+            <ReadinessPanel readiness={summary.readiness} />
           </Part>
         </Stack>
       </Section>
-      <Section index={5} tab={tab} visited={visited}>
+      <Section index={4} tab={tab} visited={visited}>
         <SourcesPanel />
       </Section>
     </Stack>
@@ -456,18 +504,12 @@ function GatedTrend({ points }: { points: Summary["aerobicTrend"] }) {
   );
 }
 
-function Dashboard({
-  summary,
-  onSettingsChanged,
-}: {
-  summary: Summary;
-  onSettingsChanged: () => void;
-}) {
+function Dashboard({ summary }: { summary: Summary }) {
   if (summary.activityCount === 0) {
     return (
       <Alert severity="info">
-        No activities yet. Upload a Garmin or Hevy export below to fill in the
-        training charts.
+        No activities yet. Upload a Garmin or Hevy export on the Data tab to
+        fill in the training charts.
       </Alert>
     );
   }
@@ -528,24 +570,6 @@ function Dashboard({
           <GatedTrend points={summary.aerobicTrend} />
         </CardContent>
       </Card>
-
-      <ThresholdsCard
-        settings={summary.settings}
-        tests={summary.fieldTests}
-        suggestion={summary.thresholdSuggestion}
-        onSaved={onSettingsChanged}
-      />
-
-      <TreadmillGradeCard
-        settings={summary.settings}
-        examplePace={
-          summary.aerobicTrend.length > 0
-            ? summary.aerobicTrend[summary.aerobicTrend.length - 1]
-                .medianSecPerKm
-            : null
-        }
-        onSaved={onSettingsChanged}
-      />
 
       <TrainingDoseCard
         days={summary.dailyVolume}

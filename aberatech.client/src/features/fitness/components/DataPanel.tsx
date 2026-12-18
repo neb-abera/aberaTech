@@ -154,95 +154,6 @@ export default function DataPanel({
 
   return (
     <Stack spacing={3}>
-      <ProfileCard settings={settings} onSaved={onDataChanged} />
-
-      <Card variant="outlined">
-        <CardContent>
-          <Typography variant="h6" sx={{ mb: 0.5 }}>
-            Bring data in
-          </Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-            Whatever they sent you. Garmin&apos;s &ldquo;Export Your Data&rdquo;
-            archive, a single activity&apos;s .fit file, an activities CSV from
-            the Connect website, or Hevy&apos;s export. Drop the file in as it
-            arrived and it will be read for what it is. Re-importing the same
-            file never duplicates anything.
-          </Typography>
-
-          {/* A drop target that is also a button, because the archive arrives
-              as a download and dragging it here is one gesture rather than
-              four dialogs. */}
-          <Box
-            onDragOver={(event: React.DragEvent) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-            sx={{
-              border: "1px dashed",
-              borderColor: dragging ? "primary.main" : "divider",
-              bgcolor: dragging ? "action.hover" : "transparent",
-              borderRadius: 1,
-              px: 2,
-              py: 3,
-              textAlign: "center",
-              transition: "border-color 120ms, background-color 120ms",
-            }}
-          >
-            <Stack spacing={1.5} sx={{ alignItems: "center" }}>
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {busy
-                  ? busy.of > 1
-                    ? `Reading file ${busy.done + 1} of ${busy.of}…`
-                    : "Reading…"
-                  : "Drop files here"}
-              </Typography>
-              {busy ? (
-                <CircularProgress size={24} aria-label="Reading" />
-              ) : (
-                <Button variant="outlined" component="label">
-                  Choose files
-                  <input
-                    type="file"
-                    hidden
-                    multiple
-                    accept=".zip,.csv,.fit,.json"
-                    onChange={async (
-                      event: React.ChangeEvent<HTMLInputElement>,
-                    ) => {
-                      // Copied out before the input is cleared. Clearing
-                      // empties the same FileList in place in Chromium, so
-                      // Choose files sent nothing at all; only a drop
-                      // worked. e2e/fitness.owner.spec.ts presses the button.
-                      const files = Array.from(event.target.files ?? []);
-                      event.target.value = "";
-                      await send(files);
-                    }}
-                  />
-                </Button>
-              )}
-            </Stack>
-          </Box>
-
-          {busy && <LinearProgress sx={{ mt: 1 }} />}
-
-          {/* The answer where the question was asked. This used to render
-              below the weigh-in card. On a phone that was 460px further down and off
-              the bottom of the screen, so dropping a file looked like it had
-              done nothing at all. */}
-          {status && (
-            <Alert
-              severity={status.ok ? "success" : "error"}
-              onClose={() => setStatus(null)}
-              sx={{ mt: 2 }}
-            >
-              {status.text}
-            </Alert>
-          )}
-        </CardContent>
-      </Card>
-
       {/* The sources that bring themselves in. */}
       <IntegrationsCard
         hevyApi={hevyApi}
@@ -252,17 +163,6 @@ export default function DataPanel({
           onDataChanged();
         }}
       />
-
-      {/* A weigh-in moves the dashboard too: VDOT is per kilogram. */}
-      <WeighIn onSaved={onDataChanged} />
-
-      {/* The scans that put the scale's body fat on the DXA scale. */}
-      <DxaScansCard onSaved={onDataChanged} />
-
-      {/* A fitness test is a measurement the goals rank above the
-          model with. */}
-      <AftEntry onSaved={onDataChanged} />
-      <FbiEntry onSaved={onDataChanged} />
 
       <Card variant="outlined">
         <CardContent>
@@ -358,11 +258,111 @@ export default function DataPanel({
           )}
         </CardContent>
       </Card>
+
+      <Card variant="outlined">
+        <CardContent>
+          <Typography variant="h6" sx={{ mb: 0.5 }}>
+            Bring data in
+          </Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
+            Whatever they sent you. Garmin&apos;s &ldquo;Export Your Data&rdquo;
+            archive, a single activity&apos;s .fit file, an activities CSV from
+            the Connect website, or Hevy&apos;s export. Drop the file in as it
+            arrived and it will be read for what it is. Re-importing the same
+            file never duplicates anything.
+          </Typography>
+
+          {/* A drop target that is also a button, because the archive arrives
+              as a download and dragging it here is one gesture rather than
+              four dialogs. */}
+          <Box
+            onDragOver={(event: React.DragEvent) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+            sx={{
+              border: "1px dashed",
+              borderColor: dragging ? "primary.main" : "divider",
+              bgcolor: dragging ? "action.hover" : "transparent",
+              borderRadius: 1,
+              px: 2,
+              py: 3,
+              textAlign: "center",
+              transition: "border-color 120ms, background-color 120ms",
+            }}
+          >
+            <Stack spacing={1.5} sx={{ alignItems: "center" }}>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                {busy
+                  ? busy.of > 1
+                    ? `Reading file ${busy.done + 1} of ${busy.of}…`
+                    : "Reading…"
+                  : "Drop files here"}
+              </Typography>
+              {busy ? (
+                <CircularProgress size={24} aria-label="Reading" />
+              ) : (
+                <Button variant="outlined" component="label">
+                  Choose files
+                  <input
+                    type="file"
+                    hidden
+                    multiple
+                    accept=".zip,.csv,.fit,.json"
+                    onChange={async (
+                      event: React.ChangeEvent<HTMLInputElement>,
+                    ) => {
+                      // Copied out before the input is cleared. Clearing
+                      // empties the same FileList in place in Chromium, so
+                      // Choose files sent nothing at all; only a drop
+                      // worked. e2e/fitness.owner.spec.ts presses the button.
+                      const files = Array.from(event.target.files ?? []);
+                      event.target.value = "";
+                      await send(files);
+                    }}
+                  />
+                </Button>
+              )}
+            </Stack>
+          </Box>
+
+          {busy && <LinearProgress sx={{ mt: 1 }} />}
+
+          {/* The answer where the question was asked. This used to render
+              below the weigh-in card. On a phone that was 460px further down and off
+              the bottom of the screen, so dropping a file looked like it had
+              done nothing at all. */}
+          {status && (
+            <Alert
+              severity={status.ok ? "success" : "error"}
+              onClose={() => setStatus(null)}
+              sx={{ mt: 2 }}
+            >
+              {status.text}
+            </Alert>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* A weigh-in moves the dashboard too: VDOT is per kilogram. */}
+      <WeighIn onSaved={onDataChanged} />
+
+      {/* The scans that put the scale's body fat on the DXA scale. */}
+      <DxaScansCard onSaved={onDataChanged} />
+
+      {/* A fitness test is a measurement the goals rank above the
+          model with. */}
+      <AftEntry onSaved={onDataChanged} />
+      <FbiEntry onSaved={onDataChanged} />
+
+      <ProfileCard settings={settings} onSaved={onDataChanged} />
     </Stack>
   );
 }
 
-function WeighIn({ onSaved }: { onSaved: () => void }) {
+export function WeighIn({ onSaved }: { onSaved: () => void }) {
   // The local date, not the UTC one. toISOString() dated a weigh-in taken
   // before 03:00 in Jordan to the day before.
   const [date, setDate] = React.useState(() => {

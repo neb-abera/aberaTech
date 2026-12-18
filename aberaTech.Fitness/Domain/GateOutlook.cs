@@ -151,7 +151,7 @@ public static class GateOutlook
 
     /// <summary>What a body line says when the profile names no weight plan.</summary>
     public const string NoPlan =
-        "No forecast: the profile names no weight plan. Enter its start date and pounds a week on the Plan tab.";
+        "No forecast: the profile names no weight plan. Enter its start date and pounds a week on the bodyweight goal page.";
 
     private static LineOutlook ByPlan(Requirement requirement, double months, OutlookContext context)
     {
@@ -200,7 +200,7 @@ public static class GateOutlook
 
         if (LatestFat(context) is not { } reading)
         {
-            return Blank("No forecast: the log holds no body fat reading. Enter one with a weigh-in on the Log tab.");
+            return Blank("No forecast: the log holds no body fat reading. Enter one with a weigh-in on the Data tab.");
         }
 
         // The body fat goal sets the weight to reach, and weight follows it

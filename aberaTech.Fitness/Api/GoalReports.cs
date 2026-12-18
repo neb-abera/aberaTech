@@ -16,7 +16,9 @@ public sealed record GoalSourceDto(
     string? ReadAt,
     string? Modified,
     string? Error,
-    string? SheetName);
+    string? SheetName,
+    bool CanWrite = false,
+    string? Path = null);
 
 /// <summary>The forecast for one goal on its due date, from the training week the Plan tab states.</summary>
 /// <param name="DataThrough">The date of the newest reading the forecast was made from.</param>
@@ -58,6 +60,8 @@ public sealed record GoalForecastDto(
 /// <param name="GoalBasisLabel">The short name of that source, such as 3200 m goal pace.</param>
 /// <param name="GoalBasis">Where the goal comes from when another goal sets it, such as a 2-mile time equal to the lifetime 3200 m.</param>
 /// <param name="SheetGoal">The sheet's own goal, when a pin to the lifetime goal replaced it.</param>
+/// <param name="GoalEditable">Whether the goal can be changed on the page and saved into the workbook.</param>
+/// <param name="GoalFormula">The goal cell's formula, when the sheet works the goal out.</param>
 /// <summary>An outside standard for the same event, labeled with who sets it and at what level.</summary>
 /// <param name="Source">FBI or AFT.</param>
 /// <param name="Level">The level, such as max (10 pts).</param>
@@ -86,7 +90,9 @@ public sealed record GoalRowDto(
     bool Lifetime = false,
     string? GoalBasis = null,
     string? GoalBasisLabel = null,
-    double? SheetGoal = null);
+    double? SheetGoal = null,
+    bool GoalEditable = false,
+    string? GoalFormula = null);
 
 /// <summary>One group of rows: a section of the workbook, or a test scored the way its graders score it.</summary>
 /// <param name="Test">aft or fbi for a test, null otherwise.</param>
@@ -203,7 +209,9 @@ internal static class GoalReports
             read.ReadAt?.ToString("uuuu-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
             read.Modified?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
             read.Error,
-            read.Sheet?.SheetName);
+            read.Sheet?.SheetName,
+            read.CanWrite,
+            read.Path);
 
         var frame = OutlookReports.FrameFor(history, evidence, weeklyHours, compliance, today, now, posterior, BodyFatGoal(read.Sheet, setHere));
         var modeledAt = now.ToString("uuuu-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
@@ -537,8 +545,14 @@ internal static class GoalReports
             forecast,
             workbookRow.Evidence,
             standards,
-            lifetime), (pointsNow, pointsGoal));
+            lifetime,
+            GoalEditable: GoalWorkbook.CanSet(GoalCell(workbookRow)),
+            GoalFormula: GoalCell(workbookRow).Formula), (pointsNow, pointsGoal));
     }
+
+    /// <summary>The cell a row's goal is read from: column F, or the Ideal column when F is empty.</summary>
+    internal static WorkbookCell GoalCell(WorkbookRow row) =>
+        row.Goal.Number is null && row.Ideal.Number is not null ? row.Ideal : row.Goal;
 
     /// <summary>The distance of each run the sheet sets a time for.</summary>
     private static double? RunMeters(string metric) => metric switch
@@ -779,7 +793,7 @@ internal static class GoalReports
                     .Where(w => w.Date >= plan.StartedOn).ToArray();
                 LocalDate? from = weighIns.Length > 0 ? weighIns.Min(w => w.Date) : null;
                 LocalDate? through = weighIns.Length > 0 ? weighIns.Max(w => w.Date) : null;
-                var sources = Text($"your weight plan from {plan.StartedOn:yyyy-MM-dd} on the Plan tab, and {ReadinessReports.Sources.WeighIn}");
+                var sources = Text($"your weight plan from {plan.StartedOn:yyyy-MM-dd} on the bodyweight goal page, and {ReadinessReports.Sources.WeighIn}");
 
                 if (metric == SelectionReadiness.Metrics.BodyFat)
                 {
@@ -804,9 +818,9 @@ internal static class GoalReports
                         ? null
                         : metric is SelectionReadiness.Metrics.BodyweightLb or SelectionReadiness.Metrics.BodyFat
                             ? frame.Context.WeightPlan is null
-                                ? "a weight plan on the Plan tab: its start date and pounds a week"
+                                ? "a weight plan on the bodyweight goal page: its start date and pounds a week"
                                 : metric == SelectionReadiness.Metrics.BodyFat
-                                    ? "a body fat reading, entered with a weigh-in on the Log tab"
+                                    ? "a body fat reading, entered with a weigh-in on the Data tab"
                                     : "a weigh-in since the plan began"
                             : "a model for this event; none is built yet");
         }

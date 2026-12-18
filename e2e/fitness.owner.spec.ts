@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // /fitness as its owner uses it: the tabs live in the address, a Garmin
-// export goes in through the Log tab and shows up as an activity, and a
+// export goes in through the Data tab and shows up as an activity, and a
 // wrong file can be taken out again. Under `make e2e` the owner is signed in
 // without Google (compose.yaml, Fitness__DevelopmentOwner). The activity
 // uploaded here is removed before the test ends.
@@ -20,16 +20,15 @@ test("the open tab is in the address and survives a reload", async ({
 
   await expect(tabs.getByRole("tab")).toHaveText([
     "Goals",
-    "Plan",
-    "Pace",
-    "Forecast",
-    "Log",
+    "Training",
+    "Calculators",
+    "Data",
     "Sources",
   ]);
-  await tabs.getByRole("tab", { name: "Log" }).click();
-  await expect(page).toHaveURL(/[?&]tab=log/);
+  await tabs.getByRole("tab", { name: "Data" }).click();
+  await expect(page).toHaveURL(/[?&]tab=data/);
   await page.reload();
-  await expect(tabs.getByRole("tab", { name: "Log" })).toHaveAttribute(
+  await expect(tabs.getByRole("tab", { name: "Data" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
@@ -53,7 +52,7 @@ test("a Garmin export becomes an activity, and a wrong one can be removed", asyn
     `Running,${day} 03:17:00,${name},5.00,00:25:00,150,170`,
   ].join("\n");
 
-  await page.goto("/fitness?tab=log&open=data");
+  await page.goto("/fitness?tab=data&open=intake");
   // Through the button, as the owner does. setInputFiles on the hidden
   // input passed while the button itself sent nothing in Chromium.
   const chooser = page.waitForEvent("filechooser");
@@ -129,7 +128,50 @@ test("the console opens on the workbook's goals, in its groups and order", async
   expect(Math.max(...bottoms) - tabsTop).toBeLessThan(900 * 1.2);
 });
 
-// The treadmill incline is a setting on the Log tab. The test brings its own
+// On 2026-12-17 the Strength table ran past the card on an iPhone 17 Pro:
+// its Forecast column read "For" and "hc". A tag never wrapped, so the Goal
+// column was as wide as "Evoke SFAS-ready 250 lb ×5".
+test("every goals table fits an iPhone screen without scrolling sideways", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.goto("/fitness?tab=goals");
+  const tables = page.locator("table[aria-labelledby]");
+  await expect(tables.first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
+
+  const sideways = await tables.evaluateAll((all) =>
+    all.map((table) => {
+      const box = table.parentElement as HTMLElement;
+      const name = document.getElementById(
+        table.getAttribute("aria-labelledby") ?? "",
+      )?.textContent;
+      return { name, over: box.scrollWidth - box.clientWidth };
+    }),
+  );
+  expect(sideways.filter((t) => t.over > 0)).toEqual([]);
+
+  // A tag that wraps grows around its lines. On 2026-12-18 the theme's 20 px
+  // cap held seven wrapped tags to one line, and their words ran over the
+  // goal above them.
+  const spilled = await tables.evaluateAll((all) =>
+    all.flatMap((table) =>
+      [...table.querySelectorAll<HTMLElement>(".MuiChip-root")]
+        .filter((chip) => {
+          const label = chip.querySelector<HTMLElement>(".MuiChip-label");
+          return label !== null && label.scrollHeight > chip.clientHeight + 1;
+        })
+        .map((chip) => chip.textContent),
+    ),
+  );
+  expect(spilled).toEqual([]);
+  const pageOver = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(pageOver).toBeLessThanOrEqual(0);
+});
+
+// The treadmill incline is a setting on the Data tab. The test brings its own
 // treadmill run, because the console hides its cards while the log is empty,
 // and removes the run and the setting before it ends, so the next run and the
 // other specs start from 0%.
@@ -146,7 +188,7 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
     `Treadmill Running,${day} 03:41:00,${name},5.00,00:31:20,150,160`,
   ].join("\n");
 
-  await page.goto("/fitness?tab=log&open=data");
+  await page.goto("/fitness?tab=data&open=intake");
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Choose files" }).click();
   await (await chooser).setFiles({
@@ -158,8 +200,10 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
     page.getByRole("alert").filter({ hasText: "e2e-treadmill.csv" }),
   ).toContainText(/1 activities, 1 new/);
 
-  // The card sits in the Training section, which starts closed.
-  await page.getByRole("button", { name: "Training" }).click();
+  // The card sits in its own section of the Data tab, which starts closed.
+  await page
+    .getByRole("button", { name: "Thresholds and treadmill incline" })
+    .click();
   const card = page.locator(".MuiCard-root").filter({
     has: page.getByRole("heading", { name: "Treadmill incline" }),
   });
@@ -171,17 +215,22 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
   await expect(card.getByRole("alert")).toContainText(
     `Treadmill runs from ${since} on read at 1%.`,
   );
+  // The training trends on the Training tab read the run at that incline.
+  await page.goto("/fitness?tab=training&open=trends");
   await expect(
     page.getByText(/on an incline, read at their flat-equivalent pace/),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
+  await page.goto("/fitness?tab=data&open=thresholds");
 
   await card.getByRole("button", { name: "Clear" }).click();
   await expect(card.getByRole("alert")).toContainText("Incline cleared.");
   await expect(card.getByRole("button", { name: "Clear" })).toHaveCount(0);
   await expect(card.getByLabel("Incline (%)")).toHaveValue("");
 
-  // The import list is in Bring data in, which the address no longer names.
-  const data = page.getByRole("button", { name: "Bring data in" });
+  // The import list is in the Data tab's first section.
+  const data = page.getByRole("button", {
+    name: "Sync, latest activities, uploads, and logs",
+  });
   if ((await data.getAttribute("aria-expanded")) === "false") {
     await data.click();
   }
@@ -191,8 +240,8 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
   await expect(remove).toHaveCount(0);
 });
 
-// The weight plan is a setting on the Plan tab. The Bodyweight forecast on
-// the Goals tab reads it with the weigh-ins since it began, and shows its
+// The weight plan is an input on the bodyweight goal page. The Bodyweight
+// forecast reads it with the weigh-ins since it began, and shows its
 // arithmetic. The test logs its own weigh-ins and clears the plan and the
 // goal weight before it ends.
 test("a weight plan is saved, and the Bodyweight forecast shows its date and arithmetic", async ({
@@ -217,7 +266,12 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     expect(logged.ok()).toBe(true);
   }
 
-  await page.goto("/fitness?tab=plan&open=weight");
+  // The weight plan is an input on the bodyweight goal page.
+  await page.goto("/fitness?tab=goals");
+  await page
+    .getByRole("button", { name: "Bodyweight", exact: true })
+    .click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Weight plan", exact: true }).click();
   const card = page.getByRole("region", { name: "Weight plan" });
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card).toContainText("stops at 165 lb");
@@ -229,21 +283,18 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     `Saved. 1.5 lb a week from ${began} to 165 lb.`,
   );
 
-  await page
-    .getByRole("tablist", { name: "Fitness sections" })
-    .getByRole("tab", { name: "Goals" })
-    .click();
-  const forecast = page.getByRole("button", {
-    name: "Forecast for Bodyweight",
-  });
-  await expect(forecast).toHaveText(/\d+%/, { timeout: 15_000 });
-  await forecast.click();
+  // The goal page reads the goals again, and its forecast follows the plan.
+  await expect(
+    page.getByRole("button", { name: "Forecast for Bodyweight" }),
+  ).toHaveText(/\d+%/, { timeout: 15_000 });
   await expect(page.getByTestId("forecast-reach")).toHaveText(
     /^Projected to reach \d+ lb on [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{4}\./,
   );
   await expect(page.getByTestId("forecast-model")).toContainText(
     "Your stated weight plan and the weigh-ins since it began",
   );
+  // The arithmetic sits inside "How it is worked out", closed at first.
+  await page.getByText("How it is worked out").click();
   await page.getByText("Show the arithmetic").click();
   await expect(
     page.getByRole("cell", { name: "Less early water", exact: true }),
@@ -263,13 +314,13 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   expect(cleared.status()).toBe(204);
 });
 
-// The pace calculator on the Plan tab: one race in, its equivalents and the
+// The pace calculator on the Calculators tab: one race in, its equivalents and the
 // targets for a set of reps out, each with its arithmetic and sources. It
 // saves nothing, so there is nothing to clean up.
 test("the pace calculator turns a race into equivalents and rep targets, with its work shown", async ({
   page,
 }) => {
-  await page.goto("/fitness?tab=pace&open=calculator");
+  await page.goto("/fitness?tab=calculators&open=calculator");
   const card = page.getByRole("region", { name: "Pace calculator" });
   await expect(card).toBeVisible({ timeout: 15_000 });
 
@@ -324,7 +375,7 @@ test("the pace calculator turns a race into equivalents and rep targets, with it
 test("the mileage build lays out Daniels' phase I week and the climb to 45 miles", async ({
   page,
 }) => {
-  await page.goto("/fitness?tab=plan&open=build");
+  await page.goto("/fitness?tab=training&open=build");
   const card = page.getByRole("region", {
     name: "Mileage build toward a Daniels plan",
   });
@@ -353,7 +404,7 @@ test("the mileage build lays out Daniels' phase I week and the climb to 45 miles
 test("the pace calculator says which number is out of range", async ({
   page,
 }) => {
-  await page.goto("/fitness?tab=pace&open=calculator");
+  await page.goto("/fitness?tab=calculators&open=calculator");
   const card = page.getByRole("region", { name: "Pace calculator" });
   await expect(card).toBeVisible({ timeout: 15_000 });
 
@@ -365,10 +416,10 @@ test("the pace calculator says which number is out of range", async ({
   await expect(card.getByText("Rep distance 100 m to 5 km.")).toBeVisible();
 });
 
-test("the Pace tab opens with its sections closed, and the scale shows both systems with every label inside it", async ({
+test("the Calculators tab opens with its sections closed, and the scale shows both systems with every label inside it", async ({
   page,
 }) => {
-  await page.goto("/fitness?tab=pace");
+  await page.goto("/fitness?tab=calculators");
   // Every section on the tab starts closed, with its heading in view.
   for (const name of [
     "Pace scale",
@@ -423,10 +474,10 @@ test("the Pace tab opens with its sections closed, and the scale shows both syst
   expect(outside).toEqual([]);
 });
 
-test("the Pace tab's good times open from their heading and fit the screen", async ({
+test("the Calculators tab's good times open from their heading and fit the screen", async ({
   page,
 }) => {
-  await page.goto("/fitness?tab=pace");
+  await page.goto("/fitness?tab=calculators");
   const heading = page.getByRole("button", { name: "Good times" });
   await expect(heading).toHaveAttribute("aria-expanded", "false", {
     timeout: 15_000,
@@ -472,7 +523,7 @@ test("the Pace tab's good times open from their heading and fit the screen", asy
 test("the pace calculator compares a what-if race with now and resets", async ({
   page,
 }) => {
-  await page.goto("/fitness?tab=pace&open=calculator");
+  await page.goto("/fitness?tab=calculators&open=calculator");
   const card = page.getByRole("region", { name: "Pace calculator" });
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(
@@ -503,7 +554,7 @@ test("a long race name stays inside the pace scale", async ({ page }) => {
   // scale's left edge. The scale now widens its frame to hold every label.
   const name = `Hains Point certified course e2e ${Date.now()}`;
   const day = new Date().toISOString().slice(0, 10);
-  await page.goto("/fitness?tab=pace");
+  await page.goto("/fitness?tab=calculators");
   const entered = await page.request.post("/api/fitness/races", {
     data: {
       date: day,
@@ -516,7 +567,7 @@ test("a long race name stays inside the pace scale", async ({ page }) => {
   expect(entered.ok()).toBe(true);
 
   try {
-    await page.goto("/fitness?tab=pace&open=scale");
+    await page.goto("/fitness?tab=calculators&open=scale");
     const scale = page.locator('svg[aria-label^="Running pace scale"]');
     await expect(scale.locator("text", { hasText: name })).toBeVisible({
       timeout: 15_000,

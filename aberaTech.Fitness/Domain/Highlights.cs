@@ -204,7 +204,7 @@ public static class Highlights
         {
             return new Highlight("anchor-missing",
                 "Your anchor is the default, not a measurement",
-                "Every projection launches from the default VDOT because no race, time trial, or AFT is recorded. Run a time trial at any distance and name the run for it, such as \"5 mile time trial\", or enter a race on the Log tab.",
+                "Every projection launches from the default VDOT because no race, time trial, or AFT is recorded. Run a time trial at any distance and name the run for it, such as \"5 mile time trial\", or enter a race on the Data tab.",
                 Positive: false);
         }
 

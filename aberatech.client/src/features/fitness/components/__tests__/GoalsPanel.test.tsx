@@ -9,7 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GoalRow, GoalSection, Goals } from "../../core/api";
 import GoalsPanel, {
-  ageLabel,
+  agoWords,
   daysSince,
   dueSentence,
   forecastDataLine,
@@ -236,7 +236,7 @@ describe("GoalsPanel", () => {
       within(aft).getByRole("columnheader", { name: "Latest" }),
     ).toBeTruthy();
     expect(within(aft).getByTestId("latest-age").textContent?.trim()).toMatch(
-      /^\d+(d|wk|mo|y)$/,
+      /^(today|\d+ (day|week|month|year)s? ago)$/,
     );
     expect(
       within(aft).getByLabelText(
@@ -274,13 +274,12 @@ describe("GoalsPanel", () => {
 
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(await screen.findByText("Needs VDOT 48.1.")).toBeTruthy();
-    expect(screen.getByText(/Sheet row 4/)).toBeTruthy();
-    // The due date is named, the goal is named, and the reach date is given.
-    expect(
-      screen.getByText(
-        /On the due date, Fri, Dec 31, 2027: 1:13:20\. Chance of 1:10:54 by then: 42%/,
-      ),
-    ).toBeTruthy();
+    // The numbers lead: the due date, the projection, the chance of the goal,
+    // and the reach date.
+    const forecastBlock = screen.getByRole("region", { name: "Forecast" });
+    expect(forecastBlock.textContent).toMatch(
+      /By Dec 31, 20271:13:20projectedChance42%of 1:10:54Reaches goalMar 14, 202880% by Sep 1, 2028/,
+    );
     expect(screen.getByTestId("forecast-reach").textContent).toBe(
       "Projected to reach 1:10:54 on Tue, Mar 14, 2028. An 80% chance comes on Fri, Sep 1, 2028.",
     );
@@ -473,11 +472,12 @@ describe("columns", () => {
   it("dates the latest result, short beside it and in full on hover", () => {
     const today = new Date(2026, 10, 3);
     expect(daysSince("2026-04-03", today)).toBe(214);
-    expect(ageLabel(0)).toBe("0d");
-    expect(ageLabel(13)).toBe("13d");
-    expect(ageLabel(35)).toBe("5wk");
-    expect(ageLabel(214)).toBe("7mo");
-    expect(ageLabel(800)).toBe("2y");
+    expect(agoWords(0)).toBe("today");
+    expect(agoWords(1)).toBe("1 day ago");
+    expect(agoWords(13)).toBe("13 days ago");
+    expect(agoWords(35)).toBe("5 weeks ago");
+    expect(agoWords(214)).toBe("7 months ago");
+    expect(agoWords(800)).toBe("2 years ago");
     expect(
       latestDetail(
         {
@@ -641,13 +641,13 @@ describe("where each number comes from", () => {
           basis: "Measured",
           evidence: "AFT of 2026-04-03",
           on: "2026-04-03",
-          source: "an AFT entered on the Log tab",
+          source: "an AFT entered on the Data tab",
           model: null,
         },
         new Date(2026, 10, 3),
       ),
     ).toBe(
-      "Measured Apr 3, 2026 (214 days ago): AFT of 2026-04-03. Source: an AFT entered on the Log tab.",
+      "Measured Apr 3, 2026 (214 days ago): AFT of 2026-04-03. Source: an AFT entered on the Data tab.",
     );
   });
 

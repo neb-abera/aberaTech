@@ -301,14 +301,15 @@ public sealed class OneDriveClientTests
     }
 
     [Fact]
-    public void The_authorize_link_asks_for_read_only_files_at_the_consumers_authority()
+    public void The_authorize_link_asks_to_save_files_at_the_consumers_authority()
     {
+        // A goal changed on its goal page is saved into the workbook, so the
+        // grant now covers writing the file.
         var url = OneDriveClient.AuthorizeRedirect("client", "https://abera.tech/api/fitness/onedrive/callback", "state", "challenge");
 
         Assert.StartsWith("https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?", url);
-        Assert.Contains("scope=Files.Read%20offline_access", url);
+        Assert.Contains("scope=Files.ReadWrite%20offline_access", url);
         Assert.Contains("code_challenge_method=S256", url);
-        Assert.DoesNotContain("ReadWrite", url);
     }
 
     [Fact]

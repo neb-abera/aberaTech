@@ -7,6 +7,7 @@ import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import Collapse from "@mui/material/Collapse";
+import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
@@ -26,14 +27,12 @@ import {
   type GoalStandard,
   type Goals,
   oneDriveConnectUrl,
+  type Summary,
   saveAvailableHours,
   saveGoalsDue,
 } from "../core/api";
 import { formatChance, formatSeconds } from "../core/format";
-import BodyCompositionGoals, {
-  BODY_GOALS_ID,
-  holdsBodyGoals,
-} from "./BodyCompositionGoals";
+import GoalPage, { type OpenTab } from "./GoalPage";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
 
@@ -108,14 +107,6 @@ export function daysSince(on: string, today: Date = new Date()): number {
   const then = Date.UTC(y, m - 1, d);
   const now = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.max(0, Math.round((now - then) / DAY_MS));
-}
-
-/** How old a result is, short enough to sit beside it: 3d, 5wk, 7mo, 2y. */
-export function ageLabel(days: number): string {
-  if (days < 14) return `${days}d`;
-  if (days < 70) return `${Math.round(days / 7)}wk`;
-  if (days < 730) return `${Math.round(days / 30.4375)}mo`;
-  return `${Math.round(days / 365.25)}y`;
 }
 
 /** An ISO date as Nov 4, 2026. */
@@ -290,6 +281,25 @@ function Terms() {
  */
 const WRAP_ON_PHONE = { xs: "normal", xl: "nowrap" } as const;
 
+// A goal tag wraps inside its cell on a phone, so a long one such as
+// "Evoke SFAS-ready 250 lb ×5" never pushes the Forecast column off the card.
+// The theme caps a small chip at 20 px (dataDisplay.tsx). Below xl the cap is
+// lifted so a wrapped tag grows around its lines: on 2026-12-18 seven tags
+// spilled over their goals on a 402 px iPhone. A 10 px radius is the same
+// pill on one line and a rounded box on two or three.
+const TAG_SX = {
+  ml: 0.75,
+  height: "auto",
+  minHeight: 20,
+  maxHeight: { xs: "none", xl: 20 },
+  maxWidth: "100%",
+  borderRadius: "10px",
+  "& .MuiChip-label": {
+    whiteSpace: { xs: "normal", xl: "nowrap" },
+    py: { xs: "2px", xl: 0 },
+  },
+} as const;
+
 function Points({ value }: { value: number | null }) {
   if (value === null) return null;
   return (
@@ -300,7 +310,24 @@ function Points({ value }: { value: number | null }) {
   );
 }
 
-function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
+/** What a goal row needs to open its goal page. */
+interface PageContext {
+  goals: Goals;
+  summary: Summary | null;
+  onChanged: () => void;
+  onGoalSaved: (row: number, value: number | null) => void;
+  onOpenTab?: OpenTab;
+}
+
+function GoalLine({
+  row,
+  test,
+  page,
+}: {
+  row: GoalRow;
+  test: GoalSection["test"];
+  page: PageContext;
+}) {
   const [open, setOpen] = React.useState(false);
   const tag = goalTag(row);
   const detailId = `goal-detail-${row.row}`;
@@ -310,7 +337,17 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
     <>
       <TableRow sx={{ "& > td": { borderBottom: open ? 0 : undefined } }}>
         <TableCell component="th" scope="row" sx={{ pl: 0 }}>
-          {row.label}
+          <Link
+            component="button"
+            variant="body2"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls={detailId}
+            underline="hover"
+            sx={{ textAlign: "left", color: "text.primary" }}
+          >
+            {row.label}
+          </Link>
         </TableCell>
         <TableCell align="right" sx={{ whiteSpace: WRAP_ON_PHONE }}>
           {row.current ? (
@@ -333,17 +370,6 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
                     sx={{ ml: 0.5, height: 20 }}
                   />
                 ) : null}
-                {row.current.on ? (
-                  <Typography
-                    component="span"
-                    variant="caption"
-                    color="text.secondary"
-                    data-testid="latest-age"
-                  >
-                    {" "}
-                    {ageLabel(daysSince(row.current.on))}
-                  </Typography>
-                ) : null}
               </Box>
             </Tooltip>
           ) : row.metric ? (
@@ -352,6 +378,17 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
             "not measured"
           )}
           {test ? <Points value={row.pointsNow} /> : null}
+          {row.current?.on ? (
+            <Typography
+              component="span"
+              variant="caption"
+              color="text.secondary"
+              data-testid="latest-age"
+              sx={{ display: "block", whiteSpace: "nowrap" }}
+            >
+              {agoWords(daysSince(row.current.on))}
+            </Typography>
+          ) : null}
         </TableCell>
         <TableCell align="right" sx={{ whiteSpace: WRAP_ON_PHONE }}>
           {row.goal !== null
@@ -365,7 +402,7 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
                 label={tag}
                 variant="outlined"
                 tabIndex={0}
-                sx={{ ml: 0.75, height: 20 }}
+                sx={TAG_SX}
               />
             </Tooltip>
           ) : null}
@@ -377,7 +414,7 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
                 color="primary"
                 variant="outlined"
                 tabIndex={0}
-                sx={{ ml: 0.75, height: 20 }}
+                sx={TAG_SX}
               />
             </Tooltip>
           ) : null}
@@ -395,7 +432,7 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
                   label={standardLabel(row, standard)}
                   variant="outlined"
                   tabIndex={0}
-                  sx={{ ml: 0.75, height: 20 }}
+                  sx={TAG_SX}
                 />
               </Tooltip>
             ))}
@@ -444,77 +481,26 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
       </TableRow>
       {/* The drawer row exists only while open: a closed one still took the
           table's cell padding, 9 px a goal and 171 px across nineteen. */}
-      {forecast && open ? (
+      {open ? (
         <TableRow>
           <TableCell colSpan={4} sx={{ py: 0, px: 0 }}>
             <Collapse in={open} appear>
-              <Box id={detailId} sx={{ py: 1.5 }}>
-                <Typography variant="body2">
-                  {forecast.projected !== null
-                    ? `${
-                        row.lifetime
-                          ? `In ${LIFETIME_YEARS} years${forecast.dueOn ? `, ${formatDue(forecast.dueOn)}` : ""}`
-                          : `On ${forecast.dueOn ? `the due date, ${formatDue(forecast.dueOn)}` : "the due date"}`
-                      }: ${formatGoalValue(row.unit, forecast.projected)}. `
-                    : ""}
-                  {forecast.probability !== null
-                    ? `Chance of ${row.goal !== null ? formatGoalValue(row.unit, row.goal) : "the goal"} ${row.lifetime ? `within ${LIFETIME_YEARS} years` : "by then"}: ${formatChance(forecast.probability)}. `
-                    : ""}
-                  {forecast.hoursToReach !== null
-                    ? `Running hours a week that reach it${row.lifetime ? ` within ${LIFETIME_YEARS} years` : ""}: ${forecast.hoursToReach.toFixed(1)}.`
-                    : ""}
-                </Typography>
-                {reachLine(row, forecast) ? (
-                  <Typography variant="body2" data-testid="forecast-reach">
-                    {reachLine(row, forecast)}
-                  </Typography>
-                ) : null}
-                <Typography variant="body2" color="text.secondary">
-                  {forecast.evidence}
-                </Typography>
-                <MathPanel
-                  steps={forecast.steps ?? []}
-                  title="Show the arithmetic"
+              <Box id={detailId}>
+                <GoalPage
+                  row={row}
+                  test={test}
+                  goals={page.goals}
+                  summary={page.summary}
+                  onChanged={page.onChanged}
+                  onGoalSaved={page.onGoalSaved}
+                  onOpenTab={page.onOpenTab}
+                  standing={<Standing row={row} />}
+                  forecastParts={
+                    forecast ? (
+                      <ForecastLines row={row} forecast={forecast} />
+                    ) : null
+                  }
                 />
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  data-testid="forecast-model"
-                >
-                  {forecastModelLine(forecast)}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  color={forecast.needsData ? "warning.main" : "text.secondary"}
-                  data-testid="forecast-data"
-                >
-                  {forecastDataLine(forecast)}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  data-testid="latest-detail"
-                >
-                  {row.current
-                    ? `Latest: ${latestDetail(row.current)}`
-                    : "Latest: nothing in the log measures this yet."}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Sheet row {row.row}
-                  {row.baseline !== null
-                    ? `, baseline ${formatGoalValue(row.unit, row.baseline)}`
-                    : row.baselineText
-                      ? `, baseline ${row.baselineText}`
-                      : ""}
-                  {row.lifetime
-                    ? ", goal from the Ideal column, which carries no date"
-                    : row.sheetGoal != null
-                      ? `, goal pinned to the lifetime 3200 m goal in place of the sheet's ${formatGoalValue(row.unit, row.sheetGoal)}`
-                      : row.goalColumn === "D"
-                        ? ", goal from the Ideal column because the 2027 column is blank"
-                        : ""}
-                  .{row.note ? ` Your note: ${row.note}` : ""}
-                </Typography>
               </Box>
             </Collapse>
           </TableCell>
@@ -524,20 +510,351 @@ function GoalLine({ row, test }: { row: GoalRow; test: GoalSection["test"] }) {
   );
 }
 
+/** How old a result is, in words: today, 5 days ago, 2 weeks ago, 3 months ago. */
+export function agoWords(days: number): string {
+  const unit = (n: number, word: string) =>
+    `${n} ${word}${n === 1 ? "" : "s"} ago`;
+  if (days === 0) return "today";
+  if (days < 14) return unit(days, "day");
+  if (days < 70) return unit(Math.round(days / 7), "week");
+  if (days < 730) return unit(Math.round(days / 30.4375), "month");
+  return unit(Math.round(days / 365.25), "year");
+}
+
+/** How far a number is from the goal, in words for the stat line. */
+export function gapText(row: GoalRow, value: number): string | null {
+  if (row.goal === null) return null;
+  const raw = row.lowerIsBetter ? value - row.goal : row.goal - value;
+  // The gap keeps the goal's precision: tenths only for a goal in tenths.
+  const gap = Number.isInteger(row.goal) ? Math.round(raw) : raw;
+  if (gap <= 0) return "goal met";
+  const amount =
+    row.unit === "%"
+      ? `${Number(gap.toFixed(1))} percentage points`
+      : formatGoalValue(row.unit, gap).replace("/mi", " a mile");
+  return `${amount} to go`;
+}
+
+/** The share of the way from the sheet's baseline to the goal, 0 to 1, or null. */
+export function progressShare(row: GoalRow, value: number): number | null {
+  if (row.goal === null || row.baseline === null) return null;
+  const span = row.goal - row.baseline;
+  if (span === 0) return null;
+  return Math.min(1, Math.max(0, (value - row.baseline) / span));
+}
+
+const BASIS_COLOR = {
+  Measured: "success",
+  Modeled: "info",
+  Training: "warning",
+} as const;
+
+/** One number with its label above and a line below, read at a glance. */
+function Stat({
+  label,
+  value,
+  sub,
+  color,
+  testId,
+}: {
+  label: string;
+  value: string;
+  sub?: React.ReactNode;
+  color?: string;
+  testId?: string;
+}) {
+  return (
+    <Box sx={{ minWidth: 0 }} data-testid={testId}>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ textTransform: "uppercase", letterSpacing: 0.5 }}
+      >
+        {label}
+      </Typography>
+      <Typography
+        variant="h5"
+        component="p"
+        sx={{ fontWeight: 600, lineHeight: 1.2, color }}
+      >
+        {value}
+      </Typography>
+      {sub ? (
+        <Typography variant="body2" color="text.secondary">
+          {sub}
+        </Typography>
+      ) : null}
+    </Box>
+  );
+}
+
+/** Stats side by side, two to a row on a phone. */
+function StatGrid({ children }: { children: React.ReactNode }) {
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        gap: 2,
+        gridTemplateColumns: {
+          xs: "repeat(2, minmax(0, 1fr))",
+          sm: "repeat(auto-fit, minmax(140px, 1fr))",
+        },
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+/** Detail kept one click away, so the numbers lead. */
+function More({
+  summary,
+  children,
+}: {
+  summary: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Box
+      component="details"
+      sx={{
+        mt: 1.5,
+        "& > summary": {
+          cursor: "pointer",
+          color: "primary.main",
+          fontSize: "0.875rem",
+        },
+      }}
+    >
+      <summary>{summary}</summary>
+      <Stack spacing={0.75} sx={{ mt: 1 }}>
+        {children}
+      </Stack>
+    </Box>
+  );
+}
+
+/** The latest result as a number, how old it is, and how far from the goal. */
+function Standing({ row }: { row: GoalRow }) {
+  const current = row.current;
+  if (!current) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        Nothing in the log measures this yet.
+      </Typography>
+    );
+  }
+  const share = progressShare(row, current.value);
+  const gap = gapText(row, current.value);
+  const when = current.on
+    ? `${formatDay(current.on)} · ${agoWords(daysSince(current.on))}`
+    : "no date";
+  const sheetNote = row.lifetime
+    ? "Goal from the Ideal column, which carries no date."
+    : row.sheetGoal != null && row.goalBasisLabel?.startsWith("pinned")
+      ? `Goal pinned to the lifetime 3200 m goal in place of the sheet's ${formatGoalValue(row.unit, row.sheetGoal)}.`
+      : row.goalColumn === "D"
+        ? "Goal from the Ideal column because the 2027 column is blank."
+        : null;
+  return (
+    <Stack spacing={1}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: "baseline", flexWrap: "wrap", rowGap: 0.5 }}
+      >
+        <Typography
+          variant="h4"
+          component="p"
+          sx={{ fontWeight: 600, lineHeight: 1.1 }}
+        >
+          {formatGoalValue(row.unit, current.value)}
+        </Typography>
+        <Chip
+          size="small"
+          label={current.basis}
+          color={BASIS_COLOR[current.basis]}
+          variant="outlined"
+        />
+      </Stack>
+      <Typography variant="body2" color="text.secondary">
+        {when}
+      </Typography>
+      {gap ? (
+        <Typography
+          variant="body1"
+          sx={{
+            fontWeight: 600,
+            color: gap === "goal met" ? "success.main" : "text.primary",
+          }}
+        >
+          {gap === "goal met" ? "Goal met" : gap}
+          {row.goal !== null ? (
+            <Typography component="span" variant="body2" color="text.secondary">
+              {" "}
+              · goal {formatGoalValue(row.unit, row.goal)}
+            </Typography>
+          ) : null}
+        </Typography>
+      ) : null}
+      {share !== null && row.baseline !== null && row.goal !== null ? (
+        <Box>
+          <LinearProgress
+            variant="determinate"
+            value={share * 100}
+            aria-label={`${Math.round(share * 100)}% of the way from baseline to goal`}
+            sx={{ height: 8, borderRadius: 4 }}
+          />
+          <Stack
+            direction="row"
+            sx={{ justifyContent: "space-between", mt: 0.25 }}
+          >
+            <Typography variant="caption" color="text.secondary">
+              Baseline {formatGoalValue(row.unit, row.baseline)}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {Math.round(share * 100)}% of the way
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Goal {formatGoalValue(row.unit, row.goal)}
+            </Typography>
+          </Stack>
+        </Box>
+      ) : null}
+      <More summary="Where this number comes from">
+        <Typography variant="body2" data-testid="latest-detail">
+          {latestDetail(current)}
+        </Typography>
+        {row.baseline === null && row.baselineText ? (
+          <Typography variant="body2" color="text.secondary">
+            Baseline in the sheet: {row.baselineText}
+          </Typography>
+        ) : null}
+        {sheetNote ? (
+          <Typography variant="body2" color="text.secondary">
+            {sheetNote}
+          </Typography>
+        ) : null}
+        {row.note ? (
+          <Typography variant="body2" color="text.secondary">
+            Your note: {row.note}
+          </Typography>
+        ) : null}
+      </More>
+    </Stack>
+  );
+}
+
+/** The chance as a color: green from 80%, amber from 40%, red below. */
+function chanceColor(p: number): string {
+  return p >= 0.8 ? "success.main" : p >= 0.4 ? "warning.main" : "error.main";
+}
+
+/** The forecast's numbers first, then its model, data, and arithmetic. */
+function ForecastLines({
+  row,
+  forecast,
+}: {
+  row: GoalRow;
+  forecast: GoalForecast;
+}) {
+  const goal = row.goal !== null ? formatGoalValue(row.unit, row.goal) : null;
+  const horizon = row.lifetime
+    ? `In ${LIFETIME_YEARS} years`
+    : forecast.dueOn
+      ? `By ${formatDay(forecast.dueOn)}`
+      : "By the due date";
+  const reach = reachLine(row, forecast);
+  const reachValue = row.met
+    ? "Now"
+    : forecast.reachOn
+      ? formatDay(forecast.reachOn)
+      : forecast.probability !== null || row.lifetime
+        ? "Not projected"
+        : null;
+  const reachSub =
+    forecast.readyOn && forecast.readyOn !== forecast.reachOn
+      ? `80% by ${formatDay(forecast.readyOn)}`
+      : !row.met && !forecast.reachOn && reachValue
+        ? row.lifetime
+          ? "the trajectory peaks short"
+          : "not within 10 years"
+        : undefined;
+  return (
+    <>
+      <StatGrid>
+        {forecast.projected !== null ? (
+          <Stat
+            label={horizon}
+            value={formatGoalValue(row.unit, forecast.projected)}
+            sub={
+              row.lifetime && forecast.dueOn
+                ? formatDay(forecast.dueOn)
+                : "projected"
+            }
+          />
+        ) : null}
+        {forecast.probability !== null ? (
+          <Stat
+            label="Chance"
+            value={formatChance(forecast.probability)}
+            color={chanceColor(forecast.probability)}
+            sub={goal ? `of ${goal}` : undefined}
+          />
+        ) : null}
+        {reachValue ? (
+          <Stat label="Reaches goal" value={reachValue} sub={reachSub} />
+        ) : null}
+        {forecast.hoursToReach !== null ? (
+          <Stat
+            label="Hours a week"
+            value={`${forecast.hoursToReach.toFixed(1)} h`}
+            sub="of running to reach it"
+          />
+        ) : null}
+      </StatGrid>
+      {forecast.needsData ? (
+        <Alert severity="warning" sx={{ mt: 1.5, py: 0 }}>
+          Needs more data: {forecast.needsData}.
+        </Alert>
+      ) : null}
+      <More summary="How it is worked out">
+        {reach ? (
+          <Typography variant="body2" data-testid="forecast-reach">
+            {reach}
+          </Typography>
+        ) : null}
+        <Typography variant="body2" color="text.secondary">
+          {forecast.evidence}
+        </Typography>
+        <MathPanel steps={forecast.steps ?? []} title="Show the arithmetic" />
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          data-testid="forecast-model"
+        >
+          {forecastModelLine(forecast)}
+        </Typography>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          data-testid="forecast-data"
+        >
+          {forecastDataLine(forecast)}
+        </Typography>
+      </More>
+    </>
+  );
+}
+
 function SectionCard({
   section,
-  goals,
-  onSaved,
+  page,
 }: {
   section: GoalSection;
-  goals: Goals;
-  onSaved: () => void;
+  page: PageContext;
 }) {
   const headingId = `goal-section-${section.name.replace(/\W+/g, "-").toLowerCase()}`;
-  const bodyGoals = holdsBodyGoals(section.rows);
-  // Closed at first, and opened from the heading row, so the goals still
-  // fit about one desktop screen.
-  const [bodyOpen, setBodyOpen] = React.useState(false);
   return (
     <Card variant="outlined" component="section" aria-labelledby={headingId}>
       <CardContent sx={{ "&:last-child": { pb: 1.5 } }}>
@@ -552,16 +869,6 @@ function SectionCard({
           <Typography variant="h6" component="h2" id={headingId}>
             {section.name}
           </Typography>
-          {bodyGoals ? (
-            <Button
-              size="small"
-              onClick={() => setBodyOpen((v) => !v)}
-              aria-expanded={bodyOpen}
-              aria-controls={BODY_GOALS_ID}
-            >
-              {bodyOpen ? "Hide goals" : "Set goals"}
-            </Button>
-          ) : null}
           {section.test ? (
             <Typography variant="body2" color="text.secondary">
               <Typography
@@ -603,7 +910,12 @@ function SectionCard({
             </TableHead>
             <TableBody>
               {section.rows.map((row) => (
-                <GoalLine key={row.row} row={row} test={section.test} />
+                <GoalLine
+                  key={row.row}
+                  row={row}
+                  test={section.test}
+                  page={page}
+                />
               ))}
             </TableBody>
           </Table>
@@ -617,14 +929,6 @@ function SectionCard({
           >
             {section.scoringNote}
           </Typography>
-        ) : null}
-        {bodyGoals ? (
-          <BodyCompositionGoals
-            goals={goals}
-            rows={section.rows}
-            onSaved={onSaved}
-            open={bodyOpen}
-          />
         ) : null}
       </CardContent>
     </Card>
@@ -872,12 +1176,18 @@ function SourceLine({
  */
 export default function GoalsPanel({
   refresh = 0,
-  onOpenFactors,
+  summary = null,
+  onDataChanged,
+  onOpenTab,
 }: {
   /** Changes when a setting the forecasts read was saved elsewhere on the page. */
   refresh?: number;
-  /** Opens the Forecast tab, where the model factors are set. */
-  onOpenFactors?: () => void;
+  /** The log, for the inputs each goal page holds. */
+  summary?: Summary | null;
+  /** An input on a goal page changed the log. */
+  onDataChanged?: () => void;
+  /** Opens another tab, such as the Calculators tab's run time forecast. */
+  onOpenTab?: OpenTab;
 } = {}) {
   const [goals, setGoals] = React.useState<Goals | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -897,9 +1207,41 @@ export default function GoalsPanel({
     return () => controller.abort();
   }, [version, refresh]);
 
+  const page: PageContext | null = goals
+    ? {
+        goals,
+        summary,
+        onOpenTab,
+        onChanged: () => {
+          setVersion((v) => v + 1);
+          onDataChanged?.();
+        },
+        onGoalSaved: (row, value) => {
+          if (value === null) {
+            setVersion((v) => v + 1);
+            onDataChanged?.();
+            return;
+          }
+          setGoals((current) =>
+            current
+              ? {
+                  ...current,
+                  sections: current.sections.map((section) => ({
+                    ...section,
+                    rows: section.rows.map((r) =>
+                      r.row === row ? { ...r, goal: value } : r,
+                    ),
+                  })),
+                }
+              : current,
+          );
+        },
+      }
+    : null;
+
   if (error)
     return <Alert severity="error">The goals did not load: {error}</Alert>;
-  if (!goals) {
+  if (!goals || !page) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
         <CircularProgress aria-label="Loading the goals" />
@@ -911,13 +1253,18 @@ export default function GoalsPanel({
     <Stack spacing={2}>
       <SourceLine goals={goals} onHoursSaved={() => setVersion((v) => v + 1)} />
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
-        The forecasts here use the model factors set on the{" "}
-        {onOpenFactors ? (
-          <Link component="button" variant="body2" onClick={onOpenFactors}>
-            Forecast tab
+        Open a goal to change it, see where you are and its forecast, and log
+        what feeds it. The forecasts use the model factors set in the{" "}
+        {onOpenTab ? (
+          <Link
+            component="button"
+            variant="body2"
+            onClick={() => onOpenTab("calculators", "projection")}
+          >
+            run time forecast
           </Link>
         ) : (
-          "Forecast tab"
+          "run time forecast"
         )}
         .
       </Typography>
@@ -956,12 +1303,7 @@ export default function GoalsPanel({
         {splitByRows(goals.sections).map((column) => (
           <Stack key={column[0]?.name ?? "empty"} spacing={2}>
             {column.map((section) => (
-              <SectionCard
-                key={section.name}
-                section={section}
-                goals={goals}
-                onSaved={() => setVersion((v) => v + 1)}
-              />
+              <SectionCard key={section.name} section={section} page={page} />
             ))}
           </Stack>
         ))}
