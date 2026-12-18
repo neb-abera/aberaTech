@@ -21,6 +21,13 @@ public static class MessageComposer
         ZonedDateTimePattern.CreateWithInvariantCulture("h:mm tt x", DateTimeZoneProviders.Tzdb);
 
     /// <summary>
+    /// A booking can be weeks away, so its messages carry the day. A queue is
+    /// today, and the reminders say "tomorrow" or come within the hour.
+    /// </summary>
+    private static readonly ZonedDateTimePattern DayTimePattern =
+        ZonedDateTimePattern.CreateWithInvariantCulture("ddd d MMM, h:mm tt x", DateTimeZoneProviders.Tzdb);
+
+    /// <summary>
     /// The longest body this composer will produce. One GSM-7 segment is 160
     /// characters, and a message that spills into a second segment costs twice
     /// as much and counts twice against the daily carrier cap.
@@ -40,6 +47,7 @@ public static class MessageComposer
         string? brandName = null)
     {
         var at = TimePattern.Format(projectedStart.InZone(zone));
+        var on = DayTimePattern.Format(projectedStart.InZone(zone));
 
         var body = kind switch
         {
@@ -55,23 +63,25 @@ public static class MessageComposer
             // both the convention and what keeps a sending number in good
             // standing. Later messages in the same thread do not repeat it.
             NotificationKind.Booked =>
-                $"Booked with {hostName} for {at}. Reply STOP to opt out.",
+                $"Booked with {hostName} for {on}. Reply STOP to opt out.",
             NotificationKind.ReminderDayBefore =>
                 $"Tomorrow: you're with {hostName} at {at}.",
             NotificationKind.Reminder =>
                 $"Reminder: you're with {hostName} at {at}.",
             NotificationKind.Cancelled =>
-                $"Your {at} with {hostName} has been canceled.",
+                $"Your {on} with {hostName} has been canceled.",
             NotificationKind.HostBooked =>
-                $"New booking: {at}.",
+                $"New booking: {on}.",
             NotificationKind.HostCancelled =>
-                $"Canceled: {at}.",
+                $"Canceled: {on}.",
             NotificationKind.HostInviteFailed =>
-                $"Calendar invite failed for the {at} booking. See abera.tech/schedule/admin.",
+                $"Calendar invite failed for the {on} booking. See abera.tech/schedule/admin.",
             NotificationKind.Moved =>
-                $"Your time with {hostName} moved to {at}.",
+                $"Your time with {hostName} moved to {on}.",
             NotificationKind.HostMoved =>
-                $"Moved: {at}.",
+                $"Moved: {on}.",
+            NotificationKind.QueueClosed =>
+                $"{hostName} closed the queue before reaching you. Book a time at abera.tech/schedule.",
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown notification kind.")
         };
 

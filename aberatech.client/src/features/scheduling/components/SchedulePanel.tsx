@@ -4,6 +4,7 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import * as React from "react";
 import { formatDay, formatTime, viewerZone } from "../core/format";
 import { buildIcs } from "../core/ics";
 import { useSchedule } from "../hooks/useSchedule";
@@ -20,11 +21,19 @@ import SlotList from "./SlotList";
  * happening right now", and the page renders that: the queue when one is open,
  * otherwise the slots.
  */
-export default function SchedulePanel() {
+/** What the page is showing, for the intro above it. */
+export type ScheduleMode = "slots" | "queue" | "unavailable";
+
+export default function SchedulePanel({
+  onModeChange,
+}: {
+  onModeChange?: (mode: ScheduleMode) => void;
+} = {}) {
   const {
     state,
     place,
     error,
+    stale,
     loading,
     join,
     leave,
@@ -32,6 +41,28 @@ export default function SchedulePanel() {
     booking,
     selectDate,
   } = useSchedule();
+
+  // The confirmation sits above the calendar. On a phone the visitor has
+  // scrolled down to the times, so it is brought into view.
+  const confirmation = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (booking)
+      confirmation.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+  }, [booking]);
+
+  const mode: ScheduleMode | null = !state
+    ? null
+    : state.mode === "unavailable"
+      ? "unavailable"
+      : state.mode === "queue" && state.queue
+        ? "queue"
+        : "slots";
+  React.useEffect(() => {
+    if (mode) onModeChange?.(mode);
+  }, [mode, onModeChange]);
 
   // A screen of room while the schedule loads. With the spinner alone the
   // footer drew 215 px from the top of a phone, and the slots then pushed it
@@ -55,6 +86,12 @@ export default function SchedulePanel() {
 
   return (
     <Stack spacing={3} sx={{ minHeight: "100dvh" }}>
+      {stale ? (
+        <Alert severity="warning">
+          Could not refresh the schedule. Showing the last times I had, and
+          trying again.
+        </Alert>
+      ) : null}
       {state.mode === "unavailable" ? (
         <Alert severity="info">
           Online booking is still being set up. Email me and we will find a time
@@ -72,6 +109,7 @@ export default function SchedulePanel() {
         <>
           {booking ? (
             <Alert
+              ref={confirmation}
               severity="success"
               action={
                 <Button

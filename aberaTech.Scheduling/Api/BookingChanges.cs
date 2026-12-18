@@ -53,7 +53,8 @@ internal static class BookingChanges
         if (PhoneNumber.TryParse(options.HostPhoneE164, out var hostPhone))
         {
             var forHost = SchedulingEndpoints.NewMessage(
-                appointment, NotificationKind.HostCancelled, options, options.HostZone, now, now);
+                appointment, NotificationKind.HostCancelled, options,
+                await HostZones.CurrentAsync(database, options, cancellationToken), now, now);
             forHost.ToPhoneE164 = hostPhone.Value.E164;
             forHost.IdempotencyKey = $"{appointment.Id}:{NotificationKind.HostCancelled}";
             database.Outbox.Add(forHost);
@@ -126,7 +127,9 @@ internal static class BookingChanges
         if (PhoneNumber.TryParse(options.HostPhoneE164, out var hostPhone))
         {
             var forHost = Keyed(
-                SchedulingEndpoints.NewMessage(appointment, NotificationKind.HostMoved, options, options.HostZone, now, now),
+                SchedulingEndpoints.NewMessage(
+                    appointment, NotificationKind.HostMoved, options,
+                    await HostZones.CurrentAsync(database, options, cancellationToken), now, now),
                 now);
             forHost.ToPhoneE164 = hostPhone.Value.E164;
             database.Outbox.Add(forHost);

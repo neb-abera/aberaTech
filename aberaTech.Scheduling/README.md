@@ -75,7 +75,7 @@ and slots come from rules alone.
 | ---------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `ConnectionStrings:Scheduling`                 | Postgres. Migrations run at start                                                      |
 | `Database:UseEntraAuth`                        | Authenticate as the container's managed identity instead of with a password            |
-| `Scheduling:HostName`, `HostZoneId`            | Whose queue, and the zone rules are written in                                         |
+| `Scheduling:HostName`, `HostZoneId`            | Whose queue, and the last fallback zone for texts to the host, after the paired phone and the weekly hours |
 | `Scheduling:DefaultWindowDays`, `HorizonDays`  | Days sent up front, and the furthest anybody may book                                  |
 | `Twilio:AccountSid`, `AuthToken`, `FromNumber` | Sending                                                                                |
 | `Twilio:StatusCallbackUrl`                     | **Required**. Must be the exact public URL, which is what the signature covers         |

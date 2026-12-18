@@ -36,10 +36,14 @@ export interface MyPlace {
   projectedStart: string | null;
   minutesAway: number | null;
   beyondClose: boolean;
+  /** Whether this person will be texted. */
+  texts?: boolean;
 }
 
 export interface BookingConfirmation {
   id: string;
   startsAt: string;
   endsAt: string;
+  /** Whether a confirmation text is queued. */
+  texted?: boolean;
 }

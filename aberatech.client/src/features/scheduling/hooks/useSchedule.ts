@@ -36,13 +36,15 @@ interface Schedule {
   state: ScheduleState | null;
   place: MyPlace | null;
   error: string | null;
+  /** The last refresh failed and the page shows what it had. */
+  stale: boolean;
   loading: boolean;
   join: (
     name: string,
     phone: string,
     smsConsent: boolean,
   ) => Promise<string | null>;
-  leave: () => Promise<void>;
+  leave: () => Promise<string | null>;
   book: (
     startsAt: string,
     name: string,
@@ -54,6 +56,10 @@ interface Schedule {
   selectDate: (date: string) => void;
 }
 
+/** Said when a request never reached the server: a phone between towers, or Wi-Fi gone. */
+const Offline =
+  "Could not reach the site. Check your connection and try again.";
+
 /** A confirmed booking, with what the visitor asked to be sent. */
 export interface BookedTime extends BookingConfirmation {
   email: string;
@@ -64,6 +70,11 @@ export function useSchedule(): Schedule {
   const [state, setState] = useState<ScheduleState | null>(null);
   const [place, setPlace] = useState<MyPlace | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  // Once the page has shown a schedule, a failed poll keeps it. Replacing the
+  // page with an error threw away a half-filled booking form on every dropped
+  // connection, and on every 429 from a room sharing one address.
+  const loaded = useRef(false);
   const [booking, setBooking] = useState<BookedTime | null>(null);
   // The booking link this visitor came with. Read once, after the first
   // render, because the server renderer has no address to read.
@@ -107,7 +118,9 @@ export function useSchedule(): Schedule {
         if (!response.ok)
           throw new Error(`The schedule is unavailable (${response.status}).`);
         setState((await response.json()) as ScheduleState);
+        loaded.current = true;
         setError(null);
+        setStale(false);
 
         if (entryId.current) {
           const mine = await fetch(`/api/scheduling/queue/${entryId.current}`, {
@@ -125,7 +138,8 @@ export function useSchedule(): Schedule {
         }
       } catch (caught) {
         if ((caught as Error).name !== "AbortError") {
-          setError((caught as Error).message);
+          if (loaded.current) setStale(true);
+          else setError((caught as Error).message);
         }
       } finally {
         setLoading(false);
@@ -148,11 +162,21 @@ export function useSchedule(): Schedule {
 
   const join = useCallback(
     async (name: string, phone: string, smsConsent: boolean) => {
-      const response = await fetch("/api/scheduling/queue", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone, zoneId: viewerZone(), smsConsent }),
-      });
+      let response: Response;
+      try {
+        response = await fetch("/api/scheduling/queue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            phone,
+            zoneId: viewerZone(),
+            smsConsent,
+          }),
+        });
+      } catch {
+        return Offline;
+      }
 
       if (response.status === 429) {
         return "Too many attempts. Please wait a minute and try again.";
@@ -175,15 +199,29 @@ export function useSchedule(): Schedule {
   );
 
   const leave = useCallback(async () => {
-    if (!entryId.current) return;
+    if (!entryId.current) return null;
 
-    await fetch(`/api/scheduling/queue/${entryId.current}`, {
-      method: "DELETE",
-    });
+    // The place is forgotten only once the server has let it go. Forgetting
+    // it on a failed request told the visitor they had left while they were
+    // still in line.
+    try {
+      const response = await fetch(`/api/scheduling/queue/${entryId.current}`, {
+        method: "DELETE",
+      });
+      if (response.status === 429) {
+        return "Too many attempts. Please wait a minute and try again.";
+      }
+      if (!response.ok && response.status !== 404) {
+        return "Could not leave the queue. Please try again.";
+      }
+    } catch {
+      return Offline;
+    }
     localStorage.removeItem(StorageKey);
     entryId.current = null;
     setPlace(null);
     await refresh();
+    return null;
   }, [refresh]);
 
   const book = useCallback(
@@ -194,21 +232,26 @@ export function useSchedule(): Schedule {
       smsConsent: boolean,
       email: string,
     ) => {
-      const response = await fetch("/api/scheduling/book", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...linkHeaders(linkKey.current ?? null),
-        },
-        body: JSON.stringify({
-          startsAt,
-          name,
-          phone,
-          zoneId: viewerZone(),
-          smsConsent,
-          email,
-        }),
-      });
+      let response: Response;
+      try {
+        response = await fetch("/api/scheduling/book", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...linkHeaders(linkKey.current ?? null),
+          },
+          body: JSON.stringify({
+            startsAt,
+            name,
+            phone,
+            zoneId: viewerZone(),
+            smsConsent,
+            email,
+          }),
+        });
+      } catch {
+        return { error: Offline };
+      }
 
       if (response.status === 429) {
         return {
@@ -227,7 +270,11 @@ export function useSchedule(): Schedule {
       }
 
       const confirmed = (await response.json()) as BookingConfirmation;
-      setBooking({ ...confirmed, email, texted: smsConsent });
+      setBooking({
+        ...confirmed,
+        email,
+        texted: confirmed.texted ?? smsConsent,
+      });
       await refresh();
       return { error: null };
     },
@@ -240,6 +287,7 @@ export function useSchedule(): Schedule {
     state,
     place,
     error,
+    stale,
     loading,
     join,
     leave,

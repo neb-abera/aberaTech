@@ -34,6 +34,23 @@ public class MessageComposerTests
     }
 
     [Theory]
+    [InlineData(NotificationKind.Booked)]
+    [InlineData(NotificationKind.Cancelled)]
+    [InlineData(NotificationKind.Moved)]
+    [InlineData(NotificationKind.HostBooked)]
+    [InlineData(NotificationKind.HostCancelled)]
+    [InlineData(NotificationKind.HostInviteFailed)]
+    [InlineData(NotificationKind.HostMoved)]
+    public void A_booking_message_names_the_day(NotificationKind kind)
+    {
+        // A booking can be three weeks out. "Booked for 3:40 PM" left the
+        // visitor and the host to work out which day.
+        var message = MessageComposer.Compose(kind, "Neb Abera", Start, Zone("America/New_York"));
+
+        Assert.Contains("Tue 1 Jun, 3:40 PM EDT", message);
+    }
+
+    [Theory]
     [InlineData(NotificationKind.Joined)]
     [InlineData(NotificationKind.TimeChanged)]
     [InlineData(NotificationKind.Imminent)]
@@ -47,6 +64,7 @@ public class MessageComposerTests
     [InlineData(NotificationKind.HostInviteFailed)]
     [InlineData(NotificationKind.Moved)]
     [InlineData(NotificationKind.HostMoved)]
+    [InlineData(NotificationKind.QueueClosed)]
     public void Every_message_fits_in_one_billable_segment(NotificationKind kind)
     {
         // A body that spills past 160 characters silently doubles both the cost
@@ -70,7 +88,8 @@ public class MessageComposerTests
         NotificationKind.ReminderDayBefore,
         NotificationKind.Reminder,
         NotificationKind.Cancelled,
-        NotificationKind.Moved
+        NotificationKind.Moved,
+        NotificationKind.QueueClosed
     ];
 
     private static readonly NotificationKind[] ToHost =

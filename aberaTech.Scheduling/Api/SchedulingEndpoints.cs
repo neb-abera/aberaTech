@@ -60,7 +60,9 @@ public sealed record MyPlace(
     string State,
     string? ProjectedStart,
     int? MinutesAway,
-    bool BeyondClose = false);
+    bool BeyondClose = false,
+    /// <summary>Whether this person will be texted. The page promises texts only then.</summary>
+    bool Texts = false);
 
 public sealed record JoinRequest(string? Name, string? Phone, string? ZoneId, bool SmsConsent = false);
 
@@ -72,7 +74,8 @@ public sealed record BookRequest(
     bool SmsConsent = false,
     string? Email = null);
 
-public sealed record BookingConfirmation(Guid Id, string StartsAt, string EndsAt);
+/// <param name="Texted">Whether a confirmation text is queued. False for a number that replied STOP, whatever the box said.</param>
+public sealed record BookingConfirmation(Guid Id, string StartsAt, string EndsAt, bool Texted = false);
 
 public static class SchedulingEndpoints
 {
@@ -197,7 +200,8 @@ public static class SchedulingEndpoints
                     projection.Count > 0 ? Format(projection[0].ProjectedStart) : null,
                     Format(session.ClosesAt),
                     Format(wouldStart),
-                    wouldStart < session.ClosesAt)));
+                    wouldStart < session.ClosesAt),
+                ConsentDisclosure: Sms.ConsentDisclosure.Queue));
         }
 
         var all = await OfferedAsync(policy, database, options, busySource, now, cancellationToken);
@@ -350,7 +354,7 @@ public static class SchedulingEndpoints
             PhoneE164 = phone?.E164 ?? string.Empty,
             SmsConsent = request.SmsConsent,
             ConsentedAt = request.SmsConsent ? now : null,
-            ConsentDisclosure = request.SmsConsent ? Sms.ConsentDisclosure.Current : null,
+            ConsentDisclosure = request.SmsConsent ? Sms.ConsentDisclosure.Queue : null,
             ZoneId = ResolveZone(request.ZoneId, options).Id,
             Expected = session.DefaultDuration,
             State = QueueEntryState.Waiting,
@@ -377,7 +381,7 @@ public static class SchedulingEndpoints
         // The notification rows and the queue entry land in one commit. Either
         // this person is in the queue and we have undertaken to text them, or
         // neither happened.
-        notifier.Reconcile(session);
+        await notifier.ReconcileAsync(session, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
 
         return Results.Ok(new { id = entry.Id });
@@ -399,12 +403,16 @@ public static class SchedulingEndpoints
             .ThenInclude(session => session!.Entries)
             .FirstOrDefaultAsync(record => record.Id == entryId, cancellationToken);
 
-        if (entry?.Session is null)
+        var now = clock.GetCurrentInstant();
+
+        // A place in a queue that has closed is no place at all. Answered as
+        // gone, so the page forgets it, and a visitor back for the next queue
+        // sees the form to join rather than yesterday's position.
+        if (entry?.Session is null || !entry.Session.Open || entry.Session.ClosesAt <= now)
         {
             return Results.NotFound();
         }
 
-        var now = clock.GetCurrentInstant();
         var busy = await busySource.GetBusyAsync(FromNowUntil(now, entry.Session.ClosesAt), cancellationToken);
 
         var projection = QueueProjection.Project(
@@ -417,7 +425,8 @@ public static class SchedulingEndpoints
 
         if (mine is null)
         {
-            return Results.Ok(new MyPlace(entry.Id, entry.Position, 0, entry.State.ToString(), null, null));
+            return Results.Ok(new MyPlace(
+                entry.Id, entry.Position, 0, entry.State.ToString(), null, null, Texts: TextsFor(entry)));
         }
 
         var ahead = projection.Count(item => item.Position < mine.Position);
@@ -429,8 +438,12 @@ public static class SchedulingEndpoints
             entry.State.ToString(),
             Format(mine.ProjectedStart),
             (int)mine.WaitFrom(now).TotalMinutes,
-            mine.BeyondClose));
+            mine.BeyondClose,
+            TextsFor(entry)));
     }
+
+    private static bool TextsFor(QueueEntryRecord entry) =>
+        entry.SmsConsent && !string.IsNullOrEmpty(entry.PhoneE164);
 
     private static async Task<IResult> LeaveQueueAsync(
         Guid entryId,
@@ -463,7 +476,7 @@ public static class SchedulingEndpoints
         // well want to hear about.
         if (entry.Session is not null)
         {
-            notifier.Reconcile(entry.Session);
+            await notifier.ReconcileAsync(entry.Session, cancellationToken);
         }
 
         await database.SaveChangesAsync(cancellationToken);
@@ -605,7 +618,8 @@ public static class SchedulingEndpoints
 
         if (PhoneNumber.TryParse(options.HostPhoneE164, out var hostPhone))
         {
-            var forHost = NewMessage(appointment, NotificationKind.HostBooked, options, options.HostZone, now, now);
+            var hostZone = await HostZones.CurrentAsync(database, options, cancellationToken);
+            var forHost = NewMessage(appointment, NotificationKind.HostBooked, options, hostZone, now, now);
             forHost.ToPhoneE164 = hostPhone.Value.E164;
             forHost.IdempotencyKey = $"{appointment.Id}:{NotificationKind.HostBooked}";
             database.Outbox.Add(forHost);
@@ -622,7 +636,11 @@ public static class SchedulingEndpoints
             return Results.Conflict(new { error = "That time was just taken. Please pick another." });
         }
 
-        return Results.Ok(new BookingConfirmation(appointment.Id, Format(startsAt), Format(endsAt)));
+        return Results.Ok(new BookingConfirmation(
+            appointment.Id,
+            Format(startsAt),
+            Format(endsAt),
+            appointment.SmsConsent && !string.IsNullOrEmpty(appointment.PhoneE164)));
     }
 
     /// <summary>

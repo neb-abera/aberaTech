@@ -41,6 +41,7 @@ const kinds: Record<string, string> = {
   HostInviteFailed: "Invite failed, to you",
   Moved: "New time",
   HostMoved: "New time, to you",
+  QueueClosed: "Queue closed",
 };
 
 /** The kinds Google Calendar carries rather than a text. */

@@ -21,7 +21,7 @@ interface Props {
     smsConsent: boolean,
   ) => Promise<string | null>;
   consentDisclosure: string;
-  onLeave: () => Promise<void>;
+  onLeave: () => Promise<string | null>;
 }
 
 /**
@@ -48,6 +48,12 @@ export default function QueuePanel({
     event.preventDefault();
     setBusy(true);
     setError(await onJoin(name.trim(), phone.trim(), smsConsent));
+    setBusy(false);
+  };
+
+  const leave = async () => {
+    setBusy(true);
+    setError(await onLeave());
     setBusy(false);
   };
 
@@ -87,17 +93,21 @@ export default function QueuePanel({
               </Alert>
             ) : (
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                This updates on its own. I will text you if the estimate moves
-                by more than ten minutes, and again when you are up.
+                {place.texts
+                  ? "This updates on its own. I will text you if the estimate moves by more than ten minutes, and again when you are up."
+                  : "This updates on its own. Keep this page open to see your place move."}
               </Typography>
             )}
+
+            {error ? <Alert severity="error">{error}</Alert> : null}
 
             <Box>
               <Button
                 variant="outlined"
                 color="inherit"
                 size="small"
-                onClick={() => void onLeave()}
+                disabled={busy}
+                onClick={() => void leave()}
               >
                 Leave the queue
               </Button>
@@ -134,9 +144,8 @@ export default function QueuePanel({
 
           {queue.acceptingJoins ? null : (
             <Alert severity="warning">
-              The queue is full for today — anyone joining now would not be
-              reached before it closes. Book a time instead and I will text you
-              a confirmation.
+              The queue is full for today. Anyone joining now would not be
+              reached before it closes.
             </Alert>
           )}
 
