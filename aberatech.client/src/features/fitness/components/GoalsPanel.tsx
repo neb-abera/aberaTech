@@ -351,17 +351,6 @@ function GoalLine({
                     sx={{ ml: 0.5, height: 20 }}
                   />
                 ) : null}
-                {row.current.on ? (
-                  <Typography
-                    component="span"
-                    variant="caption"
-                    color="text.secondary"
-                    data-testid="latest-age"
-                  >
-                    {" "}
-                    {agoWords(daysSince(row.current.on))}
-                  </Typography>
-                ) : null}
               </Box>
             </Tooltip>
           ) : row.metric ? (
@@ -370,6 +359,17 @@ function GoalLine({
             "not measured"
           )}
           {test ? <Points value={row.pointsNow} /> : null}
+          {row.current?.on ? (
+            <Typography
+              component="span"
+              variant="caption"
+              color="text.secondary"
+              data-testid="latest-age"
+              sx={{ display: "block", whiteSpace: "nowrap" }}
+            >
+              {agoWords(daysSince(row.current.on))}
+            </Typography>
+          ) : null}
         </TableCell>
         <TableCell align="right" sx={{ whiteSpace: WRAP_ON_PHONE }}>
           {row.goal !== null
