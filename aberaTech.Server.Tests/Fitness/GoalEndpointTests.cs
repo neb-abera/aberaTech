@@ -528,34 +528,6 @@ public sealed class GoalEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task A_read_only_workbook_is_not_offered_for_edit_and_a_save_says_why_in_words()
-    {
-        // The synthetic fixture under make up is mounted read-only. The page
-        // reads it, offers no save, and a save that comes anyway gets a plain
-        // sentence, never the exception's own text.
-        if (Environment.UserName == "root") Assert.Skip("root writes a read-only file anyway.");
-        using var app = App();
-        await SeedAsync(app);
-        File.SetAttributes(WorkbookPath, FileAttributes.ReadOnly);
-        try
-        {
-            var goals = await GoalsAsync(app);
-            Assert.False(goals.GetProperty("source").GetProperty("canWrite").GetBoolean());
-
-            var response = await app.Factory.CreateClient().PutAsJsonAsync("/api/fitness/goals/workbook/8", new { value = 70 }, TestContext.Current.CancellationToken);
-
-            var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-            Assert.NotEqual(HttpStatusCode.NoContent, response.StatusCode);
-            Assert.Contains("The goals file on this server cannot be written, so the goal was not saved.", body);
-            Assert.DoesNotContain(".xlsx", body);
-        }
-        finally
-        {
-            File.SetAttributes(WorkbookPath, FileAttributes.Normal);
-        }
-    }
-
-    [Fact]
     public async Task A_save_goes_to_the_copy_and_leaves_a_read_only_workbook_alone()
     {
         // With a copy path, as under make up, a save lands in the copy and
@@ -588,7 +560,10 @@ public sealed class GoalEndpointTests : IDisposable
     [Fact]
     public async Task A_copy_with_no_folder_is_not_offered_for_edit()
     {
-        // Holds as root too: a missing folder refuses every writer.
+        // A workbook the server cannot write is read, offered for no save,
+        // and a save that comes anyway gets a plain sentence. A missing
+        // folder refuses root too, so this never skips: the CI stage runs as
+        // root and tolerates no skipped test.
         File.WriteAllBytes(WorkbookPath, WorkbookFixture.Build());
         var copy = Path.Combine(_directory, "missing", "goals.xlsx");
         using var app = new FitnessApp(builder => builder
@@ -601,7 +576,9 @@ public sealed class GoalEndpointTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        Assert.Equal("The goals file on this server cannot be written, so the goal was not saved.", body.GetProperty("error").GetString());
+        var error = body.GetProperty("error").GetString();
+        Assert.Equal("The goals file on this server cannot be written, so the goal was not saved.", error);
+        Assert.DoesNotContain(".xlsx", error, StringComparison.Ordinal);
     }
 
     [Fact]
