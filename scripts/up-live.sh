@@ -55,14 +55,15 @@ if [ -z "$LIVE_NOTION_TOKEN" ]; then
   exit 1
 fi
 
-compose=(${COMPOSE:-docker compose} -f compose.yaml -f compose.live.yaml)
+read -r -a compose_cmd <<< "${COMPOSE:-docker compose}"
+compose=("${compose_cmd[@]}" -f compose.yaml -f compose.live.yaml)
 mode="${LIVE_FITNESS:-live}"
 pg_group="${LIVE_PG_GROUP:-facewoof-rg}"
 pg_server="${LIVE_PG_SERVER:-abera-postgres}"
 pg_host="${LIVE_PG_HOST:-$pg_server.postgres.database.azure.com}"
 pg_user="${LIVE_PG_USER:-$(az account show --query user.name -o tsv)}"
 config_dir="$HOME/.config/aberatech"
-worktree="$(basename "$PWD" | tr 'A-Z' 'a-z')"
+worktree="$(basename "$PWD" | tr '[:upper:]' '[:lower:]')"
 pgpass="$config_dir/live-pgpass-$worktree"
 refresh_pid="$config_dir/live-refresh-$worktree.pid"
 
@@ -124,6 +125,7 @@ if [ "$mode" = copy ]; then
   # pg_restore into its own socket.
   "${compose[@]}" exec -T db dropdb -U scheduling --if-exists fitness_live
   "${compose[@]}" exec -T db createdb -U scheduling fitness_live
+  # shellcheck disable=SC2016 # the inner shell expands these, in the db container
   LIVE_PG_TOKEN="$(cut -d: -f5- "$pgpass")" \
     "${compose[@]}" exec -T -e LIVE_PG_TOKEN -e PG_HOST="$pg_host" -e PG_USER="$pg_user" db sh -euo pipefail -c '
     PGPASSWORD="$LIVE_PG_TOKEN" PGOPTIONS="-c default_transaction_read_only=on" \
