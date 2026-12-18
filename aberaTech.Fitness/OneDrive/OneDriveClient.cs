@@ -34,6 +34,14 @@ public sealed class OneDriveOptions
     /// </summary>
     public string LocalWorkbookPath { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Where a goal saved on the page goes when <see cref="LocalWorkbookPath"/>
+    /// is read only, such as the fixture `make up` mounts: a copy made on the
+    /// first save, read in its place from then on. Empty saves into
+    /// <see cref="LocalWorkbookPath"/> itself, as the tests do.
+    /// </summary>
+    public string LocalWorkbookCopyPath { get; set; } = string.Empty;
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ClientId) && !string.IsNullOrWhiteSpace(ClientSecret);
 }
 

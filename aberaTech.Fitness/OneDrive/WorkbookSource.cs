@@ -86,7 +86,7 @@ public sealed class WorkbookSource(
 
     public async Task<WorkbookRead> ReadAsync(CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(options.LocalWorkbookPath)) return ReadLocal(options.LocalWorkbookPath);
+        if (!string.IsNullOrWhiteSpace(options.LocalWorkbookPath)) return ReadLocal(LocalReadPath);
         if (!options.IsConfigured) return new WorkbookRead(null, "OneDrive", null, null, null, Configured: false, Connected: false, Path: options.WorkbookPath);
 
         await cache.Gate.WaitAsync(cancellationToken);
@@ -102,7 +102,7 @@ public sealed class WorkbookSource(
 
     public async Task<WorkbookWrite> WriteAsync(int row, string column, double value, bool time, CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(options.LocalWorkbookPath)) return await WriteLocalAsync(options.LocalWorkbookPath, row, column, value, time, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(options.LocalWorkbookPath)) return await WriteLocalAsync(row, column, value, time, cancellationToken);
         if (!options.IsConfigured) return new WorkbookWrite("This deployment has no OneDrive connection set up.");
 
         await cache.Gate.WaitAsync(cancellationToken);
@@ -147,12 +147,29 @@ public sealed class WorkbookSource(
         }
     }
 
-    private async Task<WorkbookWrite> WriteLocalAsync(string path, int row, string column, double value, bool time, CancellationToken cancellationToken)
+    /// <summary>The file a local save writes: the copy when one is set, else the workbook itself.</summary>
+    private string LocalWritePath =>
+        string.IsNullOrWhiteSpace(options.LocalWorkbookCopyPath) ? options.LocalWorkbookPath : options.LocalWorkbookCopyPath;
+
+    /// <summary>The file a local read takes: the copy once a save has made it, else the workbook.</summary>
+    private string LocalReadPath =>
+        !string.IsNullOrWhiteSpace(options.LocalWorkbookCopyPath) && File.Exists(options.LocalWorkbookCopyPath)
+            ? options.LocalWorkbookCopyPath
+            : options.LocalWorkbookPath;
+
+    /// <summary>Whether a local save can land: the file it writes, or for a copy not made yet, its folder.</summary>
+    private bool LocalWritable()
+    {
+        var path = LocalWritePath;
+        return File.Exists(path) ? Writable(path) : Directory.Exists(System.IO.Path.GetDirectoryName(path));
+    }
+
+    private async Task<WorkbookWrite> WriteLocalAsync(int row, string column, double value, bool time, CancellationToken cancellationToken)
     {
         try
         {
-            var bytes = await File.ReadAllBytesAsync(path, cancellationToken);
-            await File.WriteAllBytesAsync(path, GoalWorkbook.SetNumber(bytes, row, column, value, time), cancellationToken);
+            var bytes = await File.ReadAllBytesAsync(LocalReadPath, cancellationToken);
+            await File.WriteAllBytesAsync(LocalWritePath, GoalWorkbook.SetNumber(bytes, row, column, value, time), cancellationToken);
             return WorkbookWrite.Saved;
         }
         catch (GoalWorkbookException e)
@@ -230,7 +247,7 @@ public sealed class WorkbookSource(
         {
             using var stream = File.OpenRead(path);
             var sheet = GoalWorkbook.Parse(stream);
-            return new WorkbookRead(sheet, "file", clock.GetCurrentInstant(), File.GetLastWriteTimeUtc(path), null, true, true, CanWrite: Writable(path), Path: path);
+            return new WorkbookRead(sheet, "file", clock.GetCurrentInstant(), File.GetLastWriteTimeUtc(path), null, true, true, CanWrite: LocalWritable(), Path: path);
         }
         catch (Exception e) when (e is GoalWorkbookException or IOException or UnauthorizedAccessException)
         {

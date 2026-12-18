@@ -556,6 +556,55 @@ public sealed class GoalEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_save_goes_to_the_copy_and_leaves_a_read_only_workbook_alone()
+    {
+        // With a copy path, as under make up, a save lands in the copy and
+        // the page reads the copy from then on. The fixture stays as committed.
+        File.WriteAllBytes(WorkbookPath, WorkbookFixture.Build());
+        var before = File.ReadAllBytes(WorkbookPath);
+        var copy = Path.Combine(_directory, "scratch", "goals.xlsx");
+        Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+        using var app = new FitnessApp(builder => builder
+            .UseSetting("OneDrive:LocalWorkbookPath", WorkbookPath)
+            .UseSetting("OneDrive:LocalWorkbookCopyPath", copy));
+        await SeedAsync(app);
+        var client = app.Factory.CreateClient();
+        Assert.True((await GoalsAsync(app)).GetProperty("source").GetProperty("canWrite").GetBoolean());
+
+        var response = await client.PutAsJsonAsync("/api/fitness/goals/workbook/8", new { value = 70 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(before, File.ReadAllBytes(WorkbookPath));
+        using (var file = File.OpenRead(copy))
+        {
+            Assert.Equal(70, aberaTech.Fitness.Workbook.GoalWorkbook.Parse(file).Rows.Single(r => r.Row == 8).Goal.Number);
+        }
+
+        var goals = await GoalsAsync(app);
+        Assert.Equal(70, GoalRow(goals, 8).GetProperty("goal").GetDouble());
+        Assert.Equal(copy, goals.GetProperty("source").GetProperty("path").GetString());
+    }
+
+    [Fact]
+    public async Task A_copy_with_no_folder_is_not_offered_for_edit()
+    {
+        // Holds as root too: a missing folder refuses every writer.
+        File.WriteAllBytes(WorkbookPath, WorkbookFixture.Build());
+        var copy = Path.Combine(_directory, "missing", "goals.xlsx");
+        using var app = new FitnessApp(builder => builder
+            .UseSetting("OneDrive:LocalWorkbookPath", WorkbookPath)
+            .UseSetting("OneDrive:LocalWorkbookCopyPath", copy));
+        await SeedAsync(app);
+        Assert.False((await GoalsAsync(app)).GetProperty("source").GetProperty("canWrite").GetBoolean());
+
+        var response = await app.Factory.CreateClient().PutAsJsonAsync("/api/fitness/goals/workbook/8", new { value = 70 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("The goals file on this server cannot be written, so the goal was not saved.", body.GetProperty("error").GetString());
+    }
+
+    [Fact]
     public async Task A_time_goal_is_sent_in_seconds_and_stored_as_a_time()
     {
         using var app = App();

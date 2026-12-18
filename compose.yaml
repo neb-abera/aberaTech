@@ -179,6 +179,10 @@ services:
         IN_DOCKER: "true"
     volumes:
       - ./aberaTech.Server.Tests/Fitness/Fixtures/goals.xlsx:/fixtures/goals.xlsx:ro
+    # A goal saved on the page goes to a copy here, so the tracked fixture
+    # stays as committed. It lasts until the container is recreated.
+    tmpfs:
+      - /scratch:mode=1777
     # The app runs as the image's own user, and a checkout with umask 007
     # (the dev box) leaves the fixture rw-rw----, so /fitness answered
     # "Access to the path '/fixtures/goals.xlsx' is denied". The checkout's
@@ -203,6 +207,7 @@ services:
       # of the athlete's layout, kept equal to the builder by
       # GoalsFixtureFileTests. Development and the e2e suite only.
       OneDrive__LocalWorkbookPath: "/fixtures/goals.xlsx"
+      OneDrive__LocalWorkbookCopyPath: "/scratch/goals.xlsx"
       # The owner pages under `make e2e`: a sign-in that skips Google for
       # the first allowed address, a dev box in memory, and the token the
       # suite's fake agent reports with. All three are Development-only

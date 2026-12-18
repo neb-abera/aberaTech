@@ -128,6 +128,34 @@ test("the console opens on the workbook's goals, in its groups and order", async
   expect(Math.max(...bottoms) - tabsTop).toBeLessThan(900 * 1.2);
 });
 
+// On 2026-12-17 the Strength table ran past the card on an iPhone 17 Pro:
+// its Forecast column read "For" and "hc". A tag never wrapped, so the Goal
+// column was as wide as "Evoke SFAS-ready 250 lb ×5".
+test("every goals table fits an iPhone screen without scrolling sideways", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.goto("/fitness?tab=goals");
+  const tables = page.locator("table[aria-labelledby]");
+  await expect(tables.first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
+
+  const sideways = await tables.evaluateAll((all) =>
+    all.map((table) => {
+      const box = table.parentElement as HTMLElement;
+      const name = document.getElementById(
+        table.getAttribute("aria-labelledby") ?? "",
+      )?.textContent;
+      return { name, over: box.scrollWidth - box.clientWidth };
+    }),
+  );
+  expect(sideways.filter((t) => t.over > 0)).toEqual([]);
+  const pageOver = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(pageOver).toBeLessThanOrEqual(0);
+});
+
 // The treadmill incline is a setting on the Data tab. The test brings its own
 // treadmill run, because the console hides its cards while the log is empty,
 // and removes the run and the setting before it ends, so the next run and the
