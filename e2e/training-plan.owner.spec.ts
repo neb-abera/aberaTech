@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { openAsOwner } from "./owner-session";
 
-// The Evoke plan as the owner, the first section of the /fitness Plan tab,
+// The Evoke plan as the owner, the last section of the /fitness Training tab,
 // against the compose app and its Notion in memory (FakeNotion.cs, made up
 // in the shape of production's plan: 749 workouts over weeks 1 to 41, with
 // 14 and 29 empty, 99 notes): open it from the tab, move between weeks,
@@ -10,18 +10,18 @@ import { openAsOwner } from "./owner-session";
 // plan's archive with their own names.
 
 const ready = 'nav[aria-label="Weeks"]';
-const home = "/fitness?tab=plan&open=evoke";
+const home = "/fitness?tab=training&open=evoke";
 const guide =
   "Sample guide: aerobic base training for new runners, with a primer";
 const analysis = "Sample analysis: how the three training blocks build";
 
-test("the Evoke plan starts collapsed on the Plan tab, and opens from its heading", async ({
+test("the Evoke plan starts collapsed on the Training tab, and opens from its heading", async ({
   page,
 }) => {
   await openAsOwner(page, home, ready);
   await page.goto("/fitness");
-  await page.getByRole("tab", { name: "Plan" }).click();
-  // The Plan tab holds several sections, so each starts collapsed.
+  await page.getByRole("tab", { name: "Training" }).click();
+  // The Training tab holds several sections, so each starts collapsed.
   const section = page.getByRole("button", { name: "Evoke plan" });
   await expect(section).toHaveAttribute("aria-expanded", "false");
   await section.click();
@@ -71,7 +71,7 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
   expect(await readFile(await intro.path(), "utf8")).toMatch(/^%PDF-1\.4/);
 
   await page.getByRole("button", { name: "Next week" }).click();
-  await expect(page).toHaveURL(/\?tab=plan&open=evoke&week=2$/);
+  await expect(page).toHaveURL(/\?tab=training&open=evoke&week=2$/);
   const second = page.getByRole("region", { name: "Week 2" });
   await expect(second.getByText("Block 1. Block 1 Week 2 Notes")).toBeVisible();
   await second.getByText("Heart rate drift test").click();
@@ -119,7 +119,7 @@ test("the owner opens a page the plan links in place", async ({ page }) => {
   await related.getByRole("button", { name: guide }).click();
   // Production's guide holds two callouts and two tables.
   await expect(related.getByRole("table")).toHaveCount(2);
-  await expect(page).toHaveURL(/\?tab=plan&open=evoke$/);
+  await expect(page).toHaveURL(/\?tab=training&open=evoke$/);
   await expect(page.locator(ready)).toBeVisible();
 
   await related.getByRole("button", { name: analysis }).click();

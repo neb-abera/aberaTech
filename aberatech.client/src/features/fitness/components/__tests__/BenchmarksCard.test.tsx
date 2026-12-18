@@ -105,7 +105,7 @@ describe("BenchmarksCard", () => {
       within(caveat)
         .getByRole("link", { name: "Pace calculator" })
         .getAttribute("href"),
-    ).toBe("/?tab=calculators&open=calculator#pace-calculator");
+    ).toBe("/?tab=calculators&open=calculator#calculators-calculator");
     const marathon = within(road).getByRole("rowheader", { name: "Marathon" })
       .parentElement as HTMLElement;
     within(marathon).getByText("2:56:53");

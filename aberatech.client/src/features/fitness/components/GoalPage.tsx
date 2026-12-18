@@ -538,7 +538,11 @@ export default function GoalPage({
               </Button>
             ) : null}
           </Stack>
-          {input ? <Box sx={{ mt: 1.5 }}>{input.render()}</Box> : null}
+          {input ? (
+            <Box component="section" aria-label={input.label} sx={{ mt: 1.5 }}>
+              {input.render()}
+            </Box>
+          ) : null}
         </Block>
       ) : null}
     </Stack>
