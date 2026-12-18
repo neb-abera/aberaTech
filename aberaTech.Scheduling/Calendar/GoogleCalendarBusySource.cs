@@ -57,6 +57,10 @@ public sealed class GoogleCalendarBusySource(
 
             if (accessToken is null)
             {
+                // Connected, and Google refused the token: the grant was
+                // withdrawn or expired. Every slot now looks free, so it is
+                // said, where before it was silent.
+                logger.LogWarning("Google refused the stored calendar token. Slots may be offered that are busy on the calendar.");
                 return [];
             }
 
@@ -117,8 +121,20 @@ public sealed class GoogleCalendarBusySource(
         using var document = JsonDocument.Parse(json);
 
         if (!document.RootElement.TryGetProperty("calendars", out var calendars)
-            || !calendars.TryGetProperty(calendarId, out var calendar)
-            || !calendar.TryGetProperty("busy", out var busy))
+            || !calendars.TryGetProperty(calendarId, out var calendar))
+        {
+            throw new InvalidOperationException($"Google free/busy did not answer for calendar {calendarId}.");
+        }
+
+        // Google answers 200 with an errors list and no busy times for a
+        // calendar it cannot read. Read as an empty calendar, that offered
+        // every slot and logged nothing.
+        if (calendar.TryGetProperty("errors", out var errors) && errors.GetArrayLength() > 0)
+        {
+            throw new InvalidOperationException($"Google free/busy reported {errors} for calendar {calendarId}.");
+        }
+
+        if (!calendar.TryGetProperty("busy", out var busy))
         {
             return [];
         }

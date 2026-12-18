@@ -220,7 +220,7 @@ public sealed class OutboxDispatcher(
                     message.Kind,
                     result.Error);
 
-                TellHostIfInviteFailed(database, message, appointment, options, now);
+                await TellHostIfInviteFailedAsync(database, message, appointment, options, now, cancellationToken);
             }
             else
             {
@@ -228,7 +228,7 @@ public sealed class OutboxDispatcher(
 
                 if (message.State == DeliveryState.DeadLettered)
                 {
-                    TellHostIfInviteFailed(database, message, appointment, options, now);
+                    await TellHostIfInviteFailedAsync(database, message, appointment, options, now, cancellationToken);
                 }
             }
         }
@@ -276,12 +276,13 @@ public sealed class OutboxDispatcher(
     /// texts' own retries. Nothing is sent for a booking canceled first, or
     /// when no host number is configured.
     /// </remarks>
-    private static void TellHostIfInviteFailed(
+    private static async Task TellHostIfInviteFailedAsync(
         SchedulingDbContext database,
         OutboxMessage message,
         Appointment? appointment,
         SchedulingOptions options,
-        Instant now)
+        Instant now,
+        CancellationToken cancellationToken)
     {
         if (message.Kind != NotificationKind.CalendarInvite
             || appointment is null
@@ -301,7 +302,7 @@ public sealed class OutboxDispatcher(
                 NotificationKind.HostInviteFailed,
                 options.HostName,
                 appointment.StartsAt,
-                options.HostZone,
+                await Api.HostZones.CurrentAsync(database, options, cancellationToken),
                 options.BrandName),
             State = DeliveryState.Pending,
             CreatedAt = now,

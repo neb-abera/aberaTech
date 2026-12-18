@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using aberaTech.Scheduling.Data;
 using aberaTech.Server.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
 using Xunit;
@@ -188,7 +189,98 @@ public sealed class SchedulingRouteTests : IDisposable
         Assert.Equal("Waiting", (await alice.GetFromJsonAsync<JsonElement>($"/api/scheduling/queue/{alicesPlace}")).GetProperty("state").GetString());
     }
 
+    [PostgresFact]
+    public async Task A_place_in_a_closed_queue_is_gone()
+    {
+        await OpenQueueAsync();
+        using var visitor = _app!.CreateClient();
+        var place = await JoinAsync(visitor, "Private Snuffy");
+
+        using (var scope = _app.Factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
+            foreach (var session in database.QueueSessions) session.Open = false;
+            await database.SaveChangesAsync();
+        }
+
+        // Answered as gone, so a visitor back for the next queue is offered
+        // the form to join rather than yesterday's position.
+        using var response = await visitor.GetAsync($"/api/scheduling/queue/{place}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task You_are_up_goes_to_the_person_the_host_calls_and_to_nobody_else()
+    {
+        await OpenQueueAsync();
+        using var visitor = _app!.CreateClient();
+        var alice = await JoinWithTextsAsync(visitor, "Alice", "2025550101");
+        var bob = await JoinWithTextsAsync(visitor, "Bob", "2025550102");
+
+        Assert.Empty(await YourTurnTextsAsync());
+
+        using (var scope = _app.Factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
+            var notifier = scope.ServiceProvider.GetRequiredService<aberaTech.Scheduling.Domain.QueueNotifier>();
+            var entry = await database.QueueEntries.Include(record => record.Session!).ThenInclude(session => session.Entries)
+                .SingleAsync(record => record.Id == alice);
+            entry.State = aberaTech.Scheduling.Domain.QueueEntryState.Serving;
+            entry.StartedAt = SystemClock.Instance.GetCurrentInstant();
+            await notifier.ReconcileAsync(entry.Session!, CancellationToken.None);
+            await database.SaveChangesAsync();
+        }
+
+        // Bob is now first in line, and is still not told he is up while the
+        // host is with Alice.
+        Assert.Equal([alice], await YourTurnTextsAsync());
+        Assert.DoesNotContain(bob, await YourTurnTextsAsync());
+    }
+
+    [PostgresFact]
+    public async Task A_text_to_the_host_is_in_the_zone_of_the_paired_phone()
+    {
+        await OpenEveryDayAsync();
+        using var scope = _app!.Factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
+        var options = scope.ServiceProvider.GetRequiredService<aberaTech.Scheduling.SchedulingOptions>();
+
+        // No phone: the zone the weekly hours are written in.
+        Assert.Equal("Etc/UTC", (await aberaTech.Scheduling.Api.HostZones.CurrentAsync(database, options, CancellationToken.None)).Id);
+
+        database.AlertDevices.Add(new aberaTech.Scheduling.Alerts.AlertDeviceRecord
+        {
+            Id = Guid.NewGuid(),
+            Name = "iPhone",
+            TokenHash = [1],
+            CreatedAt = SystemClock.Instance.GetCurrentInstant(),
+            LastSeenAt = SystemClock.Instance.GetCurrentInstant(),
+            TimeZone = "America/Chicago"
+        });
+        await database.SaveChangesAsync();
+
+        Assert.Equal("America/Chicago", (await aberaTech.Scheduling.Api.HostZones.CurrentAsync(database, options, CancellationToken.None)).Id);
+    }
+
     // ------------------------------------------------------------ plumbing
+
+    private static async Task<Guid> JoinWithTextsAsync(HttpClient client, string name, string phone)
+    {
+        using var response = await client.PostAsJsonAsync(
+            "/api/scheduling/queue", new { name, phone, zoneId = "Etc/UTC", smsConsent = true });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    private async Task<List<Guid>> YourTurnTextsAsync()
+    {
+        using var scope = _app!.Factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
+        return await database.Outbox
+            .Where(message => message.Kind == aberaTech.Scheduling.Domain.NotificationKind.YourTurn)
+            .Select(message => message.QueueEntryId!.Value)
+            .ToListAsync();
+    }
 
     /// <summary>Opening hours all day, every day, so there is always a slot to book.</summary>
     private async Task OpenEveryDayAsync()

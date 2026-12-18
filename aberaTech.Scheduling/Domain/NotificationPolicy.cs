@@ -50,7 +50,10 @@ public enum NotificationKind
     Moved = 13,
 
     /// <summary>A booking followed its calendar event to a new time. Sent to the host.</summary>
-    HostMoved = 14
+    HostMoved = 14,
+
+    /// <summary>The host closed the queue with this person still waiting.</summary>
+    QueueClosed = 15
 }
 
 /// <summary>Which provider carries each kind.</summary>

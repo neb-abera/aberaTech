@@ -4,6 +4,7 @@ using System.Text.Json;
 using aberaTech.Server.Tests.Security;
 using aberaTech.Server.Tests.Support;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -196,6 +197,28 @@ public sealed class AdminRouteDatabaseTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, (await host.PostAsync("/api/scheduling/admin/session/close", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await host.PostAsync("/api/scheduling/admin/session/close", null)).StatusCode);
         Assert.False((await host.GetFromJsonAsync<JsonElement>("/api/scheduling/admin/queue")).GetProperty("open").GetBoolean());
+    }
+
+    [PostgresFact]
+    public async Task Closing_the_queue_texts_everybody_still_waiting()
+    {
+        using var host = Host();
+        using var visitor = _app!.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await host.PostAsJsonAsync("/api/scheduling/admin/session", new { name = "Office hours" })).StatusCode);
+        using var joined = await visitor.PostAsJsonAsync(
+            "/api/scheduling/queue", new { name = "Private Snuffy", phone = "2025550123", zoneId = "Etc/UTC", smsConsent = true });
+        var snuffy = (await joined.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await host.PostAsync("/api/scheduling/admin/session/close", null)).StatusCode);
+
+        // Before, the page turned into the calendar and the phone said nothing.
+        using var scope = _app.Factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<aberaTech.Scheduling.Data.SchedulingDbContext>();
+        var closed = await database.Outbox
+            .Where(message => message.Kind == aberaTech.Scheduling.Domain.NotificationKind.QueueClosed)
+            .ToListAsync();
+        Assert.Equal(snuffy, Assert.Single(closed).QueueEntryId);
+        Assert.Equal("+12025550123", closed[0].ToPhoneE164);
     }
 
     [PostgresFact]

@@ -247,6 +247,8 @@ public static class AdminEndpoints
 
     private static async Task<IResult> CloseSessionAsync(
         SchedulingDbContext database,
+        IClock clock,
+        SchedulingOptions options,
         CancellationToken cancellationToken)
     {
         var session = await database.QueueSessions.FirstOrDefaultAsync(candidate => candidate.Open, cancellationToken);
@@ -257,6 +259,34 @@ public static class AdminEndpoints
         }
 
         session.Open = false;
+
+        // Everybody still waiting is told, in the same commit. Before, their
+        // page quietly turned into the calendar and their phone said nothing.
+        var now = clock.GetCurrentInstant();
+        var waiting = await database.QueueEntries
+            .Where(entry => entry.SessionId == session.Id
+                            && entry.State == QueueEntryState.Waiting
+                            && entry.SmsConsent
+                            && entry.PhoneE164 != string.Empty)
+            .ToListAsync(cancellationToken);
+
+        foreach (var entry in waiting)
+        {
+            var zone = DateTimeZoneProviders.Tzdb.GetZoneOrNull(entry.ZoneId) ?? options.HostZone;
+            database.Outbox.Add(new OutboxMessage
+            {
+                Id = Guid.NewGuid(),
+                QueueEntryId = entry.Id,
+                Kind = NotificationKind.QueueClosed,
+                ToPhoneE164 = entry.PhoneE164,
+                Body = MessageComposer.Compose(NotificationKind.QueueClosed, options.HostName, now, zone, options.BrandName),
+                State = DeliveryState.Pending,
+                CreatedAt = now,
+                NextAttemptAt = now,
+                IdempotencyKey = $"{entry.Id}:{NotificationKind.QueueClosed}"
+            });
+        }
+
         await database.SaveChangesAsync(cancellationToken);
 
         return Results.NoContent();
@@ -302,7 +332,7 @@ public static class AdminEndpoints
 
         entry.Expected = Duration.FromMinutes(minutes);
 
-        notifier.Reconcile(entry.Session);
+        await notifier.ReconcileAsync(entry.Session, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
 
         return Results.NoContent();
@@ -345,7 +375,7 @@ public static class AdminEndpoints
             entry.StartedAt = clock.GetCurrentInstant();
         }
 
-        notifier.Reconcile(entry.Session);
+        await notifier.ReconcileAsync(entry.Session, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
 
         return Results.NoContent();

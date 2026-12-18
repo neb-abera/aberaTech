@@ -78,20 +78,20 @@ public class GoogleFreeBusyParseTests
     }
 
     [Fact]
-    public void An_error_for_the_calendar_yields_nothing_rather_than_throwing()
+    public void An_error_for_the_calendar_is_a_failure_rather_than_a_free_calendar()
     {
-        // Google reports per-calendar errors in the body with a 200. Treating
-        // that as an exception would take the booking page down over a calendar
-        // the host renamed.
+        // Google reports per-calendar errors in the body with a 200. Read as
+        // an empty calendar, every slot looked free and nothing was logged.
+        // CompositeBusySource catches the throw, logs it, and keeps the page up.
         const string json = """
             {"calendars":{"primary":{"errors":[{"domain":"global","reason":"notFound"}],"busy":[]}}}
             """;
 
-        Assert.Empty(GoogleCalendarBusySource.Parse(json, CalendarId));
+        Assert.Throws<InvalidOperationException>(() => GoogleCalendarBusySource.Parse(json, CalendarId));
     }
 
     [Fact]
-    public void A_response_for_a_different_calendar_yields_nothing()
+    public void A_response_for_a_different_calendar_is_a_failure()
     {
         const string json = """
             {"calendars":{"someone@else.test":{"busy":[
@@ -99,16 +99,21 @@ public class GoogleFreeBusyParseTests
             ]}}}
             """;
 
-        Assert.Empty(GoogleCalendarBusySource.Parse(json, CalendarId));
+        Assert.Throws<InvalidOperationException>(() => GoogleCalendarBusySource.Parse(json, CalendarId));
     }
 
     [Theory]
     [InlineData("""{}""")]
     [InlineData("""{"calendars":{}}""")]
-    [InlineData("""{"calendars":{"primary":{}}}""")]
-    public void A_response_missing_the_parts_we_read_yields_nothing(string json)
+    public void A_response_without_the_calendar_is_a_failure(string json)
     {
-        Assert.Empty(GoogleCalendarBusySource.Parse(json, CalendarId));
+        Assert.Throws<InvalidOperationException>(() => GoogleCalendarBusySource.Parse(json, CalendarId));
+    }
+
+    [Fact]
+    public void A_calendar_with_no_busy_list_yields_nothing()
+    {
+        Assert.Empty(GoogleCalendarBusySource.Parse("""{"calendars":{"primary":{}}}""", CalendarId));
     }
 
     [Fact]

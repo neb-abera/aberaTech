@@ -18,7 +18,7 @@ namespace aberaTech.Scheduling.Domain;
 /// what makes "we decided to tell them" exactly as durable as "it happened",
 /// and it is why a crash between the two is not a thing that can occur.
 /// </remarks>
-public sealed class QueueNotifier(SchedulingDbContext database, IClock clock, SchedulingOptions options)
+public sealed class QueueNotifier(SchedulingDbContext database, IClock clock, SchedulingOptions options, Calendar.IBusySource busySource)
 {
     /// <summary>
     /// Brings notifications for one session up to date.
@@ -28,17 +28,34 @@ public sealed class QueueNotifier(SchedulingDbContext database, IClock clock, Sc
     /// deliberate: the point is that these rows land in the same commit as
     /// whatever caused them.
     /// </remarks>
-    public void Reconcile(QueueSession session)
+    public async Task ReconcileAsync(QueueSession session, CancellationToken cancellationToken)
     {
         var now = clock.GetCurrentInstant();
-        var projection = QueueProjection.Project(session.Entries.Select(entry => entry.ToDomain()), now);
+        // The same busy time and closing time the page projects with, so a
+        // text never names a different time from the one on the page.
+        var busy = await busySource.GetBusyAsync(
+            Api.SchedulingEndpoints.FromNowUntil(now, session.ClosesAt), cancellationToken);
+        var projection = QueueProjection.Project(
+            session.Entries.Select(entry => entry.ToDomain()), now, busy, session.ClosesAt);
+
+        // "You're up now" goes to the person the host marks Serving, and only
+        // then. Sent to the front of the line instead, it reached the next
+        // person while the host was still with someone, and anybody who joined
+        // an empty line while the host was in a meeting.
+        foreach (var called in session.Entries.Where(entry =>
+                     entry.State == QueueEntryState.Serving
+                     && !entry.TurnSent
+                     && entry.SmsConsent
+                     && !string.IsNullOrEmpty(entry.PhoneE164)))
+        {
+            Enqueue(called, NotificationKind.YourTurn, called.StartedAt ?? now, now);
+        }
 
         if (projection.Count == 0)
         {
             return;
         }
 
-        var frontId = projection[0].Id;
         var byId = session.Entries.ToDictionary(entry => entry.Id);
 
         foreach (var projected in projection)
@@ -59,7 +76,7 @@ public sealed class QueueNotifier(SchedulingDbContext database, IClock clock, Sc
                 record.ToNotificationState(),
                 projected.ProjectedStart,
                 now,
-                isFront: projected.Id == frontId);
+                isFront: false);
 
             foreach (var kind in due)
             {
