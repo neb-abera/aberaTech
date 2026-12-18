@@ -283,12 +283,21 @@ const WRAP_ON_PHONE = { xs: "normal", xl: "nowrap" } as const;
 
 // A goal tag wraps inside its cell on a phone, so a long one such as
 // "Evoke SFAS-ready 250 lb ×5" never pushes the Forecast column off the card.
+// The theme caps a small chip at 20 px (dataDisplay.tsx). Below xl the cap is
+// lifted so a wrapped tag grows around its lines: on 2026-12-18 seven tags
+// spilled over their goals on a 402 px iPhone. A 10 px radius is the same
+// pill on one line and a rounded box on two or three.
 const TAG_SX = {
   ml: 0.75,
   height: "auto",
   minHeight: 20,
+  maxHeight: { xs: "none", xl: 20 },
   maxWidth: "100%",
-  "& .MuiChip-label": { whiteSpace: { xs: "normal", xl: "nowrap" } },
+  borderRadius: "10px",
+  "& .MuiChip-label": {
+    whiteSpace: { xs: "normal", xl: "nowrap" },
+    py: { xs: "2px", xl: 0 },
+  },
 } as const;
 
 function Points({ value }: { value: number | null }) {

@@ -150,6 +150,21 @@ test("every goals table fits an iPhone screen without scrolling sideways", async
     }),
   );
   expect(sideways.filter((t) => t.over > 0)).toEqual([]);
+
+  // A tag that wraps grows around its lines. On 2026-12-18 the theme's 20 px
+  // cap held seven wrapped tags to one line, and their words ran over the
+  // goal above them.
+  const spilled = await tables.evaluateAll((all) =>
+    all.flatMap((table) =>
+      [...table.querySelectorAll<HTMLElement>(".MuiChip-root")]
+        .filter((chip) => {
+          const label = chip.querySelector<HTMLElement>(".MuiChip-label");
+          return label !== null && label.scrollHeight > chip.clientHeight + 1;
+        })
+        .map((chip) => chip.textContent),
+    ),
+  );
+  expect(spilled).toEqual([]);
   const pageOver = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
