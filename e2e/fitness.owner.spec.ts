@@ -262,8 +262,13 @@ test("the lifetime 3200 m goal opens on its page with a five year forecast", asy
     page.getByRole("region", { name: "Where you are", exact: true }),
   ).toBeVisible();
   const forecast = page.getByRole("region", { name: "Forecast", exact: true });
-  await expect(forecast).toContainText("lifetime goal, with no due date");
-  await expect(forecast).toContainText("5 years");
+  await expect(forecast.getByText("In 5 years", { exact: true })).toBeVisible();
+  // The sentence sits inside "How it is worked out", closed at first.
+  await forecast.getByText("How it is worked out").click();
+  await expect(forecast.getByTestId("forecast-reach")).toBeVisible();
+  await expect(forecast.getByTestId("forecast-reach")).toHaveText(
+    /^A lifetime goal, with no due date\./,
+  );
 
   // The page fits an iPhone screen too.
   await page.setViewportSize({ width: 402, height: 874 });
