@@ -300,6 +300,26 @@ const TAG_SX = {
   },
 } as const;
 
+/**
+ * A goal set from another goal, in the brand color. The theme's primary main
+ * reads 4.14:1 on white at 12 px, under the 4.5:1 axe asks, so the chip's
+ * label and outline take primary dark on light and primary light on dark.
+ * The label is named because the theme's chip variants color the label, and
+ * a color on the root alone leaves it in the variant's color.
+ */
+const BASIS_SX = {
+  ...TAG_SX,
+  borderColor: "primary.dark",
+  "& .MuiChip-label": {
+    ...TAG_SX["& .MuiChip-label"],
+    color: "primary.dark",
+  },
+  "[data-mui-color-scheme='dark'] &": {
+    borderColor: "primary.light",
+    "& .MuiChip-label": { color: "primary.light" },
+  },
+} as const;
+
 function Points({ value }: { value: number | null }) {
   if (value === null) return null;
   return (
@@ -414,7 +434,7 @@ function GoalLine({
                 color="primary"
                 variant="outlined"
                 tabIndex={0}
-                sx={TAG_SX}
+                sx={BASIS_SX}
               />
             </Tooltip>
           ) : null}
