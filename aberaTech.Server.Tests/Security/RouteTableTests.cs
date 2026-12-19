@@ -119,6 +119,8 @@ public sealed class RouteTableTests
         Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/alerts/test-notification"));
         Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/alerts/event-type"));
         Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/playbook/files/{blockId}"));
+        Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/asks/{id:guid}"));
+        Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/asks/session/{id:guid}"));
 
         Assert.Empty(EndpointAuthorization.Undeclared(endpoints));
     }

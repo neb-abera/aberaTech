@@ -144,6 +144,7 @@ export const ownerGroups: { heading: string; pages: OwnerPage[] }[] = [
       { label: "Calendar alerts", to: "/alerts" },
       { label: "Dates and countdowns", to: "/dates" },
       { label: "Dev box", to: "/devbox" },
+      { label: "Needs you", to: "/asks" },
     ],
   },
 ];

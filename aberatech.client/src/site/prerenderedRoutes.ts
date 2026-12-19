@@ -20,6 +20,7 @@ export const prerenderedRoutes: string[] = [
   "/links",
   "/plan",
   "/devbox",
+  "/asks",
   "/alerts",
   "/schedule",
   "/schedule/admin",

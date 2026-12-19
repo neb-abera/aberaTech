@@ -54,6 +54,7 @@ export const routes: PageRoute[] = [
   page("/links", "Links"),
   page("/plan", "Plan"),
   page("/devbox", "DevBox"),
+  page("/asks", "Asks"),
   page("/alerts", "Alerts"),
   page("/dates", "Dates"),
   page("/network", "Network"),
@@ -89,6 +90,8 @@ export const unlisted: Record<string, string> = {
     "The owner's plan, a Markdown document kept on the server. Same shape as /links: a visitor gets a sign-in button, the app bar shows a Career plan entry only to the signed-in owner.",
   "/devbox":
     "The owner's dev box: its power state, a Start button, the terminal and desktop in a browser tab (devbox.abera.tech, devbox-desktop.abera.tech, behind Cloudflare Access) and the runbook for getting a session back from a phone or a locked-down work computer. A visitor gets a sign-in button; the app bar shows a Dev box entry only to the signed-in owner.",
+  "/asks":
+    "What every Claude session needs the owner to do, one line each, with Done. A visitor gets a sign-in button and the list is never sent. The phone's alert for a new ask opens it, and the app bar shows a Needs you entry only to the signed-in owner.",
   "/alerts":
     "The owner's calendar alerts: mute, skip and a test send. Same shape as /devbox: a visitor gets a sign-in button, the app bar shows a Calendar alerts entry only to the signed-in owner.",
   "/network":
