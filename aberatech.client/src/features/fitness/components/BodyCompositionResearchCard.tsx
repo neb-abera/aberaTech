@@ -232,12 +232,13 @@ interface Topic {
   points: string[];
 }
 
-/** Stand-ins in TOPICS for the two lines worked from his lean mass. */
+/** Stand-ins in TOPICS for the lines worked from his own numbers. */
+const RATE = "{rate}";
 const PROTEIN = "{protein}";
 const ENERGY_AVAILABILITY = "{energy-availability}";
 
-/** The Lose It budget of 30 Oct 2026, kcal a day. */
-const BUDGET_KCAL = 1714;
+/** The Lose It budget of 17 Dec 2026, kcal a day. Lose It's export carries no budget. */
+export const BUDGET_KCAL = 939;
 
 /** Exercise energy assumed for the estimate, kcal a day. */
 const EXERCISE_KCAL = 500;
@@ -250,16 +251,50 @@ export function leanMassPoints(leanKg: number): {
   const kg = leanKg.toFixed(1);
   const low = Math.round(2.3 * leanKg);
   const high = Math.round(3.1 * leanKg);
-  const ea = Math.round((BUDGET_KCAL - EXERCISE_KCAL) / leanKg);
+  const eaValue = (BUDGET_KCAL - EXERCISE_KCAL) / leanKg;
+  const ea = eaValue.toFixed(1);
+  const band =
+    eaValue < 9
+      ? "below the 9 to 25 band where the IOC says harm appears to start in men"
+      : eaValue <= 25
+        ? "inside the 9 to 25 band where the IOC says harm can start"
+        : "above the 9 to 25 band where the IOC says harm can start";
   return {
     protein: `Protein at 2.3 to 3.1 g per kg of lean mass is ${low} to ${high} g a day at your ${kg} kg of lean mass.`,
-    energyAvailability: `Energy availability, estimated: (1,714 kcal minus an assumed 500 kcal of exercise) ÷ ${kg} kg = ${ea} kcal/kg a day. The IOC band where harm can start is 9 to 25. Falling lifts, low libido, or testosterone in the lowest quarter of the range each point to eating more or slowing the rate.`,
+    energyAvailability: `Energy availability, estimated: (${BUDGET_KCAL.toLocaleString("en-US")} kcal, the Lose It budget of 17 Dec 2026, minus an assumed 500 kcal of exercise) ÷ ${kg} kg = ${ea} kcal/kg a day, ${band}. Falling lifts, low libido, or testosterone in the lowest quarter of the range each point to eating more or slowing the rate.`,
   };
 }
 
-/** TOPICS with the lean mass lines worked from his newest reading. */
-export function topicsFor(leanKg: number): Topic[] {
+const lb = (kg: number) => Math.round(kgToLb(kg));
+
+/** The weekly loss of his stated weight plan against Helms' range. */
+export function rateLine(
+  weightKg: number,
+  kgPerWeek: number | null | undefined,
+): string {
+  if (!kgPerWeek) {
+    return "No weight plan is set on the Weight plan card, so the rate is not checked.";
+  }
+  const pct = (kgPerWeek / weightKg) * 100;
+  const lbWeek = Number(kgToLb(kgPerWeek).toFixed(1));
+  const verdict =
+    pct > 1
+      ? "above Helms' 0.5 to 1%"
+      : pct < 0.5
+        ? "below Helms' 0.5 to 1%"
+        : "inside Helms' range";
+  const slow = Number(kgToLb(weightKg * 0.007).toFixed(1));
+  return `Your weight plan of ${lbWeek} lb a week is ${pct.toFixed(2)}% of your ${lb(weightKg)} lb, ${verdict}. Garthe's slow arm, which gained lean mass, would be ${slow} lb a week.`;
+}
+
+/** TOPICS with the lines worked from his newest reading and weight plan. */
+export function topicsFor(
+  leanKg: number,
+  weightKg?: number,
+  kgPerWeek?: number | null,
+): Topic[] {
   const lines = leanMassPoints(leanKg);
+  const rate = rateLine(weightKg ?? leanKg, kgPerWeek);
   return TOPICS.map((topic) => ({
     ...topic,
     points: topic.points.map((point) =>
@@ -267,7 +302,9 @@ export function topicsFor(leanKg: number): Topic[] {
         ? lines.protein
         : point === ENERGY_AVAILABILITY
           ? lines.energyAvailability
-          : point,
+          : point === RATE
+            ? rate
+            : point,
     ),
   }));
 }
@@ -298,7 +335,7 @@ export const TOPICS: Topic[] = [
     points: [
       "Elite athletes losing 0.7% of body weight a week gained 2.1% lean mass. Those aiming for 1.4% achieved 1.0% a week and held lean mass flat. Both lifted 4 times a week (Garthe et al. 2011, n = 24, DXA).",
       "Lose 0.5 to 1% of body weight a week, slower as you get leaner. Eat 2.3 to 3.1 g of protein per kg of lean mass (Helms, Aragon, and Fitschen 2014).",
-      "The Lose It plan of 1.5 lb a week is 0.88% of body weight, inside Helms' range. Garthe's slow arm would be 1.2 lb a week.",
+      RATE,
       PROTEIN,
       ENERGY_AVAILABILITY,
     ],
@@ -323,16 +360,17 @@ export const TOPICS: Topic[] = [
   },
 ];
 
-const lb = (kg: number) => Math.round(kgToLb(kg));
-
 export default function BodyCompositionResearchCard({
   body,
+  kgPerWeek,
 }: {
   body?: BodyReport;
+  /** The stated weight plan's loss in kilograms a week. */
+  kgPerWeek?: number | null;
 }) {
   const inPart = useInPart();
   const you = youRows(body);
-  const topics = topicsFor(you[0].leanKg);
+  const topics = topicsFor(you[0].leanKg, you[0].weightKg, kgPerWeek);
   return (
     <Card
       variant="outlined"

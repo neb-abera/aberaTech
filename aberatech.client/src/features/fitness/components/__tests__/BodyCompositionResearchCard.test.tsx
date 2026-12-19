@@ -6,6 +6,7 @@ import BodyCompositionResearchCard, {
   ATHLETES,
   leanMassPoints,
   NOTION_PAGE,
+  rateLine,
   topicsFor,
   youRows,
 } from "../BodyCompositionResearchCard";
@@ -78,7 +79,9 @@ describe("leanMassPoints", () => {
     const lines = leanMassPoints(57.73);
     expect(lines.protein).toContain("133 to 179 g a day");
     expect(lines.protein).toContain("57.7 kg");
-    expect(lines.energyAvailability).toContain("÷ 57.7 kg = 21 kcal/kg");
+    expect(lines.energyAvailability).toContain("939 kcal");
+    expect(lines.energyAvailability).toContain("÷ 57.7 kg = 7.6 kcal/kg");
+    expect(lines.energyAvailability).toContain("below the 9 to 25 band");
   });
 
   it("puts both lines in the cut topic and leaves no stand-in", () => {
@@ -88,5 +91,18 @@ describe("leanMassPoints", () => {
     for (const topic of topics) {
       for (const point of topic.points) expect(point).not.toMatch(/^\{/);
     }
+  });
+});
+
+describe("rateLine", () => {
+  it("checks the 17 Dec plan of 1 kg a week at 174 lb against Helms", () => {
+    const line = rateLine(174 / 2.20462, 1);
+    expect(line).toContain("2.2 lb a week");
+    expect(line).toContain("1.27%");
+    expect(line).toContain("above Helms' 0.5 to 1%");
+  });
+
+  it("says so when no plan is set", () => {
+    expect(rateLine(78, null)).toMatch(/No weight plan is set/);
   });
 });
