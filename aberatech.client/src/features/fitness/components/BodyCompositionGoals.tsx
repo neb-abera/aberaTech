@@ -99,13 +99,16 @@ export default function WeightFatTable({ b }: { b: BodyComposition }) {
         component="p"
         sx={{ mt: 1 }}
       >
-        Body fat, lifting: 83% of each pound lost is fat when you lift through a
-        cut (Heymsfield 2014). All lean kept: today's lean mass over the weight.{" "}
-        {b.rateLbPerWeek} lb a week is your rate from here on the Bodyweight
-        row, from your weigh-ins and your plan. {b.planRateLbPerWeek} lb a week
-        is your plan's {b.planLbPerWeek} lb at the share dieters reach (Thomas
-        2013). Each pound of lean mass you gain raises the weight for{" "}
-        {b.targetPercent}% by {(1 / (1 - b.targetPercent / 100)).toFixed(2)} lb.
+        Trend now: your weigh-ins with day-to-day water swings smoothed out,
+        which the dates run from. The sentence above starts from your body fat
+        reading at {b.readingWeightLb} lb. Body fat, lifting: 83% of each pound
+        lost is fat when you lift through a cut (Heymsfield 2014). All lean
+        kept: today's lean mass over the weight. {b.rateLbPerWeek} lb a week is
+        your rate from here on the Bodyweight row, from your weigh-ins and your
+        plan. {b.planRateLbPerWeek} lb a week is your plan's {b.planLbPerWeek}{" "}
+        lb at the share dieters reach (Thomas 2013). Each pound of lean mass you
+        gain raises the weight for {b.targetPercent}% by{" "}
+        {(1 / (1 - b.targetPercent / 100)).toFixed(2)} lb.
       </Typography>
     </Box>
   );

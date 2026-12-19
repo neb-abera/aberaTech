@@ -213,7 +213,7 @@ public sealed class WeightForecastTests
         Assert.Equal(148.5, table.LeanForGoalAtWeightGoalLb);
 
         // Heaviest first, from today's level down to the weight that gives 10%.
-        Assert.Equal("now", table.Rows[0].Label);
+        Assert.Equal("trend now", table.Rows[0].Label);
         Assert.Equal(Math.Round(state.LevelLb, 1), table.Rows[0].WeightLb);
         Assert.Equal(151.0, table.Rows[^1].WeightLb);
         Assert.Equal(10.0, table.Rows[^1].BodyFat);

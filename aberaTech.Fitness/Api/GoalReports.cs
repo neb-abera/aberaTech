@@ -342,7 +342,7 @@ internal static class GoalReports
         var lean = reading.WeightLb * (1 - reading.Percent / 100);
         var marks = new List<(double Lb, string? Label)>
         {
-            (state.LevelLb, "now"),
+            (state.LevelLb, "trend now"),
             (plan.GoalLb, "bodyweight goal"),
             (held, Text($"{targetPercent:0.#}% keeping all lean mass")),
             (needed, Text($"{targetPercent:0.#}% losing lean as most lifters do")),
