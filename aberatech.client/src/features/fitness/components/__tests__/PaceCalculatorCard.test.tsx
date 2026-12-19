@@ -451,7 +451,9 @@ describe("PaceCalculatorCard", () => {
         screen.getByText("Enter a race distance and its time."),
       ).toBeTruthy(),
     );
-    expect(asked.filter((u) => u.pathname.includes("/calculator/")).length).toBe(0);
+    expect(
+      asked.filter((u) => u.pathname.includes("/calculator/")).length,
+    ).toBe(0);
   });
 });
 

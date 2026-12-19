@@ -102,7 +102,10 @@ export interface EvenSplit {
  * The time for each split when the whole race is run at one pace: race
  * time × split ÷ race distance. Only splits no longer than the race.
  */
-export function evenSplits(raceMeters: number, raceSeconds: number): EvenSplit[] {
+export function evenSplits(
+  raceMeters: number,
+  raceSeconds: number,
+): EvenSplit[] {
   return SPLITS.filter((split) => split.meters <= raceMeters + 0.5).map(
     (split) => ({
       ...split,
@@ -354,7 +357,13 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   const setGoal = (goal: GoalRace) => {
     setDistance(goal.distance);
     setTime(goal.time);
-    void calculate({ distance: goal.distance, time: goal.time, rep, reps, weekly });
+    void calculate({
+      distance: goal.distance,
+      time: goal.time,
+      rep,
+      reps,
+      weekly,
+    });
   };
   const mainGoal = goals[0];
   const otherGoals = goals.slice(1);
@@ -386,8 +395,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
           equivalent time at other distances, and the target time, rest, and
           session limit for a set of reps. A goal time entered here also gives
           the split you hold for every 400 m, 800 m, km, and mile to run it at
-          one even pace. Leave the race empty to use the VDOT
-          on file
+          one even pace. Leave the race empty to use the VDOT on file
           {hasCurrent ? ` (${currentVdot.toFixed(1)})` : ""}.
         </Typography>
 
@@ -450,18 +458,11 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
               <Button type="submit" variant="contained">
                 Calculate
               </Button>
-              <Button
-                variant="outlined"
-                onClick={reset}
-                disabled={!hasCurrent}
-              >
+              <Button variant="outlined" onClick={reset} disabled={!hasCurrent}>
                 Reset to my fitness
               </Button>
               {mainGoal && (
-                <Button
-                  variant="outlined"
-                  onClick={() => setGoal(mainGoal)}
-                >
+                <Button variant="outlined" onClick={() => setGoal(mainGoal)}>
                   Set to my goal: {mainGoal.label}
                 </Button>
               )}
