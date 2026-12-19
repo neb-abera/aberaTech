@@ -191,7 +191,7 @@ internal static class ReadinessReports
         FbiMeasurements(evidence.FbiResults ?? [], measurements, histories);
 
         // Body composition, and what the selection cohort made of it.
-        var body = BodyReport(evidence.BodyMetrics, since, measurements, histories);
+        var body = BodyReport(evidence.BodyMetrics, since, measurements, histories, evidence.LatestDxa, evidence.BodyFatOffset);
 
         return new Readings(measurements, histories, ruck, calisthenics, body, aftResults);
     }
@@ -655,7 +655,9 @@ internal static class ReadinessReports
         IReadOnlyList<BodyMetric> metrics,
         LocalDate since,
         Dictionary<string, Measurement> measurements,
-        Dictionary<string, List<DatedValue>> histories)
+        Dictionary<string, List<DatedValue>> histories,
+        DxaScan? latestDxa = null,
+        BodyFatOffset? offset = null)
     {
         foreach (var m in metrics)
         {
@@ -675,11 +677,25 @@ internal static class ReadinessReports
         double? bodyFat = latestFat?.BodyFatPercent;
         double? leanMass = latestFat is { BodyFatPercent: { } f } ? BodyComposition.LeanMassKg(latestFat.WeightKg, f) : null;
 
+        var tag = latestFat is null ? null : FatTag(latestFat, offset);
+
         if (latestFat is not null && latestFat.Date >= since && bodyFat is { } fatNow)
         {
             measurements[SelectionReadiness.Metrics.BodyFat] = new Measurement(
                 SelectionReadiness.Metrics.BodyFat, fatNow, Basis.Measured,
-                Text($"weigh-in of {latestFat.Date:yyyy-MM-dd}"), latestFat.Date, Sources.WeighIn);
+                Text($"{tag!.Label}, weigh-in of {latestFat.Date:yyyy-MM-dd}"), latestFat.Date, Sources.WeighIn);
+        }
+
+        DxaReadingDto? dxa = null;
+        if (latestDxa is not null)
+        {
+            var near = metrics
+                .Select(m => (Metric: m, Gap: Math.Abs(Period.Between(latestDxa.Date, m.Date, PeriodUnits.Days).Days)))
+                .Where(p => p.Gap <= BodyFatCalibration.PairingDays)
+                .OrderBy(p => p.Gap)
+                .Select(p => (double?)p.Metric.WeightKg)
+                .FirstOrDefault();
+            dxa = new DxaReadingDto(latestDxa.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), latestDxa.BodyFatPercent, near);
         }
 
         return new BodyReportDto(
@@ -687,7 +703,32 @@ internal static class ReadinessReports
             bodyFat,
             leanMass,
             bodyFat is { } bf ? BodyComposition.SelectionRateByBodyFat(bf) : null,
-            leanMass is { } lm ? BodyComposition.SelectionRateByLeanMass(lm) : null);
+            leanMass is { } lm ? BodyComposition.SelectionRateByLeanMass(lm) : null,
+            tag,
+            dxa);
+    }
+
+    /// <summary>Tags the newest body fat reading with where it came from and any DXA correction.</summary>
+    internal static BodyFatTagDto FatTag(BodyMetric reading, BodyFatOffset? offset)
+    {
+        if (!BodyFatCalibration.IsScale(reading.BodyFatSource))
+        {
+            return new BodyFatTagDto("logged", "Logged on the Log tab", null, reading.BodyFatPercent, null, null);
+        }
+
+        var scale = reading.BodyFatSource == BodyFatCalibration.Withings ? "Withings scale" : "Scale via Apple Health";
+        if (offset is null)
+        {
+            return new BodyFatTagDto("scale", Text($"{scale}, not corrected: no DXA scan is logged"), reading.BodyFatSource, reading.BodyFatPercent, null, null);
+        }
+
+        var dxaDate = offset.ScanDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var raw = reading.BodyFatPercent is { } shown ? Math.Round(shown - offset.Points, 2) : (double?)null;
+        var sign = offset.Points >= 0 ? "+" : "";
+        return new BodyFatTagDto(
+            "scale-corrected",
+            Text($"{scale}, corrected {sign}{offset.Points:0.0#} points to the DXA scan of {dxaDate}"),
+            reading.BodyFatSource, raw, offset.Points, dxaDate);
     }
 
     private static Measurement Modeled(string metric, double value, string evidence, LocalDate? on, string source, string model) =>

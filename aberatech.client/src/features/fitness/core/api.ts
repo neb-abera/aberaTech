@@ -1128,6 +1128,27 @@ export interface BodyReport {
   latestLeanMassKg: number | null;
   cohortRateByBodyFat: number | null;
   cohortRateByLeanMass: number | null;
+  /** Where the newest body fat number came from, and any DXA correction. */
+  latestBodyFatTag?: BodyFatTag | null;
+  /** The newest DXA scan, the source of truth for body fat. */
+  latestDxa?: DxaReading | null;
+}
+
+export interface BodyFatTag {
+  /** "scale-corrected", "scale" (no DXA to correct it), or "logged". */
+  kind: string;
+  label: string;
+  scaleSource: string | null;
+  rawPercent: number | null;
+  offsetPoints: number | null;
+  dxaDate: string | null;
+}
+
+export interface DxaReading {
+  date: string;
+  bodyFatPercent: number;
+  /** The weight logged within two days of the scan, when there is one. */
+  weightKg: number | null;
 }
 
 export interface AftEvent {

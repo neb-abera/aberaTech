@@ -194,37 +194,99 @@ export interface YouRow {
   ffmi: number;
 }
 
-/**
- * His rows from the newest weigh-in. Body fat is the newest reading when one
- * is logged, else his estimate. The second row holds lean mass at 160 lb.
- */
-export function youRows(body: BodyReport | undefined): YouRow[] {
-  const latest = body?.points[body.points.length - 1];
-  const weightKg = latest?.weightKg ?? FALLBACK_WEIGHT_KG;
-  const measured = body?.latestBodyFatPercent ?? null;
-  const bodyFat = measured ?? ESTIMATED_BODY_FAT;
+const shortDate = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+/** A row worked from one weight and body fat. */
+function row(
+  label: string,
+  method: string,
+  weightKg: number,
+  bodyFat: number,
+): YouRow {
   const h = HEIGHT_CM / 100;
   const leanKg = weightKg * (1 - bodyFat / 100);
-  const now: YouRow = {
-    label: `You now${measured === null ? " (body fat estimated)" : ""}`,
-    method: measured === null ? "estimate" : "your reading",
+  return {
+    label,
+    method,
     weightKg,
     bodyFat,
     fatKg: weightKg - leanKg,
     leanKg,
     ffmi: leanKg / (h * h),
   };
+}
+
+/** The method cell for the newest reading, from its tag. */
+function readingMethod(body: BodyReport | undefined): string {
+  const tag = body?.latestBodyFatTag;
+  if (!tag) return "your reading";
+  if (tag.kind === "scale-corrected" && tag.offsetPoints !== null) {
+    const sign = tag.offsetPoints >= 0 ? "+" : "";
+    return `scale${tag.rawPercent !== null ? ` ${tag.rawPercent.toFixed(1)}%` : ""}, ${sign}${tag.offsetPoints.toFixed(2)} to DXA`;
+  }
+  if (tag.kind === "scale") return "scale, not corrected";
+  return "logged";
+}
+
+/**
+ * His rows. The newest DXA scan is the source of truth and comes first. The
+ * newest scale reading, corrected to that scan, follows as the daily
+ * estimate. The last row holds the DXA lean mass at 160 lb. With no reading
+ * at all, his 18% estimate stands in.
+ */
+export function youRows(body: BodyReport | undefined): YouRow[] {
+  const latest = body?.points[body.points.length - 1];
+  const weightKg = latest?.weightKg ?? FALLBACK_WEIGHT_KG;
+  const measured = body?.latestBodyFatPercent ?? null;
+  const dxa = body?.latestDxa ?? null;
+  const rows: YouRow[] = [];
+  if (dxa) {
+    rows.push(
+      row(
+        `You, DXA ${shortDate(dxa.date)}`,
+        "DXA",
+        dxa.weightKg ?? weightKg,
+        dxa.bodyFatPercent,
+      ),
+    );
+  }
+  const newestDate = latest ? shortDate(latest.date) : null;
+  if (measured !== null) {
+    rows.push(
+      row(
+        `You now${newestDate ? `, ${newestDate}` : ""}`,
+        readingMethod(body),
+        weightKg,
+        measured,
+      ),
+    );
+  } else if (!dxa) {
+    rows.push(
+      row(
+        "You now (body fat estimated)",
+        "estimate",
+        weightKg,
+        ESTIMATED_BODY_FAT,
+      ),
+    );
+  }
+  const leanKg = rows[0].leanKg;
   const targetKg = 160 / 2.20462;
-  const target: YouRow = {
-    label: "You at 160 lb, lean mass held",
+  rows.push({
+    label: `You at 160 lb, ${dxa ? "DXA " : ""}lean mass held`,
     method: "arithmetic",
     weightKg: targetKg,
     bodyFat: (1 - leanKg / targetKg) * 100,
     fatKg: targetKg - leanKg,
     leanKg,
-    ffmi: now.ffmi,
-  };
-  return [now, target];
+    ffmi: rows[0].ffmi,
+  });
+  return rows;
 }
 
 interface Topic {
@@ -370,7 +432,9 @@ export default function BodyCompositionResearchCard({
 }) {
   const inPart = useInPart();
   const you = youRows(body);
-  const topics = topicsFor(you[0].leanKg, you[0].weightKg, kgPerWeek);
+  // Lean mass from the newest DXA when there is one. The rate uses the newest weight.
+  const newest = you[you.length - 2] ?? you[0];
+  const topics = topicsFor(you[0].leanKg, newest.weightKg, kgPerWeek);
   return (
     <Card
       variant="outlined"
@@ -386,9 +450,10 @@ export default function BodyCompositionResearchCard({
         )}
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
           Research of 14 Dec 2026. Male data only. Every athlete number was read
-          in the paper&apos;s text, table, or abstract. Your rows use 5 ft 8.7
-          in, your newest weigh-in, and your newest body fat reading, or your
-          18% estimate until one is logged.
+          in the paper&apos;s text, table, or abstract. Your newest DXA scan is
+          the source of truth and comes first. The row under it is your newest
+          scale reading, corrected by the gap between the scale and DXA on the
+          scan morning. Height is 5 ft 8.7 in.
         </Typography>
         <Typography variant="body2" sx={{ mb: 2 }}>
           <Link href={NOTION_PAGE} target="_blank" rel="noopener noreferrer">
@@ -435,7 +500,11 @@ export default function BodyCompositionResearchCard({
                   <TableCell align="right">{lb(r.leanKg)}</TableCell>
                   <TableCell align="right">{r.ffmi.toFixed(1)}</TableCell>
                   <TableCell>
-                    {r.method === "arithmetic" ? "arithmetic" : "your own"}
+                    {r.method === "arithmetic"
+                      ? "arithmetic"
+                      : r.method === "DXA"
+                        ? "your scan"
+                        : "your own"}
                   </TableCell>
                 </TableRow>
               ))}

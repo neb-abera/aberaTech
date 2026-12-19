@@ -153,7 +153,9 @@ internal sealed record ReadinessEvidence(
     IReadOnlyList<DatedSet> Sets,
     IReadOnlyList<BodyMetric> BodyMetrics,
     IReadOnlyList<AftResult> AftResults,
-    IReadOnlyList<FbiResult>? FbiResults = null)
+    IReadOnlyList<FbiResult>? FbiResults = null,
+    DxaScan? LatestDxa = null,
+    Domain.BodyFatOffset? BodyFatOffset = null)
 {
     /// <summary>The most recent weigh-in; the weigh-ins are held oldest first.</summary>
     public BodyMetric? LatestWeight => BodyMetrics.Count > 0 ? BodyMetrics[^1] : null;
@@ -171,7 +173,9 @@ internal sealed record ReadinessEvidence(
             .OrderBy(m => m.Date)
             .ToListAsync(cancellationToken);
         var scans = await database.DxaScans.AsNoTracking().ToListAsync(cancellationToken);
-        var bodyMetrics = Domain.BodyFatCalibration.Apply(stored, Domain.BodyFatCalibration.Offset(scans, stored));
+        var offset = Domain.BodyFatCalibration.Offset(scans, stored);
+        var bodyMetrics = Domain.BodyFatCalibration.Apply(stored, offset);
+        var latestDxa = scans.OrderByDescending(s => s.Date).FirstOrDefault();
 
         var aftResults = await database.AftResults.AsNoTracking()
             .OrderByDescending(r => r.Date)
@@ -181,6 +185,6 @@ internal sealed record ReadinessEvidence(
             .OrderByDescending(r => r.Date)
             .ToListAsync(cancellationToken);
 
-        return new ReadinessEvidence(sets, bodyMetrics, aftResults, fbiResults);
+        return new ReadinessEvidence(sets, bodyMetrics, aftResults, fbiResults, latestDxa, offset);
     }
 }
