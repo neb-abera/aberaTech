@@ -255,17 +255,25 @@ describe("PaceCalculatorCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
 
     await screen.findByText(/from 42\.195 km in 2:50:00/);
-    expect(Number(asked[0].searchParams.get("distanceMeters"))).toBeCloseTo(
+    const race = asked.find(
+      (u) => u.pathname.endsWith("/equivalents") && !u.searchParams.has("vdot"),
+    ) as URL;
+    const reps = asked.find(
+      (u) =>
+        u.pathname.endsWith("/intervals") &&
+        u.searchParams.get("vdot") === "57.26",
+    ) as URL;
+    expect(Number(race.searchParams.get("distanceMeters"))).toBeCloseTo(
       42195,
       3,
     );
-    expect(asked[0].searchParams.get("seconds")).toBe("10200");
-    expect(asked[0].searchParams.has("vdot")).toBe(false);
+    expect(race.searchParams.get("seconds")).toBe("10200");
+    expect(race.searchParams.has("vdot")).toBe(false);
     // The reps use the VDOT the race gave.
-    expect(asked[1].searchParams.get("vdot")).toBe("57.26");
-    expect(asked[1].searchParams.get("repMeters")).toBe("800");
+    expect(reps.searchParams.get("vdot")).toBe("57.26");
+    expect(reps.searchParams.get("repMeters")).toBe("800");
     expect(screen.getByRole("columnheader", { name: "Riegel" })).toBeTruthy();
-    expect(Number(asked[1].searchParams.get("weeklyMeters"))).toBeCloseTo(
+    expect(Number(reps.searchParams.get("weeklyMeters"))).toBeCloseTo(
       64373.76,
       2,
     );
@@ -370,6 +378,31 @@ describe("PaceCalculatorCard", () => {
     );
     expect(screen.getByRole("button", { name: "2 mi in 9:34" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "5 mi in 26:40" })).toBeTruthy();
+  });
+
+  it("takes a tap while a calculation runs, and shows the newest one", async () => {
+    stubCalculator({ goals: goalRows });
+    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    await screen.findByText(/VDOT 57.3/);
+
+    const goal = await screen.findByRole("button", {
+      name: "Set to my goal: 3200 m in 9:30",
+    });
+    fireEvent.click(goal);
+    // Still live while the first calculation is in flight.
+    const fiveMile = screen.getByRole("button", { name: "5 mi in 26:40" });
+    expect(fiveMile.getAttribute("aria-disabled")).not.toBe("true");
+    expect((goal as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(fiveMile);
+
+    await screen.findByText(/Even splits for 5 mi in 26:40/);
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Calculating")).toBeNull(),
+    );
+    expect(screen.queryByText(/Even splits for 3200 m/)).toBeNull();
+    expect((screen.getByLabelText("Race time") as HTMLInputElement).value).toBe(
+      "26:40",
+    );
   });
 
   it("names the field that cannot be read and asks the server nothing", async () => {

@@ -221,6 +221,8 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
     return () => controller.abort();
   }, []);
 
+  /** Each calculation's number. Only the newest one's answer is shown. */
+  const latest = React.useRef(0);
   const calculate = React.useCallback(
     async (inputs: {
       distance: string;
@@ -275,28 +277,29 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
         setSplitRace(null);
       }
 
+      // A tap while an earlier calculation runs starts a new one. The
+      // buttons stay live, and the earlier answer is dropped when it lands.
+      const mine = ++latest.current;
       setBusy(true);
       setError(null);
       try {
-        const table = await fetchEquivalents(race ?? { vdot: currentVdot });
-        const targets = await fetchIntervals({
-          vdot: table.vdot,
-          repMeters,
-          reps: count,
-          weeklyMeters,
-        });
-        if (race && hasCurrent) {
-          const mine = await fetchEquivalents({ vdot: currentVdot });
-          const mineTargets = await fetchIntervals({
-            vdot: mine.vdot,
-            repMeters,
-            reps: count,
-            weeklyMeters,
-          });
-          setNow({ equivalents: mine, intervals: mineTargets });
-        } else {
-          setNow(null);
-        }
+        const compare = race !== null && hasCurrent;
+        const [table, current] = await Promise.all([
+          fetchEquivalents(race ?? { vdot: currentVdot }),
+          compare ? fetchEquivalents({ vdot: currentVdot }) : null,
+        ]);
+        const reps = (vdot: number) =>
+          fetchIntervals({ vdot, repMeters, reps: count, weeklyMeters });
+        const [targets, currentTargets] = await Promise.all([
+          reps(table.vdot),
+          current ? reps(current.vdot) : null,
+        ]);
+        if (mine !== latest.current) return;
+        setNow(
+          current && currentTargets
+            ? { equivalents: current, intervals: currentTargets }
+            : null,
+        );
         setEquivalents(table);
         setIntervals(targets);
         setBasis(
@@ -305,9 +308,9 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
             : `your current fitness: ${fitnessFrom.words}`,
         );
       } catch (failure) {
-        setError((failure as Error).message);
+        if (mine === latest.current) setError((failure as Error).message);
       } finally {
-        setBusy(false);
+        if (mine === latest.current) setBusy(false);
       }
     },
     [currentVdot, hasCurrent, fitnessFrom.words],
@@ -444,13 +447,13 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
               direction="row"
               sx={{ alignItems: "center", flexWrap: "wrap", gap: 2 }}
             >
-              <Button type="submit" variant="contained" disabled={busy}>
+              <Button type="submit" variant="contained">
                 Calculate
               </Button>
               <Button
                 variant="outlined"
                 onClick={reset}
-                disabled={busy || !hasCurrent}
+                disabled={!hasCurrent}
               >
                 Reset to my fitness
               </Button>
@@ -458,7 +461,6 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 <Button
                   variant="outlined"
                   onClick={() => setGoal(mainGoal)}
-                  disabled={busy}
                 >
                   Set to my goal: {mainGoal.label}
                 </Button>
@@ -480,7 +482,6 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                     variant="outlined"
                     label={goal.label}
                     onClick={() => setGoal(goal)}
-                    disabled={busy}
                   />
                 ))}
               </Stack>
@@ -563,7 +564,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
               <Table size="small" aria-label="Race equivalents">
                 <TableHead>
                   <TableRow>
-                    <TableCell>Distance</TableCell>
+                    <TableCell sx={PINNED}>Distance</TableCell>
                     <TableCell>{now ? "What-if" : "Daniels"}</TableCell>
                     <TableCell>Per km</TableCell>
                     <TableCell>Per mile</TableCell>
@@ -575,7 +576,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 <TableBody>
                   {equivalents.races.map((race) => (
                     <TableRow key={race.label}>
-                      <TableCell>
+                      <TableCell sx={PINNED}>
                         {race.label}
                         {race.extrapolated ? " †" : ""}
                       </TableCell>
@@ -693,6 +694,14 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
     </Card>
   );
 }
+
+/** The first column stays in view while a narrow screen scrolls the table. */
+const PINNED = {
+  position: "sticky",
+  left: 0,
+  zIndex: 1,
+  bgcolor: "background.paper",
+} as const;
 
 const ASSUMPTIONS = [
   "The race entered was an all-out effort, run rested, on a flat course at sea level.",
