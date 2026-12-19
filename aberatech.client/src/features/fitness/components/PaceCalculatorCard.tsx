@@ -286,7 +286,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
       }
 
       // A tap while an earlier calculation runs starts a new one. The
-      // buttons stay live, the earlier requests are cancelled, and any
+      // buttons stay live, the earlier requests are canceled, and any
       // earlier answer that still lands is dropped.
       const mine = ++latest.current;
       inFlight.current?.abort();

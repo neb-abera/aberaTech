@@ -399,7 +399,7 @@ describe("PaceCalculatorCard", () => {
     const goalSignals = asked.signals.slice(-2);
     expect(goalSignals.map((s) => s?.aborted)).toEqual([false, false]);
     fireEvent.click(fiveMile);
-    // The goal's requests are cancelled the moment the next tap lands.
+    // The goal's requests are canceled the moment the next tap lands.
     expect(goalSignals.map((s) => s?.aborted)).toEqual([true, true]);
 
     await screen.findByText(/Even splits for 5 mi in 26:40/);
