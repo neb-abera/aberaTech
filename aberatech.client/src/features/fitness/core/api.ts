@@ -752,6 +752,8 @@ export interface DxaScan {
   id: string;
   date: string;
   bodyFatPercent: number;
+  /** The total mass the scan measured, in kg. Null for a scan logged without it. */
+  weightKg?: number | null;
 }
 
 /** DXA minus the scale on the scan morning, added to every scale reading. */
@@ -774,11 +776,12 @@ export const fetchBodyFatCalibration = () =>
 export async function logDxaScan(
   date: string,
   bodyFatPercent: number,
+  weightKg: number | null = null,
 ): Promise<void> {
   const response = await fetch("/api/fitness/dxa-scans", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ date, bodyFatPercent }),
+    body: JSON.stringify({ date, bodyFatPercent, weightKg }),
   });
   if (!response.ok) {
     throw new ApiError(response.status, await response.text());

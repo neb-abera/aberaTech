@@ -689,7 +689,9 @@ internal static class ReadinessReports
         DxaReadingDto? dxa = null;
         if (latestDxa is not null)
         {
-            var near = metrics
+            // The scan's own total mass is the record. The weigh-in nearest the
+            // scan stands in only for a scan logged without one.
+            var near = latestDxa.WeightKg ?? metrics
                 .Select(m => (Metric: m, Gap: Math.Abs(Period.Between(latestDxa.Date, m.Date, PeriodUnits.Days).Days)))
                 .Where(p => p.Gap <= BodyFatCalibration.PairingDays)
                 .OrderBy(p => p.Gap)

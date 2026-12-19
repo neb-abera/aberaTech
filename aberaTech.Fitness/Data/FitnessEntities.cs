@@ -323,6 +323,9 @@ public class DxaScan
 
     public double BodyFatPercent { get; set; }
 
+    /// <summary>The total mass the scan measured, in kg. Null for a scan logged before the field existed.</summary>
+    public double? WeightKg { get; set; }
+
     public Instant RecordedAt { get; set; }
 }
 

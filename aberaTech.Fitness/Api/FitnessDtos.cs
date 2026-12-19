@@ -299,7 +299,7 @@ public sealed record BodyReportDto(
 /// </summary>
 public sealed record BodyFatTagDto(string Kind, string Label, string? ScaleSource, double? RawPercent, double? OffsetPoints, string? DxaDate);
 
-/// <summary>The newest DXA scan, the source of truth for body fat, with the weight logged nearest it.</summary>
+/// <summary>The newest DXA scan, the source of truth for body fat, with its own total mass, or the weigh-in nearest it for a scan logged without one.</summary>
 public sealed record DxaReadingDto(string Date, double BodyFatPercent, double? WeightKg);
 
 public sealed record AftEventDto(string Event, string Name, double Raw, int Points);
