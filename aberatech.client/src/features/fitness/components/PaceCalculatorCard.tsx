@@ -15,7 +15,12 @@ import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
-import type { Citation, Summary } from "../core/api";
+import {
+  type Citation,
+  fetchGoals,
+  type GoalRow,
+  type Summary,
+} from "../core/api";
 import { basisOf } from "../core/basis";
 import {
   type Equivalents,
@@ -65,6 +70,99 @@ function pacePerMile(seconds: number, meters: number): string {
   return formatSeconds(seconds / (meters / MILE_METERS));
 }
 
+function pacePerKm(seconds: number, meters: number): string {
+  return formatSeconds(seconds / (meters / 1000));
+}
+
+/** Split distances for even pacing, shortest first. */
+const SPLITS: { label: string; meters: number }[] = [
+  { label: "100 m", meters: 100 },
+  { label: "200 m", meters: 200 },
+  { label: "400 m", meters: 400 },
+  { label: "800 m", meters: 800 },
+  { label: "1 km", meters: 1000 },
+  { label: "1200 m", meters: 1200 },
+  { label: "1 mi", meters: MILE_METERS },
+  { label: "2 km", meters: 2000 },
+  { label: "5 km", meters: 5000 },
+  { label: "5 mi", meters: 5 * MILE_METERS },
+  { label: "10 km", meters: 10000 },
+];
+
+export interface EvenSplit {
+  label: string;
+  meters: number;
+  /** Seconds for one split at the race's average pace. */
+  seconds: number;
+  /** How many of this split fit in the race. */
+  count: number;
+}
+
+/**
+ * The time for each split when the whole race is run at one pace: race
+ * time × split ÷ race distance. Only splits no longer than the race.
+ */
+export function evenSplits(raceMeters: number, raceSeconds: number): EvenSplit[] {
+  return SPLITS.filter((split) => split.meters <= raceMeters + 0.5).map(
+    (split) => ({
+      ...split,
+      seconds: (raceSeconds * split.meters) / raceMeters,
+      count: raceMeters / split.meters,
+    }),
+  );
+}
+
+function countLabel(count: number): string {
+  const rounded = Math.round(count * 100) / 100;
+  return String(rounded);
+}
+
+/**
+ * A split keeps tenths, as a track watch shows it: 45.0 s, 1:11.3. Ten
+ * minutes and longer read m:ss.
+ */
+export function formatSplit(seconds: number): string {
+  const tenths = Math.round(seconds * 10);
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)} s`;
+  if (tenths >= 6000) return formatSeconds(seconds);
+  const minutes = Math.floor(tenths / 600);
+  const rest = (tenths % 600) / 10;
+  return `${minutes}:${rest.toFixed(1).padStart(4, "0")}`;
+}
+
+/** A running goal as a race to type: its distance and its time. */
+export interface GoalRace {
+  label: string;
+  distance: string;
+  time: string;
+  lifetime: boolean;
+}
+
+/**
+ * The goals that are a run at a set distance, from the goals workbook: the
+ * lifetime goal first. A metric such as run-3200m or run-5mi names the
+ * distance. A ruck or a pace goal is left out.
+ */
+export function goalRaces(rows: GoalRow[]): GoalRace[] {
+  const races: GoalRace[] = [];
+  for (const row of rows) {
+    const match = row.metric?.match(/^run-(\d*\.?\d+)(mi|km|m)$/);
+    if (!match || row.unit !== "s" || row.goal === null || row.goal <= 0) {
+      continue;
+    }
+    const distance = `${match[1]} ${match[2]}`;
+    const time = formatSeconds(row.goal);
+    if (races.some((race) => race.distance === distance)) continue;
+    races.push({
+      label: `${distance} in ${time}`,
+      distance,
+      time,
+      lifetime: row.lifetime === true,
+    });
+  }
+  return races.sort((a, b) => Number(b.lifetime) - Number(a.lifetime));
+}
+
 function range(fast: number, slow: number): string {
   return `${formatSeconds(fast)} to ${formatSeconds(slow)}`;
 }
@@ -92,6 +190,12 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   const [weekly, setWeekly] = React.useState("");
 
   const [basis, setBasis] = React.useState<string | null>(null);
+  /** The race as typed, for even splits. Set before the server answers. */
+  const [splitRace, setSplitRace] = React.useState<{
+    label: string;
+    meters: number;
+    seconds: number;
+  } | null>(null);
   const [equivalents, setEquivalents] = React.useState<Equivalents | null>(
     null,
   );
@@ -105,6 +209,17 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /** His running goals from the workbook, for the goal buttons. */
+  const [goals, setGoals] = React.useState<GoalRace[]>([]);
+  React.useEffect(() => {
+    const controller = new AbortController();
+    fetchGoals(controller.signal)
+      .then((read) =>
+        setGoals(goalRaces(read.sections.flatMap((section) => section.rows))),
+      )
+      .catch(() => setGoals([]));
+    return () => controller.abort();
+  }, []);
 
   const calculate = React.useCallback(
     async (inputs: {
@@ -148,9 +263,16 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
           return;
         }
         race = { distanceMeters, seconds };
+        setSplitRace({
+          label: `${inputs.distance.trim()} in ${formatSeconds(seconds)}`,
+          meters: distanceMeters,
+          seconds,
+        });
       } else if (!hasCurrent) {
         setError("Enter a race distance and its time.");
         return;
+      } else {
+        setSplitRace(null);
       }
 
       setBusy(true);
@@ -225,6 +347,15 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
       weekly: "",
     });
   };
+  /** A goal as the race: equivalents and splits beside current fitness. */
+  const setGoal = (goal: GoalRace) => {
+    setDistance(goal.distance);
+    setTime(goal.time);
+    void calculate({ distance: goal.distance, time: goal.time, rep, reps, weekly });
+  };
+  const mainGoal = goals[0];
+  const otherGoals = goals.slice(1);
+
   const nowByLabel = new Map(
     (now?.equivalents.races ?? []).map((r) => [r.label, r.danielsSeconds]),
   );
@@ -250,7 +381,9 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
           Enter one race, run rested and all out. The calculator returns the
           equivalent time at other distances, and the target time, rest, and
-          session limit for a set of reps. Leave the race empty to use the VDOT
+          session limit for a set of reps. A goal time entered here also gives
+          the split you hold for every 400 m, 800 m, km, and mile to run it at
+          one even pace. Leave the race empty to use the VDOT
           on file
           {hasCurrent ? ` (${currentVdot.toFixed(1)})` : ""}.
         </Typography>
@@ -307,7 +440,10 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 helperText="optional, e.g. 40 mi or 65 km"
               />
             </Stack>
-            <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+            <Stack
+              direction="row"
+              sx={{ alignItems: "center", flexWrap: "wrap", gap: 2 }}
+            >
               <Button type="submit" variant="contained" disabled={busy}>
                 Calculate
               </Button>
@@ -318,8 +454,37 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
               >
                 Reset to my fitness
               </Button>
+              {mainGoal && (
+                <Button
+                  variant="outlined"
+                  onClick={() => setGoal(mainGoal)}
+                  disabled={busy}
+                >
+                  Set to my goal: {mainGoal.label}
+                </Button>
+              )}
               {busy && <CircularProgress size={20} aria-label="Calculating" />}
             </Stack>
+            {otherGoals.length > 0 && (
+              <Stack
+                direction="row"
+                sx={{ flexWrap: "wrap", gap: 0.5, alignItems: "center" }}
+              >
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  Other run goals:
+                </Typography>
+                {otherGoals.map((goal) => (
+                  <Chip
+                    key={goal.distance}
+                    size="small"
+                    variant="outlined"
+                    label={goal.label}
+                    onClick={() => setGoal(goal)}
+                    disabled={busy}
+                  />
+                ))}
+              </Stack>
+            )}
           </Stack>
         </form>
 
@@ -327,6 +492,46 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
           <Alert severity="error" sx={{ mt: 2 }} onClose={() => setError(null)}>
             {error}
           </Alert>
+        )}
+
+        {splitRace && (
+          <Box sx={{ mt: 3 }}>
+            <Typography variant="subtitle1">
+              Even splits for {splitRace.label}
+            </Typography>
+            <Typography variant="body2" sx={{ mb: 1 }}>
+              <strong>
+                {pacePerKm(splitRace.seconds, splitRace.meters)}/km
+              </strong>{" "}
+              · {pacePerMile(splitRace.seconds, splitRace.meters)}/mi. Each
+              split is the race time × split ÷ race distance. No fitness model
+              enters it.
+            </Typography>
+            <Box sx={{ overflowX: "auto" }}>
+              <Table size="small" aria-label="Even splits">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Split</TableCell>
+                    <TableCell>Each in</TableCell>
+                    <TableCell>In the race</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {evenSplits(splitRace.meters, splitRace.seconds).map(
+                    (split) => (
+                      <TableRow key={split.label}>
+                        <TableCell>{split.label}</TableCell>
+                        <TableCell>
+                          <strong>{formatSplit(split.seconds)}</strong>
+                        </TableCell>
+                        <TableCell>{countLabel(split.count)}</TableCell>
+                      </TableRow>
+                    ),
+                  )}
+                </TableBody>
+              </Table>
+            </Box>
+          </Box>
         )}
 
         {equivalents && basis && (
@@ -358,6 +563,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                   <TableRow>
                     <TableCell>Distance</TableCell>
                     <TableCell>{now ? "What-if" : "Daniels"}</TableCell>
+                    <TableCell>Per km</TableCell>
                     <TableCell>Per mile</TableCell>
                     {now && <TableCell>You now</TableCell>}
                     {now && <TableCell>Gap</TableCell>}
@@ -373,6 +579,9 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                       </TableCell>
                       <TableCell>
                         <strong>{formatSeconds(race.danielsSeconds)}</strong>
+                      </TableCell>
+                      <TableCell>
+                        {pacePerKm(race.danielsSeconds, race.meters)}
                       </TableCell>
                       <TableCell>
                         {pacePerMile(race.danielsSeconds, race.meters)}

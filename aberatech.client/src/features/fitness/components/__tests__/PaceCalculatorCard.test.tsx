@@ -15,7 +15,10 @@ import type {
   IntervalTargets,
 } from "../../core/calculator";
 import PaceCalculatorCard, {
+  evenSplits,
+  formatSplit,
   gap,
+  goalRaces,
   parseRepDistance,
 } from "../PaceCalculatorCard";
 
@@ -121,11 +124,29 @@ function summaryWith(startVdot: number): Summary {
 }
 
 /** Answers both calculator routes and records each address asked for. */
-function stubCalculator(options: { refuse?: string } = {}) {
+function goalRow(metric: string, goal: number, extra = {}) {
+  return { metric, unit: "s", goal, ...extra };
+}
+
+const goalRows = [
+  goalRow("run-2mi", 574),
+  goalRow("run-3200m", 570, { lifetime: true }),
+  goalRow("run-5mi", 1600),
+  goalRow("ruck-12mi", 7200),
+  { metric: "pull-ups", unit: "reps", goal: 20 },
+];
+
+function stubCalculator(options: { refuse?: string; goals?: unknown[] } = {}) {
   const asked: URL[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = new URL(String(input), "https://abera.test");
     asked.push(url);
+    if (url.pathname === "/api/fitness/goals") {
+      return new Response(
+        JSON.stringify({ sections: [{ rows: options.goals ?? [] }] }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
     if (options.refuse) {
       return new Response(options.refuse, { status: 400 });
     }
@@ -162,11 +183,12 @@ describe("PaceCalculatorCard", () => {
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
 
     await screen.findByText(/VDOT 57.3/);
-    expect(asked[0].pathname).toBe("/api/fitness/calculator/equivalents");
-    expect(asked[0].searchParams.get("vdot")).toBe("41");
-    expect(asked[1].searchParams.get("repMeters")).toBe("400");
-    expect(asked[1].searchParams.get("reps")).toBe("8");
-    expect(asked[1].searchParams.has("weeklyMeters")).toBe(false);
+    const calc = asked.filter((u) => u.pathname.includes("/calculator/"));
+    expect(calc[0].pathname).toBe("/api/fitness/calculator/equivalents");
+    expect(calc[0].searchParams.get("vdot")).toBe("41");
+    expect(calc[1].searchParams.get("repMeters")).toBe("400");
+    expect(calc[1].searchParams.get("reps")).toBe("8");
+    expect(calc[1].searchParams.has("weeklyMeters")).toBe(false);
     expect(
       screen.getByText(/your current fitness: the profile's starting VDOT/),
     ).toBeTruthy();
@@ -257,6 +279,7 @@ describe("PaceCalculatorCard", () => {
     const table = screen.getByRole("table", { name: "Race equivalents" });
     const half = within(table).getByText("Half marathon").closest("tr");
     expect(half?.textContent).toContain("1:21:22");
+    expect(half?.textContent).toContain("3:51"); // per km
     expect(half?.textContent).toContain("6:12"); // per mile
     expect(within(table).getByText(/400 m †/)).toBeTruthy();
     expect(
@@ -292,6 +315,61 @@ describe("PaceCalculatorCard", () => {
       screen.getAllByText(/Athletic Records and Human Endurance \(1981\)/)
         .length,
     ).toBe(1);
+  });
+
+  it("gives even splits for a typed race, and none for the VDOT on file", async () => {
+    stubCalculator();
+    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    await screen.findByText(/VDOT 57.3/);
+    expect(screen.queryByRole("table", { name: "Even splits" })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Race distance"), {
+      target: { value: "3200 m" },
+    });
+    fireEvent.change(screen.getByLabelText("Race time"), {
+      target: { value: "12:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+
+    const table = await screen.findByRole("table", { name: "Even splits" });
+    expect(screen.getByText(/Even splits for 3200 m in 12:00/)).toBeTruthy();
+    const row = (label: string) =>
+      within(table).getByText(label).closest("tr")?.textContent;
+    expect(row("400 m")).toBe("400 m1:30.08");
+    expect(row("800 m")).toBe("800 m3:00.04");
+    expect(row("200 m")).toBe("200 m45.0 s16");
+    expect(row("1 mi")).toBe("1 mi6:02.11.99");
+    expect(within(table).queryByText("5 km")).toBeNull();
+    expect(screen.getByText(/3:45\/km/)).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reset to my fitness" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("table", { name: "Even splits" })).toBeNull(),
+    );
+  });
+
+  it("sets his lifetime goal as the race, beside current fitness", async () => {
+    stubCalculator({ goals: goalRows });
+    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    await screen.findByText(/VDOT 57.3/);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Set to my goal: 3200 m in 9:30",
+      }),
+    );
+    await screen.findByRole("columnheader", { name: "You now" });
+    expect((screen.getByLabelText("Race time") as HTMLInputElement).value).toBe(
+      "9:30",
+    );
+    const table = screen.getByRole("table", { name: "Even splits" });
+    expect(within(table).getByText("400 m").closest("tr")?.textContent).toBe(
+      "400 m1:11.38",
+    );
+    expect(screen.getByRole("button", { name: "2 mi in 9:34" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "5 mi in 26:40" })).toBeTruthy();
   });
 
   it("names the field that cannot be read and asks the server nothing", async () => {
@@ -340,7 +418,45 @@ describe("PaceCalculatorCard", () => {
         screen.getByText("Enter a race distance and its time."),
       ).toBeTruthy(),
     );
-    expect(asked.length).toBe(0);
+    expect(asked.filter((u) => u.pathname.includes("/calculator/")).length).toBe(0);
+  });
+});
+
+describe("evenSplits", () => {
+  it("scales the race time by distance and keeps splits inside the race", () => {
+    const splits = evenSplits(3200, 720);
+    expect(splits.map((s) => s.label)).toEqual([
+      "100 m",
+      "200 m",
+      "400 m",
+      "800 m",
+      "1 km",
+      "1200 m",
+      "1 mi",
+      "2 km",
+    ]);
+    expect(splits.find((s) => s.label === "400 m")?.seconds).toBe(90);
+    expect(splits.find((s) => s.label === "1 km")?.seconds).toBe(225);
+    expect(evenSplits(5000, 1200).slice(-1)[0]?.label).toBe("5 km");
+  });
+
+  it("keeps tenths, as a track watch does", () => {
+    expect(formatSplit(15)).toBe("15.0 s");
+    expect(formatSplit(71.25)).toBe("1:11.3");
+    expect(formatSplit(142.5)).toBe("2:22.5");
+    expect(formatSplit(605.3)).toBe("10:05");
+  });
+});
+
+describe("goalRaces", () => {
+  it("keeps timed runs at a set distance, the lifetime goal first", () => {
+    const races = goalRaces(goalRows as never);
+    expect(races.map((r) => r.label)).toEqual([
+      "3200 m in 9:30",
+      "2 mi in 9:34",
+      "5 mi in 26:40",
+    ]);
+    expect(races[0].lifetime).toBe(true);
   });
 });
 
