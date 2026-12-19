@@ -5,6 +5,7 @@ import { earlyRequestScript } from "./earlyRequest";
 import {
   accountUrl,
   alertsStatusUrl,
+  asksUrl,
   devBoxStatusUrl,
   documentUrl,
   fitnessMeUrl,
@@ -85,6 +86,7 @@ export const pageRequests: Record<string, { url: string; zone?: boolean }> = {
   "/links": { url: documentUrl(linksDocumentKey) },
   "/plan": { url: documentUrl(planDocumentKey) },
   "/devbox": { url: devBoxStatusUrl },
+  "/asks": { url: asksUrl },
   "/alerts": { url: alertsStatusUrl },
   "/fitness": { url: fitnessMeUrl },
   "/schedule/admin": { url: accountUrl },
@@ -145,6 +147,10 @@ const structuralMeta: Record<string, PageMeta> = {
   "/alerts": {
     title: "Calendar alerts",
     description: "The owner's calendar alerts: mute, skip and a test send.",
+  },
+  "/asks": {
+    title: "Needs you",
+    description: "What Claude sessions need the owner to do.",
   },
   "/devbox": {
     title: "Dev box",

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using aberaTech.Scheduling.Alerts;
+using aberaTech.Scheduling.Asks;
 using aberaTech.Scheduling.Outbox;
 
 namespace aberaTech.Scheduling.Data;
@@ -39,6 +40,9 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
     public DbSet<SmsOptOut> SmsOptOuts => Set<SmsOptOut>();
 
     public DbSet<AdminSessionVersion> AdminSessions => Set<AdminSessionVersion>();
+
+    /// <summary>What Claude sessions need the owner to do. Asks/NebAsks.cs.</summary>
+    public DbSet<NebAskRecord> NebAsks => Set<NebAskRecord>();
 
     /// <summary>The calendar alerts' mute switch, skips, send claims and settings. Alerts/AlertRecords.cs.</summary>
     public DbSet<AlertMuteRecord> AlertMutes => Set<AlertMuteRecord>();
@@ -234,6 +238,21 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
             // than the token and grows if the protection payload format ever
             // changes, and a truncating column would corrupt it silently.
             entity.Property(credential => credential.ProtectedRefreshToken).IsRequired();
+        });
+
+        builder.Entity<NebAskRecord>(entity =>
+        {
+            entity.HasKey(ask => ask.Id);
+            entity.Property(ask => ask.Id).ValueGeneratedNever();
+            entity.Property(ask => ask.Session).HasMaxLength(NebAsk.MaxSession).IsRequired();
+            entity.Property(ask => ask.SessionId).HasMaxLength(NebAsk.MaxSessionId);
+            entity.Property(ask => ask.Machine).HasMaxLength(NebAsk.MaxMachine).IsRequired();
+            entity.Property(ask => ask.Action).HasMaxLength(NebAsk.MaxAction).IsRequired();
+            entity.Property(ask => ask.Link).HasMaxLength(NebAsk.MaxLink);
+            entity.Property(ask => ask.ClearedBy).HasMaxLength(16);
+            // The page and the sessions read the open asks.
+            entity.HasIndex(ask => new { ask.ClearedAt, ask.ExpiresAt });
+            entity.HasIndex(ask => ask.SessionId);
         });
 
         builder.Entity<AlertMuteRecord>(entity =>

@@ -19,6 +19,9 @@ export const accountUrl = "/api/scheduling/admin/me";
 /** /alerts: the state of the alerts and whether they are configured. */
 export const alertsStatusUrl = "/api/alerts/status";
 
+/** /asks: what Claude sessions need the owner to do. */
+export const asksUrl = "/api/asks";
+
 /** /devbox: whether the box is running. */
 export const devBoxStatusUrl = "/api/devbox/status";
 

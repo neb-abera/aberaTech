@@ -1,6 +1,8 @@
 using Azure.Monitor.OpenTelemetry.AspNetCore;
 using aberaTech.Server;
 using aberaTech.Server.DevBox;
+using aberaTech.Server.Asks;
+using aberaTech.Scheduling.Asks;
 using aberaTech.Server.App;
 using aberaTech.Server.Playbook;
 using aberaTech.Server.Training;
@@ -510,6 +512,10 @@ if (alertsEnabled)
     AlertSettings.Defaults(alertsOptions).FallbackZone();
 
     builder.Services.AddScoped<IAlertStore, DatabaseAlertStore>();
+    // What Claude sessions need the owner to do, and one alert per ask (Asks/AskEndpoints.cs).
+    builder.Services.AddScoped<INebAskStore, DatabaseNebAskStore>();
+    builder.Services.TryAddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton<AskNotifier>();
     builder.Services.AddScoped<IAlertDeviceStore, DatabaseAlertDeviceStore>();
     builder.Services.AddCalendarAlerts();
     // Starts the owner's Claude cloud routines on his phone's clock. Off until one is configured.
@@ -781,6 +787,13 @@ if (adminOptions.IsConfigured)
 {
     // Mapped with the names that are missing, if any: the page lists them.
     app.MapAlertsEndpoints(alertsOptions, alertsMissing);
+
+    if (alertsEnabled)
+    {
+        // Needs Pushover and the database, as the alerts do.
+        var askOptions = builder.Configuration.GetSection(AskOptions.Section).Get<AskOptions>() ?? new AskOptions();
+        app.MapAskEndpoints(new AskOptions { Token = askOptions.Token, BoxToken = devBoxOptions.HeartbeatToken });
+    }
 
     // The aberaTech app: sign-in, a household member's requests, the wish list.
     app.MapAppSignInEndpoints();
