@@ -211,6 +211,8 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
     intervals: IntervalTargets;
   } | null>(null);
   const [busy, setBusy] = React.useState(false);
+  /** Whether the equivalents table is scrolled sideways. */
+  const [tableScrolled, setTableScrolled] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   /** His running goals from the workbook, for the goal buttons. */
   const [goals, setGoals] = React.useState<GoalRace[]>([]);
@@ -561,11 +563,14 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 where you are.
               </Alert>
             )}
-            <Box sx={{ overflowX: "auto" }}>
+            <Box
+              sx={{ overflowX: "auto" }}
+              onScroll={(e) => setTableScrolled(e.currentTarget.scrollLeft > 0)}
+            >
               <Table size="small" aria-label="Race equivalents">
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={PINNED}>Distance</TableCell>
+                    <TableCell sx={pinned(tableScrolled)}>Distance</TableCell>
                     <TableCell>{now ? "What-if" : "Daniels"}</TableCell>
                     <TableCell>Per km</TableCell>
                     <TableCell>Per mile</TableCell>
@@ -577,7 +582,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 <TableBody>
                   {equivalents.races.map((race) => (
                     <TableRow key={race.label}>
-                      <TableCell sx={PINNED}>
+                      <TableCell sx={pinned(tableScrolled)}>
                         {race.label}
                         {race.extrapolated ? " †" : ""}
                       </TableCell>
@@ -696,13 +701,19 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   );
 }
 
-/** The first column stays in view while a narrow screen scrolls the table. */
-const PINNED = {
-  position: "sticky",
-  left: 0,
-  zIndex: 1,
-  bgcolor: "background.paper",
-} as const;
+/**
+ * The first column stays in view while a narrow screen scrolls the table.
+ * The card behind it is translucent, so the cell turns opaque only once
+ * the table is scrolled and other cells pass under it.
+ */
+function pinned(scrolled: boolean) {
+  return {
+    position: "sticky",
+    left: 0,
+    zIndex: 1,
+    bgcolor: scrolled ? "background.default" : "transparent",
+  } as const;
+}
 
 const ASSUMPTIONS = [
   "The race entered was an all-out effort, run rested, on a flat course at sea level.",

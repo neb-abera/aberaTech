@@ -405,6 +405,26 @@ describe("PaceCalculatorCard", () => {
     );
   });
 
+  it("pins Distance, opaque only while the table is scrolled", async () => {
+    stubCalculator();
+    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    const table = await screen.findByRole("table", {
+      name: "Race equivalents",
+    });
+    const head = within(table).getByRole("columnheader", { name: "Distance" });
+    expect(getComputedStyle(head).position).toBe("sticky");
+    expect(getComputedStyle(head).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+
+    const box = table.parentElement as HTMLElement;
+    box.scrollLeft = 120;
+    fireEvent.scroll(box);
+    await waitFor(() =>
+      expect(getComputedStyle(head).backgroundColor).not.toBe(
+        "rgba(0, 0, 0, 0)",
+      ),
+    );
+  });
+
   it("names the field that cannot be read and asks the server nothing", async () => {
     const asked = stubCalculator();
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
