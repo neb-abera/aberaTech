@@ -375,6 +375,7 @@ export default function BodyCompositionResearchCard({
     <Card
       variant="outlined"
       component="section"
+      sx={{ minWidth: 0, maxWidth: "100%" }}
       aria-label={inPart ? undefined : "Body composition research"}
     >
       <CardContent>
@@ -395,7 +396,15 @@ export default function BodyCompositionResearchCard({
           </Link>
           .
         </Typography>
-        <Box sx={{ overflowX: "auto", mb: 2 }}>
+        {/* contain: inline-size keeps the table's width from widening the page on a phone. */}
+        <Box
+          sx={{
+            overflowX: "auto",
+            width: "100%",
+            contain: "inline-size",
+            mb: 2,
+          }}
+        >
           <Table size="small" aria-label="You against male athletes">
             <TableHead>
               <TableRow>
