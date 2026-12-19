@@ -53,7 +53,7 @@ test("the owner's menu works from the keyboard and names itself to a screen read
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("End");
   await expect(
-    menu.getByRole("menuitem", { name: "Dev box", exact: true }),
+    menu.getByRole("menuitem", { name: "Needs you", exact: true }),
   ).toBeFocused();
   // The arrows pass over the group headings: from the first entry, one
   // press reaches Marksmanship, the next page in the Fitness group.

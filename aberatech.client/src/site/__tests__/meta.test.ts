@@ -112,6 +112,7 @@ describe("the prerendered head", () => {
       "/links": earlyRequestScript("/api/progress/links"),
       "/plan": earlyRequestScript("/api/progress/plan"),
       "/devbox": earlyRequestScript("/api/devbox/status"),
+      "/asks": earlyRequestScript("/api/asks"),
       "/alerts": earlyRequestScript("/api/alerts/status"),
       "/fitness": earlyRequestScript("/api/fitness/me"),
       "/schedule/admin": earlyRequestScript("/api/scheduling/admin/me"),

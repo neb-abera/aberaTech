@@ -17,7 +17,7 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217195401_NotificationsAndStepChanges";
+    public override string LastMigrationId => "20261219215409_NebAsks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -958,6 +958,60 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ExpiresAt");
 
                 b.ToTable("AppSignInCodes");
+            });
+
+        modelBuilder.Entity("aberaTech.Scheduling.Asks.NebAskRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<Instant?>("ClearedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ClearedBy")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<Instant>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Instant>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Link")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<string>("Machine")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.Property<string>("Receipt")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("Session")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<string>("SessionId")
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SessionId");
+
+                b.HasIndex("ClearedAt", "ExpiresAt");
+
+                b.ToTable("NebAsks");
             });
 
         modelBuilder.Entity("aberaTech.Scheduling.Data.AdminSessionVersion", b =>
