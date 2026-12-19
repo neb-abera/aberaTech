@@ -539,6 +539,8 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
             <Typography variant="subtitle1">Race equivalents</Typography>
             <Typography variant="body2" sx={{ mb: 1 }}>
               <strong>VDOT {equivalents.vdot.toFixed(1)}</strong>, from {basis}.
+              Each row is a whole race at that distance, run fresh and all out
+              at this fitness. Even splits above are pieces of one race.
             </Typography>
             {now && (
               <Alert
