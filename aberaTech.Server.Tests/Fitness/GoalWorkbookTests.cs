@@ -334,11 +334,11 @@ public sealed class GoalsFixtureFileTests
         var path = Path.Combine(RepositoryRoot(), "aberaTech.Server.Tests", "Fitness", "Fixtures", "goals.xlsx");
         if (Environment.GetEnvironmentVariable("ABERA_WRITE_GOALS_FIXTURE") == "1")
         {
-            File.WriteAllBytes(path, WorkbookFixture.Build());
+            File.WriteAllBytes(path, WorkbookFixture.Build(WorkbookFixture.WithLifetime()));
         }
 
         using var committed = File.OpenRead(path);
-        using var built = new MemoryStream(WorkbookFixture.Build());
+        using var built = new MemoryStream(WorkbookFixture.Build(WorkbookFixture.WithLifetime()));
         Assert.Equal(GoalWorkbook.Parse(built), GoalWorkbook.Parse(committed), new SheetComparer());
     }
 

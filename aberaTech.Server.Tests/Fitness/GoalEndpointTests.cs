@@ -71,13 +71,7 @@ public sealed class GoalEndpointTests : IDisposable
     public async Task A_lifetime_goal_has_no_due_date_and_is_read_over_five_years()
     {
         // Neb, 2026-12-14: the 3200 m in 9:30 is his primary goal, for life.
-        var lines = WorkbookFixture.Standard()
-            .Select(l => l.Row >= 3 ? l with { Row = l.Row + 1 } : l)
-            .Append(new WorkbookFixture.Line(3, WorkbookFixture.Cells(
-                ("A", "Lifetime goal"), ("B", "3200 m run"), ("C", "untested"), ("D", WorkbookFixture.Time(0, 9, 30)))))
-            .OrderBy(l => l.Row)
-            .ToArray();
-        File.WriteAllBytes(WorkbookPath, WorkbookFixture.Build(lines));
+        File.WriteAllBytes(WorkbookPath, WorkbookFixture.Build(WorkbookFixture.WithLifetime()));
         using var app = new FitnessApp(builder => builder.UseSetting("OneDrive:LocalWorkbookPath", WorkbookPath));
         await SeedAsync(app);
 
