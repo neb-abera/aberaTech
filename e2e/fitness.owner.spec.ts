@@ -269,7 +269,9 @@ test("the lifetime 3200 m goal opens on its page with a five year forecast", asy
           property,
         );
         const got = (value.match(/\d+/g) ?? []).slice(0, 3).map(Number);
-        return got.length === 3 && got.every((c, i) => Math.abs(c - rgb[i]) <= 1);
+        return (
+          got.length === 3 && got.every((c, i) => Math.abs(c - rgb[i]) <= 1)
+        );
       })
       .toBe(true);
   };
@@ -284,16 +286,16 @@ test("the lifetime 3200 m goal opens on its page with a five year forecast", asy
       "data-mui-color-scheme",
       mode,
     );
-    const chip = lifetime
-      .page()
-      .getByText("pinned to 3200 m goal")
-      .first();
+    const chip = page.getByText("pinned to 3200 m goal").first();
     await expect(chip).toBeVisible({ timeout: 15_000 });
     await near(chip, "color", [...blue]);
     await near(chip.locator("xpath=.."), "border-top-color", [...blue]);
   }
 
-  await lifetime.getByRole("button", { name: /^3200 m/ }).first().click();
+  await lifetime
+    .getByRole("button", { name: /^3200 m/ })
+    .first()
+    .click();
 
   const goal = page.getByRole("region", { name: "Goal", exact: true });
   await expect(goal).toBeVisible({ timeout: 15_000 });
