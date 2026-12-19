@@ -112,6 +112,28 @@ az postgres flexible-server firewall-rule create -g "$pg_group" --server-name "$
   --name "$rule" --start-ip-address "$ip" --end-ip-address "$ip" --output none
 echo "up-live: firewall rule $rule admits $ip"
 
+# The real goals workbook, where this machine syncs OneDrive: Windows under
+# the user profile, macOS under ~/Library/CloudStorage. Otherwise the fixture.
+if [ -z "${LIVE_GOALS_WORKBOOK:-}" ]; then
+  for candidate in \
+    "$HOME/OneDrive/Documents/physical fitness/physical fitness goals.xlsx" \
+    "$HOME"/Library/CloudStorage/OneDrive*/Documents/"physical fitness"/"physical fitness goals.xlsx"; do
+    if [ -r "$candidate" ]; then
+      LIVE_GOALS_WORKBOOK="$candidate"
+      break
+    fi
+  done
+fi
+if [ -n "${LIVE_GOALS_WORKBOOK:-}" ]; then
+  if command -v cygpath >/dev/null 2>&1; then
+    LIVE_GOALS_WORKBOOK="$(cygpath -m "$LIVE_GOALS_WORKBOOK")"
+  fi
+  export LIVE_GOALS_WORKBOOK
+  echo "up-live: goals from $LIVE_GOALS_WORKBOOK, read only"
+else
+  echo "up-live: no OneDrive goals workbook on this machine; goals from the fixture"
+fi
+
 write_token
 # Compose reads compose.live.yaml whole on every call, so the fitness
 # settings need a value before the db starts. The real one follows.

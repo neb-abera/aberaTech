@@ -107,6 +107,18 @@ internal static class WorkbookFixture
         return stream.ToArray();
     }
 
+    /// <summary>
+    /// The standard rows under a lifetime group in row 3, as the athlete's
+    /// workbook opens: the 3200 m in 9:30, with no due date. The committed
+    /// goals.xlsx that `make up` and the e2e suite read is built from this.
+    /// </summary>
+    public static IReadOnlyList<Line> WithLifetime() =>
+        Standard()
+            .Select(l => l.Row >= 3 ? l with { Row = l.Row + 1 } : l)
+            .Append(new Line(3, Cells(("A", "Lifetime goal"), ("B", "3200 m run"), ("C", "untested"), ("D", Time(0, 9, 30)))))
+            .OrderBy(l => l.Row)
+            .ToArray();
+
     public static IReadOnlyList<Line> Without(int row) => Standard().Where(l => l.Row != row).ToArray();
 
     public static IReadOnlyList<Line> With(params Line[] extra) => Standard().Concat(extra).ToArray();
