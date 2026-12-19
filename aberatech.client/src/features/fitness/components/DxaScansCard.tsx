@@ -120,7 +120,15 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
             helperText="Total Mass on the report"
             sx={{ width: 160 }}
           />
-          <Button variant="contained" onClick={() => void save()}>
+          <Button
+            variant="contained"
+            onClick={() => void save()}
+            sx={{
+              alignSelf: "flex-start",
+              flexShrink: 0,
+              whiteSpace: "nowrap",
+            }}
+          >
             Save scan
           </Button>
         </Stack>
