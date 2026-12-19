@@ -47,8 +47,14 @@ export interface IntervalTargets {
 }
 
 /** A calculator answer, or the server's own sentence about what was wrong. */
-async function calculator<T>(path: string, query: URLSearchParams): Promise<T> {
-  const response = await fetch(`/api/fitness/calculator/${path}?${query}`);
+async function calculator<T>(
+  path: string,
+  query: URLSearchParams,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await fetch(`/api/fitness/calculator/${path}?${query}`, {
+    signal,
+  });
   if (!response.ok) {
     const text = response.status === 400 ? await response.text() : "";
     throw new ApiError(
@@ -68,6 +74,7 @@ function readable<T>(answer: T, ok: boolean): T {
 
 export function fetchEquivalents(
   input: { distanceMeters: number; seconds: number } | { vdot: number },
+  signal?: AbortSignal,
 ): Promise<Equivalents> {
   const query = new URLSearchParams();
   if ("vdot" in input) {
@@ -76,7 +83,7 @@ export function fetchEquivalents(
     query.set("distanceMeters", String(input.distanceMeters));
     query.set("seconds", String(input.seconds));
   }
-  return calculator<Equivalents>("equivalents", query).then((answer) =>
+  return calculator<Equivalents>("equivalents", query, signal).then((answer) =>
     readable(
       answer,
       typeof answer?.vdot === "number" && Array.isArray(answer.races),
@@ -84,12 +91,15 @@ export function fetchEquivalents(
   );
 }
 
-export function fetchIntervals(input: {
-  vdot: number;
-  repMeters: number;
-  reps: number;
-  weeklyMeters: number | null;
-}): Promise<IntervalTargets> {
+export function fetchIntervals(
+  input: {
+    vdot: number;
+    repMeters: number;
+    reps: number;
+    weeklyMeters: number | null;
+  },
+  signal?: AbortSignal,
+): Promise<IntervalTargets> {
   const query = new URLSearchParams({
     vdot: String(input.vdot),
     repMeters: String(input.repMeters),
@@ -98,10 +108,11 @@ export function fetchIntervals(input: {
   if (input.weeklyMeters !== null) {
     query.set("weeklyMeters", String(input.weeklyMeters));
   }
-  return calculator<IntervalTargets>("intervals", query).then((answer) =>
-    readable(
-      answer,
-      typeof answer?.vdot === "number" && Array.isArray(answer.options),
-    ),
+  return calculator<IntervalTargets>("intervals", query, signal).then(
+    (answer) =>
+      readable(
+        answer,
+        typeof answer?.vdot === "number" && Array.isArray(answer.options),
+      ),
   );
 }
