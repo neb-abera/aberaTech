@@ -300,6 +300,21 @@ const TAG_SX = {
   },
 } as const;
 
+/**
+ * A goal set from another goal, in the brand color. The theme's primary main
+ * reads 4.14:1 on white at 12 px, under the 4.5:1 axe asks, so the chip
+ * takes primary dark on light and primary light on dark.
+ */
+const BASIS_SX = {
+  ...TAG_SX,
+  color: "primary.dark",
+  borderColor: "primary.dark",
+  "[data-mui-color-scheme='dark'] &": {
+    color: "primary.light",
+    borderColor: "primary.light",
+  },
+} as const;
+
 function Points({ value }: { value: number | null }) {
   if (value === null) return null;
   return (
@@ -411,10 +426,9 @@ function GoalLine({
               <Chip
                 size="small"
                 label={row.goalBasisLabel ?? "set from another goal"}
-                color="primary"
                 variant="outlined"
                 tabIndex={0}
-                sx={TAG_SX}
+                sx={BASIS_SX}
               />
             </Tooltip>
           ) : null}
