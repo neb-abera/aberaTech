@@ -228,6 +228,9 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
 
   /** Each calculation's number. Only the newest one's answer is shown. */
   const latest = React.useRef(0);
+  /** Cancels the requests of a calculation a newer tap replaced. */
+  const inFlight = React.useRef<AbortController | null>(null);
+  React.useEffect(() => () => inFlight.current?.abort(), []);
   const calculate = React.useCallback(
     async (inputs: {
       distance: string;
@@ -283,18 +286,26 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
       }
 
       // A tap while an earlier calculation runs starts a new one. The
-      // buttons stay live, and the earlier answer is dropped when it lands.
+      // buttons stay live, the earlier requests are cancelled, and any
+      // earlier answer that still lands is dropped.
       const mine = ++latest.current;
+      inFlight.current?.abort();
+      const controller = new AbortController();
+      inFlight.current = controller;
+      const { signal } = controller;
       setBusy(true);
       setError(null);
       try {
         const compare = race !== null && hasCurrent;
         const [table, current] = await Promise.all([
-          fetchEquivalents(race ?? { vdot: currentVdot }),
-          compare ? fetchEquivalents({ vdot: currentVdot }) : null,
+          fetchEquivalents(race ?? { vdot: currentVdot }, signal),
+          compare ? fetchEquivalents({ vdot: currentVdot }, signal) : null,
         ]);
         const reps = (vdot: number) =>
-          fetchIntervals({ vdot, repMeters, reps: count, weeklyMeters });
+          fetchIntervals(
+            { vdot, repMeters, reps: count, weeklyMeters },
+            signal,
+          );
         const [targets, currentTargets] = await Promise.all([
           reps(table.vdot),
           current ? reps(current.vdot) : null,

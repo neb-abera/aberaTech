@@ -138,9 +138,12 @@ const goalRows = [
 
 function stubCalculator(options: { refuse?: string; goals?: unknown[] } = {}) {
   const asked: URL[] = [];
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+  const signals: (AbortSignal | undefined)[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(String(input), "https://abera.test");
     asked.push(url);
+    if (url.pathname.includes("/calculator/"))
+      signals.push(init?.signal ?? undefined);
     if (url.pathname === "/api/fitness/goals") {
       return new Response(
         JSON.stringify({ sections: [{ rows: options.goals ?? [] }] }),
@@ -158,7 +161,7 @@ function stubCalculator(options: { refuse?: string; goals?: unknown[] } = {}) {
       headers: { "Content-Type": "application/json" },
     });
   });
-  return asked;
+  return Object.assign(asked, { signals });
 }
 
 afterEach(() => {
@@ -381,7 +384,7 @@ describe("PaceCalculatorCard", () => {
   });
 
   it("takes a tap while a calculation runs, and shows the newest one", async () => {
-    stubCalculator({ goals: goalRows });
+    const asked = stubCalculator({ goals: goalRows });
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
     await screen.findByText(/VDOT 57.3/);
 
@@ -393,7 +396,11 @@ describe("PaceCalculatorCard", () => {
     const fiveMile = screen.getByRole("button", { name: "5 mi in 26:40" });
     expect(fiveMile.getAttribute("aria-disabled")).not.toBe("true");
     expect((goal as HTMLButtonElement).disabled).toBe(false);
+    const goalSignals = asked.signals.slice(-2);
+    expect(goalSignals.map((s) => s?.aborted)).toEqual([false, false]);
     fireEvent.click(fiveMile);
+    // The goal's requests are cancelled the moment the next tap lands.
+    expect(goalSignals.map((s) => s?.aborted)).toEqual([true, true]);
 
     await screen.findByText(/Even splits for 5 mi in 26:40/);
     await waitFor(() =>
