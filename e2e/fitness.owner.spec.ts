@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 
 // /fitness as its owner uses it: the tabs live in the address, a Garmin
 // export goes in through the Data tab and shows up as an activity, and a
@@ -117,9 +117,10 @@ test("the console opens on the workbook's goals, in its groups and order", async
     /^Modeled [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{2}:\d{2} (AM|PM)( from workouts through [A-Z][a-z]{2} \d{1,2}, \d{4})?\.$/,
   );
 
-  // All twenty goals within 1.3 desktop screens of the tab bar. The bound
+  // All twenty goals within 1.35 desktop screens of the tab bar. The bound
   // was 1.2 for nineteen goals. The lifetime group adds a heading and a row,
-  // and the twenty end 1,136 px below the tab bar at 900 px high.
+  // and the twenty end 1,136 px below the tab bar in Chromium and 1,177 px
+  // in WebKit, at 900 px high.
   const rows = page.getByRole("rowheader");
   await expect(rows).toHaveCount(20);
   const tabsTop = await page
@@ -128,7 +129,7 @@ test("the console opens on the workbook's goals, in its groups and order", async
   const bottoms = await rows.evaluateAll((cells) =>
     cells.map((c) => c.getBoundingClientRect().bottom + window.scrollY),
   );
-  expect(Math.max(...bottoms) - tabsTop).toBeLessThan(900 * 1.3);
+  expect(Math.max(...bottoms) - tabsTop).toBeLessThan(900 * 1.35);
 });
 
 // On 2026-12-17 the Strength table ran past the card on an iPhone 17 Pro:
@@ -253,6 +254,45 @@ test("the lifetime 3200 m goal opens on its page with a five year forecast", asy
   await page.goto("/fitness?tab=goals");
   const lifetime = page.getByRole("region", { name: "Lifetime goal" });
   await expect(lifetime).toBeVisible({ timeout: 15_000 });
+
+  // The run goals pinned to it carry a brand blue chip: primary dark,
+  // hsl(210, 100%, 35%), in light mode and primary light, hsl(210, 100%,
+  // 65%), in dark mode. A label left in the theme's gray read as a plain
+  // tag on 2026-12-19.
+  // Engines round the HSL to RGB a unit apart, so each channel may be off
+  // by one.
+  const near = async (target: Locator, property: string, rgb: number[]) => {
+    await expect
+      .poll(async () => {
+        const value = await target.evaluate(
+          (el, p) => getComputedStyle(el).getPropertyValue(p),
+          property,
+        );
+        const got = (value.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+        return got.length === 3 && got.every((c, i) => Math.abs(c - rgb[i]) <= 1);
+      })
+      .toBe(true);
+  };
+  for (const [mode, blue] of [
+    ["light", [0, 89, 179]],
+    ["dark", [77, 166, 255]],
+  ] as const) {
+    // MUI keeps the choice in localStorage. The last script added wins.
+    await page.addInitScript((m) => localStorage.setItem("mui-mode", m), mode);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-mui-color-scheme",
+      mode,
+    );
+    const chip = lifetime
+      .page()
+      .getByText("pinned to 3200 m goal")
+      .first();
+    await expect(chip).toBeVisible({ timeout: 15_000 });
+    await near(chip, "color", [...blue]);
+    await near(chip.locator("xpath=.."), "border-top-color", [...blue]);
+  }
+
   await lifetime.getByRole("button", { name: /^3200 m/ }).first().click();
 
   const goal = page.getByRole("region", { name: "Goal", exact: true });
