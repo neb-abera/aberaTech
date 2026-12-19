@@ -717,7 +717,9 @@ public sealed class CalendarAlertWorkerTests : IDisposable
 
         public Task<bool> UpdateRoutineAsync(AlertRoutine routine, CancellationToken cancellationToken) => Down<bool>();
 
-        public Task<bool> DeleteRoutineAsync(Guid id, CancellationToken cancellationToken) => Down<bool>();
+        public Task<bool> DeleteRoutineAsync(Guid id, Instant at, CancellationToken cancellationToken) => Down<bool>();
+
+        public Task<RoutineRestore> RestoreRoutineAsync(Guid id, Instant deletedSince, CancellationToken cancellationToken) => Down<RoutineRestore>();
 
         public Task<IReadOnlyList<AlertCountdown>> CountdownsAsync(CancellationToken cancellationToken) => Down<IReadOnlyList<AlertCountdown>>();
 
@@ -873,7 +875,10 @@ public sealed class CalendarAlertWorkerTests : IDisposable
         public Task<bool> UpdateRoutineAsync(AlertRoutine routine, CancellationToken cancellationToken) =>
             _inner.UpdateRoutineAsync(routine, cancellationToken);
 
-        public Task<bool> DeleteRoutineAsync(Guid id, CancellationToken cancellationToken) => _inner.DeleteRoutineAsync(id, cancellationToken);
+        public Task<bool> DeleteRoutineAsync(Guid id, Instant at, CancellationToken cancellationToken) => _inner.DeleteRoutineAsync(id, at, cancellationToken);
+
+        public Task<RoutineRestore> RestoreRoutineAsync(Guid id, Instant deletedSince, CancellationToken cancellationToken) =>
+            _inner.RestoreRoutineAsync(id, deletedSince, cancellationToken);
 
         public Task<IReadOnlyList<AlertCountdown>> CountdownsAsync(CancellationToken cancellationToken) => _inner.CountdownsAsync(cancellationToken);
 
@@ -1340,7 +1345,10 @@ public sealed class CalendarAlertWorkerTests : IDisposable
         public Task<bool> UpdateRoutineAsync(AlertRoutine routine, CancellationToken cancellationToken) =>
             _inner.UpdateRoutineAsync(routine, cancellationToken);
 
-        public Task<bool> DeleteRoutineAsync(Guid id, CancellationToken cancellationToken) => _inner.DeleteRoutineAsync(id, cancellationToken);
+        public Task<bool> DeleteRoutineAsync(Guid id, Instant at, CancellationToken cancellationToken) => _inner.DeleteRoutineAsync(id, at, cancellationToken);
+
+        public Task<RoutineRestore> RestoreRoutineAsync(Guid id, Instant deletedSince, CancellationToken cancellationToken) =>
+            _inner.RestoreRoutineAsync(id, deletedSince, cancellationToken);
 
         public Task<IReadOnlyList<AlertCountdown>> CountdownsAsync(CancellationToken cancellationToken) => _inner.CountdownsAsync(cancellationToken);
 

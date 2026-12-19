@@ -694,10 +694,39 @@ public static class AlertsEndpoints
             var ringing = (await RoutineRings.RingingAsync(store, devices, settings, clock.GetCurrentInstant(), cancellationToken))
                 .Where(ring => ring.RoutineId == id)
                 .ToList();
-            if (!await store.DeleteRoutineAsync(id, cancellationToken)) return Results.NotFound();
+            if (!await store.DeleteRoutineAsync(id, clock.GetCurrentInstant(), cancellationToken)) return Results.NotFound();
 
             await store.ForgetHeldRingsAsync(id, cancellationToken);
             foreach (var ring in ringing) await dispatcher.CancelRepeatsAsync(ring.Key, cancellationToken);
+
+            await pushes.PlanChangedAsync(cancellationToken);
+            worker.Wake();
+            return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
+        }).RequireRateLimiting(ActionsPolicy);
+
+        // Undo of a delete: the routine comes back under its own id with its
+        // steps, delays, outcomes and check-offs, within a day of the delete.
+        // Until 2026-12-19 the phone made a new routine, and that day's
+        // delay was gone (Abera Alarms build 408).
+        shared.MapPost("/routines/{id:guid}/restore", async (
+            Guid id,
+            CalendarAlertWorker worker,
+            AlertPushWorker pushes,
+            AlertsStatus status,
+            PushoverSounds sounds,
+            IAlertDeviceStore devices,
+            IAlertStore store,
+            IClock clock,
+            CancellationToken cancellationToken) =>
+        {
+            var restored = await store.RestoreRoutineAsync(id, clock.GetCurrentInstant() - AlertRoutines.RestoreWindow, cancellationToken);
+            if (restored == RoutineRestore.NotFound) return Results.NotFound();
+            if (restored == RoutineRestore.Full)
+            {
+                return Results.Problem(
+                    detail: $"At most {AlertRoutines.MaxRoutines} routine alarms. Delete one first.",
+                    statusCode: StatusCodes.Status409Conflict);
+            }
 
             await pushes.PlanChangedAsync(cancellationToken);
             worker.Wake();

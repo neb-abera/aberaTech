@@ -69,7 +69,7 @@ public static class OneTimeAlarms
             }
 
             if (!done) continue;
-            if (await store.DeleteRoutineAsync(routine.Id, cancellationToken))
+            if (await store.DeleteRoutineAsync(routine.Id, now, cancellationToken))
             {
                 await store.ForgetHeldRingsAsync(routine.Id, cancellationToken);
                 gone = true;

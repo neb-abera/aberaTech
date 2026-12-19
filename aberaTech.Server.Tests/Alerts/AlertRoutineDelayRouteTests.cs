@@ -173,6 +173,79 @@ public sealed class AlertRoutineDelayRouteTests : IDisposable
     private static string Key(Guid routine, string cycle, Guid? step = null) =>
         step is { } id ? $"routine:{routine:D}:{cycle}:step:{id:D}" : $"routine:{routine:D}:{cycle}";
 
+    // ------------------------------------------------------------------ restore
+
+    /// <summary>
+    /// Undo of a delete brings the routine back under its own id, its delay
+    /// and steps with it. On 2026-12-19 Abera Alarms build 408 made a new
+    /// routine on Undo, and that day's delay was gone.
+    /// </summary>
+    [Fact]
+    public async Task A_deleted_routine_restored_keeps_its_id_its_steps_and_its_delay()
+    {
+        using var phone = await PhoneAsync();
+        _clock.Now = Noon - Duration.FromMinutes(30);
+        var id = await CreateAsync(phone);
+        await Send(phone, "PUT", DelayPath(id, "2026-10-28T12:00"), "{\"minutes\":90}");
+
+        using var deleted = await Send(phone, "DELETE", $"/api/alerts/routines/{id}", null);
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+        Assert.DoesNotContain(Key(id, "2026-10-28T12:00"), await KeysIn(deleted));
+        Assert.Empty(await _store.RoutinesAsync(CancellationToken.None));
+
+        using var restored = await Send(phone, "POST", $"/api/alerts/routines/{id}/restore", null);
+
+        Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+        var state = await StateOf(restored);
+        var routine = Assert.Single(state.GetProperty("routines").EnumerateArray());
+        Assert.Equal(id, routine.GetProperty("id").GetGuid());
+        Assert.Equal(2, routine.GetProperty("steps").GetArrayLength());
+        var rings = RingTimes(state);
+        Assert.Equal(At(90), rings[Key(id, "2026-10-28T12:00")]);
+        Assert.Equal(At(95), rings[Key(id, "2026-10-28T12:00", Meds)]);
+    }
+
+    [Fact]
+    public async Task A_deleted_routine_rings_nowhere_until_it_is_restored()
+    {
+        using var phone = await PhoneAsync();
+        _clock.Now = Noon - Duration.FromMinutes(30);
+        var id = await CreateAsync(phone);
+        await Send(phone, "DELETE", $"/api/alerts/routines/{id}", null);
+
+        _clock.Now = Noon + Duration.FromMinutes(1);
+        await Worker.TickAsync(CancellationToken.None);
+
+        Assert.Empty(Messages);
+    }
+
+    [Fact]
+    public async Task A_restore_after_the_window_or_of_an_unknown_id_is_404()
+    {
+        using var phone = await PhoneAsync();
+        var id = await CreateAsync(phone);
+        await Send(phone, "DELETE", $"/api/alerts/routines/{id}", null);
+        _clock.Now += AlertRoutines.RestoreWindow + Duration.FromMinutes(1);
+
+        using var late = await Send(phone, "POST", $"/api/alerts/routines/{id}/restore", null);
+        using var unknown = await Send(phone, "POST", $"/api/alerts/routines/{Guid.NewGuid()}/restore", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, late.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Empty(await _store.RoutinesAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_routine_that_is_not_deleted_cannot_be_restored()
+    {
+        using var phone = await PhoneAsync();
+        var id = await CreateAsync(phone);
+
+        using var response = await Send(phone, "POST", $"/api/alerts/routines/{id}/restore", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     // ------------------------------------------------------------------ shift
 
     [Fact]
