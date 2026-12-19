@@ -44,6 +44,9 @@ public class NebAskRecord
 
     /// <summary>"session" or "owner".</summary>
     public string? ClearedBy { get; set; }
+
+    /// <summary>Pushover's receipt for the alert, which stops its repeats when the ask clears. Null when no alert went.</summary>
+    public string? Receipt { get; set; }
 }
 
 /// <summary>An open ask, as the page and the sessions read it.</summary>
@@ -111,11 +114,14 @@ public interface INebAskStore
     /// </summary>
     Task<(NebAsk Ask, bool Created)> OpenAsync(NewNebAsk ask, Instant now, CancellationToken cancellationToken);
 
-    /// <summary>False when no open ask has the id.</summary>
-    Task<bool> ClearAsync(Guid id, string by, Instant now, CancellationToken cancellationToken);
+    /// <summary>Keeps the alert's receipt, so clearing the ask stops the alert.</summary>
+    Task SetReceiptAsync(Guid id, string receipt, CancellationToken cancellationToken);
 
-    /// <summary>Clears every open ask of the session. Returns how many.</summary>
-    Task<int> ClearSessionAsync(string sessionId, string by, Instant now, CancellationToken cancellationToken);
+    /// <summary>Cleared is false when no open ask has the id. Receipt is the alert to stop, if one went.</summary>
+    Task<(bool Cleared, string? Receipt)> ClearAsync(Guid id, string by, Instant now, CancellationToken cancellationToken);
+
+    /// <summary>Clears every open ask of the session. One entry per ask cleared: its alert's receipt, or null.</summary>
+    Task<IReadOnlyList<string?>> ClearSessionAsync(string sessionId, string by, Instant now, CancellationToken cancellationToken);
 }
 
 public sealed class DatabaseNebAskStore(SchedulingDbContext database) : INebAskStore
@@ -154,13 +160,43 @@ public sealed class DatabaseNebAskStore(SchedulingDbContext database) : INebAskS
         return (NebAsk.From(record), true);
     }
 
-    public async Task<bool> ClearAsync(Guid id, string by, Instant now, CancellationToken cancellationToken) =>
+    public async Task SetReceiptAsync(Guid id, string receipt, CancellationToken cancellationToken) =>
         await database.NebAsks
-            .Where(ask => ask.Id == id && ask.ClearedAt == null && ask.ExpiresAt > now)
-            .ExecuteUpdateAsync(set => set.SetProperty(ask => ask.ClearedAt, now).SetProperty(ask => ask.ClearedBy, by), cancellationToken) > 0;
+            .Where(ask => ask.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(ask => ask.Receipt, receipt), cancellationToken);
 
-    public async Task<int> ClearSessionAsync(string sessionId, string by, Instant now, CancellationToken cancellationToken) =>
-        await database.NebAsks
-            .Where(ask => ask.SessionId == sessionId && ask.ClearedAt == null && ask.ExpiresAt > now)
-            .ExecuteUpdateAsync(set => set.SetProperty(ask => ask.ClearedAt, now).SetProperty(ask => ask.ClearedBy, by), cancellationToken);
+    public async Task<(bool Cleared, string? Receipt)> ClearAsync(Guid id, string by, Instant now, CancellationToken cancellationToken)
+    {
+        var cleared = await ClearWhereAsync(ask => ask.Id == id, by, now, cancellationToken);
+        return cleared.Count > 0 ? (true, cleared[0]) : (false, null);
+    }
+
+    public Task<IReadOnlyList<string?>> ClearSessionAsync(string sessionId, string by, Instant now, CancellationToken cancellationToken) =>
+        ClearWhereAsync(ask => ask.SessionId == sessionId, by, now, cancellationToken);
+
+    /// <summary>
+    /// Clears the open asks that match and returns their receipts. Each row
+    /// is cleared by its own guarded update, so an ask cleared twice at once
+    /// is counted, and its alert stopped, once.
+    /// </summary>
+    private async Task<IReadOnlyList<string?>> ClearWhereAsync(
+        System.Linq.Expressions.Expression<Func<NebAskRecord, bool>> match, string by, Instant now, CancellationToken cancellationToken)
+    {
+        var open = await database.NebAsks.AsNoTracking()
+            .Where(match)
+            .Where(ask => ask.ClearedAt == null && ask.ExpiresAt > now)
+            .Select(ask => new { ask.Id, ask.Receipt })
+            .ToListAsync(cancellationToken);
+
+        var receipts = new List<string?>();
+        foreach (var ask in open)
+        {
+            var updated = await database.NebAsks
+                .Where(row => row.Id == ask.Id && row.ClearedAt == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.ClearedAt, now).SetProperty(row => row.ClearedBy, by), cancellationToken);
+            if (updated > 0) receipts.Add(ask.Receipt);
+        }
+
+        return receipts;
+    }
 }

@@ -64,9 +64,11 @@ public sealed class DatabaseNebAskStoreTests : IDisposable
         await store.OpenAsync(Ask("Open"), Now, CancellationToken.None);
         await store.OpenAsync(Ask("Session ends", sessionId: "gone"), Now, CancellationToken.None);
 
-        Assert.True(await store.ClearAsync(cleared.Id, "owner", Now, CancellationToken.None));
-        Assert.False(await store.ClearAsync(cleared.Id, "owner", Now, CancellationToken.None));
-        Assert.Equal(1, await store.ClearSessionAsync("gone", "session", Now, CancellationToken.None));
+        await store.SetReceiptAsync(cleared.Id, "rcpt0123456789abcdefghijklmnop", CancellationToken.None);
+
+        Assert.Equal((true, "rcpt0123456789abcdefghijklmnop"), await store.ClearAsync(cleared.Id, "owner", Now, CancellationToken.None));
+        Assert.Equal((false, (string?)null), await store.ClearAsync(cleared.Id, "owner", Now, CancellationToken.None));
+        Assert.Equal([null], await store.ClearSessionAsync("gone", "session", Now, CancellationToken.None));
 
         var open = await store.OpenAsync(Now + Duration.FromMinutes(2), CancellationToken.None);
 

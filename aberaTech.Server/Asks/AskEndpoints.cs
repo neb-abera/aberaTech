@@ -34,35 +34,57 @@ public sealed record AskRequest(
     [property: JsonPropertyName("minutes")] int? Minutes);
 
 /// <summary>
-/// One alert per new ask, through Pushover at high priority: it sounds,
-/// skips Pushover's quiet hours, and iOS shows it as Time Sensitive. Pushover
-/// deletes it from the phone when the ask expires. At most
-/// <see cref="MaxPerHour"/> an hour, so a looping session cannot flood the phone.
+/// One alert per new ask, through Pushover at emergency priority, the level
+/// his alarms use. With Critical Alerts on, his iPhone plays it through the
+/// silent switch and every Focus. It sounds again every
+/// <see cref="RetrySeconds"/> until he acknowledges it in Pushover, the
+/// session clears the ask (which cancels it by its receipt), or the ask
+/// expires. At most <see cref="MaxPerHour"/> an hour, so a looping session
+/// cannot flood the phone.
 /// </summary>
+/// <remarks>
+/// On 2026-12-19 his phone sat on Silent and a priority 1 test alert made no
+/// sound. He chose alerts that sound through Silent.
+/// </remarks>
 public sealed class AskNotifier(IServiceProvider services, TimeProvider clock, ILogger<AskNotifier> logger)
 {
     public const int MaxPerHour = 30;
 
-    public const int HighPriority = 1;
+    public const int RetrySeconds = 300;
 
     public const string Page = "https://abera.tech/asks";
 
     private readonly Lock _lock = new();
     private readonly Queue<DateTimeOffset> _sent = new();
 
-    public async Task<bool> SendAsync(NebAsk ask, CancellationToken cancellationToken)
+    /// <summary>Sends the alert. Ok is false when none went. Receipt stops it.</summary>
+    public async Task<(bool Ok, string? Receipt)> SendAsync(NebAsk ask, CancellationToken cancellationToken)
     {
         var pushover = services.GetService<PushoverClient>();
-        if (pushover is null || !Allowed()) return false;
+        if (pushover is null || !Allowed()) return (false, null);
 
         var life = (int)Math.Ceiling((ask.ExpiresAt - ask.CreatedAt).TotalSeconds);
+        var expire = Math.Clamp(life, RetrySeconds, PushoverClient.MaxExpireSeconds);
         var result = await pushover.SendAsync(
             ask.Action,
             $"{ask.Machine} · {ask.Session}",
-            new PushoverDelivery(HighPriority, null, null, null, Url: Page, TtlSeconds: life),
+            new PushoverDelivery(PushoverClient.EmergencyPriority, RetrySeconds, expire, null, Url: Page),
             cancellationToken);
         if (!result.Ok) logger.LogWarning("Ask alert failed: {Error}", result.Error);
-        return result.Ok;
+        return (result.Ok, result.Receipt);
+    }
+
+    /// <summary>Stops the alerts of cleared asks. A failure is logged: the alert then stops at its expiry.</summary>
+    public async Task CancelAsync(IEnumerable<string?> receipts, CancellationToken cancellationToken)
+    {
+        var pushover = services.GetService<PushoverClient>();
+        if (pushover is null) return;
+        foreach (var receipt in receipts)
+        {
+            if (receipt is null) continue;
+            var result = await pushover.CancelAsync(receipt, cancellationToken);
+            if (!result.Ok) logger.LogWarning("Ask alert cancel failed: {Error}", result.Error);
+        }
     }
 
     private bool Allowed()
@@ -103,10 +125,8 @@ public static class AskEndpoints
         owner.MapGet("", async (INebAskStore store, IClock clock, CancellationToken cancellationToken) =>
             Results.Ok(new { asks = (await store.OpenAsync(clock.GetCurrentInstant(), cancellationToken)).Select(View) }));
 
-        owner.MapDelete("/{id:guid}", async (Guid id, INebAskStore store, IClock clock, CancellationToken cancellationToken) =>
-            await store.ClearAsync(id, "owner", clock.GetCurrentInstant(), cancellationToken)
-                ? Results.NoContent()
-                : Results.NotFound())
+        owner.MapDelete("/{id:guid}", async (Guid id, INebAskStore store, AskNotifier notifier, IClock clock, CancellationToken cancellationToken) =>
+            await Clear(id, "owner", store, notifier, clock, cancellationToken))
             .RequireRateLimiting(AlertsEndpoints.ActionsPolicy);
 
         var session = routes.MapGroup(SessionPath)
@@ -134,32 +154,45 @@ public static class AskEndpoints
                 string.IsNullOrWhiteSpace(body.Link) ? null : body.Link.Trim(),
                 Duration.FromMinutes(body.Minutes ?? NebAsk.DefaultMinutes));
             var (opened, created) = await store.OpenAsync(ask, clock.GetCurrentInstant(), cancellationToken);
-            var alerted = created && await notifier.SendAsync(opened, cancellationToken);
+            var alerted = false;
+            if (created)
+            {
+                var (ok, receipt) = await notifier.SendAsync(opened, cancellationToken);
+                alerted = ok;
+                if (receipt is not null) await store.SetReceiptAsync(opened.Id, receipt, cancellationToken);
+            }
 
             return created
                 ? Results.Created($"{SessionPath}/{opened.Id}", new { id = opened.Id, created, alerted, expiresAt = opened.ExpiresAt.ToDateTimeOffset() })
                 : Results.Ok(new { id = opened.Id, created, alerted, expiresAt = opened.ExpiresAt.ToDateTimeOffset() });
         });
 
-        session.MapDelete("/{id:guid}", async (Guid id, HttpRequest request, INebAskStore store, IClock clock, CancellationToken cancellationToken) =>
-        {
-            if (!Allowed(request, options)) return Results.Unauthorized();
-            return await store.ClearAsync(id, "session", clock.GetCurrentInstant(), cancellationToken)
-                ? Results.NoContent()
-                : Results.NotFound();
-        });
+        session.MapDelete("/{id:guid}", async (Guid id, HttpRequest request, INebAskStore store, AskNotifier notifier, IClock clock, CancellationToken cancellationToken) =>
+            Allowed(request, options)
+                ? await Clear(id, "session", store, notifier, clock, cancellationToken)
+                : Results.Unauthorized());
 
         // Every open ask of one session: the hook calls this when the owner
         // answers in the session, and when the session ends.
-        session.MapDelete("", async (HttpRequest request, string? sessionId, INebAskStore store, IClock clock, CancellationToken cancellationToken) =>
+        session.MapDelete("", async (HttpRequest request, string? sessionId, INebAskStore store, AskNotifier notifier, IClock clock, CancellationToken cancellationToken) =>
         {
             if (!Allowed(request, options)) return Results.Unauthorized();
             if (string.IsNullOrWhiteSpace(sessionId) || sessionId.Length > NebAsk.MaxSessionId) return Results.BadRequest();
-            var cleared = await store.ClearSessionAsync(sessionId.Trim(), "session", clock.GetCurrentInstant(), cancellationToken);
-            return Results.Ok(new { cleared });
+            var receipts = await store.ClearSessionAsync(sessionId.Trim(), "session", clock.GetCurrentInstant(), cancellationToken);
+            await notifier.CancelAsync(receipts, CancellationToken.None);
+            return Results.Ok(new { cleared = receipts.Count });
         });
 
         return routes;
+    }
+
+    /// <summary>Clears one ask and stops its alert.</summary>
+    private static async Task<IResult> Clear(Guid id, string by, INebAskStore store, AskNotifier notifier, IClock clock, CancellationToken cancellationToken)
+    {
+        var (cleared, receipt) = await store.ClearAsync(id, by, clock.GetCurrentInstant(), cancellationToken);
+        if (!cleared) return Results.NotFound();
+        await notifier.CancelAsync([receipt], CancellationToken.None);
+        return Results.NoContent();
     }
 
     private static object View(NebAsk ask) => new

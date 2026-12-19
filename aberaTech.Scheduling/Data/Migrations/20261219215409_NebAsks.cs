@@ -7,7 +7,7 @@ using NodaTime;
 namespace aberaTech.Scheduling.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261219210350_NebAsks : Migration
+public partial class _20261219215409_NebAsks : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -25,7 +25,8 @@ public partial class _20261219210350_NebAsks : Migration
                 CreatedAt = table.Column<Instant>(type: "timestamp with time zone", nullable: false),
                 ExpiresAt = table.Column<Instant>(type: "timestamp with time zone", nullable: false),
                 ClearedAt = table.Column<Instant>(type: "timestamp with time zone", nullable: true),
-                ClearedBy = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true)
+                ClearedBy = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                Receipt = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true)
             },
             constraints: table =>
             {

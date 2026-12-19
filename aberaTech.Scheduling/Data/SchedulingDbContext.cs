@@ -250,6 +250,7 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
             entity.Property(ask => ask.Action).HasMaxLength(NebAsk.MaxAction).IsRequired();
             entity.Property(ask => ask.Link).HasMaxLength(NebAsk.MaxLink);
             entity.Property(ask => ask.ClearedBy).HasMaxLength(16);
+            entity.Property(ask => ask.Receipt).HasMaxLength(PushoverClient.MaxReceiptLength);
             // The page and the sessions read the open asks.
             entity.HasIndex(ask => new { ask.ClearedAt, ask.ExpiresAt });
             entity.HasIndex(ask => ask.SessionId);

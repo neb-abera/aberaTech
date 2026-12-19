@@ -28,11 +28,12 @@ public sealed class AskRouteTests : IDisposable
     private const string Token = "needs-neb-token-for-tests";
     private const string BoxToken = "box-token-for-tests";
     private static readonly Instant Four = Instant.FromUtc(2026, 12, 19, 21, 0);
+    private const string Receipt = "rcpt0123456789abcdefghijklmnop";
 
     private readonly FakeClock _clock = new(Four);
     private readonly InMemoryNebAskStore _store = new();
     private readonly RecordingHandler _pushover = new(() => RecordingHandler.Text(
-        HttpStatusCode.OK, "{\"status\":1,\"request\":\"r\"}", "application/json"));
+        HttpStatusCode.OK, "{\"status\":1,\"request\":\"r\",\"receipt\":\"" + Receipt + "\"}", "application/json"));
     private readonly TestApp _app;
 
     public AskRouteTests()
@@ -81,7 +82,7 @@ public sealed class AskRouteTests : IDisposable
         [.. _pushover.Requests.Where(seen => seen.Url.AbsoluteUri == PushoverClient.Endpoint)];
 
     [Fact]
-    public async Task A_new_ask_alerts_the_phone_once_at_high_priority()
+    public async Task A_new_ask_alerts_the_phone_once_through_silent()
     {
         using var session = Session();
 
@@ -99,9 +100,54 @@ public sealed class AskRouteTests : IDisposable
         var message = Assert.Single(Messages);
         Assert.Equal("Approve full-screen control on the MacBook", message.Form["title"]);
         Assert.Equal("MacBook · iPhone test: body composition trend row", message.Form["message"]);
-        Assert.Equal("1", message.Form["priority"]);
-        Assert.Equal("1200", message.Form["ttl"]);
+        Assert.Equal("2", message.Form["priority"]);
+        Assert.Equal("300", message.Form["retry"]);
+        Assert.Equal("1200", message.Form["expire"]);
+        Assert.False(message.Form.ContainsKey("ttl"));
         Assert.Equal(AskNotifier.Page, message.Form["url"]);
+    }
+
+    private IReadOnlyList<RecordingHandler.Seen> Cancels =>
+        [.. _pushover.Requests.Where(seen => seen.Url.AbsoluteUri == PushoverClient.CancelEndpoint(Receipt))];
+
+    [Fact]
+    public async Task A_session_clearing_its_ask_stops_the_alert()
+    {
+        using var session = Session();
+        var posted = await (await session.PostAsJsonAsync(AskEndpoints.SessionPath, Ask())).Content.ReadFromJsonAsync<JsonElement>();
+
+        using var clear = await session.DeleteAsync($"{AskEndpoints.SessionPath}/{posted.GetProperty("id").GetGuid()}");
+        using var again = await session.DeleteAsync($"{AskEndpoints.SessionPath}/{posted.GetProperty("id").GetGuid()}");
+
+        Assert.Equal(HttpStatusCode.NoContent, clear.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        Assert.Single(Cancels);
+    }
+
+    [Fact]
+    public async Task The_owner_marking_an_ask_done_stops_the_alert()
+    {
+        using var session = Session();
+        using var owner = _app.CreateClient().SignedInAs(_app.Factory.Services, AdminRouteTests.Owner);
+        var posted = await (await session.PostAsJsonAsync(AskEndpoints.SessionPath, Ask())).Content.ReadFromJsonAsync<JsonElement>();
+
+        using var done = await owner.DeleteAsync($"/api/asks/{posted.GetProperty("id").GetGuid()}");
+
+        Assert.Equal(HttpStatusCode.NoContent, done.StatusCode);
+        Assert.Single(Cancels);
+    }
+
+    [Fact]
+    public async Task The_owner_answering_in_the_session_stops_its_alerts()
+    {
+        using var session = Session();
+        await session.PostAsJsonAsync(AskEndpoints.SessionPath, Ask("One"));
+        await session.PostAsJsonAsync(AskEndpoints.SessionPath, Ask("Two"));
+
+        using var clear = await session.DeleteAsync($"{AskEndpoints.SessionPath}?sessionId=local_1");
+
+        Assert.Equal(2, (await clear.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("cleared").GetInt32());
+        Assert.Equal(2, Cancels.Count);
     }
 
     [Fact]
@@ -300,19 +346,28 @@ internal sealed class InMemoryNebAskStore : INebAskStore
         }
     }
 
-    public Task<bool> ClearAsync(Guid id, string by, Instant now, CancellationToken cancellationToken)
+    public Task SetReceiptAsync(Guid id, string receipt, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            foreach (var row in _rows.Where(r => r.Id == id)) row.Receipt = receipt;
+            return Task.CompletedTask;
+        }
+    }
+
+    public Task<(bool Cleared, string? Receipt)> ClearAsync(Guid id, string by, Instant now, CancellationToken cancellationToken)
     {
         lock (_lock)
         {
             var row = _rows.FirstOrDefault(r => r.Id == id && Open(r, now));
-            if (row is null) return Task.FromResult(false);
+            if (row is null) return Task.FromResult<(bool, string?)>((false, null));
             row.ClearedAt = now;
             row.ClearedBy = by;
-            return Task.FromResult(true);
+            return Task.FromResult<(bool, string?)>((true, row.Receipt));
         }
     }
 
-    public Task<int> ClearSessionAsync(string sessionId, string by, Instant now, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<string?>> ClearSessionAsync(string sessionId, string by, Instant now, CancellationToken cancellationToken)
     {
         lock (_lock)
         {
@@ -323,7 +378,8 @@ internal sealed class InMemoryNebAskStore : INebAskStore
                 row.ClearedBy = by;
             }
 
-            return Task.FromResult(rows.Count);
+            IReadOnlyList<string?> receipts = [.. rows.Select(row => row.Receipt)];
+            return Task.FromResult(receipts);
         }
     }
 

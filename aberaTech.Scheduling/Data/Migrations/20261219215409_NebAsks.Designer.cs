@@ -13,8 +13,8 @@ using aberaTech.Scheduling.Data;
 namespace aberaTech.Scheduling.Data.Migrations;
 
 [DbContext(typeof(SchedulingDbContext))]
-[Migration("20261219210350_NebAsks")]
-partial class _20261219210350_NebAsks
+[Migration("20261219215409_NebAsks")]
+partial class _20261219215409_NebAsks
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -989,6 +989,10 @@ partial class _20261219210350_NebAsks
                     .IsRequired()
                     .HasMaxLength(40)
                     .HasColumnType("character varying(40)");
+
+                b.Property<string>("Receipt")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.Property<string>("Session")
                     .IsRequired()
