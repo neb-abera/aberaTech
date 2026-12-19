@@ -382,6 +382,8 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
             entity.Property(routine => routine.Repeat).HasMaxLength(RoutineRepeats.MaxLength).HasDefaultValue(RoutineRepeats.Weekdays).IsRequired();
             entity.Property(routine => routine.Every).HasDefaultValue(1);
             entity.Property(routine => routine.Unit).HasMaxLength(RoutineRepeats.MaxLength).HasDefaultValue(RoutineRepeats.Weeks).IsRequired();
+            // A deleted routine is kept for Undo, and no query sees it.
+            entity.HasQueryFilter(routine => routine.DeletedAt == null);
         });
 
         builder.Entity<AlertRoutineStepRecord>(entity =>

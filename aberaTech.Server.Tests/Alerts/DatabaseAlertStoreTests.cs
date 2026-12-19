@@ -123,9 +123,15 @@ public sealed class DatabaseAlertStoreTests : IDisposable
             var row = await context.AlertRoutines.AsNoTracking().SingleAsync();
             Assert.Equal(Now, row.CreatedAt);
 
-            Assert.True(await store.DeleteRoutineAsync(id, CancellationToken.None));
-            Assert.False(await store.DeleteRoutineAsync(id, CancellationToken.None));
+            Assert.True(await store.DeleteRoutineAsync(id, Now, CancellationToken.None));
+            Assert.False(await store.DeleteRoutineAsync(id, Now, CancellationToken.None));
             Assert.Empty(await store.RoutinesAsync(CancellationToken.None));
+
+            // Undo within the window brings it back under its own id.
+            Assert.Equal(RoutineRestore.NotFound, await store.RestoreRoutineAsync(id, Now + Duration.FromSeconds(1), CancellationToken.None));
+            Assert.Equal(RoutineRestore.Restored, await store.RestoreRoutineAsync(id, Now, CancellationToken.None));
+            Assert.Equal(id, Assert.Single(await store.RoutinesAsync(CancellationToken.None)).Id);
+            Assert.Equal(RoutineRestore.NotFound, await store.RestoreRoutineAsync(id, Now, CancellationToken.None));
         }
     }
 
@@ -221,8 +227,12 @@ public sealed class DatabaseAlertStoreTests : IDisposable
             Assert.Equal(
                 [(floss, "Floss", 2, Now), (meds, "Meds", 3, Now + Duration.FromHours(1))],
                 Assert.Single(await store.RoutinesAsync(CancellationToken.None)).Steps.Select(step => (step.Id, step.Label, step.OffsetMinutes, step.CreatedAt)));
-            Assert.True(await store.DeleteRoutineAsync(id, CancellationToken.None));
+            // A deleted routine keeps its steps for Undo. Retention takes them with it.
+            Assert.True(await store.DeleteRoutineAsync(id, Now, CancellationToken.None));
+            Assert.NotEmpty(await context.AlertRoutineSteps.AsNoTracking().ToListAsync());
+            await store.PruneAsync(Now + Duration.FromSeconds(1), CancellationToken.None);
             Assert.Empty(await context.AlertRoutineSteps.AsNoTracking().ToListAsync());
+            Assert.Empty(await context.AlertRoutines.IgnoreQueryFilters().AsNoTracking().ToListAsync());
         }
     }
 
@@ -244,7 +254,9 @@ public sealed class DatabaseAlertStoreTests : IDisposable
             Assert.Equal([early, off], Assert.Single(await store.RoutinesAsync(CancellationToken.None)).Exceptions);
             Assert.True(await store.UpdateRoutineAsync(Routine("Wake up", id: id) with { Exceptions = [off] }, CancellationToken.None));
             Assert.Equal([off], Assert.Single(await store.RoutinesAsync(CancellationToken.None)).Exceptions);
-            Assert.True(await store.DeleteRoutineAsync(id, CancellationToken.None));
+            Assert.True(await store.DeleteRoutineAsync(id, Now, CancellationToken.None));
+            Assert.NotEmpty(await context.AlertRoutineExceptions.AsNoTracking().ToListAsync());
+            await store.PruneAsync(Now + Duration.FromSeconds(1), CancellationToken.None);
             Assert.Empty(await context.AlertRoutineExceptions.AsNoTracking().ToListAsync());
         }
     }

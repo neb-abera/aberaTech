@@ -362,6 +362,16 @@ public class AlertRoutineRecord
     /// <summary>The local date the series counts from. Null for weekdays every week.</summary>
     public LocalDate? StartsOn { get; set; }
 
+    /// <summary>
+    /// When it was deleted. A deleted routine rings nowhere and no read sees
+    /// it, but its steps, delays, outcomes and check-offs stay, so Undo on
+    /// the phone brings it back under its own id within
+    /// <see cref="AlertRoutines.RestoreWindow"/>. Retention removes it with
+    /// its history. Until 2026-12-19 a delete removed every row, and Undo
+    /// made a new routine without that day's delay.
+    /// </summary>
+    public Instant? DeletedAt { get; set; }
+
     public Instant CreatedAt { get; set; }
 
     public Instant UpdatedAt { get; set; }

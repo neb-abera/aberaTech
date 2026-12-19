@@ -131,7 +131,11 @@ public sealed class DatabaseLeastPrivilegeTests : IDisposable
             Assert.True(await alerts.AddRoutineAsync(routine, CancellationToken.None));
             Assert.Single(await alerts.RoutinesAsync(CancellationToken.None));
             Assert.True(await alerts.UpdateRoutineAsync(routine with { Enabled = false }, CancellationToken.None));
-            Assert.True(await alerts.DeleteRoutineAsync(routine.Id, CancellationToken.None));
+            Assert.True(await alerts.DeleteRoutineAsync(routine.Id, now, CancellationToken.None));
+            Assert.Equal(
+                aberaTech.Scheduling.Alerts.RoutineRestore.Restored,
+                await alerts.RestoreRoutineAsync(routine.Id, now, CancellationToken.None));
+            Assert.True(await alerts.DeleteRoutineAsync(routine.Id, now, CancellationToken.None));
 
             // A countdown: created under the advisory lock, read, updated and deleted as the runtime role.
             var countdown = new aberaTech.Scheduling.Alerts.AlertCountdown(Guid.NewGuid(), "Least privilege", now, "Asia/Amman", now);
