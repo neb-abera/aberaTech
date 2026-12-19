@@ -48,7 +48,10 @@ export default function AsksPanel() {
   React.useEffect(() => {
     const controller = new AbortController();
     void refresh(controller.signal);
-    const timer = setInterval(() => void refresh(controller.signal), refreshEvery);
+    const timer = setInterval(
+      () => void refresh(controller.signal),
+      refreshEvery,
+    );
     return () => {
       controller.abort();
       clearInterval(timer);
@@ -93,7 +96,11 @@ export default function AsksPanel() {
       {view.asks.length === 0 ? (
         <Typography color="text.secondary">No session needs you.</Typography>
       ) : (
-        <Stack spacing={1.5} component="ul" sx={{ listStyle: "none", p: 0, m: 0 }}>
+        <Stack
+          spacing={1.5}
+          component="ul"
+          sx={{ listStyle: "none", p: 0, m: 0 }}
+        >
           {view.asks.map((ask) => (
             <Paper
               key={ask.id}
