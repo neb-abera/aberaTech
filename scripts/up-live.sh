@@ -14,11 +14,13 @@
 # SELECT and nothing else, and every transaction is read only. The login is
 # whoever `az` is signed in as, the Entra administrator. The password is that
 # user's Entra token, written to a pgpass file outside the repository and
-# mounted into the container, and refreshed every 45 minutes by a background
-# loop while the app runs. No key leaves Azure. A write on the local site is
-# refused by Postgres. The server admits only Azure's addresses, so this
-# machine gets a standing firewall rule named after it, moved to its current
-# address on every run.
+# mounted into the container, and rewritten every 2 minutes by a background
+# loop while the app runs. az hands back its cached token until about 5
+# minutes before it expires, so a token can have 20 minutes left when it is
+# written. A 45-minute loop let the local site fail on an expired token.
+# No key leaves Azure. A write on the local site is refused by Postgres.
+# The server admits only Azure's addresses, so this machine gets a standing
+# firewall rule named after it, moved to its current address on every run.
 #
 # LIVE_FITNESS=copy reads a copy instead: pg_dump as the same role into the
 # local database `fitness_live`, made fresh on every run. Use it on a branch
@@ -199,9 +201,11 @@ write_token() {
 }
 
 if [ "${1:-}" = "--refresh" ]; then
-  # The background loop. It stops when this worktree's app stops.
-  while sleep 2700; do
-    [ -n "$("${compose[@]}" ps -q --status running app 2>/dev/null)" ] || exit 0
+  # The background loop. It stops when this worktree's app stops. It asks
+  # compose.yaml alone: compose.live.yaml needs settings this loop does not
+  # have, so asking it failed and the loop stopped after its first sleep.
+  while sleep "${LIVE_TOKEN_REFRESH_SECONDS:-120}"; do
+    [ -n "$("${compose_cmd[@]}" -f compose.yaml ps -q --status running app 2>/dev/null)" ] || exit 0
     write_token || true
   done
   exit 0
@@ -272,5 +276,5 @@ if [ "$mode" = live ]; then
   if [ -r "$refresh_pid" ]; then kill "$(cat "$refresh_pid")" 2>/dev/null || true; fi
   nohup "$0" --refresh >/dev/null 2>&1 &
   echo $! > "$refresh_pid"
-  echo "up-live: /fitness reads production live as abera-preview-reader. The token refreshes every 45 minutes while the app runs."
+  echo "up-live: /fitness reads production live as abera-preview-reader. The token is rewritten every 2 minutes while the app runs."
 fi
