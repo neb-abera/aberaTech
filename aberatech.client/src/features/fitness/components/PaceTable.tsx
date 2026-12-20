@@ -82,7 +82,12 @@ export default function PaceTable({ rows }: { rows: PaceRow[] }) {
       sx={{ overflowX: "auto" }}
       onScroll={(e) => setScrolled(e.currentTarget.scrollLeft > 0)}
     >
-      <Table size="small" aria-label="Paces">
+      <Table
+        size="small"
+        aria-label="Paces"
+        // A heading or a distance never wraps. A narrow screen scrolls.
+        sx={{ "& th, & td": { whiteSpace: "nowrap" } }}
+      >
         <TableHead>
           <TableRow>
             {PACE_COLUMNS.map((column) => (

@@ -524,6 +524,11 @@ describe("PaceCalculatorCard", () => {
     const table = await screen.findByRole("table", { name: "Paces" });
     const head = within(table).getByRole("columnheader", { name: "Distance" });
     expect(getComputedStyle(head).position).toBe("sticky");
+    // On an iPhone a heading or a distance never breaks over two lines.
+    expect(getComputedStyle(head).whiteSpace).toBe("nowrap");
+    expect(
+      getComputedStyle(within(table).getByText("Half marathon")).whiteSpace,
+    ).toBe("nowrap");
     expect(getComputedStyle(head).backgroundColor).toBe("rgba(0, 0, 0, 0)");
 
     const box = table.parentElement as HTMLElement;
