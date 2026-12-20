@@ -343,9 +343,15 @@ function SkipReason({ ask, onClose }: { ask: Ask; onClose: () => void }) {
     <Alert severity="info" onClose={onClose}>
       <Stack spacing={1}>
         <span>{`Skipped: ${ask.action}`}</span>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1}
+          sx={{ alignItems: { xs: "stretch", sm: "flex-start" } }}
+        >
           <TextField
             size="small"
+            multiline
+            maxRows={4}
             placeholder="Reason for the session (optional)"
             slotProps={{
               htmlInput: { "aria-label": "Reason for the session (optional)" },
