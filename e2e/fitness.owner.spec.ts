@@ -610,20 +610,25 @@ test("the pace calculator compares a what-if race with now and resets", async ({
   await expect(table).toBeVisible();
   const headings = [
     "Distance",
-    "Even split",
-    "Whole race",
+    "Split in race",
+    "Race, Daniels",
     "Per km",
     "Per mile",
-    "You now",
+    "Race, Riegel",
+    "Race now",
     "Gap",
-    "Riegel",
   ];
   await expect(table.getByRole("columnheader")).toHaveText(headings);
-  // Column 6 is You now.
+  // Each heading says what it means on a tap.
+  await table.getByRole("button", { name: "What Race, Riegel means" }).click();
+  await expect(page.getByRole("tooltip")).toContainText("Riegel");
+  await card.getByText("Paces", { exact: true }).click();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  // Column 7 is Race now.
   const youNow = table
     .getByRole("row", { name: /^5 km/ })
     .getByRole("cell")
-    .nth(5);
+    .nth(6);
   await expect(youNow).toHaveText("—");
 
   await card.getByLabel("Race distance").fill("2 mi");

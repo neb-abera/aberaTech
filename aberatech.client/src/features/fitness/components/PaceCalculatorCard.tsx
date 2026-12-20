@@ -27,7 +27,7 @@ import {
 import { formatSeconds, parseClock } from "../core/format";
 import { buildPaceTable, MILE_METERS, type RaceInput } from "../core/paceTable";
 import MathPanel from "./MathPanel";
-import PaceTable from "./PaceTable";
+import PaceTable, { columnMeanings } from "./PaceTable";
 import { useInPart } from "./Part";
 import { parseDistance } from "./ProjectionPanel";
 
@@ -456,38 +456,25 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
           <Box sx={{ mt: 3 }}>
             <Typography variant="subtitle1">Paces</Typography>
             <Typography variant="body2" sx={{ mb: 1 }}>
-              {race ? (
-                <>
-                  <strong>{race.label}</strong>: even pace{" "}
-                  {pacePerKm(race.seconds, race.meters)}/km ·{" "}
-                  {pacePerMile(race.seconds, race.meters)}/mi. Even split is a
-                  piece of this race at that pace: race time × split ÷ race
-                  distance.{" "}
-                  {equivalents && (
-                    <>
-                      Whole race is a full race at that distance, run fresh and
-                      all out at{" "}
-                      <strong>VDOT {equivalents.vdot.toFixed(1)}</strong>, the
-                      fitness this race shows.
-                    </>
-                  )}
-                </>
+              One table answers two questions. Split in race: what each piece of{" "}
+              {race ? <strong>{race.label}</strong> : "a race you enter"} takes
+              at one even pace
+              {race
+                ? ` (${pacePerKm(race.seconds, race.meters)}/km · ${pacePerMile(race.seconds, race.meters)}/mi)`
+                : ""}
+              . The Race columns: what a whole race at each distance takes, run
+              fresh and all out, at{" "}
+              {equivalents ? (
+                <strong>VDOT {equivalents.vdot.toFixed(1)}</strong>
               ) : (
-                <>
-                  Whole race is a full race at that distance, run fresh and all
-                  out at{" "}
-                  {equivalents && basis ? (
-                    <>
-                      <strong>VDOT {equivalents.vdot.toFixed(1)}</strong>, from{" "}
-                      {basis}.
-                    </>
-                  ) : (
-                    "the VDOT on file."
-                  )}{" "}
-                  Enter a race or a goal to fill Even split, You now, Gap, and
-                  Riegel.
-                </>
+                "the fitness"
               )}
+              {race
+                ? ", the fitness that race shows"
+                : basis
+                  ? `, from ${basis}`
+                  : " on file"}
+              . Tap ⓘ by a heading for what that column means.
             </Typography>
             {now && equivalents && (
               <Alert
@@ -506,17 +493,25 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 where you are.
               </Alert>
             )}
-            <PaceTable rows={rows} />
+            <PaceTable
+              rows={rows}
+              meanings={columnMeanings({
+                rows,
+                race,
+                vdot: equivalents?.vdot ?? null,
+                nowVdot: now?.equivalents.vdot ?? null,
+                basis: race ? null : basis,
+              })}
+            />
             <Typography
               variant="caption"
               component="p"
               sx={{ color: "text.secondary", mt: 1 }}
             >
-              — : no value for this input. Per km and Per mile are the Whole
-              race pace. † Under 1,500 m neither model applies. Daniels&apos;
-              tables start at 1,500 m, and an 800 m is 25 to 40% anaerobic
-              (Haugen 2021). Sprint speed decides these rows, and the formula
-              does not reach 100 m or 200 m. Riegel scales an entered race.
+              — : no value for this input. … : calculating. † Under 1,500 m
+              neither model applies. Daniels&apos; tables start at 1,500 m, and
+              an 800 m is 25 to 40% anaerobic (Haugen 2021). Sprint speed
+              decides these rows, and the formula does not reach 100 m or 200 m.
             </Typography>
             {equivalents && (
               <MathPanel

@@ -33,13 +33,13 @@ export const PACE_DISTANCES: readonly { label: string; meters: number }[] = [
  */
 export const PACE_COLUMNS = [
   "Distance",
-  "Even split",
-  "Whole race",
+  "Split in race",
+  "Race, Daniels",
   "Per km",
   "Per mile",
-  "You now",
+  "Race, Riegel",
+  "Race now",
   "Gap",
-  "Riegel",
 ] as const;
 
 /**

@@ -1,12 +1,21 @@
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import Box from "@mui/material/Box";
+import ClickAwayListener from "@mui/material/ClickAwayListener";
+import IconButton from "@mui/material/IconButton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import Tooltip from "@mui/material/Tooltip";
 import * as React from "react";
 import { formatSeconds } from "../core/format";
-import { type Cell, PACE_COLUMNS, type PaceRow } from "../core/paceTable";
+import {
+  type Cell,
+  PACE_COLUMNS,
+  type PaceRow,
+  type RaceInput,
+} from "../core/paceTable";
 
 /**
  * A split keeps tenths, as a track watch shows it: 45.0 s, 1:11.3. Ten
@@ -50,31 +59,115 @@ const CELLS: Record<
   Exclude<Column, "Distance">,
   { value: (row: PaceRow) => ReturnType<typeof show>; strong?: boolean }
 > = {
-  "Even split": {
+  "Split in race": {
     value: (row) => show(row.evenSplit, formatSplit),
     strong: true,
   },
-  "Whole race": {
+  "Race, Daniels": {
     value: (row) => show(row.whole, formatSeconds),
     strong: true,
   },
   "Per km": { value: (row) => show(row.perKm, formatSeconds) },
   "Per mile": { value: (row) => show(row.perMile, formatSeconds) },
-  "You now": { value: (row) => show(row.now, formatSeconds) },
+  "Race, Riegel": { value: (row) => show(row.riegel, formatSeconds) },
+  "Race now": { value: (row) => show(row.now, formatSeconds) },
   Gap: {
     value: (row) =>
       typeof row.whole === "number" && typeof row.now === "number"
         ? { text: gap(row.whole, row.now), empty: false }
         : show(row.now === undefined ? undefined : null, formatSeconds),
   },
-  Riegel: { value: (row) => show(row.riegel, formatSeconds) },
 };
+
+/**
+ * What each column means, in words and with this input's own 400 m row.
+ * Every column of PACE_COLUMNS has an entry, so a new column cannot ship
+ * without one.
+ */
+export function columnMeanings(input: {
+  rows: PaceRow[];
+  race: RaceInput | null;
+  vdot: number | null;
+  nowVdot: number | null;
+  basis: string | null;
+}): Record<Column, string> {
+  const { rows, race, vdot, nowVdot, basis } = input;
+  const row = rows.find((r) => r.label === "400 m");
+  const at = (cell: Cell, format: (s: number) => string) =>
+    typeof cell === "number" ? format(cell) : null;
+  const split = row && at(row.evenSplit, formatSplit);
+  const daniels = row && at(row.whole, formatSeconds);
+  const riegel = row && at(row.riegel, formatSeconds);
+  const now = row && at(row.now, formatSeconds);
+  const fitness =
+    vdot === null
+      ? "the VDOT the input gives"
+      : `VDOT ${vdot.toFixed(1)}${race ? `, the fitness ${race.label} shows` : basis ? `, from ${basis}` : ""}`;
+  return {
+    Distance:
+      "The length of a piece of the race, or of a whole race. † marks under 1,500 m, where neither model was built to reach.",
+    "Split in race": race
+      ? `How long each piece of ${race.label} takes at one even pace: race time × piece ÷ race distance. No fitness model enters it.${split ? ` 400 m: ${split}.` : ""} Empty past the race's own distance.`
+      : "How long each piece of a race takes at one even pace. Enter a race or a goal to fill it.",
+    "Race, Daniels": `Your time for a whole race at this distance, run fresh and all out, at ${fitness}, by Daniels' VDOT tables.${daniels ? ` 400 m: ${daniels}.` : ""}${split && daniels ? ` A 400 m raced alone is faster than a 400 m split inside the longer race.` : ""}`,
+    "Per km": "The pace of the Daniels race, per kilometer.",
+    "Per mile": "The pace of the Daniels race, per mile.",
+    "Race, Riegel": race
+      ? `The same whole race by a second model, Riegel's: race time × (distance ÷ race distance)^1.06. It scales the race you entered and uses no VDOT.${riegel ? ` 400 m: ${riegel}.` : ""}`
+      : "The same whole race by a second model, Riegel's, which scales a race you enter. Enter one to fill it.",
+    "Race now": race
+      ? `The Daniels race at your fitness on file${nowVdot === null ? "" : `, VDOT ${nowVdot.toFixed(1)}`}.${now ? ` 400 m: ${now}.` : ""}`
+      : "The Daniels race at your fitness on file. With no race entered, Race, Daniels already is that, so this fills when you enter a race.",
+    Gap: "How much faster or slower Race, Daniels is than Race now.",
+  };
+}
+
+/**
+ * A heading with its meaning one tap away: hover or focus shows it on a
+ * desktop, a tap on the ⓘ shows it on a phone, and a tap elsewhere hides it.
+ */
+function Heading({ column, meaning }: { column: Column; meaning: string }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <ClickAwayListener onClickAway={() => setOpen(false)}>
+      <Box
+        component="span"
+        sx={{ display: "inline-flex", alignItems: "center" }}
+      >
+        {column}
+        <Tooltip
+          title={meaning}
+          arrow
+          open={open}
+          onOpen={() => setOpen(true)}
+          onClose={() => setOpen(false)}
+          slotProps={{ tooltip: { sx: { fontSize: 13, maxWidth: 300 } } }}
+        >
+          <IconButton
+            size="small"
+            aria-label={`What ${column} means`}
+            onClick={() => setOpen((was) => !was)}
+            sx={{ ml: 0.25, p: 0.5, color: "text.secondary" }}
+          >
+            <InfoOutlined sx={{ fontSize: 16 }} />
+          </IconButton>
+        </Tooltip>
+      </Box>
+    </ClickAwayListener>
+  );
+}
 
 /**
  * The calculator's one result table. Every input draws these columns, in
  * this order, from rows built by buildPaceTable.
  */
-export default function PaceTable({ rows }: { rows: PaceRow[] }) {
+export default function PaceTable({
+  rows,
+  meanings,
+}: {
+  rows: PaceRow[];
+  meanings: Record<Column, string>;
+}) {
   /** Whether the table is scrolled sideways. */
   const [scrolled, setScrolled] = React.useState(false);
   return (
@@ -95,7 +188,7 @@ export default function PaceTable({ rows }: { rows: PaceRow[] }) {
                 key={column}
                 sx={column === "Distance" ? pinned(scrolled) : undefined}
               >
-                {column}
+                <Heading column={column} meaning={meanings[column]} />
               </TableCell>
             ))}
           </TableRow>

@@ -224,19 +224,31 @@ describe("PaceCalculatorCard", () => {
     ).toBeTruthy();
     // No race was entered: the columns stay, and their cells say so.
     expect(shape().headings).toEqual([...PACE_COLUMNS]);
-    expect(cell("Half marathon", "Whole race")).toBe("1:21:22");
-    expect(cell("Half marathon", "Even split")).toBe("—");
-    expect(cell("Half marathon", "You now")).toBe("—");
+    expect(cell("Half marathon", "Race, Daniels")).toBe("1:21:22");
+    expect(cell("Half marathon", "Split in race")).toBe("—");
+    expect(cell("Half marathon", "Race now")).toBe("—");
     expect(cell("Half marathon", "Gap")).toBe("—");
-    expect(cell("Half marathon", "Riegel")).toBe("—");
-    expect(screen.getByText(/Enter a race or a goal to fill/)).toBeTruthy();
+    expect(cell("Half marathon", "Race, Riegel")).toBe("—");
+    // Every heading says what it means, one tap away.
+    for (const column of PACE_COLUMNS) {
+      fireEvent.click(
+        screen.getByRole("button", { name: `What ${column} means` }),
+      );
+      const tip = await screen.findByRole("tooltip");
+      expect(tip.textContent?.length).toBeGreaterThan(20);
+      if (column === "Split in race") {
+        expect(tip.textContent).toContain("Enter a race or a goal to fill it.");
+      }
+      fireEvent.click(document.body);
+      await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    }
   });
 
   it("sets a what-if race beside current fitness, and resets to it", async () => {
     const asked = stubCalculator();
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
     await screen.findByText(/VDOT 57.3/);
-    expect(cell("Half marathon", "You now")).toBe("—");
+    expect(cell("Half marathon", "Race now")).toBe("—");
     asked.length = 0;
 
     fireEvent.click(screen.getByRole("button", { name: "Marathon" }));
@@ -246,10 +258,10 @@ describe("PaceCalculatorCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
 
     await waitFor(() =>
-      expect(cell("Half marathon", "You now")).toBe("1:21:22"),
+      expect(cell("Half marathon", "Race now")).toBe("1:21:22"),
     );
     expect(cell("Half marathon", "Gap")).toBe("same");
-    expect(cell("Half marathon", "Riegel")).toBe("1:21:32");
+    expect(cell("Half marathon", "Race, Riegel")).toBe("1:21:32");
     expect(screen.getByLabelText("What-if against now").textContent).toMatch(
       /You now: VDOT 57.3/,
     );
@@ -259,7 +271,7 @@ describe("PaceCalculatorCard", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Reset to my fitness" }),
     );
-    await waitFor(() => expect(cell("Half marathon", "You now")).toBe("—"));
+    await waitFor(() => expect(cell("Half marathon", "Race now")).toBe("—"));
     expect((screen.getByLabelText("Race time") as HTMLInputElement).value).toBe(
       "",
     );
@@ -303,7 +315,9 @@ describe("PaceCalculatorCard", () => {
     // The reps use the VDOT the race gave.
     expect(reps.searchParams.get("vdot")).toBe("57.26");
     expect(reps.searchParams.get("repMeters")).toBe("800");
-    expect(screen.getByRole("columnheader", { name: "Riegel" })).toBeTruthy();
+    await waitFor(() =>
+      expect(cell("Half marathon", "Race, Riegel")).toBe("1:21:32"),
+    );
     expect(Number(reps.searchParams.get("weeklyMeters"))).toBeCloseTo(
       64373.76,
       2,
@@ -360,7 +374,7 @@ describe("PaceCalculatorCard", () => {
     stubCalculator();
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
     await screen.findByText(/VDOT 57.3/);
-    expect(cell("400 m", "Even split")).toBe("—");
+    expect(cell("400 m", "Split in race")).toBe("—");
 
     fireEvent.change(screen.getByLabelText("Race distance"), {
       target: { value: "3200 m" },
@@ -371,22 +385,22 @@ describe("PaceCalculatorCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
 
     // The splits show on the tap. The server's cells read as calculating.
-    expect(cell("400 m", "Even split")).toBe("1:30.0");
-    expect(cell("400 m", "Whole race")).toBe("…");
-    await waitFor(() => expect(cell("400 m", "Whole race")).toBe("1:10"));
+    expect(cell("400 m", "Split in race")).toBe("1:30.0");
+    expect(cell("400 m", "Race, Daniels")).toBe("…");
+    await waitFor(() => expect(cell("400 m", "Race, Daniels")).toBe("1:10"));
     expect(
       screen.getByText("3200 m in 12:00", { selector: "strong" }),
     ).toBeTruthy();
-    expect(cell("200 m", "Even split")).toBe("45.0 s");
-    expect(cell("1 mile", "Even split")).toBe("6:02.1");
+    expect(cell("200 m", "Split in race")).toBe("45.0 s");
+    expect(cell("1 mile", "Split in race")).toBe("6:02.1");
     // Longer than the race: no piece of it.
-    expect(cell("5 km", "Even split")).toBe("—");
+    expect(cell("5 km", "Split in race")).toBe("—");
     expect(screen.getByText(/3:45\/km/)).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole("button", { name: "Reset to my fitness" }),
     );
-    await waitFor(() => expect(cell("400 m", "Even split")).toBe("—"));
+    await waitFor(() => expect(cell("400 m", "Split in race")).toBe("—"));
   });
 
   // Neb, 2026-12-20: no matter what gets typed in, the same columns. On
@@ -418,7 +432,7 @@ describe("PaceCalculatorCard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
     expect(shape()).toEqual(expected);
-    await waitFor(() => expect(cell("5 km", "Riegel")).not.toBe("…"));
+    await waitFor(() => expect(cell("5 km", "Race, Riegel")).not.toBe("…"));
     expect(shape()).toEqual(expected);
     expect(rowsNow()).toEqual(allRows);
 
@@ -447,7 +461,7 @@ describe("PaceCalculatorCard", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Reset to my fitness" }),
     );
-    await waitFor(() => expect(cell("400 m", "Even split")).toBe("—"));
+    await waitFor(() => expect(cell("400 m", "Split in race")).toBe("—"));
     expect(shape()).toEqual(expected);
     expect(rowsNow()).toEqual(allRows);
   });
@@ -463,7 +477,7 @@ describe("PaceCalculatorCard", () => {
     const card = read("PaceCalculatorCard.tsx");
     const table = read("PaceTable.tsx");
     expect(card.match(/<Table[\s>]/g)).toBeNull();
-    expect(card.match(/<PaceTable /g)?.length).toBe(1);
+    expect(card.match(/<PaceTable[\s>]/g)?.length).toBe(1);
     expect(table.match(/<Table[\s>]/g)?.length).toBe(1);
     expect(table.match(/<TableHead>/g)?.length).toBe(1);
   });
@@ -478,11 +492,11 @@ describe("PaceCalculatorCard", () => {
         name: "Set to my goal: 3200 m in 9:30",
       }),
     );
-    await screen.findByRole("columnheader", { name: "You now" });
+    await waitFor(() => expect(cell("400 m", "Race now")).not.toBe("…"));
     expect((screen.getByLabelText("Race time") as HTMLInputElement).value).toBe(
       "9:30",
     );
-    expect(cell("400 m", "Even split")).toBe("1:11.3");
+    expect(cell("400 m", "Split in race")).toBe("1:11.3");
     expect(screen.getByRole("button", { name: "2 mi in 9:34" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "5 mi in 26:40" })).toBeTruthy();
   });
@@ -522,7 +536,7 @@ describe("PaceCalculatorCard", () => {
     stubCalculator();
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
     const table = await screen.findByRole("table", { name: "Paces" });
-    const head = within(table).getByRole("columnheader", { name: "Distance" });
+    const head = within(table).getAllByRole("columnheader")[0];
     expect(getComputedStyle(head).position).toBe("sticky");
     // On an iPhone a heading or a distance never breaks over two lines.
     expect(getComputedStyle(head).whiteSpace).toBe("nowrap");
