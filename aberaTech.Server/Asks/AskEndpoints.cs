@@ -34,23 +34,24 @@ public sealed record AskRequest(
     [property: JsonPropertyName("minutes")] int? Minutes);
 
 /// <summary>
-/// One alert per new ask, through Pushover at emergency priority, the level
-/// his alarms use. With Critical Alerts on, his iPhone plays it through the
-/// silent switch and every Focus. It sounds again every
-/// <see cref="RetrySeconds"/> until he acknowledges it in Pushover, the
-/// session clears the ask (which cancels it by its receipt), or the ask
-/// expires. At most <see cref="MaxPerHour"/> an hour, so a looping session
-/// cannot flood the phone.
+/// One alert per new ask, through Pushover at normal priority. His iPhone's
+/// Focus and silent switch hold it back like any other app's message, and
+/// it sounds once. Pushover deletes it from the phone when the ask expires
+/// (pushover.net/api#ttl). At most <see cref="MaxPerHour"/> an hour, so a
+/// looping session cannot flood the phone.
 /// </summary>
 /// <remarks>
-/// On 2026-12-19 his phone sat on Silent and a priority 1 test alert made no
-/// sound. He chose alerts that sound through Silent.
+/// On 2026-12-19 he chose alerts that sound through Silent, at emergency
+/// priority. On 2026-12-20 they broke through his Focus at a movie and
+/// while working out. He said these are not emergencies and asked for a
+/// priority his Focus obeys.
 /// </remarks>
 public sealed class AskNotifier(IServiceProvider services, TimeProvider clock, ILogger<AskNotifier> logger)
 {
     public const int MaxPerHour = 30;
 
-    public const int RetrySeconds = 300;
+    /// <summary>Pushover's normal priority: no retry, and no sound past Focus or Silent (pushover.net/api#priority).</summary>
+    public const int Priority = 0;
 
     public const string Page = "https://abera.tech/asks";
 
@@ -63,12 +64,11 @@ public sealed class AskNotifier(IServiceProvider services, TimeProvider clock, I
         var pushover = services.GetService<PushoverClient>();
         if (pushover is null || !Allowed()) return (false, null);
 
-        var life = (int)Math.Ceiling((ask.ExpiresAt - ask.CreatedAt).TotalSeconds);
-        var expire = Math.Clamp(life, RetrySeconds, PushoverClient.MaxExpireSeconds);
+        var life = Math.Max(60, (int)Math.Ceiling((ask.ExpiresAt - ask.CreatedAt).TotalSeconds));
         var result = await pushover.SendAsync(
             ask.Action,
             $"{ask.Machine} · {ask.Session}",
-            new PushoverDelivery(PushoverClient.EmergencyPriority, RetrySeconds, expire, null, Url: Page),
+            new PushoverDelivery(Priority, null, null, null, Url: Page, TtlSeconds: life),
             cancellationToken);
         if (!result.Ok) logger.LogWarning("Ask alert failed: {Error}", result.Error);
         return (result.Ok, result.Receipt);

@@ -526,9 +526,32 @@ internal sealed class InMemoryAlertStore : IAlertStore
         }
     }
 
-    public Task<bool> DeleteRoutineAsync(Guid id, CancellationToken cancellationToken)
+    private readonly Dictionary<Guid, (AlertRoutine Routine, Instant At)> _deletedRoutines = [];
+
+    public Task<bool> DeleteRoutineAsync(Guid id, Instant at, CancellationToken cancellationToken)
     {
-        lock (_lock) return Task.FromResult(_routines.Remove(id));
+        lock (_lock)
+        {
+            if (!_routines.Remove(id, out var routine)) return Task.FromResult(false);
+            _deletedRoutines[id] = (routine, at);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<RoutineRestore> RestoreRoutineAsync(Guid id, Instant deletedSince, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            if (!_deletedRoutines.TryGetValue(id, out var deleted) || deleted.At < deletedSince)
+            {
+                return Task.FromResult(RoutineRestore.NotFound);
+            }
+
+            if (_routines.Count >= AlertRoutines.MaxRoutines) return Task.FromResult(RoutineRestore.Full);
+            _deletedRoutines.Remove(id);
+            _routines[id] = deleted.Routine;
+            return Task.FromResult(RoutineRestore.Restored);
+        }
     }
 
     private readonly Dictionary<string, RoutineRing> _held = new(StringComparer.Ordinal);

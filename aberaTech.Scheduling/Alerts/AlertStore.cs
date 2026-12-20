@@ -171,8 +171,18 @@ public interface IAlertStore
     /// <summary>Replaces every field but the id and the creation time, and every step. False when there is no such routine.</summary>
     Task<bool> UpdateRoutineAsync(AlertRoutine routine, CancellationToken cancellationToken);
 
-    /// <summary>False when there was no such routine.</summary>
-    Task<bool> DeleteRoutineAsync(Guid id, CancellationToken cancellationToken);
+    /// <summary>
+    /// Marks it deleted at <paramref name="at"/>: it rings nowhere and no read
+    /// sees it, and its history stays for <see cref="RestoreRoutineAsync"/>.
+    /// False when there was no such routine.
+    /// </summary>
+    Task<bool> DeleteRoutineAsync(Guid id, Instant at, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Brings back a routine deleted at or after <paramref name="deletedSince"/>,
+    /// with its steps, delays, outcomes and check-offs, under its own id.
+    /// </summary>
+    Task<RoutineRestore> RestoreRoutineAsync(Guid id, Instant deletedSince, CancellationToken cancellationToken);
 
     /// <summary>The rings held through an edit of their routine (<see cref="RoutineRings"/>).</summary>
     Task<IReadOnlyList<RoutineRing>> HeldRingsAsync(CancellationToken cancellationToken);
@@ -485,6 +495,10 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
         await database.AlertRoutineOutcomes.Where(row => row.CycleAt < before).ExecuteDeleteAsync(cancellationToken);
         await database.AlertRoutineDelays.Where(row => row.CycleAt < before).ExecuteDeleteAsync(cancellationToken);
         await database.AlertNotificationDelays.Where(row => row.StartsAt < before).ExecuteDeleteAsync(cancellationToken);
+        // A routine deleted before the window goes for good, its steps and history with it.
+        await database.AlertRoutines.IgnoreQueryFilters()
+            .Where(row => row.DeletedAt != null && row.DeletedAt < before)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyDictionary<string, string>> EventTypesAsync(CancellationToken cancellationToken) =>
@@ -946,8 +960,21 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
         return true;
     }
 
-    public async Task<bool> DeleteRoutineAsync(Guid id, CancellationToken cancellationToken) =>
-        await database.AlertRoutines.Where(row => row.Id == id).ExecuteDeleteAsync(cancellationToken) > 0;
+    public async Task<bool> DeleteRoutineAsync(Guid id, Instant at, CancellationToken cancellationToken) =>
+        await database.AlertRoutines.Where(row => row.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.DeletedAt, at), cancellationToken) > 0;
+
+    public async Task<RoutineRestore> RestoreRoutineAsync(Guid id, Instant deletedSince, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var deleted = database.AlertRoutines.IgnoreQueryFilters()
+            .Where(row => row.Id == id && row.DeletedAt != null && row.DeletedAt >= deletedSince);
+        if (!await deleted.AnyAsync(cancellationToken)) return RoutineRestore.NotFound;
+        if (await database.AlertRoutines.CountAsync(cancellationToken) >= AlertRoutines.MaxRoutines) return RoutineRestore.Full;
+        await deleted.ExecuteUpdateAsync(set => set.SetProperty(row => row.DeletedAt, (Instant?)null), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return RoutineRestore.Restored;
+    }
 
     private static short[] Days(AlertRoutine routine) => [.. routine.Days.Select(day => (short)day)];
 

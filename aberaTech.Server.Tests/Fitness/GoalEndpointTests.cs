@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using aberaTech.Fitness.Data;
 using aberaTech.Fitness.Domain;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 using Xunit;
@@ -65,6 +66,47 @@ public sealed class GoalEndpointTests : IDisposable
         var response = await client.GetAsync("/api/fitness/goals", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// scripts/up-live.sh reads the owner's workbook from production with the
+    /// digest key, so a preview off his own machines shows his real goals.
+    /// The bytes come back as stored, and nothing without the key gets them.
+    /// </summary>
+    [Fact]
+    public async Task The_workbook_is_served_as_stored_to_the_digest_key_alone()
+    {
+        const string key = "0123456789abcdef0123456789abcdef-test";
+        File.WriteAllBytes(WorkbookPath, WorkbookFixture.Build());
+        using var app = new FitnessApp(builder => builder
+            .UseSetting("OneDrive:LocalWorkbookPath", WorkbookPath)
+            .UseSetting("Fitness:DigestKey", key));
+        var client = app.Factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var anonymous = await client.GetAsync("/api/fitness/goals/workbook.xlsx", cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+        using var wrong = new HttpRequestMessage(HttpMethod.Get, "/api/fitness/goals/workbook.xlsx");
+        wrong.Headers.Authorization = new("Bearer", key + "x");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(wrong, cancellationToken)).StatusCode);
+
+        using var keyed = new HttpRequestMessage(HttpMethod.Get, "/api/fitness/goals/workbook.xlsx");
+        keyed.Headers.Authorization = new("Bearer", key);
+        var response = await client.SendAsync(keyed, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        Assert.Equal(await File.ReadAllBytesAsync(WorkbookPath, cancellationToken), await response.Content.ReadAsByteArrayAsync(cancellationToken));
+    }
+
+    /// <summary>Without a digest key the route is not there at all.</summary>
+    [Fact]
+    public async Task The_workbook_route_needs_a_digest_key_configured()
+    {
+        using var app = App();
+        var response = await app.Factory.CreateClient().GetAsync("/api/fitness/goals/workbook.xlsx", TestContext.Current.CancellationToken);
+        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotEqual("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", response.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]

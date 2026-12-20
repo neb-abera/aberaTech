@@ -129,6 +129,9 @@ internal sealed class TasksNotion : HttpMessageHandler
             var id = Find(path.Split('/')[3]);
             if (id is null) return new HttpResponseMessage(HttpStatusCode.NotFound);
             Apply(id, body!["properties"]!.AsObject());
+            // Notion stamps every edit. A fixed date here aged out of the
+            // 30-day list on 2026-12-20 and failed the owner's done test.
+            _pages[id]["last_edited_time"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
             return Json(_pages[id].DeepClone());
         }
 

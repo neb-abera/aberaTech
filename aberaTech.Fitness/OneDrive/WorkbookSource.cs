@@ -35,9 +35,15 @@ public sealed record WorkbookWrite(string? Error, bool NeedsGrant = false)
     public static readonly WorkbookWrite Saved = new(Error: null);
 }
 
+/// <summary>The workbook file as stored, or why it could not be fetched.</summary>
+public sealed record WorkbookFile(byte[]? Bytes, string? Error);
+
 public interface IWorkbookSource
 {
     Task<WorkbookRead> ReadAsync(CancellationToken cancellationToken);
+
+    /// <summary>The workbook's bytes as stored, for the local preview to read. Never writes the workbook.</summary>
+    Task<WorkbookFile> DownloadAsync(CancellationToken cancellationToken);
 
     /// <summary>Sets one cell of the workbook to a number, as the sheet stores it.</summary>
     Task<WorkbookWrite> WriteAsync(int row, string column, double value, bool time, CancellationToken cancellationToken);
@@ -93,6 +99,46 @@ public sealed class WorkbookSource(
         try
         {
             return await ReadOneDriveAsync(cancellationToken);
+        }
+        finally
+        {
+            cache.Gate.Release();
+        }
+    }
+
+    public async Task<WorkbookFile> DownloadAsync(CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(options.LocalWorkbookPath))
+        {
+            try
+            {
+                return new WorkbookFile(await File.ReadAllBytesAsync(LocalReadPath, cancellationToken), null);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return new WorkbookFile(null, "The goals file on this server cannot be read.");
+            }
+        }
+
+        if (!options.IsConfigured) return new WorkbookFile(null, "This deployment has no OneDrive connection set up.");
+
+        await cache.Gate.WaitAsync(cancellationToken);
+        try
+        {
+            var database = services.GetRequiredService<FitnessDbContext>();
+            var connection = await database.OneDriveConnections.SingleOrDefaultAsync(c => c.Id == 1, cancellationToken);
+            if (connection is null) return new WorkbookFile(null, "OneDrive is not connected.");
+
+            var client = services.GetRequiredService<OneDriveClient>();
+            await EnsureTokenAsync(database, connection, client, cancellationToken);
+            return new WorkbookFile(await client.DownloadAsync(cache.AccessToken!, options.WorkbookPath, cancellationToken), null);
+        }
+        catch (Exception e) when (e is OneDriveException or HttpRequestException or TaskCanceledException
+                                      or System.Security.Cryptography.CryptographicException)
+        {
+            if (cancellationToken.IsCancellationRequested) throw;
+            if (e is OneDriveException { Status: System.Net.HttpStatusCode.Unauthorized }) cache.AccessToken = null;
+            return new WorkbookFile(null, Reason(e, cancellationToken));
         }
         finally
         {

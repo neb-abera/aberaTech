@@ -170,6 +170,7 @@ public static partial class SecurityEvents
         StatusCodes.Status401Unauthorized when bearer && IsAlerts(route) => AlertsDeviceTokenRejected,
         StatusCodes.Status403Forbidden when bearer && IsAlerts(route) => AlertsDeviceRefused,
         StatusCodes.Status401Unauthorized when Is(route, DigestRoute) => DigestKeyRejected,
+        StatusCodes.Status401Unauthorized when Is(route, aberaTech.Fitness.Api.FitnessEndpoints.GoalWorkbookPath) => DigestKeyRejected,
         StatusCodes.Status401Unauthorized when Is(route, DevBox.DevBoxEndpoints.HeartbeatPath) => AgentTokenRejected,
         StatusCodes.Status401Unauthorized when Is(route, DevBox.DevBoxEndpoints.NotifyPath) => AgentTokenRejected,
         StatusCodes.Status401Unauthorized => SignInRequired,

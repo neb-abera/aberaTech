@@ -82,7 +82,7 @@ public sealed class AskRouteTests : IDisposable
         [.. _pushover.Requests.Where(seen => seen.Url.AbsoluteUri == PushoverClient.Endpoint)];
 
     [Fact]
-    public async Task A_new_ask_alerts_the_phone_once_through_silent()
+    public async Task A_new_ask_alerts_the_phone_once_at_a_priority_his_focus_obeys()
     {
         using var session = Session();
 
@@ -100,10 +100,10 @@ public sealed class AskRouteTests : IDisposable
         var message = Assert.Single(Messages);
         Assert.Equal("Approve full-screen control on the MacBook", message.Form["title"]);
         Assert.Equal("MacBook · iPhone test: body composition trend row", message.Form["message"]);
-        Assert.Equal("2", message.Form["priority"]);
-        Assert.Equal("300", message.Form["retry"]);
-        Assert.Equal("1200", message.Form["expire"]);
-        Assert.False(message.Form.ContainsKey("ttl"));
+        Assert.Equal("0", message.Form["priority"]);
+        Assert.False(message.Form.ContainsKey("retry"));
+        Assert.False(message.Form.ContainsKey("expire"));
+        Assert.Equal("1200", message.Form["ttl"]);
         Assert.Equal(AskNotifier.Page, message.Form["url"]);
     }
 
@@ -111,7 +111,7 @@ public sealed class AskRouteTests : IDisposable
         [.. _pushover.Requests.Where(seen => seen.Url.AbsoluteUri == PushoverClient.CancelEndpoint(Receipt))];
 
     [Fact]
-    public async Task A_session_clearing_its_ask_stops_the_alert()
+    public async Task A_session_clearing_its_ask_needs_no_cancel_since_nothing_repeats()
     {
         using var session = Session();
         var posted = await (await session.PostAsJsonAsync(AskEndpoints.SessionPath, Ask())).Content.ReadFromJsonAsync<JsonElement>();
@@ -121,11 +121,11 @@ public sealed class AskRouteTests : IDisposable
 
         Assert.Equal(HttpStatusCode.NoContent, clear.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
-        Assert.Single(Cancels);
+        Assert.Empty(Cancels);
     }
 
     [Fact]
-    public async Task The_owner_marking_an_ask_done_stops_the_alert()
+    public async Task The_owner_marking_an_ask_done_needs_no_cancel()
     {
         using var session = Session();
         using var owner = _app.CreateClient().SignedInAs(_app.Factory.Services, AdminRouteTests.Owner);
@@ -134,11 +134,11 @@ public sealed class AskRouteTests : IDisposable
         using var done = await owner.DeleteAsync($"/api/asks/{posted.GetProperty("id").GetGuid()}");
 
         Assert.Equal(HttpStatusCode.NoContent, done.StatusCode);
-        Assert.Single(Cancels);
+        Assert.Empty(Cancels);
     }
 
     [Fact]
-    public async Task The_owner_answering_in_the_session_stops_its_alerts()
+    public async Task The_owner_answering_in_the_session_clears_its_asks()
     {
         using var session = Session();
         await session.PostAsJsonAsync(AskEndpoints.SessionPath, Ask("One"));
@@ -147,7 +147,7 @@ public sealed class AskRouteTests : IDisposable
         using var clear = await session.DeleteAsync($"{AskEndpoints.SessionPath}?sessionId=local_1");
 
         Assert.Equal(2, (await clear.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("cleared").GetInt32());
-        Assert.Equal(2, Cancels.Count);
+        Assert.Empty(Cancels);
     }
 
     [Fact]

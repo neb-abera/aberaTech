@@ -283,8 +283,23 @@ public static class RoutineExceptionFields
 }
 
 /// <summary>The bounds of a routine alarm, and the check a create or an update passes before it is stored.</summary>
+/// <summary>What a restore of a deleted routine found.</summary>
+public enum RoutineRestore
+{
+    Restored,
+
+    /// <summary>No routine by that id was deleted within the window.</summary>
+    NotFound,
+
+    /// <summary><see cref="AlertRoutines.MaxRoutines"/> are already kept.</summary>
+    Full,
+}
+
 public static class AlertRoutines
 {
+    /// <summary>How long after a delete Undo can bring a routine back.</summary>
+    public static readonly Duration RestoreWindow = Duration.FromDays(1);
+
     /// <summary>At most this many. A create beyond it is refused.</summary>
     public const int MaxRoutines = 50;
 
