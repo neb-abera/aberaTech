@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import { readFileSync } from "node:fs";
 import {
   cleanup,
   fireEvent,
@@ -14,13 +16,16 @@ import type {
   IntervalOption,
   IntervalTargets,
 } from "../../core/calculator";
+import {
+  buildPaceTable,
+  PACE_COLUMNS,
+  PACE_DISTANCES,
+} from "../../core/paceTable";
 import PaceCalculatorCard, {
-  evenSplits,
-  formatSplit,
-  gap,
   goalRaces,
   parseRepDistance,
 } from "../PaceCalculatorCard";
+import { formatSplit, gap } from "../PaceTable";
 
 const daniels = {
   id: "daniels-vdot",
@@ -164,6 +169,28 @@ function stubCalculator(options: { refuse?: string; goals?: unknown[] } = {}) {
   return Object.assign(asked, { signals });
 }
 
+/** The text of one cell of the pace table, by row label and heading. */
+function cell(label: string, column: (typeof PACE_COLUMNS)[number]): string {
+  const table = screen.getByRole("table", { name: "Paces" });
+  const rows = within(table).getAllByRole("row") as HTMLTableRowElement[];
+  const row = rows.find(
+    (r) => r.cells[0]?.textContent?.replace(" †", "") === label,
+  );
+  if (!row) throw new Error(`no row ${label}`);
+  return row.cells[PACE_COLUMNS.indexOf(column)]?.textContent ?? "";
+}
+
+/** The pace table's headings, and how many tables the card draws. */
+function shape(): { tables: number; headings: string[] } {
+  const tables = screen.getAllByRole("table");
+  return {
+    tables: tables.length,
+    headings: within(tables[0])
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent ?? ""),
+  };
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -195,18 +222,21 @@ describe("PaceCalculatorCard", () => {
     expect(
       screen.getByText(/your current fitness: the profile's starting VDOT/),
     ).toBeTruthy();
-    // No race was entered, so Riegel has nothing to scale.
-    expect(screen.queryByRole("columnheader", { name: "Riegel" })).toBeNull();
-    expect(
-      screen.getByText(/its column shows once you enter one/),
-    ).toBeTruthy();
+    // No race was entered: the columns stay, and their cells say so.
+    expect(shape().headings).toEqual([...PACE_COLUMNS]);
+    expect(cell("Half marathon", "Whole race")).toBe("1:21:22");
+    expect(cell("Half marathon", "Even split")).toBe("—");
+    expect(cell("Half marathon", "You now")).toBe("—");
+    expect(cell("Half marathon", "Gap")).toBe("—");
+    expect(cell("Half marathon", "Riegel")).toBe("—");
+    expect(screen.getByText(/Enter a race or a goal to fill/)).toBeTruthy();
   });
 
   it("sets a what-if race beside current fitness, and resets to it", async () => {
     const asked = stubCalculator();
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
     await screen.findByText(/VDOT 57.3/);
-    expect(screen.queryByRole("columnheader", { name: "You now" })).toBeNull();
+    expect(cell("Half marathon", "You now")).toBe("—");
     asked.length = 0;
 
     fireEvent.click(screen.getByRole("button", { name: "Marathon" }));
@@ -215,9 +245,11 @@ describe("PaceCalculatorCard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
 
-    await screen.findByRole("columnheader", { name: "You now" });
-    expect(screen.getByRole("columnheader", { name: "What-if" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Gap" })).toBeTruthy();
+    await waitFor(() =>
+      expect(cell("Half marathon", "You now")).toBe("1:21:22"),
+    );
+    expect(cell("Half marathon", "Gap")).toBe("same");
+    expect(cell("Half marathon", "Riegel")).toBe("1:21:32");
     expect(screen.getByLabelText("What-if against now").textContent).toMatch(
       /You now: VDOT 57.3/,
     );
@@ -227,11 +259,7 @@ describe("PaceCalculatorCard", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Reset to my fitness" }),
     );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("columnheader", { name: "You now" }),
-      ).toBeNull(),
-    );
+    await waitFor(() => expect(cell("Half marathon", "You now")).toBe("—"));
     expect((screen.getByLabelText("Race time") as HTMLInputElement).value).toBe(
       "",
     );
@@ -257,7 +285,7 @@ describe("PaceCalculatorCard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
 
-    await screen.findByText(/from 42\.195 km in 2:50:00/);
+    await screen.findByText("42.195 km in 2:50:00", { selector: "strong" });
     const race = asked.find(
       (u) => u.pathname.endsWith("/equivalents") && !u.searchParams.has("vdot"),
     ) as URL;
@@ -287,7 +315,7 @@ describe("PaceCalculatorCard", () => {
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
     await screen.findByText(/VDOT 57.3/);
 
-    const table = screen.getByRole("table", { name: "Race equivalents" });
+    const table = screen.getByRole("table", { name: "Paces" });
     const half = within(table).getByText("Half marathon").closest("tr");
     expect(half?.textContent).toContain("1:21:22");
     expect(half?.textContent).toContain("3:51"); // per km
@@ -332,7 +360,7 @@ describe("PaceCalculatorCard", () => {
     stubCalculator();
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
     await screen.findByText(/VDOT 57.3/);
-    expect(screen.queryByRole("table", { name: "Even splits" })).toBeNull();
+    expect(cell("400 m", "Even split")).toBe("—");
 
     fireEvent.change(screen.getByLabelText("Race distance"), {
       target: { value: "3200 m" },
@@ -342,23 +370,102 @@ describe("PaceCalculatorCard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
 
-    const table = await screen.findByRole("table", { name: "Even splits" });
-    expect(screen.getByText(/Even splits for 3200 m in 12:00/)).toBeTruthy();
-    const row = (label: string) =>
-      within(table).getByText(label).closest("tr")?.textContent;
-    expect(row("400 m")).toBe("400 m1:30.08");
-    expect(row("800 m")).toBe("800 m3:00.04");
-    expect(row("200 m")).toBe("200 m45.0 s16");
-    expect(row("1 mi")).toBe("1 mi6:02.11.99");
-    expect(within(table).queryByText("5 km")).toBeNull();
+    // The splits show on the tap. The server's cells read as calculating.
+    expect(cell("400 m", "Even split")).toBe("1:30.0");
+    expect(cell("400 m", "Whole race")).toBe("…");
+    await waitFor(() => expect(cell("400 m", "Whole race")).toBe("1:10"));
+    expect(
+      screen.getByText("3200 m in 12:00", { selector: "strong" }),
+    ).toBeTruthy();
+    expect(cell("200 m", "Even split")).toBe("45.0 s");
+    expect(cell("1 mile", "Even split")).toBe("6:02.1");
+    // Longer than the race: no piece of it.
+    expect(cell("5 km", "Even split")).toBe("—");
     expect(screen.getByText(/3:45\/km/)).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole("button", { name: "Reset to my fitness" }),
     );
-    await waitFor(() =>
-      expect(screen.queryByRole("table", { name: "Even splits" })).toBeNull(),
+    await waitFor(() => expect(cell("400 m", "Even split")).toBe("—"));
+  });
+
+  // Neb, 2026-12-20: no matter what gets typed in, the same columns. On
+  // aberaTech #598 an empty race drew one table of 4 columns and a goal drew
+  // a 3-column table above a 7-column one.
+  it("draws one table with the same columns for every input", async () => {
+    stubCalculator({ goals: goalRows });
+    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    await screen.findByText(/VDOT 57.3/);
+    const expected = { tables: 1, headings: [...PACE_COLUMNS] };
+    const rowsNow = () =>
+      (
+        within(screen.getByRole("table", { name: "Paces" })).getAllByRole(
+          "row",
+        ) as HTMLTableRowElement[]
+      )
+        .slice(1)
+        .map((r) => r.cells[0]?.textContent?.replace(" †", ""));
+    const allRows = PACE_DISTANCES.map((d) => d.label);
+    expect(shape()).toEqual(expected);
+    expect(rowsNow()).toEqual(allRows);
+
+    // A typed race.
+    fireEvent.change(screen.getByLabelText("Race distance"), {
+      target: { value: "5 km" },
+    });
+    fireEvent.change(screen.getByLabelText("Race time"), {
+      target: { value: "17:45" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+    expect(shape()).toEqual(expected);
+    await waitFor(() => expect(cell("5 km", "Riegel")).not.toBe("…"));
+    expect(shape()).toEqual(expected);
+    expect(rowsNow()).toEqual(allRows);
+
+    // Set to my goal.
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Set to my goal: 3200 m in 9:30",
+      }),
     );
+    expect(shape()).toEqual(expected);
+    await screen.findByText("3200 m in 9:30", { selector: "strong" });
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Calculating")).toBeNull(),
+    );
+    expect(shape()).toEqual(expected);
+
+    // A goal chip.
+    fireEvent.click(screen.getByRole("button", { name: "5 mi in 26:40" }));
+    await screen.findByText("5 mi in 26:40", { selector: "strong" });
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Calculating")).toBeNull(),
+    );
+    expect(shape()).toEqual(expected);
+
+    // Back to the VDOT on file.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reset to my fitness" }),
+    );
+    await waitFor(() => expect(cell("400 m", "Even split")).toBe("—"));
+    expect(shape()).toEqual(expected);
+    expect(rowsNow()).toEqual(allRows);
+  });
+
+  it("builds its one table in one place", () => {
+    // A second table, or a second row type, is how the two shapes came
+    // about. The card draws PaceTable, and PaceTable draws the only <Table>.
+    const read = (name: string) =>
+      readFileSync(
+        `${process.cwd()}/src/features/fitness/components/${name}`,
+        "utf8",
+      );
+    const card = read("PaceCalculatorCard.tsx");
+    const table = read("PaceTable.tsx");
+    expect(card.match(/<Table[\s>]/g)).toBeNull();
+    expect(card.match(/<PaceTable /g)?.length).toBe(1);
+    expect(table.match(/<Table[\s>]/g)?.length).toBe(1);
+    expect(table.match(/<TableHead>/g)?.length).toBe(1);
   });
 
   it("sets his lifetime goal as the race, beside current fitness", async () => {
@@ -375,10 +482,7 @@ describe("PaceCalculatorCard", () => {
     expect((screen.getByLabelText("Race time") as HTMLInputElement).value).toBe(
       "9:30",
     );
-    const table = screen.getByRole("table", { name: "Even splits" });
-    expect(within(table).getByText("400 m").closest("tr")?.textContent).toBe(
-      "400 m1:11.38",
-    );
+    expect(cell("400 m", "Even split")).toBe("1:11.3");
     expect(screen.getByRole("button", { name: "2 mi in 9:34" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "5 mi in 26:40" })).toBeTruthy();
   });
@@ -402,11 +506,13 @@ describe("PaceCalculatorCard", () => {
     // The goal's requests are canceled the moment the next tap lands.
     expect(goalSignals.map((s) => s?.aborted)).toEqual([true, true]);
 
-    await screen.findByText(/Even splits for 5 mi in 26:40/);
+    await screen.findByText("5 mi in 26:40", { selector: "strong" });
     await waitFor(() =>
       expect(screen.queryByLabelText("Calculating")).toBeNull(),
     );
-    expect(screen.queryByText(/Even splits for 3200 m/)).toBeNull();
+    expect(
+      screen.queryByText("3200 m in 9:30", { selector: "strong" }),
+    ).toBeNull();
     expect((screen.getByLabelText("Race time") as HTMLInputElement).value).toBe(
       "26:40",
     );
@@ -415,9 +521,7 @@ describe("PaceCalculatorCard", () => {
   it("pins Distance, opaque only while the table is scrolled", async () => {
     stubCalculator();
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
-    const table = await screen.findByRole("table", {
-      name: "Race equivalents",
-    });
+    const table = await screen.findByRole("table", { name: "Paces" });
     const head = within(table).getByRole("columnheader", { name: "Distance" });
     expect(getComputedStyle(head).position).toBe("sticky");
     expect(getComputedStyle(head).backgroundColor).toBe("rgba(0, 0, 0, 0)");
@@ -484,22 +588,54 @@ describe("PaceCalculatorCard", () => {
   });
 });
 
-describe("evenSplits", () => {
+describe("buildPaceTable", () => {
+  it("gives every row every column, whatever the input", () => {
+    const none = buildPaceTable({ race: null, equivalents: null, now: null });
+    const race = { label: "3200 m in 12:00", meters: 3200, seconds: 720 };
+    const typed = buildPaceTable({ race, equivalents: null, now: null });
+    expect(none.map((r) => r.label)).toEqual(typed.map((r) => r.label));
+    for (const row of [...none, ...typed]) {
+      expect(Object.keys(row).sort()).toEqual([
+        "evenSplit",
+        "extrapolated",
+        "label",
+        "meters",
+        "now",
+        "perKm",
+        "perMile",
+        "riegel",
+        "whole",
+      ]);
+    }
+  });
+
   it("scales the race time by distance and keeps splits inside the race", () => {
-    const splits = evenSplits(3200, 720);
-    expect(splits.map((s) => s.label)).toEqual([
-      "100 m",
-      "200 m",
-      "400 m",
-      "800 m",
-      "1 km",
-      "1200 m",
-      "1 mi",
-      "2 km",
-    ]);
-    expect(splits.find((s) => s.label === "400 m")?.seconds).toBe(90);
-    expect(splits.find((s) => s.label === "1 km")?.seconds).toBe(225);
-    expect(evenSplits(5000, 1200).slice(-1)[0]?.label).toBe("5 km");
+    const race = { label: "3200 m in 12:00", meters: 3200, seconds: 720 };
+    const rows = buildPaceTable({ race, equivalents: null, now: null });
+    const split = (label: string) =>
+      rows.find((r) => r.label === label)?.evenSplit;
+    expect(split("400 m")).toBe(90);
+    expect(split("1 km")).toBe(225);
+    expect(split("2 km")).toBe(450);
+    expect(split("2 mile")).toBeNull();
+    // The server has not answered: its cells wait, the splits do not.
+    expect(rows.find((r) => r.label === "400 m")?.whole).toBeUndefined();
+  });
+
+  it("marks a cell the input gives no value as null", () => {
+    const rows = buildPaceTable({
+      race: null,
+      equivalents: equivalents(null),
+      now: null,
+    });
+    const half = rows.find((r) => r.label === "Half marathon");
+    expect(half?.whole).toBe(4882);
+    expect(half?.perKm).toBeCloseTo(4882 / 21.0975, 6);
+    expect(half?.evenSplit).toBeNull();
+    expect(half?.now).toBeNull();
+    expect(half?.riegel).toBeNull();
+    // The server sent no 100 m row.
+    expect(rows.find((r) => r.label === "100 m")?.whole).toBeNull();
   });
 
   it("keeps tenths, as a track watch does", () => {
