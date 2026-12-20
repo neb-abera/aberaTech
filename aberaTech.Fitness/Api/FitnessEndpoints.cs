@@ -55,6 +55,9 @@ public static class FitnessEndpoints
 {
     public const string PolicyName = "fitness-owner";
 
+    /// <summary>The goals workbook as stored, behind the digest key, for the local preview.</summary>
+    public const string GoalWorkbookPath = "/api/fitness/goals/workbook.xlsx";
+
     /// <summary>
     /// Uploads are files the owner picked. A Garmin "Export Your Data" archive
     /// carries every original .fit file alongside the summaries, so the ceiling
@@ -136,6 +139,33 @@ public static class FitnessEndpoints
 
                 var digest = await DigestReports.BuildAsync(database, source, cache, clock.GetCurrentInstant(), cancellationToken);
                 return Results.Text(digest.Text + "\n", "text/plain; charset=utf-8");
+            }).AllowAnonymous(); // The bearer key above is the whole of its authorization.
+        }
+
+        // The goals workbook itself, for scripts/up-live.sh, so a local
+        // preview reads the owner's real goals on a machine that does not
+        // sync OneDrive. The same bearer key as the digest. Production keeps
+        // the only OneDrive grant: a refresh on another machine would rotate
+        // the refresh token away from it. Read only: the route has no write.
+        // On 2026-12-19 a preview on the box showed the fixture's goals.
+        if (options.HasDigestKey)
+        {
+            routes.MapGet(GoalWorkbookPath, async (HttpContext context, OneDrive.IWorkbookSource source, CancellationToken cancellationToken) =>
+            {
+                if (!DigestKeyAllows(context.Request.Headers.Authorization.ToString(), options.DigestKey))
+                {
+                    return Results.Unauthorized();
+                }
+
+                var file = await source.DownloadAsync(cancellationToken);
+                if (file.Bytes is not { } bytes)
+                {
+                    return Results.Text((file.Error ?? "The goals workbook could not be read.") + "\n", "text/plain; charset=utf-8",
+                        statusCode: StatusCodes.Status502BadGateway);
+                }
+
+                context.Response.Headers.CacheControl = "no-store";
+                return Results.File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
             }).AllowAnonymous(); // The bearer key above is the whole of its authorization.
         }
 

@@ -17,7 +17,8 @@
 # LIVE_FITNESS=copy reads a local copy instead.
 #
 # The goals workbook is the owner's own OneDrive file when this machine
-# syncs it, mounted read only. A goal saved on the page goes to the /scratch
+# syncs it, else production's copy, mounted read only. There is no fixture
+# default: up-live stops without the real workbook. A goal saved on the page goes to the /scratch
 # copy, never to the file. On 2026-12-19 the local pace calculator showed
 # the synthetic fixture's goals, with no 3200 m lifetime goal.
 
@@ -35,4 +36,4 @@ services:
       Notion__CareerPlanPageId: ${LIVE_NOTION_CAREER_PLAN:?run make up-live}
     volumes:
       - ${LIVE_PGPASS:?run make up-live}:/run/live/pgpass:ro
-      - ${LIVE_GOALS_WORKBOOK:-./aberaTech.Server.Tests/Fitness/Fixtures/goals.xlsx}:/fixtures/goals.xlsx:ro
+      - ${LIVE_GOALS_WORKBOOK:?run make up-live}:/fixtures/goals.xlsx:ro
