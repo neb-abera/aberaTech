@@ -39,7 +39,7 @@ export function gap(whatIf: number, now: number): string {
 }
 
 /** No value for this input. */
-const EMPTY = "—";
+const EMPTY = "-";
 /** The server has not answered yet. */
 const PENDING = "…";
 

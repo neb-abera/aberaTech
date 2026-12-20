@@ -225,10 +225,10 @@ describe("PaceCalculatorCard", () => {
     // No race was entered: the columns stay, and their cells say so.
     expect(shape().headings).toEqual([...PACE_COLUMNS]);
     expect(cell("Half marathon", "Race, Daniels")).toBe("1:21:22");
-    expect(cell("Half marathon", "Split in race")).toBe("—");
-    expect(cell("Half marathon", "Race now")).toBe("—");
-    expect(cell("Half marathon", "Gap")).toBe("—");
-    expect(cell("Half marathon", "Race, Riegel")).toBe("—");
+    expect(cell("Half marathon", "Split in race")).toBe("-");
+    expect(cell("Half marathon", "Race now")).toBe("-");
+    expect(cell("Half marathon", "Gap")).toBe("-");
+    expect(cell("Half marathon", "Race, Riegel")).toBe("-");
     // Every heading says what it means, one tap away.
     for (const column of PACE_COLUMNS) {
       fireEvent.click(
@@ -248,7 +248,7 @@ describe("PaceCalculatorCard", () => {
     const asked = stubCalculator();
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
     await screen.findByText(/VDOT 57.3/);
-    expect(cell("Half marathon", "Race now")).toBe("—");
+    expect(cell("Half marathon", "Race now")).toBe("-");
     asked.length = 0;
 
     fireEvent.click(screen.getByRole("button", { name: "Marathon" }));
@@ -271,7 +271,7 @@ describe("PaceCalculatorCard", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Reset to my fitness" }),
     );
-    await waitFor(() => expect(cell("Half marathon", "Race now")).toBe("—"));
+    await waitFor(() => expect(cell("Half marathon", "Race now")).toBe("-"));
     expect((screen.getByLabelText("Race time") as HTMLInputElement).value).toBe(
       "",
     );
@@ -374,7 +374,7 @@ describe("PaceCalculatorCard", () => {
     stubCalculator();
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
     await screen.findByText(/VDOT 57.3/);
-    expect(cell("400 m", "Split in race")).toBe("—");
+    expect(cell("400 m", "Split in race")).toBe("-");
 
     fireEvent.change(screen.getByLabelText("Race distance"), {
       target: { value: "3200 m" },
@@ -394,13 +394,13 @@ describe("PaceCalculatorCard", () => {
     expect(cell("200 m", "Split in race")).toBe("45.0 s");
     expect(cell("1 mile", "Split in race")).toBe("6:02.1");
     // Longer than the race: no piece of it.
-    expect(cell("5 km", "Split in race")).toBe("—");
+    expect(cell("5 km", "Split in race")).toBe("-");
     expect(screen.getByText(/3:45\/km/)).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole("button", { name: "Reset to my fitness" }),
     );
-    await waitFor(() => expect(cell("400 m", "Split in race")).toBe("—"));
+    await waitFor(() => expect(cell("400 m", "Split in race")).toBe("-"));
   });
 
   // Neb, 2026-12-20: no matter what gets typed in, the same columns. On
@@ -461,7 +461,7 @@ describe("PaceCalculatorCard", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Reset to my fitness" }),
     );
-    await waitFor(() => expect(cell("400 m", "Split in race")).toBe("—"));
+    await waitFor(() => expect(cell("400 m", "Split in race")).toBe("-"));
     expect(shape()).toEqual(expected);
     expect(rowsNow()).toEqual(allRows);
   });

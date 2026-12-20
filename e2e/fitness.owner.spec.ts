@@ -629,7 +629,7 @@ test("the pace calculator compares a what-if race with now and resets", async ({
     .getByRole("row", { name: /^5 km/ })
     .getByRole("cell")
     .nth(6);
-  await expect(youNow).toHaveText("—");
+  await expect(youNow).toHaveText("-");
 
   await card.getByLabel("Race distance").fill("2 mi");
   await card.getByLabel("Race time").fill("14:30");
@@ -643,7 +643,7 @@ test("the pace calculator compares a what-if race with now and resets", async ({
   );
 
   await card.getByRole("button", { name: "Reset to my fitness" }).click();
-  await expect(youNow).toHaveText("—");
+  await expect(youNow).toHaveText("-");
   await expect(table.getByRole("columnheader")).toHaveText(headings);
   await expect(card.getByLabel("Race time")).toHaveValue("");
 });

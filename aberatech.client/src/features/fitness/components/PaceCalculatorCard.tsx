@@ -508,9 +508,9 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
               component="p"
               sx={{ color: "text.secondary", mt: 1 }}
             >
-              — : no value for this input. … : calculating. † Under 1,500 m
-              neither model applies. Daniels&apos; tables start at 1,500 m, and
-              an 800 m is 25 to 40% anaerobic (Haugen 2021). Sprint speed
+              A gray - is no value for this input. … is calculating. † Under
+              1,500 m neither model applies. Daniels&apos; tables start at 1,500
+              m, and an 800 m is 25 to 40% anaerobic (Haugen 2021). Sprint speed
               decides these rows, and the formula does not reach 100 m or 200 m.
             </Typography>
             {equivalents && (
