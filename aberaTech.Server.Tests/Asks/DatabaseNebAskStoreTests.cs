@@ -76,4 +76,31 @@ public sealed class DatabaseNebAskStoreTests : IDisposable
         var row = await context.NebAsks.AsNoTracking().SingleAsync(ask => ask.Id == cleared.Id);
         Assert.Equal("owner", row.ClearedBy);
     }
+
+    [PostgresFact]
+    public async Task Seen_delay_and_skip_hold_in_postgres()
+    {
+        await using var context = Context();
+        var store = new DatabaseNebAskStore(context);
+        var (seen, _) = await store.OpenAsync(Ask("Seen"), Now, CancellationToken.None);
+        var (delayed, _) = await store.OpenAsync(Ask("Delayed"), Now, CancellationToken.None);
+        var (skipped, _) = await store.OpenAsync(Ask("Skipped"), Now, CancellationToken.None);
+
+        Assert.True(await store.SeeAsync(seen.Id, Now, CancellationToken.None));
+        Assert.True(await store.DelayAsync(delayed.Id, Now + Duration.FromHours(2), Now, CancellationToken.None));
+        Assert.Equal((true, (string?)null), await store.SkipAsync(skipped.Id, "Use the simulator", Now, CancellationToken.None));
+        Assert.False(await store.SeeAsync(skipped.Id, Now, CancellationToken.None));
+
+        Assert.Empty(await store.DueAsync(Now + Duration.FromMinutes(119), CancellationToken.None));
+        var due = Assert.Single(await store.DueAsync(Now + Duration.FromHours(2), CancellationToken.None));
+        Assert.Equal(delayed.Id, due.Id);
+        Assert.True(await store.MarkDelayAlertedAsync(due.Id, Now + Duration.FromHours(2), CancellationToken.None));
+        Assert.False(await store.MarkDelayAlertedAsync(due.Id, Now + Duration.FromHours(2), CancellationToken.None));
+        Assert.Empty(await store.DueAsync(Now + Duration.FromHours(2), CancellationToken.None));
+
+        var open = await store.OpenAsync(Now + Duration.FromHours(4), CancellationToken.None);
+        Assert.Equal(["seen", "delayed"], open.Select(ask => ask.State));
+        var closed = Assert.Single(await store.ClosedByOwnerAsync(Now - Duration.FromMinutes(1), CancellationToken.None));
+        Assert.Equal(("skipped", "Use the simulator"), (closed.Outcome, closed.Reason));
+    }
 }

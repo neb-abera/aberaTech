@@ -33,6 +33,12 @@ public sealed record AskRequest(
     [property: JsonPropertyName("link")] string? Link,
     [property: JsonPropertyName("minutes")] int? Minutes);
 
+/// <summary>What the page posts for Delay: when the ask alerts again.</summary>
+public sealed record AskDelayRequest([property: JsonPropertyName("until")] DateTimeOffset? Until);
+
+/// <summary>What the page posts for Skip: an optional reason for the session.</summary>
+public sealed record AskSkipRequest([property: JsonPropertyName("reason")] string? Reason);
+
 /// <summary>
 /// One alert per new ask, through Pushover at normal priority. His iPhone's
 /// Focus and silent switch hold it back like any other app's message, and
@@ -59,14 +65,21 @@ public sealed class AskNotifier(IServiceProvider services, TimeProvider clock, I
     private readonly Queue<DateTimeOffset> _sent = new();
 
     /// <summary>Sends the alert. Ok is false when none went. Receipt stops it.</summary>
-    public async Task<(bool Ok, string? Receipt)> SendAsync(NebAsk ask, CancellationToken cancellationToken)
+    public Task<(bool Ok, string? Receipt)> SendAsync(NebAsk ask, CancellationToken cancellationToken) =>
+        SendAsync(ask, ask.Action, cancellationToken);
+
+    /// <summary>The one alert of a delayed ask, at the time he picked.</summary>
+    public Task<(bool Ok, string? Receipt)> SendDelayedAsync(NebAsk ask, CancellationToken cancellationToken) =>
+        SendAsync(ask, $"Delayed: {ask.Action}", cancellationToken);
+
+    private async Task<(bool Ok, string? Receipt)> SendAsync(NebAsk ask, string title, CancellationToken cancellationToken)
     {
         var pushover = services.GetService<PushoverClient>();
         if (pushover is null || !Allowed()) return (false, null);
 
         var life = Math.Max(60, (int)Math.Ceiling((ask.ExpiresAt - ask.CreatedAt).TotalSeconds));
         var result = await pushover.SendAsync(
-            ask.Action,
+            title,
             $"{ask.Machine} · {ask.Session}",
             new PushoverDelivery(Priority, null, null, null, Url: Page, TtlSeconds: life),
             cancellationToken);
@@ -129,15 +142,56 @@ public static class AskEndpoints
             await Clear(id, "owner", store, notifier, clock, cancellationToken))
             .RequireRateLimiting(AlertsEndpoints.ActionsPolicy);
 
+        // Seen: he will do it later. It stays listed and sends no more alerts.
+        owner.MapPost("/{id:guid}/seen", async (Guid id, INebAskStore store, IClock clock, CancellationToken cancellationToken) =>
+            await store.SeeAsync(id, clock.GetCurrentInstant(), cancellationToken) ? Results.NoContent() : Results.NotFound())
+            .RequireRateLimiting(AlertsEndpoints.ActionsPolicy);
+
+        // Delay: one alert again at the time he picked, at most a day out.
+        owner.MapPost("/{id:guid}/delay", async (Guid id, AskDelayRequest body, INebAskStore store, IClock clock, CancellationToken cancellationToken) =>
+        {
+            var now = clock.GetCurrentInstant();
+            if (body.Until is not { } until) return Results.ValidationProblem(new Dictionary<string, string[]> { ["until"] = ["When to alert again."] });
+            var at = Instant.FromDateTimeOffset(until);
+            if (at <= now || at > now + NebAsk.MaxDelay)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["until"] = ["A time in the next 24 hours."] });
+            return await store.DelayAsync(id, at, now, cancellationToken) ? Results.NoContent() : Results.NotFound();
+        }).RequireRateLimiting(AlertsEndpoints.ActionsPolicy);
+
+        // Skip: he will not do it. The session reads the reason and stops waiting.
+        owner.MapPost("/{id:guid}/skip", async (Guid id, AskSkipRequest body, INebAskStore store, AskNotifier notifier, IClock clock, CancellationToken cancellationToken) =>
+        {
+            var reason = string.IsNullOrWhiteSpace(body.Reason) ? null : body.Reason.Trim();
+            if (reason is { Length: > NebAsk.MaxSkipReason })
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = [$"At most {NebAsk.MaxSkipReason} characters."] });
+            var (cleared, receipt) = await store.SkipAsync(id, reason, clock.GetCurrentInstant(), cancellationToken);
+            if (!cleared) return Results.NotFound();
+            await notifier.CancelAsync([receipt], CancellationToken.None);
+            return Results.NoContent();
+        }).RequireRateLimiting(AlertsEndpoints.ActionsPolicy);
+
         var session = routes.MapGroup(SessionPath)
             .AllowAnonymous()
             .RequireRateLimiting(AlertsEndpoints.ActionsPolicy)
             .WithTags("Asks");
 
+        // Open asks, and the ones he closed in the last day, so a session
+        // learns Done or Skip and his reason.
         session.MapGet("", async (HttpRequest request, INebAskStore store, IClock clock, CancellationToken cancellationToken) =>
-            Allowed(request, options)
-                ? Results.Ok(new { asks = (await store.OpenAsync(clock.GetCurrentInstant(), cancellationToken)).Select(View) })
-                : Results.Unauthorized());
+        {
+            if (!Allowed(request, options)) return Results.Unauthorized();
+            var now = clock.GetCurrentInstant();
+            var closed = await store.ClosedByOwnerAsync(now - Duration.FromDays(1), cancellationToken);
+            return Results.Ok(new
+            {
+                asks = (await store.OpenAsync(now, cancellationToken)).Select(View),
+                closed = closed.Select(ask => new
+                {
+                    id = ask.Id, sessionId = ask.SessionId, action = ask.Action, outcome = ask.Outcome,
+                    reason = ask.Reason, closedAt = ask.ClosedAt.ToDateTimeOffset()
+                })
+            });
+        });
 
         session.MapPost("", async (HttpRequest request, AskRequest body, INebAskStore store, AskNotifier notifier, IClock clock, CancellationToken cancellationToken) =>
         {
@@ -204,7 +258,10 @@ public static class AskEndpoints
         action = ask.Action,
         link = ask.Link,
         createdAt = ask.CreatedAt.ToDateTimeOffset(),
-        expiresAt = ask.ExpiresAt.ToDateTimeOffset()
+        expiresAt = ask.ExpiresAt.ToDateTimeOffset(),
+        state = ask.State,
+        seenAt = ask.SeenAt?.ToDateTimeOffset(),
+        delayedUntil = ask.DelayedUntil?.ToDateTimeOffset()
     };
 
     /// <summary>The first field that is missing, too long, or not allowed. Null when the ask is good.</summary>
@@ -234,5 +291,43 @@ public static class AskEndpoints
         var given = Encoding.UTF8.GetBytes(header["Bearer ".Length..].Trim());
         var expected = Encoding.UTF8.GetBytes(token);
         return CryptographicOperations.FixedTimeEquals(given, expected);
+    }
+}
+
+/// <summary>
+/// Sends the one alert of each delayed ask when its time comes. Checks every
+/// <see cref="Interval"/>. An ask is marked before it is sent, so two
+/// instances never alert twice.
+/// </summary>
+public sealed class AskDelayWorker(IServiceScopeFactory scopes, AskNotifier notifier, IClock clock, ILogger<AskDelayWorker> logger) : BackgroundService
+{
+    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+
+    /// <summary>One pass. Returns how many alerts went.</summary>
+    public async Task<int> RunOnceAsync(CancellationToken cancellationToken)
+    {
+        using var scope = scopes.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<INebAskStore>();
+        var now = clock.GetCurrentInstant();
+        var sent = 0;
+        foreach (var ask in await store.DueAsync(now, cancellationToken))
+        {
+            if (!await store.MarkDelayAlertedAsync(ask.Id, now, cancellationToken)) continue;
+            var (ok, receipt) = await notifier.SendDelayedAsync(ask, cancellationToken);
+            if (receipt is not null) await store.SetReceiptAsync(ask.Id, receipt, cancellationToken);
+            if (ok) sent++;
+        }
+
+        return sent;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(Interval);
+        do
+        {
+            try { await RunOnceAsync(stoppingToken); }
+            catch (Exception error) when (error is not OperationCanceledException) { logger.LogWarning(error, "Delayed ask alerts failed"); }
+        } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 }
