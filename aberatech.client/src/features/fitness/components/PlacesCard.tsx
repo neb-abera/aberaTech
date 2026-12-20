@@ -93,16 +93,25 @@ export default function PlacesCard({
 
         <Stack spacing={0.5} sx={{ mb: 2 }}>
           {places.map((entry) => (
+            // A row wraps on a phone, so its altitude and delete button stay
+            // on the screen.
             <Stack
               key={entry.id}
               direction="row"
               spacing={1}
-              sx={{ alignItems: "center" }}
+              useFlexGap
+              sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}
             >
               <Typography variant="body2" sx={{ minWidth: 110 }}>
                 {entry.since ? `from ${entry.since}` : "before that"}
               </Typography>
-              <Typography variant="body2" sx={{ minWidth: 180 }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  minWidth: { xs: 0, sm: 180 },
+                  flex: { xs: "1 1 140px", sm: "none" },
+                }}
+              >
                 {entry.place}
               </Typography>
               <Typography variant="body2" sx={{ color: "text.secondary" }}>

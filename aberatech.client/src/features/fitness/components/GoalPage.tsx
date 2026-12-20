@@ -1,7 +1,7 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
+import ButtonBase from "@mui/material/ButtonBase";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -233,6 +233,147 @@ function toolsFor(row: GoalRow): Array<{ label: string; part: string }> {
     return [{ label: "Training paces", part: "paces" }];
   }
   return [];
+}
+
+/** A link to another tab of the console, at one of its sections. */
+interface TabLink {
+  label: string;
+  tab: string;
+  part: string;
+}
+
+const TAB_NAMES: Readonly<Record<string, string>> = {
+  calculators: "Calculators",
+  training: "Training",
+};
+
+/** Every link a row's goal page carries to another tab. */
+function linksFor(row: GoalRow): TabLink[] {
+  const links: TabLink[] = toolsFor(row).map((t) => ({
+    ...t,
+    tab: "calculators",
+  }));
+  if (LIFTS.has(row.metric ?? "")) {
+    links.push({ label: "Your Hevy lifts", tab: "training", part: "trends" });
+  }
+  return links;
+}
+
+/** "On the Calculators tab", or "On other tabs" when the links go to more than one. */
+function linksHeading(links: TabLink[]): string {
+  const tabs = [...new Set(links.map((l) => l.tab))];
+  return tabs.length === 1
+    ? `On the ${TAB_NAMES[tabs[0]] ?? tabs[0]} tab`
+    : "On other tabs";
+}
+
+interface InputItem {
+  key: string;
+  label: string;
+  onClick: () => void;
+  /** Set for a log that opens here: whether its form is open. */
+  open?: boolean;
+  /** The open form, drawn right under its row. */
+  panel?: React.ReactNode;
+  /** Set for a link: the tab it goes to. */
+  tab?: string;
+}
+
+/**
+ * One group of the inputs as a bordered list of full-width rows, each 44 px
+ * tall, its action named on the right. A list never wraps a control onto a
+ * line of its own. Neb, 2026-12-20, of the chips and arrow links that shared
+ * one row: "that is disorganized and ugly". He picked this list.
+ */
+function InputList({
+  heading,
+  items,
+}: {
+  heading: string;
+  items: InputItem[];
+}) {
+  const id = React.useId();
+  if (items.length === 0) return null;
+  return (
+    <Box sx={{ "& + &": { mt: 1.5 } }}>
+      <Typography
+        id={id}
+        variant="caption"
+        component="h4"
+        color="text.secondary"
+        sx={{ display: "block", mb: 0.5 }}
+      >
+        {heading}
+      </Typography>
+      <Box
+        component="ul"
+        aria-labelledby={id}
+        sx={{
+          listStyle: "none",
+          m: 0,
+          p: 0,
+          border: 1,
+          borderColor: "divider",
+          borderRadius: 1,
+          overflow: "hidden",
+        }}
+      >
+        {items.map((item) => (
+          <Box
+            component="li"
+            key={item.key}
+            sx={{ "& + &": { borderTop: 1, borderColor: "divider" } }}
+          >
+            <ButtonBase
+              onClick={item.onClick}
+              aria-expanded={item.tab ? undefined : item.open}
+              sx={{
+                width: "100%",
+                minHeight: 44,
+                px: 1.5,
+                py: 1,
+                display: "flex",
+                flexWrap: "wrap",
+                justifyContent: "space-between",
+                alignItems: "center",
+                columnGap: 1.5,
+                textAlign: "left",
+                typography: "body2",
+                color: "text.primary",
+                "&:hover": { bgcolor: "action.hover" },
+              }}
+            >
+              <span>{item.label}</span>
+              <Typography
+                component="span"
+                variant="caption"
+                aria-hidden
+                sx={{
+                  color: item.tab ? "primary.main" : "text.secondary",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {item.tab ? `${item.tab} →` : item.open ? "Close ▴" : "Open ▾"}
+              </Typography>
+            </ButtonBase>
+            {item.panel ? (
+              <Box
+                component="section"
+                aria-label={item.label}
+                sx={{
+                  p: { xs: 1, sm: 1.5 },
+                  borderTop: 1,
+                  borderColor: "divider",
+                }}
+              >
+                {item.panel}
+              </Box>
+            ) : null}
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  );
 }
 
 function Block({
@@ -474,12 +615,14 @@ export default function GoalPage({
   forecastParts: React.ReactNode;
 }) {
   const inputs = summary ? inputsFor(row, test, goals, summary, onChanged) : [];
-  const tools = toolsFor(row);
+  const links = onOpenTab ? linksFor(row) : [];
   const [shown, setShown] = React.useState<string | null>(null);
-  const input = inputs.find((i) => i.key === shown);
 
   return (
-    <Stack spacing={1.5} sx={{ py: 1.5 }}>
+    // The page opens in a table cell, which would widen to fit the widest
+    // log a row opens. Contained, the page takes the cell's width and a wide
+    // log scrolls inside its own card.
+    <Stack spacing={1.5} sx={{ py: 1.5, containerType: "inline-size" }}>
       <Box
         sx={{
           display: "grid",
@@ -509,49 +652,27 @@ export default function GoalPage({
         )}
       </Block>
 
-      {inputs.length > 0 ||
-      (onOpenTab && (tools.length > 0 || LIFTS.has(row.metric ?? ""))) ? (
+      {inputs.length > 0 || links.length > 0 ? (
         <Block title="Inputs that feed it">
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{ flexWrap: "wrap", rowGap: 1 }}
-          >
-            {inputs.map((i) => (
-              <Chip
-                key={i.key}
-                label={i.label}
-                variant={shown === i.key ? "filled" : "outlined"}
-                color={shown === i.key ? "primary" : "default"}
-                onClick={() => setShown(shown === i.key ? null : i.key)}
-                aria-pressed={shown === i.key}
-              />
-            ))}
-            {onOpenTab
-              ? tools.map((t) => (
-                  <Button
-                    key={t.part}
-                    size="small"
-                    onClick={() => onOpenTab("calculators", t.part)}
-                  >
-                    {t.label} →
-                  </Button>
-                ))
-              : null}
-            {onOpenTab && LIFTS.has(row.metric ?? "") ? (
-              <Button
-                size="small"
-                onClick={() => onOpenTab("training", "trends")}
-              >
-                Your Hevy lifts →
-              </Button>
-            ) : null}
-          </Stack>
-          {input ? (
-            <Box component="section" aria-label={input.label} sx={{ mt: 1.5 }}>
-              {input.render()}
-            </Box>
-          ) : null}
+          <InputList
+            heading="Log here"
+            items={inputs.map((i) => ({
+              key: i.key,
+              label: i.label,
+              open: shown === i.key,
+              onClick: () => setShown(shown === i.key ? null : i.key),
+              panel: shown === i.key ? i.render() : null,
+            }))}
+          />
+          <InputList
+            heading={linksHeading(links)}
+            items={links.map((l) => ({
+              key: `${l.tab}-${l.part}`,
+              label: l.label,
+              tab: TAB_NAMES[l.tab] ?? l.tab,
+              onClick: () => onOpenTab?.(l.tab, l.part),
+            }))}
+          />
         </Block>
       ) : null}
     </Stack>
