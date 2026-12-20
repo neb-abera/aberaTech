@@ -346,7 +346,10 @@ function SkipReason({ ask, onClose }: { ask: Ask; onClose: () => void }) {
         <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
           <TextField
             size="small"
-            label="Reason for the session (optional)"
+            placeholder="Reason for the session (optional)"
+            slotProps={{
+              htmlInput: { "aria-label": "Reason for the session (optional)" },
+            }}
             value={reason}
             onChange={(e) => setReason(e.target.value.slice(0, 200))}
             error={state === "failed"}
