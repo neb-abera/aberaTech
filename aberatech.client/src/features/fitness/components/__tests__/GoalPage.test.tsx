@@ -5,10 +5,11 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GoalRow, Goals } from "../../core/api";
-import { goalText, parseGoal, workbookPlace } from "../GoalPage";
+import type { GoalRow, Goals, Summary } from "../../core/api";
+import GoalPage, { goalText, parseGoal, workbookPlace } from "../GoalPage";
 import GoalsPanel, { gapText } from "../GoalsPanel";
 
 afterEach(() => {
@@ -319,5 +320,65 @@ describe("GoalPage", () => {
     expect(gapText(row, 920.2)).toBe("5:50 to go");
     expect(gapText({ ...row, goal: 49.5 }, 52.3)).toBe("0:02.8 to go");
     expect(gapText(row, 560)).toBe("goal met");
+  });
+
+  // Neb, 2026-12-20: the chips and arrow links that shared one row were
+  // "disorganized and ugly". Each kind is now a headed list of full rows.
+  it("lists the logs that open here apart from the links to the Calculators tab", () => {
+    serve(goals([]));
+    const onOpenTab = vi.fn();
+    const sprint = row({
+      row: 30,
+      label: "300m sprint",
+      metric: "sprint-300m",
+      unit: "s",
+    });
+    render(
+      <GoalPage
+        row={sprint}
+        test="fbi"
+        goals={goals([sprint])}
+        summary={{ places: [] } as unknown as Summary}
+        onChanged={() => {}}
+        onGoalSaved={() => {}}
+        onOpenTab={onOpenTab}
+        standing={null}
+        forecastParts={null}
+      />,
+    );
+
+    const names = (list: HTMLElement) =>
+      within(list)
+        .getAllByRole("button")
+        .map((b) => b.textContent);
+    const logs = screen.getByRole("list", { name: "Log here" });
+    expect(names(logs)).toEqual([
+      "Log an FBI testOpen ▾",
+      "Races and time trialsOpen ▾",
+      "Where you trainedOpen ▾",
+    ]);
+    const tools = screen.getByRole("list", { name: "On the Calculators tab" });
+    expect(names(tools)).toEqual([
+      "Run time forecastCalculators →",
+      "Pace calculatorCalculators →",
+      "Training pacesCalculators →",
+    ]);
+
+    // A log opens right under its own row, and says how to close it.
+    const places = within(logs).getByRole("button", {
+      name: "Where you trained",
+    });
+    expect(places.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(places);
+    expect(places.getAttribute("aria-expanded")).toBe("true");
+    expect(places.textContent).toBe("Where you trainedClose ▴");
+    expect(places.nextElementSibling?.getAttribute("aria-label")).toBe(
+      "Where you trained",
+    );
+
+    fireEvent.click(
+      within(tools).getByRole("button", { name: "Training paces" }),
+    );
+    expect(onOpenTab).toHaveBeenCalledWith("calculators", "paces");
   });
 });
