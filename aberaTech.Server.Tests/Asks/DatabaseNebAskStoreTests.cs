@@ -99,7 +99,9 @@ public sealed class DatabaseNebAskStoreTests : IDisposable
         Assert.Empty(await store.DueAsync(Now + Duration.FromHours(2), CancellationToken.None));
 
         var open = await store.OpenAsync(Now + Duration.FromHours(4), CancellationToken.None);
-        Assert.Equal(["seen", "delayed"], open.Select(ask => ask.State));
+        Assert.Equal("seen", Assert.Single(open, ask => ask.Id == seen.Id).State);
+        Assert.Equal("delayed", Assert.Single(open, ask => ask.Id == delayed.Id).State);
+        Assert.Equal(2, open.Count);
         var closed = Assert.Single(await store.ClosedByOwnerAsync(Now - Duration.FromMinutes(1), CancellationToken.None));
         Assert.Equal(("skipped", "Use the simulator"), (closed.Outcome, closed.Reason));
     }

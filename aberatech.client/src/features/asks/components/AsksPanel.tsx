@@ -166,6 +166,7 @@ export default function AsksPanel() {
       {problem && <Alert severity="error">{problem}</Alert>}
       {skipped && <SkipReason ask={skipped} onClose={() => setSkipped(null)} />}
       <DelaySheet
+        key={delaying?.id ?? "none"}
         ask={delaying}
         onClose={() => setDelaying(null)}
         onPick={(ask, until) => void markDelayed(ask, until)}
@@ -263,10 +264,6 @@ function DelaySheet({
 }) {
   const [hours, setHours] = React.useState("");
   const [picking, setPicking] = React.useState(false);
-  React.useEffect(() => {
-    setHours("");
-    setPicking(false);
-  }, [ask]);
   if (!ask) return null;
   const value = Number(hours);
   const valid =
