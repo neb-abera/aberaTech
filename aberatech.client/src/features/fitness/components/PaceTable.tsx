@@ -141,7 +141,16 @@ function Heading({ column, meaning }: { column: Column; meaning: string }) {
           open={open}
           onOpen={() => setOpen(true)}
           onClose={() => setOpen(false)}
-          slotProps={{ tooltip: { sx: { fontSize: 13, maxWidth: 300 } } }}
+          slotProps={{
+            tooltip: { sx: { fontSize: 13, maxWidth: 300 } },
+            // 12 px from the screen edge, so the bubble never sits flush
+            // with it on a phone.
+            popper: {
+              modifiers: [
+                { name: "preventOverflow", options: { padding: 12 } },
+              ],
+            },
+          }}
         >
           <IconButton
             size="small"
