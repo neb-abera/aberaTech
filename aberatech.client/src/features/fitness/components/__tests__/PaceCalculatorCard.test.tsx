@@ -583,6 +583,62 @@ describe("PaceCalculatorCard", () => {
     expect(asked.length).toBe(0);
   });
 
+  it("calculates a race with both rep fields empty, and no interval rows", async () => {
+    const asked = stubCalculator();
+    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    await screen.findByText(/VDOT 57.3/);
+    asked.length = 0;
+
+    fireEvent.change(screen.getByLabelText("Race distance"), {
+      target: { value: "3 mi" },
+    });
+    fireEvent.change(screen.getByLabelText("Race time"), {
+      target: { value: "18:00" },
+    });
+    fireEvent.change(screen.getByLabelText("Rep distance"), {
+      target: { value: "" },
+    });
+    fireEvent.change(screen.getByLabelText("Reps"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+
+    await screen.findByText("3 mi in 18:00", { selector: "strong" });
+    await waitFor(() =>
+      expect(cell("Half marathon", "Race, Riegel")).not.toBe("…"),
+    );
+    expect(screen.queryByText(/^(Rep distance|Reps):/)).toBeNull();
+    expect(cell("1 mile", "Split in race")).toBe("6:00.0");
+    expect(asked.some((u) => u.pathname.endsWith("/equivalents"))).toBe(true);
+    expect(asked.some((u) => u.pathname.endsWith("/intervals"))).toBe(false);
+    expect(screen.queryByText(/^Targets for/)).toBeNull();
+  });
+
+  it("names the rep field that is missing when only one is filled", async () => {
+    const asked = stubCalculator();
+    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    await screen.findByText(/VDOT 57.3/);
+    asked.length = 0;
+
+    fireEvent.change(screen.getByLabelText("Reps"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+    expect(
+      await screen.findByText(
+        "Reps: enter how many, or clear Rep distance too.",
+      ),
+    ).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Reps"), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText("Rep distance"), {
+      target: { value: "" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+    expect(
+      await screen.findByText(
+        "Rep distance: enter one, such as 400 m, or clear Reps too.",
+      ),
+    ).toBeTruthy();
+    expect(asked.length).toBe(0);
+  });
+
   it("shows the server's own sentence when it refuses the numbers", async () => {
     stubCalculator({ refuse: "Rep distance 100 m to 5 km." });
     render(<PaceCalculatorCard summary={summaryWith(41)} />);

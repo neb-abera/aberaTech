@@ -146,7 +146,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   /** Current fitness for the same reps, shown beside a what-if race. */
   const [now, setNow] = React.useState<{
     equivalents: Equivalents;
-    intervals: IntervalTargets;
+    intervals: IntervalTargets | null;
   } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -175,13 +175,25 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
       reps: string;
       weekly: string;
     }) => {
-      const repMeters = parseRepDistance(inputs.rep);
+      // The reps are optional. Both empty: no interval rows. One empty:
+      // the other names what is missing.
+      const noRep = inputs.rep.trim() === "";
+      const noCount = inputs.reps.trim() === "";
+      if (noRep !== noCount) {
+        setError(
+          noRep
+            ? "Rep distance: enter one, such as 400 m, or clear Reps too."
+            : "Reps: enter how many, or clear Rep distance too.",
+        );
+        return;
+      }
+      const repMeters = noRep ? null : parseRepDistance(inputs.rep);
       const count = Number(inputs.reps);
-      if (repMeters === null) {
+      if (!noRep && repMeters === null) {
         setError("Rep distance: a number of meters, or 0.5 mi, or 1 km.");
         return;
       }
-      if (!Number.isInteger(count) || count < 1) {
+      if (!noCount && (!Number.isInteger(count) || count < 1)) {
         setError("Reps: a whole number, 1 or more.");
         return;
       }
@@ -245,19 +257,19 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
           compare ? fetchEquivalents({ vdot: currentVdot }, signal) : null,
         ]);
         const reps = (vdot: number) =>
-          fetchIntervals(
-            { vdot, repMeters, reps: count, weeklyMeters },
-            signal,
-          );
+          repMeters === null
+            ? null
+            : fetchIntervals(
+                { vdot, repMeters, reps: count, weeklyMeters },
+                signal,
+              );
         const [targets, currentTargets] = await Promise.all([
           reps(table.vdot),
           current ? reps(current.vdot) : null,
         ]);
         if (mine !== latest.current) return;
         setNow(
-          current && currentTargets
-            ? { equivalents: current, intervals: currentTargets }
-            : null,
+          current ? { equivalents: current, intervals: currentTargets } : null,
         );
         setEquivalents(table);
         setIntervals(targets);
@@ -330,7 +342,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
     now: now?.equivalents ?? null,
   });
   const nowByZone = new Map(
-    (now?.intervals.options ?? []).map((o) => [o.zone, o]),
+    (now?.intervals?.options ?? []).map((o) => [o.zone, o]),
   );
 
   const sources = uniqueSources([
@@ -389,14 +401,14 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 label="Rep distance"
                 value={rep}
                 onChange={(e) => setRep(e.target.value)}
-                helperText="meters, or 0.5 mi, 1 km"
+                helperText="optional, meters, or 0.5 mi, 1 km"
               />
               <TextField
                 size="small"
                 label="Reps"
                 value={reps}
                 onChange={(e) => setReps(e.target.value)}
-                helperText="how many"
+                helperText="optional, how many"
                 slotProps={{ htmlInput: { inputMode: "numeric" } }}
               />
               <TextField
