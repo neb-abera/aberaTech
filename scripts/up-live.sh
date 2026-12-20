@@ -35,6 +35,121 @@ setting() {
     --query "properties.template.containers[0].env[?name=='$1'].value | [0]" -o tsv
 }
 
+# The goals workbook. Where this machine syncs OneDrive, that copy: Windows
+# under the user profile, macOS under ~/Library/CloudStorage. Elsewhere, the
+# box included, production's copy: GET /api/fitness/goals/workbook.xlsx with
+# the digest key, read from the container app's secrets. Production holds the
+# one OneDrive grant, and a refresh on another machine would rotate its
+# refresh token away. The file is written outside the repository and mounted
+# read only. Nothing writes back. With neither, up-live stops: the fixture is
+# never served under the live name. On 2026-12-19 a preview on the box showed
+# the fixture's Baseline 15% body fat, while production read 26.6%.
+fixture="aberaTech.Server.Tests/Fitness/Fixtures/goals.xlsx"
+site="${LIVE_SITE:-https://abera.tech}"
+
+fetch_goals() {
+  local out="$1" key tmp
+  key="$(az containerapp secret show -n "$app" -g "$group" --secret-name fitness-digest-key --query value -o tsv)" || return 1
+  if [ -z "$key" ]; then
+    echo "up-live: production has no fitness-digest-key secret" >&2
+    return 1
+  fi
+  mkdir -p "$(dirname "$out")"
+  tmp="$(mktemp "$(dirname "$out")/.goals.XXXXXX")"
+  # The key goes on stdin, never on a command line another process can read.
+  if ! printf 'Authorization: Bearer %s\n' "$key" |
+    curl -fsS --retry 3 --max-time 30 -H @- -o "$tmp" "$site/api/fitness/goals/workbook.xlsx"; then
+    rm -f "$tmp"
+    echo "up-live: $site would not give the goals workbook" >&2
+    return 1
+  fi
+  chmod 640 "$tmp"
+  mv -f "$tmp" "$out"
+}
+
+# Sets LIVE_GOALS_WORKBOOK to the owner's real workbook, or fails.
+resolve_goals() {
+  local candidate fetched
+  if [ -z "${LIVE_GOALS_WORKBOOK:-}" ]; then
+    for candidate in \
+      "$HOME/OneDrive/Documents/physical fitness/physical fitness goals.xlsx" \
+      "$HOME"/Library/CloudStorage/OneDrive*/Documents/"physical fitness"/"physical fitness goals.xlsx"; do
+      if [ -r "$candidate" ]; then
+        LIVE_GOALS_WORKBOOK="$candidate"
+        break
+      fi
+    done
+  fi
+  if [ -z "${LIVE_GOALS_WORKBOOK:-}" ]; then
+    fetched="${LIVE_GOALS_FETCHED:-$HOME/.config/aberatech/live-goals-$(basename "$PWD" | tr '[:upper:]' '[:lower:]').xlsx}"
+    if ! fetch_goals "$fetched"; then
+      echo "up-live: no goals workbook. Sync OneDrive here, set LIVE_GOALS_WORKBOOK, or check production's goals route." >&2
+      return 1
+    fi
+    LIVE_GOALS_WORKBOOK="$fetched"
+  fi
+  if [ ! -r "$LIVE_GOALS_WORKBOOK" ] || [ "$(head -c 2 "$LIVE_GOALS_WORKBOOK")" != "PK" ]; then
+    echo "up-live: $LIVE_GOALS_WORKBOOK is not a readable workbook" >&2
+    return 1
+  fi
+  if [ -r "$fixture" ] && cmp -s "$LIVE_GOALS_WORKBOOK" "$fixture"; then
+    echo "up-live: $LIVE_GOALS_WORKBOOK is the test fixture, not the owner's workbook" >&2
+    return 1
+  fi
+  if command -v cygpath >/dev/null 2>&1; then
+    LIVE_GOALS_WORKBOOK="$(cygpath -m "$LIVE_GOALS_WORKBOOK")"
+  fi
+  export LIVE_GOALS_WORKBOOK
+}
+
+# Proves up-live never serves the fixture: with no OneDrive copy and no
+# answer from production it stops, the fixture itself is refused, a fetched
+# workbook is used, and compose has no fixture default to fall back to.
+self_test() {
+  local dir failed=0
+  dir="$(mktemp -d)"
+  # shellcheck disable=SC2064 # expand now: the directory is this run's
+  trap "rm -rf '$dir'" RETURN
+  check() {
+    if [ "$1" = "$2" ]; then echo "ok   $3"; else echo "FAIL $3: got '$1', want '$2'" >&2; failed=1; fi
+  }
+
+  local result
+  fetch_goals() { return 1; }
+  result="$(HOME="$dir/home" LIVE_GOALS_WORKBOOK="" LIVE_GOALS_FETCHED="$dir/fetched.xlsx" resolve_goals >/dev/null 2>&1 && echo served || echo stopped)"
+  check "$result" stopped "no OneDrive copy and no answer from production stops up-live"
+
+  result="$(HOME="$dir/home" LIVE_GOALS_WORKBOOK="$fixture" resolve_goals >/dev/null 2>&1 && echo served || echo stopped)"
+  check "$result" stopped "the fixture named as the workbook is refused"
+
+  fetch_goals() { cp "$fixture" "$1"; }
+  result="$(HOME="$dir/home" LIVE_GOALS_WORKBOOK="" LIVE_GOALS_FETCHED="$dir/fetched.xlsx" resolve_goals >/dev/null 2>&1 && echo served || echo stopped)"
+  check "$result" stopped "production answering with the fixture is refused"
+
+  fetch_goals() { printf 'PK real workbook' > "$1"; }
+  result="$(HOME="$dir/home" LIVE_GOALS_WORKBOOK="" LIVE_GOALS_FETCHED="$dir/fetched.xlsx" resolve_goals >/dev/null 2>&1 && printf %s "$LIVE_GOALS_WORKBOOK" || true)"
+  local want="$dir/fetched.xlsx"
+  if command -v cygpath >/dev/null 2>&1; then want="$(cygpath -m "$want")"; fi
+  check "$result" "$want" "a workbook fetched from production is served"
+
+  fetch_goals() { printf '<html>sign in</html>' > "$1"; }
+  result="$(HOME="$dir/home" LIVE_GOALS_WORKBOOK="" LIVE_GOALS_FETCHED="$dir/fetched.xlsx" resolve_goals >/dev/null 2>&1 && echo served || echo stopped)"
+  check "$result" stopped "a page that is not a workbook is refused"
+
+  if grep -Eq 'LIVE_GOALS_WORKBOOK:-' compose.live.yaml; then
+    check fallback none "compose.live.yaml has no fixture default"
+  else
+    check none none "compose.live.yaml has no fixture default"
+  fi
+
+  return "$failed"
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  self_test
+  exit $?
+fi
+
 if [ -n "${NOTION_PREVIEW_TOKEN:-}" ]; then
   LIVE_NOTION_TOKEN="$NOTION_PREVIEW_TOKEN"
 elif [ -r "$token_file" ]; then
@@ -112,27 +227,8 @@ az postgres flexible-server firewall-rule create -g "$pg_group" --server-name "$
   --name "$rule" --start-ip-address "$ip" --end-ip-address "$ip" --output none
 echo "up-live: firewall rule $rule admits $ip"
 
-# The real goals workbook, where this machine syncs OneDrive: Windows under
-# the user profile, macOS under ~/Library/CloudStorage. Otherwise the fixture.
-if [ -z "${LIVE_GOALS_WORKBOOK:-}" ]; then
-  for candidate in \
-    "$HOME/OneDrive/Documents/physical fitness/physical fitness goals.xlsx" \
-    "$HOME"/Library/CloudStorage/OneDrive*/Documents/"physical fitness"/"physical fitness goals.xlsx"; do
-    if [ -r "$candidate" ]; then
-      LIVE_GOALS_WORKBOOK="$candidate"
-      break
-    fi
-  done
-fi
-if [ -n "${LIVE_GOALS_WORKBOOK:-}" ]; then
-  if command -v cygpath >/dev/null 2>&1; then
-    LIVE_GOALS_WORKBOOK="$(cygpath -m "$LIVE_GOALS_WORKBOOK")"
-  fi
-  export LIVE_GOALS_WORKBOOK
-  echo "up-live: goals from $LIVE_GOALS_WORKBOOK, read only"
-else
-  echo "up-live: no OneDrive goals workbook on this machine; goals from the fixture"
-fi
+resolve_goals || exit 1
+echo "up-live: goals from $LIVE_GOALS_WORKBOOK, read only"
 
 write_token
 # Compose reads compose.live.yaml whole on every call, so the fitness

@@ -107,6 +107,7 @@ public sealed class RouteTableTests
         Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/scheduling/admin/queue/{entryId:guid}/start"));
         Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/scheduling/admin/calendar/connect"));
         Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/fitness/digest.txt"));
+        Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/fitness/goals/workbook.xlsx"));
         Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/fitness/ingest/hevy/sync"));
         Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/fitness/ingest/intervals-icu/sync"));
         Assert.Contains(endpoints, endpoint => Names(endpoint, "/api/scheduling/sms-status"));
