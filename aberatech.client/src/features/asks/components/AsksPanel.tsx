@@ -363,7 +363,7 @@ function SkipReason({ ask, onClose }: { ask: Ask; onClose: () => void }) {
             sx={{ flex: 1 }}
           />
           <Button
-            variant="outlined"
+            variant="contained"
             disabled={reason.trim() === "" || state === "sending"}
             onClick={() => void send()}
           >
