@@ -147,7 +147,19 @@ function Heading({ column, meaning }: { column: Column; meaning: string }) {
             size="small"
             aria-label={`What ${column} means`}
             onClick={() => setOpen((was) => !was)}
-            sx={{ ml: 0.25, p: 0.5, color: "text.secondary" }}
+            // A bare icon: the theme gives an icon button a box, which in a
+            // row of eight headings reads as eight more buttons.
+            sx={{
+              "&&": {
+                ml: 0,
+                width: 32,
+                height: 32,
+                border: 0,
+                backgroundColor: "transparent",
+                color: "text.secondary",
+              },
+              "&&:hover, &&:focus-visible": { backgroundColor: "action.hover" },
+            }}
           >
             <InfoOutlined sx={{ fontSize: 16 }} />
           </IconButton>
