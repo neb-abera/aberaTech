@@ -114,27 +114,27 @@ self_test() {
     if [ "$1" = "$2" ]; then echo "ok   $3"; else echo "FAIL $3: got '$1', want '$2'" >&2; failed=1; fi
   }
 
-  local result
-  fetch_goals() { return 1; }
-  result="$(HOME="$dir/home" LIVE_GOALS_WORKBOOK="" LIVE_GOALS_FETCHED="$dir/fetched.xlsx" resolve_goals >/dev/null 2>&1 && echo served || echo stopped)"
-  check "$result" stopped "no OneDrive copy and no answer from production stops up-live"
+  # What resolve_goals settles on for a workbook named or not, with no
+  # OneDrive copy: the path it serves, or "stopped".
+  resolve_in() {
+    local HOME="$dir/home" LIVE_GOALS_FETCHED="$dir/fetched.xlsx" LIVE_GOALS_WORKBOOK="$1"
+    if resolve_goals >/dev/null 2>&1; then printf %s "$LIVE_GOALS_WORKBOOK"; else printf stopped; fi
+  }
 
-  result="$(HOME="$dir/home" LIVE_GOALS_WORKBOOK="$fixture" resolve_goals >/dev/null 2>&1 && echo served || echo stopped)"
-  check "$result" stopped "the fixture named as the workbook is refused"
+  fetch_goals() { return 1; }
+  check "$(resolve_in "")" stopped "no OneDrive copy and no answer from production stops up-live"
+  check "$(resolve_in "$fixture")" stopped "the fixture named as the workbook is refused"
 
   fetch_goals() { cp "$fixture" "$1"; }
-  result="$(HOME="$dir/home" LIVE_GOALS_WORKBOOK="" LIVE_GOALS_FETCHED="$dir/fetched.xlsx" resolve_goals >/dev/null 2>&1 && echo served || echo stopped)"
-  check "$result" stopped "production answering with the fixture is refused"
+  check "$(resolve_in "")" stopped "production answering with the fixture is refused"
 
   fetch_goals() { printf 'PK real workbook' > "$1"; }
-  result="$(HOME="$dir/home" LIVE_GOALS_WORKBOOK="" LIVE_GOALS_FETCHED="$dir/fetched.xlsx" resolve_goals >/dev/null 2>&1 && printf %s "$LIVE_GOALS_WORKBOOK" || true)"
   local want="$dir/fetched.xlsx"
   if command -v cygpath >/dev/null 2>&1; then want="$(cygpath -m "$want")"; fi
-  check "$result" "$want" "a workbook fetched from production is served"
+  check "$(resolve_in "")" "$want" "a workbook fetched from production is served"
 
   fetch_goals() { printf '<html>sign in</html>' > "$1"; }
-  result="$(HOME="$dir/home" LIVE_GOALS_WORKBOOK="" LIVE_GOALS_FETCHED="$dir/fetched.xlsx" resolve_goals >/dev/null 2>&1 && echo served || echo stopped)"
-  check "$result" stopped "a page that is not a workbook is refused"
+  check "$(resolve_in "")" stopped "a page that is not a workbook is refused"
 
   if grep -Eq 'LIVE_GOALS_WORKBOOK:-' compose.live.yaml; then
     check fallback none "compose.live.yaml has no fixture default"
