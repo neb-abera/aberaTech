@@ -413,7 +413,7 @@ test("the pace calculator turns a race into equivalents and rep targets, with it
 
   // 2:50:00 is VDOT 57.3. Its half marathon is 1:21:22 by Daniels and 1:21:32 by Riegel.
   await expect(card.getByText("VDOT 57.3", { exact: true })).toBeVisible();
-  const table = card.getByRole("table", { name: "Race equivalents" });
+  const table = card.getByRole("table", { name: "Paces" });
   const half = table.getByRole("row", { name: /Half marathon/ });
   await expect(half).toContainText("1:21:22");
   await expect(half).toContainText("1:21:32");
@@ -606,26 +606,45 @@ test("the pace calculator compares a what-if race with now and resets", async ({
   await page.goto("/fitness?tab=calculators&open=calculator");
   const card = page.getByRole("region", { name: "Pace calculator" });
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await expect(
-    card.getByRole("table", { name: "Race equivalents" }),
-  ).toBeVisible();
+  const table = card.getByRole("table", { name: "Paces" });
+  await expect(table).toBeVisible();
+  const headings = [
+    "Distance",
+    "Split in race",
+    "Race, Daniels",
+    "Per km",
+    "Per mile",
+    "Race, Riegel",
+    "Race now",
+    "Gap",
+  ];
+  await expect(table.getByRole("columnheader")).toHaveText(headings);
+  // Each heading says what it means on a tap.
+  await table.getByRole("button", { name: "What Race, Riegel means" }).click();
+  await expect(page.getByRole("tooltip")).toContainText("Riegel");
+  await card.getByText("Paces", { exact: true }).click();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  // Column 7 is Race now.
+  const youNow = table
+    .getByRole("row", { name: /^5 km/ })
+    .getByRole("cell")
+    .nth(6);
+  await expect(youNow).toHaveText("-");
 
   await card.getByLabel("Race distance").fill("2 mi");
   await card.getByLabel("Race time").fill("14:30");
   await card.getByRole("button", { name: "Calculate" }).click();
 
-  await expect(
-    card.getByRole("columnheader", { name: "You now" }),
-  ).toBeVisible();
-  await expect(card.getByRole("columnheader", { name: "Gap" })).toBeVisible();
+  // The same columns, now filled.
+  await expect(youNow).toHaveText(/^\d+:\d\d$/);
+  await expect(table.getByRole("columnheader")).toHaveText(headings);
   await expect(card.getByLabel("What-if against now")).toContainText(
     "You now: VDOT",
   );
 
   await card.getByRole("button", { name: "Reset to my fitness" }).click();
-  await expect(card.getByRole("columnheader", { name: "You now" })).toHaveCount(
-    0,
-  );
+  await expect(youNow).toHaveText("-");
+  await expect(table.getByRole("columnheader")).toHaveText(headings);
   await expect(card.getByLabel("Race time")).toHaveValue("");
 });
 

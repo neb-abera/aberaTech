@@ -51,7 +51,10 @@ public sealed class PaceCalculatorTests
 
         Assert.True(Race(result, "400 m").Extrapolated);
         Assert.True(Race(result, "800 m").Extrapolated);
+        Assert.True(Race(result, "1 km").Extrapolated);
+        Assert.True(Race(result, "1,200 m").Extrapolated);
         Assert.False(Race(result, "1,600 m").Extrapolated);
+        Assert.False(Race(result, "2 km").Extrapolated);
         Assert.False(Race(result, "5 km").Extrapolated);
     }
 

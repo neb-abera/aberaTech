@@ -7,11 +7,6 @@ import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
@@ -30,11 +25,11 @@ import {
   type IntervalTargets,
 } from "../core/calculator";
 import { formatSeconds, parseClock } from "../core/format";
+import { buildPaceTable, MILE_METERS, type RaceInput } from "../core/paceTable";
 import MathPanel from "./MathPanel";
+import PaceTable, { columnMeanings } from "./PaceTable";
 import { useInPart } from "./Part";
 import { parseDistance } from "./ProjectionPanel";
-
-const MILE_METERS = 1609.344;
 
 /** The VDOT range the server answers for. */
 const MIN_VDOT = 20;
@@ -72,65 +67,6 @@ function pacePerMile(seconds: number, meters: number): string {
 
 function pacePerKm(seconds: number, meters: number): string {
   return formatSeconds(seconds / (meters / 1000));
-}
-
-/** Split distances for even pacing, shortest first. */
-const SPLITS: { label: string; meters: number }[] = [
-  { label: "100 m", meters: 100 },
-  { label: "200 m", meters: 200 },
-  { label: "400 m", meters: 400 },
-  { label: "800 m", meters: 800 },
-  { label: "1 km", meters: 1000 },
-  { label: "1200 m", meters: 1200 },
-  { label: "1 mi", meters: MILE_METERS },
-  { label: "2 km", meters: 2000 },
-  { label: "5 km", meters: 5000 },
-  { label: "5 mi", meters: 5 * MILE_METERS },
-  { label: "10 km", meters: 10000 },
-];
-
-export interface EvenSplit {
-  label: string;
-  meters: number;
-  /** Seconds for one split at the race's average pace. */
-  seconds: number;
-  /** How many of this split fit in the race. */
-  count: number;
-}
-
-/**
- * The time for each split when the whole race is run at one pace: race
- * time × split ÷ race distance. Only splits no longer than the race.
- */
-export function evenSplits(
-  raceMeters: number,
-  raceSeconds: number,
-): EvenSplit[] {
-  return SPLITS.filter((split) => split.meters <= raceMeters + 0.5).map(
-    (split) => ({
-      ...split,
-      seconds: (raceSeconds * split.meters) / raceMeters,
-      count: raceMeters / split.meters,
-    }),
-  );
-}
-
-function countLabel(count: number): string {
-  const rounded = Math.round(count * 100) / 100;
-  return String(rounded);
-}
-
-/**
- * A split keeps tenths, as a track watch shows it: 45.0 s, 1:11.3. Ten
- * minutes and longer read m:ss.
- */
-export function formatSplit(seconds: number): string {
-  const tenths = Math.round(seconds * 10);
-  if (tenths < 600) return `${(tenths / 10).toFixed(1)} s`;
-  if (tenths >= 6000) return formatSeconds(seconds);
-  const minutes = Math.floor(tenths / 600);
-  const rest = (tenths % 600) / 10;
-  return `${minutes}:${rest.toFixed(1).padStart(4, "0")}`;
 }
 
 /** A running goal as a race to type: its distance and its time. */
@@ -193,12 +129,14 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   const [weekly, setWeekly] = React.useState("");
 
   const [basis, setBasis] = React.useState<string | null>(null);
-  /** The race as typed, for even splits. Set before the server answers. */
-  const [splitRace, setSplitRace] = React.useState<{
-    label: string;
-    meters: number;
-    seconds: number;
-  } | null>(null);
+  /**
+   * The input the table shows: the race entered, or null for the VDOT on
+   * file. Set on the tap, before the server answers, so the even splits
+   * show at once and the server's cells read as calculating.
+   */
+  const [race, setRace] = React.useState<RaceInput | null>(null);
+  /** Whether any calculation has started, so the table has an input. */
+  const [started, setStarted] = React.useState(false);
   const [equivalents, setEquivalents] = React.useState<Equivalents | null>(
     null,
   );
@@ -211,8 +149,6 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
     intervals: IntervalTargets;
   } | null>(null);
   const [busy, setBusy] = React.useState(false);
-  /** Whether the equivalents table is scrolled sideways. */
-  const [tableScrolled, setTableScrolled] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   /** His running goals from the workbook, for the goal buttons. */
   const [goals, setGoals] = React.useState<GoalRace[]>([]);
@@ -260,7 +196,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
 
       const typedRace =
         inputs.distance.trim() !== "" || inputs.time.trim() !== "";
-      let race: { distanceMeters: number; seconds: number } | null = null;
+      let entered: RaceInput | null = null;
       if (typedRace) {
         const distanceMeters = parseDistance(inputs.distance);
         const seconds = parseClock(inputs.time);
@@ -272,18 +208,20 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
           setError("Race time: for example 17:45 or 2:50:00.");
           return;
         }
-        race = { distanceMeters, seconds };
-        setSplitRace({
+        entered = {
           label: `${inputs.distance.trim()} in ${formatSeconds(seconds)}`,
           meters: distanceMeters,
           seconds,
-        });
+        };
       } else if (!hasCurrent) {
         setError("Enter a race distance and its time.");
         return;
-      } else {
-        setSplitRace(null);
       }
+      // The table takes the new input on the tap. The server's cells wait.
+      setRace(entered);
+      setEquivalents(null);
+      setNow(null);
+      setStarted(true);
 
       // A tap while an earlier calculation runs starts a new one. The
       // buttons stay live, the earlier requests are canceled, and any
@@ -296,9 +234,14 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
       setBusy(true);
       setError(null);
       try {
-        const compare = race !== null && hasCurrent;
+        const compare = entered !== null && hasCurrent;
         const [table, current] = await Promise.all([
-          fetchEquivalents(race ?? { vdot: currentVdot }, signal),
+          fetchEquivalents(
+            entered
+              ? { distanceMeters: entered.meters, seconds: entered.seconds }
+              : { vdot: currentVdot },
+            signal,
+          ),
           compare ? fetchEquivalents({ vdot: currentVdot }, signal) : null,
         ]);
         const reps = (vdot: number) =>
@@ -319,8 +262,8 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
         setEquivalents(table);
         setIntervals(targets);
         setBasis(
-          race
-            ? `${inputs.distance.trim()} in ${formatSeconds(race.seconds)}`
+          entered
+            ? entered.label
             : `your current fitness: ${fitnessFrom.words}`,
         );
       } catch (failure) {
@@ -381,15 +324,15 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   const mainGoal = goals[0];
   const otherGoals = goals.slice(1);
 
-  const nowByLabel = new Map(
-    (now?.equivalents.races ?? []).map((r) => [r.label, r.danielsSeconds]),
-  );
+  const rows = buildPaceTable({
+    race,
+    equivalents,
+    now: now?.equivalents ?? null,
+  });
   const nowByZone = new Map(
     (now?.intervals.options ?? []).map((o) => [o.zone, o]),
   );
 
-  const hasRiegel =
-    equivalents?.races.some((race) => race.riegelSeconds !== null) ?? false;
   const sources = uniqueSources([
     ...(equivalents?.sources ?? []),
     ...(intervals?.sources ?? []),
@@ -509,55 +452,31 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
           </Alert>
         )}
 
-        {splitRace && (
+        {started && (
           <Box sx={{ mt: 3 }}>
-            <Typography variant="subtitle1">
-              Even splits for {splitRace.label}
-            </Typography>
+            <Typography variant="subtitle1">Paces</Typography>
             <Typography variant="body2" sx={{ mb: 1 }}>
-              <strong>
-                {pacePerKm(splitRace.seconds, splitRace.meters)}/km
-              </strong>{" "}
-              · {pacePerMile(splitRace.seconds, splitRace.meters)}/mi. Each
-              split is the race time × split ÷ race distance. No fitness model
-              enters it.
+              One table answers two questions. Split in race: what each piece of{" "}
+              {race ? <strong>{race.label}</strong> : "a race you enter"} takes
+              at one even pace
+              {race
+                ? ` (${pacePerKm(race.seconds, race.meters)}/km · ${pacePerMile(race.seconds, race.meters)}/mi)`
+                : ""}
+              . The Race columns: what a whole race at each distance takes, run
+              fresh and all out, at{" "}
+              {equivalents ? (
+                <strong>VDOT {equivalents.vdot.toFixed(1)}</strong>
+              ) : (
+                "the fitness"
+              )}
+              {race
+                ? ", the fitness that race shows"
+                : basis
+                  ? `, from ${basis}`
+                  : " on file"}
+              . Tap ⓘ by a heading for what that column means.
             </Typography>
-            <Box sx={{ overflowX: "auto" }}>
-              <Table size="small" aria-label="Even splits">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Split</TableCell>
-                    <TableCell>Each in</TableCell>
-                    <TableCell>In the race</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {evenSplits(splitRace.meters, splitRace.seconds).map(
-                    (split) => (
-                      <TableRow key={split.label}>
-                        <TableCell>{split.label}</TableCell>
-                        <TableCell>
-                          <strong>{formatSplit(split.seconds)}</strong>
-                        </TableCell>
-                        <TableCell>{countLabel(split.count)}</TableCell>
-                      </TableRow>
-                    ),
-                  )}
-                </TableBody>
-              </Table>
-            </Box>
-          </Box>
-        )}
-
-        {equivalents && basis && (
-          <Box sx={{ mt: 3 }}>
-            <Typography variant="subtitle1">Race equivalents</Typography>
-            <Typography variant="body2" sx={{ mb: 1 }}>
-              <strong>VDOT {equivalents.vdot.toFixed(1)}</strong>, from {basis}.
-              Each row is a whole race at that distance, run fresh and all out
-              at this fitness. Even splits above are pieces of one race.
-            </Typography>
-            {now && (
+            {now && equivalents && (
               <Alert
                 severity="info"
                 sx={{ mb: 1 }}
@@ -574,83 +493,32 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 where you are.
               </Alert>
             )}
-            <Box
-              sx={{ overflowX: "auto" }}
-              onScroll={(e) => setTableScrolled(e.currentTarget.scrollLeft > 0)}
-            >
-              <Table size="small" aria-label="Race equivalents">
-                <TableHead>
-                  <TableRow>
-                    <TableCell sx={pinned(tableScrolled)}>Distance</TableCell>
-                    <TableCell>{now ? "What-if" : "Daniels"}</TableCell>
-                    <TableCell>Per km</TableCell>
-                    <TableCell>Per mile</TableCell>
-                    {now && <TableCell>You now</TableCell>}
-                    {now && <TableCell>Gap</TableCell>}
-                    {hasRiegel && <TableCell>Riegel</TableCell>}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {equivalents.races.map((race) => (
-                    <TableRow key={race.label}>
-                      <TableCell sx={pinned(tableScrolled)}>
-                        {race.label}
-                        {race.extrapolated ? " †" : ""}
-                      </TableCell>
-                      <TableCell>
-                        <strong>{formatSeconds(race.danielsSeconds)}</strong>
-                      </TableCell>
-                      <TableCell>
-                        {pacePerKm(race.danielsSeconds, race.meters)}
-                      </TableCell>
-                      <TableCell>
-                        {pacePerMile(race.danielsSeconds, race.meters)}
-                      </TableCell>
-                      {now && (
-                        <TableCell>
-                          {nowByLabel.has(race.label)
-                            ? formatSeconds(
-                                nowByLabel.get(race.label) as number,
-                              )
-                            : ""}
-                        </TableCell>
-                      )}
-                      {now && (
-                        <TableCell>
-                          {nowByLabel.has(race.label)
-                            ? gap(
-                                race.danielsSeconds,
-                                nowByLabel.get(race.label) as number,
-                              )
-                            : ""}
-                        </TableCell>
-                      )}
-                      {race.riegelSeconds !== null && (
-                        <TableCell>
-                          {formatSeconds(race.riegelSeconds)}
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Box>
+            <PaceTable
+              rows={rows}
+              meanings={columnMeanings({
+                rows,
+                race,
+                vdot: equivalents?.vdot ?? null,
+                nowVdot: now?.equivalents.vdot ?? null,
+                basis: race ? null : basis,
+              })}
+            />
             <Typography
               variant="caption"
               component="p"
               sx={{ color: "text.secondary", mt: 1 }}
             >
-              † Under 1,500 m neither model applies. Daniels&apos; tables start
-              at 1,500 m, and an 800 m is 25 to 40% anaerobic (Haugen 2021).
-              Sprint speed decides these rows.
-              {hasRiegel
-                ? ""
-                : " Riegel scales an entered race, so its column shows once you enter one."}
+              A gray - is no value for this input. … is calculating. † Under
+              1,500 m neither model applies. Daniels&apos; tables start at 1,500
+              m, and an 800 m is 25 to 40% anaerobic (Haugen 2021). Sprint speed
+              decides these rows, and the formula does not reach 100 m or 200 m.
             </Typography>
-            <MathPanel
-              steps={equivalents.steps}
-              title="Arithmetic behind the equivalents"
-            />
+            {equivalents && (
+              <MathPanel
+                steps={equivalents.steps}
+                title="Arithmetic behind the equivalents"
+              />
+            )}
           </Box>
         )}
 
@@ -712,20 +580,6 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   );
 }
 
-/**
- * The first column stays in view while a narrow screen scrolls the table.
- * The card behind it is translucent, so the cell turns opaque only once
- * the table is scrolled and other cells pass under it.
- */
-function pinned(scrolled: boolean) {
-  return {
-    position: "sticky",
-    left: 0,
-    zIndex: 1,
-    bgcolor: scrolled ? "background.default" : "transparent",
-  } as const;
-}
-
 const ASSUMPTIONS = [
   "The race entered was an all-out effort, run rested, on a flat course at sea level.",
   "Both models assume equal training for every distance. A marathon equivalent needs marathon mileage behind it. Riegel gave marathon times at least 10 minutes too fast for half of 2,303 recreational runners (Vickers and Vertosick 2016).",
@@ -739,14 +593,6 @@ const PURPOSE: Record<IntervalOption["zone"], string> = {
   I: "Trains aerobic power (VO2max). The short jog keeps breathing heavy for the whole session.",
   R: "Trains speed and running economy. Full rest keeps each rep fast and relaxed.",
 };
-
-/** What-if against now: "0:42 faster (4.1%)", or "same". */
-export function gap(whatIf: number, now: number): string {
-  const diff = Math.round(now - whatIf);
-  if (diff === 0) return "same";
-  const pct = ((Math.abs(now - whatIf) / now) * 100).toFixed(1);
-  return `${formatSeconds(Math.abs(diff))} ${diff > 0 ? "faster" : "slower"} (${pct}%)`;
-}
 
 function IntervalBlock({
   option,

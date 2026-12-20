@@ -96,13 +96,19 @@ public static class PaceCalculator
     public const double RepetitionWeeklyShare = 0.05;
     public const double RepetitionCapMeters = 5 * Vdot.MileMeters;
 
-    /// <summary>The distances every table shows.</summary>
+    /// <summary>
+    /// The distances every table shows. The client's pace table (core/paceTable.ts)
+    /// adds 100 m and 200 m, which the formula does not reach.
+    /// </summary>
     public static readonly IReadOnlyList<(string Label, double Meters)> Distances =
     [
         ("400 m", 400),
         ("800 m", 800),
+        ("1 km", 1000),
+        ("1,200 m", 1200),
         ("1,600 m", 1600),
         ("1 mile", Vdot.MileMeters),
+        ("2 km", 2000),
         ("2 mile", 2 * Vdot.MileMeters),
         ("5 km", 5000),
         ("5 mile", 5 * Vdot.MileMeters),
