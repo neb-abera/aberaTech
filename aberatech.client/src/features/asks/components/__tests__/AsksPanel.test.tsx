@@ -34,6 +34,9 @@ const ask = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const last = <T,>(items: T[]): T => items[items.length - 1];
+const lastCall = () => last(fetchMock.mock.calls);
+
 const settle = async () => {
   await act(async () => {
     await Promise.resolve();
@@ -152,7 +155,7 @@ describe("AsksPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delay" }));
     fireEvent.click(screen.getByRole("button", { name: /In 1 hour/ }));
     await settle();
-    const [url, init] = fetchMock.mock.calls.at(-1)!;
+    const [url, init] = lastCall();
     expect(url).toBe("/api/asks/a1/delay");
     const until = Date.parse(JSON.parse(init.body).until);
     expect(Math.abs(until - Date.now() - 3600000)).toBeLessThan(5000);
@@ -174,9 +177,9 @@ describe("AsksPanel", () => {
     fireEvent.change(screen.getByLabelText("Delay by"), {
       target: { value: "1.5" },
     });
-    fireEvent.click(screen.getAllByRole("button", { name: "Delay" }).at(-1)!);
+    fireEvent.click(last(screen.getAllByRole("button", { name: "Delay" })));
     await settle();
-    const [, init] = fetchMock.mock.calls.at(-1)!;
+    const [, init] = lastCall();
     const until = Date.parse(JSON.parse(init.body).until);
     expect(Math.abs(until - Date.now() - 5400000)).toBeLessThan(5000);
   });
