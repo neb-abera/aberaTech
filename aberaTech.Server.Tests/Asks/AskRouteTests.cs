@@ -297,6 +297,111 @@ public sealed class AskRouteTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    private async Task<Guid> PostAsk(HttpClient session, int minutes = 20) =>
+        (await (await session.PostAsJsonAsync(AskEndpoints.SessionPath, Ask(minutes: minutes))).Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id").GetGuid();
+
+    private async Task<JsonElement> OwnerList(HttpClient owner) =>
+        (await owner.GetFromJsonAsync<JsonElement>("/api/asks")).GetProperty("asks");
+
+    [Fact]
+    public async Task Seen_keeps_the_ask_listed_for_a_day_and_sends_nothing_more()
+    {
+        using var session = Session();
+        using var owner = _app.CreateClient().SignedInAs(_app.Factory.Services, AdminRouteTests.Owner);
+        var id = await PostAsk(session);
+
+        using var seen = await owner.PostAsync($"/api/asks/{id}/seen", null);
+        _clock.Now += Duration.FromHours(5);
+
+        Assert.Equal(HttpStatusCode.NoContent, seen.StatusCode);
+        var ask = Assert.Single((await OwnerList(owner)).EnumerateArray());
+        Assert.Equal("seen", ask.GetProperty("state").GetString());
+        Assert.Single(Messages);
+        _clock.Now += Duration.FromHours(20);
+        Assert.Empty((await OwnerList(owner)).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Delay_alerts_once_more_at_the_time_he_picked()
+    {
+        using var session = Session();
+        using var owner = _app.CreateClient().SignedInAs(_app.Factory.Services, AdminRouteTests.Owner);
+        var worker = _app.Factory.Services.GetRequiredService<AskDelayWorker>();
+        var id = await PostAsk(session);
+        var until = (Four + Duration.FromHours(2)).ToDateTimeOffset();
+
+        using var delay = await owner.PostAsJsonAsync($"/api/asks/{id}/delay", new { until });
+        Assert.Equal(HttpStatusCode.NoContent, delay.StatusCode);
+        Assert.Equal("delayed", Assert.Single((await OwnerList(owner)).EnumerateArray()).GetProperty("state").GetString());
+
+        _clock.Now += Duration.FromMinutes(119);
+        Assert.Equal(0, await worker.RunOnceAsync(CancellationToken.None));
+        _clock.Now += Duration.FromMinutes(1);
+        Assert.Equal(1, await worker.RunOnceAsync(CancellationToken.None));
+        Assert.Equal(0, await worker.RunOnceAsync(CancellationToken.None));
+
+        Assert.Equal(2, Messages.Count);
+        Assert.Equal("Delayed: Approve full-screen control on the MacBook", Messages[1].Form["title"]);
+        Assert.Equal("0", Messages[1].Form["priority"]);
+        _clock.Now += Duration.FromHours(2);
+        Assert.Single((await OwnerList(owner)).EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(60 * 25)]
+    public async Task Delay_must_be_in_the_next_day(int minutes)
+    {
+        using var session = Session();
+        using var owner = _app.CreateClient().SignedInAs(_app.Factory.Services, AdminRouteTests.Owner);
+        var id = await PostAsk(session);
+
+        using var delay = await owner.PostAsJsonAsync($"/api/asks/{id}/delay", new { until = (Four + Duration.FromMinutes(minutes)).ToDateTimeOffset() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, delay.StatusCode);
+    }
+
+    [Fact]
+    public async Task Skip_closes_the_ask_in_one_tap_and_a_reason_added_after_reaches_the_session()
+    {
+        using var session = Session();
+        using var owner = _app.CreateClient().SignedInAs(_app.Factory.Services, AdminRouteTests.Owner);
+        var id = await PostAsk(session);
+
+        using var skip = await owner.PostAsJsonAsync($"/api/asks/{id}/skip", new { reason = (string?)null });
+        using var again = await owner.PostAsJsonAsync($"/api/asks/{id}/skip", new { reason = (string?)null });
+        using var reason = await owner.PostAsJsonAsync($"/api/asks/{id}/skip", new { reason = "Not tonight, use the simulator" });
+
+        Assert.Equal(HttpStatusCode.NoContent, skip.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, reason.StatusCode);
+        Assert.Empty((await OwnerList(owner)).EnumerateArray());
+        var read = await session.GetFromJsonAsync<JsonElement>(AskEndpoints.SessionPath);
+        var closed = Assert.Single(read.GetProperty("closed").EnumerateArray());
+        Assert.Equal("skipped", closed.GetProperty("outcome").GetString());
+        Assert.Equal("Not tonight, use the simulator", closed.GetProperty("reason").GetString());
+        Assert.Equal("local_1", closed.GetProperty("sessionId").GetString());
+    }
+
+    [Fact]
+    public async Task Skip_reason_is_capped_and_owner_actions_need_his_sign_in()
+    {
+        using var session = Session();
+        using var owner = _app.CreateClient().SignedInAs(_app.Factory.Services, AdminRouteTests.Owner);
+        using var stranger = _app.CreateClient();
+        var id = await PostAsk(session);
+
+        using var tooLong = await owner.PostAsJsonAsync($"/api/asks/{id}/skip", new { reason = new string('x', NebAsk.MaxSkipReason + 1) });
+        using var seen = await stranger.PostAsync($"/api/asks/{id}/seen", null);
+        using var bySession = await session.PostAsync($"/api/asks/{id}/seen", null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, seen.StatusCode);
+        Assert.NotEqual(HttpStatusCode.NoContent, bySession.StatusCode);
+    }
+
     [Fact]
     public async Task A_looping_session_cannot_flood_the_phone()
     {
@@ -383,8 +488,89 @@ internal sealed class InMemoryNebAskStore : INebAskStore
         }
     }
 
+    public Task<bool> SeeAsync(Guid id, Instant now, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            var row = _rows.FirstOrDefault(r => r.Id == id && Open(r, now));
+            if (row is null) return Task.FromResult(false);
+            row.SeenAt = now;
+            row.DelayedUntil = null;
+            row.DelayAlertedAt = null;
+            if (row.ExpiresAt < now + NebAsk.SeenLife) row.ExpiresAt = now + NebAsk.SeenLife;
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> DelayAsync(Guid id, Instant until, Instant now, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            var row = _rows.FirstOrDefault(r => r.Id == id && Open(r, now));
+            if (row is null) return Task.FromResult(false);
+            row.DelayedUntil = until;
+            row.DelayAlertedAt = null;
+            row.SeenAt = null;
+            if (row.ExpiresAt < until + NebAsk.AfterDelay) row.ExpiresAt = until + NebAsk.AfterDelay;
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<(bool Cleared, string? Receipt)> SkipAsync(Guid id, string? reason, Instant now, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            var row = _rows.FirstOrDefault(r => r.Id == id && Open(r, now));
+            if (row is null)
+            {
+                var skipped = reason is null ? null : _rows.FirstOrDefault(r => r.Id == id && r.ClearedBy == "skipped");
+                if (skipped is not null) skipped.SkipReason = reason;
+                return Task.FromResult<(bool, string?)>((skipped is not null, null));
+            }
+
+            row.ClearedAt = now;
+            row.ClearedBy = "skipped";
+            row.SkipReason = reason;
+            return Task.FromResult<(bool, string?)>((true, row.Receipt));
+        }
+    }
+
+    public Task<IReadOnlyList<NebAsk>> DueAsync(Instant now, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<NebAsk> due = [.. _rows
+                .Where(r => Open(r, now) && r.DelayedUntil is { } at && at <= now && r.DelayAlertedAt is null)
+                .OrderBy(r => r.DelayedUntil).Select(Map)];
+            return Task.FromResult(due);
+        }
+    }
+
+    public Task<bool> MarkDelayAlertedAsync(Guid id, Instant now, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            var row = _rows.FirstOrDefault(r => r.Id == id && r.DelayAlertedAt is null);
+            if (row is null) return Task.FromResult(false);
+            row.DelayAlertedAt = now;
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<IReadOnlyList<ClosedNebAsk>> ClosedByOwnerAsync(Instant since, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<ClosedNebAsk> closed = [.. _rows
+                .Where(r => r.ClearedAt is { } at && at >= since && r.ClearedBy is "owner" or "skipped")
+                .OrderByDescending(r => r.ClearedAt)
+                .Select(r => new ClosedNebAsk(r.Id, r.SessionId, r.Action, r.ClearedBy == "skipped" ? "skipped" : "done", r.SkipReason, r.ClearedAt!.Value))];
+            return Task.FromResult(closed);
+        }
+    }
+
     private static bool Open(NebAskRecord row, Instant now) => row.ClearedAt is null && row.ExpiresAt > now;
 
     private static NebAsk Map(NebAskRecord row) =>
-        new(row.Id, row.Session, row.SessionId, row.Machine, row.Action, row.Link, row.CreatedAt, row.ExpiresAt);
+        new(row.Id, row.Session, row.SessionId, row.Machine, row.Action, row.Link, row.CreatedAt, row.ExpiresAt, row.SeenAt, row.DelayedUntil);
 }

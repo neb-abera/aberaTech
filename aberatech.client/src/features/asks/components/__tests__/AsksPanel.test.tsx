@@ -4,7 +4,8 @@
  * owner sees each open ask as one line: the action, the session as a link,
  * and the machine. Done takes the line away at once and clears it on the
  * server. A refused clear brings it back and says so. An ask a session
- * cleared leaves at the next read.
+ * cleared leaves at the next read. Delay, Seen, and Skip are each one tap
+ * from the card, as on an alarm step.
  */
 
 import {
@@ -16,7 +17,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { respond } from "../../../../test/fakeFetch";
-import { age } from "../../core/api";
+import { age, delayChoices } from "../../core/api";
 import AsksPanel from "../AsksPanel";
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -32,6 +33,9 @@ const ask = (over: Record<string, unknown> = {}) => ({
   expiresAt: new Date(Date.now() + 26 * 60000).toISOString(),
   ...over,
 });
+
+const last = <T,>(items: T[]): T => items[items.length - 1];
+const lastCall = () => last(fetchMock.mock.calls);
 
 const settle = async () => {
   await act(async () => {
@@ -117,6 +121,97 @@ describe("AsksPanel", () => {
     ).toBeTruthy();
   });
 
+  it("shows Done, Delay, Seen, and Skip on every open ask", async () => {
+    fetchMock.mockResolvedValue(respond(200, { asks: [ask()] }));
+    render(<AsksPanel />);
+    await settle();
+    for (const name of ["Done", "Delay", "Seen", "Skip"])
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+  });
+
+  it("marks an ask seen in one tap and keeps it listed without Seen", async () => {
+    fetchMock
+      .mockResolvedValueOnce(respond(200, { asks: [ask()] }))
+      .mockResolvedValueOnce(respond(204, null));
+    render(<AsksPanel />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Seen" }));
+    await settle();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/asks/a1/seen",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(screen.getByText(/Approve full-screen control/)).toBeTruthy();
+    expect(screen.getByText(/^Seen \d\d:\d\d$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Seen" })).toBeNull();
+  });
+
+  it("delays an ask to the time he picks and shows it", async () => {
+    fetchMock
+      .mockResolvedValueOnce(respond(200, { asks: [ask()] }))
+      .mockResolvedValueOnce(respond(204, null));
+    render(<AsksPanel />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Delay" }));
+    fireEvent.click(screen.getByRole("button", { name: /In 1 hour/ }));
+    await settle();
+    const [url, init] = lastCall();
+    expect(url).toBe("/api/asks/a1/delay");
+    const until = Date.parse(JSON.parse(init.body).until);
+    expect(Math.abs(until - Date.now() - 3600000)).toBeLessThan(5000);
+    expect(screen.getByText(/^Delayed to \d\d:\d\d$/)).toBeTruthy();
+  });
+
+  it("delays by the hours typed in Pick a time", async () => {
+    fetchMock
+      .mockResolvedValueOnce(respond(200, { asks: [ask()] }))
+      .mockResolvedValueOnce(respond(204, null));
+    render(<AsksPanel />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Delay" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick a time" }));
+    fireEvent.change(screen.getByLabelText("Delay by"), {
+      target: { value: "30" },
+    });
+    expect(screen.getByText("0.1 to 24 h")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Delay by"), {
+      target: { value: "1.5" },
+    });
+    fireEvent.click(last(screen.getAllByRole("button", { name: "Delay" })));
+    await settle();
+    const [, init] = lastCall();
+    const until = Date.parse(JSON.parse(init.body).until);
+    expect(Math.abs(until - Date.now() - 5400000)).toBeLessThan(5000);
+  });
+
+  it("skips in one tap, then sends an optional reason", async () => {
+    fetchMock
+      .mockResolvedValueOnce(respond(200, { asks: [ask()] }))
+      .mockResolvedValueOnce(respond(204, null))
+      .mockResolvedValueOnce(respond(204, null));
+    render(<AsksPanel />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    await settle();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/asks/a1/skip",
+      expect.objectContaining({ body: JSON.stringify({ reason: null }) }),
+    );
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Reason for the session/), {
+      target: { value: "Use the simulator" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/asks/a1/skip",
+      expect.objectContaining({
+        body: JSON.stringify({ reason: "Use the simulator" }),
+      }),
+    );
+    expect(screen.queryByText("Skipped:")).toBeNull();
+  });
+
   it("drops an ask a session cleared at the next read", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fetchMock
@@ -130,6 +225,32 @@ describe("AsksPanel", () => {
     });
     await settle();
     expect(screen.getByText("No session needs you.")).toBeTruthy();
+  });
+});
+
+describe("delayChoices", () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 20, h, m);
+  const labels = (d: Date) => delayChoices(d).map((c) => c.label);
+  it("offers this evening while 18:00 is over an hour away", () => {
+    expect(labels(at(15, 10))).toEqual([
+      "In 1 hour",
+      "This evening",
+      "Tomorrow morning",
+    ]);
+    expect(labels(at(17, 30))).toEqual(["In 1 hour", "Tomorrow morning"]);
+  });
+  it("offers this morning before 08:00, always within a day", () => {
+    expect(labels(at(6))).toEqual([
+      "In 1 hour",
+      "This evening",
+      "This morning",
+    ]);
+    for (const h of [0, 7, 8, 12, 23]) {
+      for (const c of delayChoices(at(h, 59)))
+        expect(c.until.getTime() - at(h, 59).getTime()).toBeLessThanOrEqual(
+          24 * 3600000,
+        );
+    }
   });
 });
 

@@ -516,6 +516,8 @@ if (alertsEnabled)
     builder.Services.AddScoped<INebAskStore, DatabaseNebAskStore>();
     builder.Services.TryAddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<AskNotifier>();
+    builder.Services.AddSingleton<AskDelayWorker>();
+    builder.Services.AddHostedService(provider => provider.GetRequiredService<AskDelayWorker>());
     builder.Services.AddScoped<IAlertDeviceStore, DatabaseAlertDeviceStore>();
     builder.Services.AddCalendarAlerts();
     // Starts the owner's Claude cloud routines on his phone's clock. Off until one is configured.

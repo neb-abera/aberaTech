@@ -17,7 +17,7 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219232738_RoutineSoftDelete";
+    public override string LastMigrationId => "20261220202720_NebAskActions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -983,6 +983,12 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                 b.Property<Instant>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<Instant?>("DelayAlertedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Instant?>("DelayedUntil")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<Instant>("ExpiresAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -999,6 +1005,9 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
 
+                b.Property<Instant?>("SeenAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("Session")
                     .IsRequired()
                     .HasMaxLength(120)
@@ -1007,6 +1016,10 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("SessionId")
                     .HasMaxLength(80)
                     .HasColumnType("character varying(80)");
+
+                b.Property<string>("SkipReason")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
                 b.HasKey("Id");
 

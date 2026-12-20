@@ -42,8 +42,20 @@ public class NebAskRecord
     /// <summary>Null while open.</summary>
     public Instant? ClearedAt { get; set; }
 
-    /// <summary>"session" or "owner".</summary>
+    /// <summary>"session", "owner" (Done), or "skipped" (the owner will not do it).</summary>
     public string? ClearedBy { get; set; }
+
+    /// <summary>When the owner marked it Seen: it stays listed and sends no more alerts. Null otherwise.</summary>
+    public Instant? SeenAt { get; set; }
+
+    /// <summary>When a delayed ask alerts again. Null when not delayed.</summary>
+    public Instant? DelayedUntil { get; set; }
+
+    /// <summary>When the delayed alert went. Null until it goes.</summary>
+    public Instant? DelayAlertedAt { get; set; }
+
+    /// <summary>The owner's optional reason for Skip, for the session to read.</summary>
+    public string? SkipReason { get; set; }
 
     /// <summary>Pushover's receipt for the alert, which stops its repeats when the ask clears. Null when no alert went.</summary>
     public string? Receipt { get; set; }
@@ -58,7 +70,9 @@ public sealed record NebAsk(
     string Action,
     string? Link,
     Instant CreatedAt,
-    Instant ExpiresAt)
+    Instant ExpiresAt,
+    Instant? SeenAt = null,
+    Instant? DelayedUntil = null)
 {
     public const int MaxSession = 120;
     public const int MaxSessionId = 80;
@@ -70,6 +84,20 @@ public sealed record NebAsk(
     public const int MaxMinutes = 180;
 
     public const int DefaultMinutes = 30;
+
+    public const int MaxSkipReason = 200;
+
+    /// <summary>A Seen ask stays listed this long, so he can do it when he is home.</summary>
+    public static readonly Duration SeenLife = Duration.FromHours(24);
+
+    /// <summary>The longest Delay: to tomorrow morning at the latest.</summary>
+    public static readonly Duration MaxDelay = Duration.FromHours(24);
+
+    /// <summary>A delayed ask stays listed this long after its alert.</summary>
+    public static readonly Duration AfterDelay = Duration.FromHours(3);
+
+    /// <summary>"delayed", "seen", or "open", as the page and sessions show it.</summary>
+    public string State => DelayedUntil is not null ? "delayed" : SeenAt is not null ? "seen" : "open";
 
     private static readonly string[] WebHosts =
     [
@@ -96,8 +124,11 @@ public sealed record NebAsk(
 
     internal static NebAsk From(NebAskRecord record) => new(
         record.Id, record.Session, record.SessionId, record.Machine, record.Action, record.Link,
-        record.CreatedAt, record.ExpiresAt);
+        record.CreatedAt, record.ExpiresAt, record.SeenAt, record.DelayedUntil);
 }
+
+/// <summary>An ask the owner closed in the last day, so the session that asked learns Done or Skip.</summary>
+public sealed record ClosedNebAsk(Guid Id, string? SessionId, string Action, string Outcome, string? Reason, Instant ClosedAt);
 
 /// <summary>What a session posts.</summary>
 public sealed record NewNebAsk(string Session, string? SessionId, string Machine, string Action, string? Link, Duration Life);
@@ -122,6 +153,27 @@ public interface INebAskStore
 
     /// <summary>Clears every open ask of the session. One entry per ask cleared: its alert's receipt, or null.</summary>
     Task<IReadOnlyList<string?>> ClearSessionAsync(string sessionId, string by, Instant now, CancellationToken cancellationToken);
+
+    /// <summary>Seen: listed for <see cref="NebAsk.SeenLife"/>, no more alerts. False when no open ask has the id.</summary>
+    Task<bool> SeeAsync(Guid id, Instant now, CancellationToken cancellationToken);
+
+    /// <summary>Delay: one alert at <paramref name="until"/>. False when no open ask has the id.</summary>
+    Task<bool> DelayAsync(Guid id, Instant until, Instant now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Skip: closes it as "skipped" with his reason. On an ask he already
+    /// skipped, a reason is added. Cleared is false when neither applies.
+    /// </summary>
+    Task<(bool Cleared, string? Receipt)> SkipAsync(Guid id, string? reason, Instant now, CancellationToken cancellationToken);
+
+    /// <summary>Open delayed asks whose time has come and whose alert has not gone.</summary>
+    Task<IReadOnlyList<NebAsk>> DueAsync(Instant now, CancellationToken cancellationToken);
+
+    /// <summary>Marks the delayed alert sent, once. False when another call marked it first.</summary>
+    Task<bool> MarkDelayAlertedAsync(Guid id, Instant now, CancellationToken cancellationToken);
+
+    /// <summary>Asks the owner closed (Done or Skip) since <paramref name="since"/>, newest first.</summary>
+    Task<IReadOnlyList<ClosedNebAsk>> ClosedByOwnerAsync(Instant since, CancellationToken cancellationToken);
 }
 
 public sealed class DatabaseNebAskStore(SchedulingDbContext database) : INebAskStore
@@ -173,6 +225,80 @@ public sealed class DatabaseNebAskStore(SchedulingDbContext database) : INebAskS
 
     public Task<IReadOnlyList<string?>> ClearSessionAsync(string sessionId, string by, Instant now, CancellationToken cancellationToken) =>
         ClearWhereAsync(ask => ask.SessionId == sessionId, by, now, cancellationToken);
+
+    public async Task<bool> SeeAsync(Guid id, Instant now, CancellationToken cancellationToken)
+    {
+        var row = await database.NebAsks.FirstOrDefaultAsync(ask => ask.Id == id && ask.ClearedAt == null && ask.ExpiresAt > now, cancellationToken);
+        if (row is null) return false;
+        row.SeenAt = now;
+        row.DelayedUntil = null;
+        row.DelayAlertedAt = null;
+        if (row.ExpiresAt < now + NebAsk.SeenLife) row.ExpiresAt = now + NebAsk.SeenLife;
+        await database.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> DelayAsync(Guid id, Instant until, Instant now, CancellationToken cancellationToken)
+    {
+        var row = await database.NebAsks.FirstOrDefaultAsync(ask => ask.Id == id && ask.ClearedAt == null && ask.ExpiresAt > now, cancellationToken);
+        if (row is null) return false;
+        row.DelayedUntil = until;
+        row.DelayAlertedAt = null;
+        row.SeenAt = null;
+        if (row.ExpiresAt < until + NebAsk.AfterDelay) row.ExpiresAt = until + NebAsk.AfterDelay;
+        await database.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<(bool Cleared, string? Receipt)> SkipAsync(Guid id, string? reason, Instant now, CancellationToken cancellationToken)
+    {
+        var receipt = await database.NebAsks.AsNoTracking()
+            .Where(ask => ask.Id == id && ask.ClearedAt == null && ask.ExpiresAt > now)
+            .Select(ask => new { ask.Receipt })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (receipt is null)
+        {
+            // A reason he adds after the one-tap Skip.
+            if (reason is null) return (false, null);
+            var added = await database.NebAsks
+                .Where(row => row.Id == id && row.ClearedBy == "skipped")
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.SkipReason, reason), cancellationToken);
+            return (added > 0, null);
+        }
+
+        var updated = await database.NebAsks
+            .Where(row => row.Id == id && row.ClearedAt == null)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.ClearedAt, now)
+                .SetProperty(row => row.ClearedBy, "skipped")
+                .SetProperty(row => row.SkipReason, reason), cancellationToken);
+        return updated > 0 ? (true, receipt.Receipt) : (false, null);
+    }
+
+    public async Task<IReadOnlyList<NebAsk>> DueAsync(Instant now, CancellationToken cancellationToken)
+    {
+        var rows = await database.NebAsks.AsNoTracking()
+            .Where(ask => ask.ClearedAt == null && ask.ExpiresAt > now
+                          && ask.DelayedUntil != null && ask.DelayedUntil <= now && ask.DelayAlertedAt == null)
+            .OrderBy(ask => ask.DelayedUntil)
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(NebAsk.From)];
+    }
+
+    public async Task<bool> MarkDelayAlertedAsync(Guid id, Instant now, CancellationToken cancellationToken) =>
+        await database.NebAsks
+            .Where(ask => ask.Id == id && ask.DelayAlertedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(ask => ask.DelayAlertedAt, now), cancellationToken) > 0;
+
+    public async Task<IReadOnlyList<ClosedNebAsk>> ClosedByOwnerAsync(Instant since, CancellationToken cancellationToken)
+    {
+        var rows = await database.NebAsks.AsNoTracking()
+            .Where(ask => ask.ClearedAt != null && ask.ClearedAt >= since && (ask.ClearedBy == "owner" || ask.ClearedBy == "skipped"))
+            .OrderByDescending(ask => ask.ClearedAt)
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(row => new ClosedNebAsk(
+            row.Id, row.SessionId, row.Action, row.ClearedBy == "skipped" ? "skipped" : "done", row.SkipReason, row.ClearedAt!.Value))];
+    }
 
     /// <summary>
     /// Clears the open asks that match and returns their receipts. Each row
