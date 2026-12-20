@@ -2489,7 +2489,16 @@
       "latestBodyFatPercent": 14.92,
       "latestLeanMassKg": 69.25512,
       "cohortRateByBodyFat": 0.48438545454545456,
-      "cohortRateByLeanMass": 0.5099198063157895
+      "cohortRateByLeanMass": 0.5099198063157895,
+      "latestBodyFatTag": {
+        "kind": "logged",
+        "label": "Logged on the Log tab",
+        "scaleSource": null,
+        "rawPercent": 14.92,
+        "offsetPoints": null,
+        "dxaDate": null
+      },
+      "latestDxa": null
     },
     "aftResults": [
       {

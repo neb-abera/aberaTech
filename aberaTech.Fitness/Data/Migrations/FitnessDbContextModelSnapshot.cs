@@ -18,7 +18,7 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216032210_WithingsAndDxa";
+    public override string LastMigrationId => "20261219232056_DxaScanWeight";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -278,6 +278,9 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Instant>("RecordedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<double?>("WeightKg")
+                    .HasColumnType("double precision");
 
                 b.HasKey("Id");
 

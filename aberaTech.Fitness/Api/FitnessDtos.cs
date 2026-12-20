@@ -288,7 +288,19 @@ public sealed record BodyReportDto(
     double? LatestBodyFatPercent,
     double? LatestLeanMassKg,
     double? CohortRateByBodyFat,
-    double? CohortRateByLeanMass);
+    double? CohortRateByLeanMass,
+    BodyFatTagDto? LatestBodyFatTag = null,
+    DxaReadingDto? LatestDxa = null);
+
+/// <summary>
+/// Where the newest body fat number came from. Kind is "scale-corrected" (a
+/// scale reading moved onto the DXA scale), "scale" (no DXA yet to correct
+/// it), or "logged" (typed on the Log tab).
+/// </summary>
+public sealed record BodyFatTagDto(string Kind, string Label, string? ScaleSource, double? RawPercent, double? OffsetPoints, string? DxaDate);
+
+/// <summary>The newest DXA scan, the source of truth for body fat, with its own total mass, or the weigh-in nearest it for a scan logged without one.</summary>
+public sealed record DxaReadingDto(string Date, double BodyFatPercent, double? WeightKg);
 
 public sealed record AftEventDto(string Event, string Name, double Raw, int Points);
 

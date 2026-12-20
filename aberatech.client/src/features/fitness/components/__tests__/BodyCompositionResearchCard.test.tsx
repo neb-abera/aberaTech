@@ -6,6 +6,7 @@ import BodyCompositionResearchCard, {
   ATHLETES,
   leanMassPoints,
   NOTION_PAGE,
+  rateLine,
   topicsFor,
   youRows,
 } from "../BodyCompositionResearchCard";
@@ -38,8 +39,56 @@ describe("youRows", () => {
 
   it("uses a logged reading over the estimate", () => {
     const [now] = youRows(body(14));
-    expect(now.label).toBe("You now");
+    expect(now.label).toBe("You now, Dec 14, 2026");
     expect(now.bodyFat).toBe(14);
+  });
+});
+
+describe("youRows with a DXA scan", () => {
+  // 16 Dec 2026: DXA 26.6% at 174.0 lb. The scale read 21.72% that morning,
+  // so +4.88 points. 18 Dec: the scale read 20.46%, corrected to 25.34%.
+  const withDxa: BodyReport = {
+    ...body(25.34, 78.267),
+    latestBodyFatTag: {
+      kind: "scale-corrected",
+      label:
+        "Withings scale, corrected +4.88 points to the DXA scan of 2026-12-16",
+      scaleSource: "withings",
+      rawPercent: 20.46,
+      offsetPoints: 4.88,
+      dxaDate: "2026-12-16",
+    },
+    latestDxa: { date: "2026-12-16", bodyFatPercent: 26.6, weightKg: 78.93 },
+  };
+
+  it("puts the DXA scan first, as the source of truth", () => {
+    const [dxa, now, target] = youRows(withDxa);
+    expect(dxa.label).toBe("You, DXA Dec 16, 2026");
+    expect(dxa.method).toBe("DXA");
+    expect(dxa.bodyFat).toBe(26.6);
+    expect(now.bodyFat).toBe(25.34);
+    expect(target.label).toBe("You at 160 lb, DXA lean mass held");
+    expect(target.leanKg).toBeCloseTo(dxa.leanKg, 6);
+  });
+
+  it("tags the daily scale reading with its raw value and the correction", () => {
+    const [, now] = youRows(withDxa);
+    expect(now.method).toBe("scale 20.5%, +4.88 to DXA");
+  });
+
+  it("says when a scale reading has no DXA to correct it", () => {
+    const [now] = youRows({
+      ...body(20.46),
+      latestBodyFatTag: {
+        kind: "scale",
+        label: "Withings scale, not corrected: no DXA scan is logged",
+        scaleSource: "withings",
+        rawPercent: 20.46,
+        offsetPoints: null,
+        dxaDate: null,
+      },
+    });
+    expect(now.method).toBe("scale, not corrected");
   });
 });
 
@@ -78,7 +127,9 @@ describe("leanMassPoints", () => {
     const lines = leanMassPoints(57.73);
     expect(lines.protein).toContain("133 to 179 g a day");
     expect(lines.protein).toContain("57.7 kg");
-    expect(lines.energyAvailability).toContain("÷ 57.7 kg = 21 kcal/kg");
+    expect(lines.energyAvailability).toContain("939 kcal");
+    expect(lines.energyAvailability).toContain("÷ 57.7 kg = 7.6 kcal/kg");
+    expect(lines.energyAvailability).toContain("below the 9 to 25 band");
   });
 
   it("puts both lines in the cut topic and leaves no stand-in", () => {
@@ -88,5 +139,18 @@ describe("leanMassPoints", () => {
     for (const topic of topics) {
       for (const point of topic.points) expect(point).not.toMatch(/^\{/);
     }
+  });
+});
+
+describe("rateLine", () => {
+  it("checks the 17 Dec plan of 1 kg a week at 174 lb against Helms", () => {
+    const line = rateLine(174 / 2.20462, 1);
+    expect(line).toContain("2.2 lb a week");
+    expect(line).toContain("1.27%");
+    expect(line).toContain("above Helms' 0.5 to 1%");
+  });
+
+  it("says so when no plan is set", () => {
+    expect(rateLine(78, null)).toMatch(/No weight plan is set/);
   });
 });

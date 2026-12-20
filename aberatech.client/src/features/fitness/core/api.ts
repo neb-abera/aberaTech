@@ -752,6 +752,8 @@ export interface DxaScan {
   id: string;
   date: string;
   bodyFatPercent: number;
+  /** The total mass the scan measured, in kg. Null for a scan logged without it. */
+  weightKg?: number | null;
 }
 
 /** DXA minus the scale on the scan morning, added to every scale reading. */
@@ -774,11 +776,12 @@ export const fetchBodyFatCalibration = () =>
 export async function logDxaScan(
   date: string,
   bodyFatPercent: number,
+  weightKg: number | null = null,
 ): Promise<void> {
   const response = await fetch("/api/fitness/dxa-scans", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ date, bodyFatPercent }),
+    body: JSON.stringify({ date, bodyFatPercent, weightKg }),
   });
   if (!response.ok) {
     throw new ApiError(response.status, await response.text());
@@ -1128,6 +1131,27 @@ export interface BodyReport {
   latestLeanMassKg: number | null;
   cohortRateByBodyFat: number | null;
   cohortRateByLeanMass: number | null;
+  /** Where the newest body fat number came from, and any DXA correction. */
+  latestBodyFatTag?: BodyFatTag | null;
+  /** The newest DXA scan, the source of truth for body fat. */
+  latestDxa?: DxaReading | null;
+}
+
+export interface BodyFatTag {
+  /** "scale-corrected", "scale" (no DXA to correct it), or "logged". */
+  kind: string;
+  label: string;
+  scaleSource: string | null;
+  rawPercent: number | null;
+  offsetPoints: number | null;
+  dxaDate: string | null;
+}
+
+export interface DxaReading {
+  date: string;
+  bodyFatPercent: number;
+  /** The weight logged within two days of the scan, when there is one. */
+  weightKg: number | null;
 }
 
 export interface AftEvent {

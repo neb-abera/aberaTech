@@ -194,37 +194,99 @@ export interface YouRow {
   ffmi: number;
 }
 
-/**
- * His rows from the newest weigh-in. Body fat is the newest reading when one
- * is logged, else his estimate. The second row holds lean mass at 160 lb.
- */
-export function youRows(body: BodyReport | undefined): YouRow[] {
-  const latest = body?.points[body.points.length - 1];
-  const weightKg = latest?.weightKg ?? FALLBACK_WEIGHT_KG;
-  const measured = body?.latestBodyFatPercent ?? null;
-  const bodyFat = measured ?? ESTIMATED_BODY_FAT;
+const shortDate = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+/** A row worked from one weight and body fat. */
+function row(
+  label: string,
+  method: string,
+  weightKg: number,
+  bodyFat: number,
+): YouRow {
   const h = HEIGHT_CM / 100;
   const leanKg = weightKg * (1 - bodyFat / 100);
-  const now: YouRow = {
-    label: `You now${measured === null ? " (body fat estimated)" : ""}`,
-    method: measured === null ? "estimate" : "your reading",
+  return {
+    label,
+    method,
     weightKg,
     bodyFat,
     fatKg: weightKg - leanKg,
     leanKg,
     ffmi: leanKg / (h * h),
   };
+}
+
+/** The method cell for the newest reading, from its tag. */
+function readingMethod(body: BodyReport | undefined): string {
+  const tag = body?.latestBodyFatTag;
+  if (!tag) return "your reading";
+  if (tag.kind === "scale-corrected" && tag.offsetPoints !== null) {
+    const sign = tag.offsetPoints >= 0 ? "+" : "";
+    return `scale${tag.rawPercent !== null ? ` ${tag.rawPercent.toFixed(1)}%` : ""}, ${sign}${tag.offsetPoints.toFixed(2)} to DXA`;
+  }
+  if (tag.kind === "scale") return "scale, not corrected";
+  return "logged";
+}
+
+/**
+ * His rows. The newest DXA scan is the source of truth and comes first. The
+ * newest scale reading, corrected to that scan, follows as the daily
+ * estimate. The last row holds the DXA lean mass at 160 lb. With no reading
+ * at all, his 18% estimate stands in.
+ */
+export function youRows(body: BodyReport | undefined): YouRow[] {
+  const latest = body?.points[body.points.length - 1];
+  const weightKg = latest?.weightKg ?? FALLBACK_WEIGHT_KG;
+  const measured = body?.latestBodyFatPercent ?? null;
+  const dxa = body?.latestDxa ?? null;
+  const rows: YouRow[] = [];
+  if (dxa) {
+    rows.push(
+      row(
+        `You, DXA ${shortDate(dxa.date)}`,
+        "DXA",
+        dxa.weightKg ?? weightKg,
+        dxa.bodyFatPercent,
+      ),
+    );
+  }
+  const newestDate = latest ? shortDate(latest.date) : null;
+  if (measured !== null) {
+    rows.push(
+      row(
+        `You now${newestDate ? `, ${newestDate}` : ""}`,
+        readingMethod(body),
+        weightKg,
+        measured,
+      ),
+    );
+  } else if (!dxa) {
+    rows.push(
+      row(
+        "You now (body fat estimated)",
+        "estimate",
+        weightKg,
+        ESTIMATED_BODY_FAT,
+      ),
+    );
+  }
+  const leanKg = rows[0].leanKg;
   const targetKg = 160 / 2.20462;
-  const target: YouRow = {
-    label: "You at 160 lb, lean mass held",
+  rows.push({
+    label: `You at 160 lb, ${dxa ? "DXA " : ""}lean mass held`,
     method: "arithmetic",
     weightKg: targetKg,
     bodyFat: (1 - leanKg / targetKg) * 100,
     fatKg: targetKg - leanKg,
     leanKg,
-    ffmi: now.ffmi,
-  };
-  return [now, target];
+    ffmi: rows[0].ffmi,
+  });
+  return rows;
 }
 
 interface Topic {
@@ -232,12 +294,13 @@ interface Topic {
   points: string[];
 }
 
-/** Stand-ins in TOPICS for the two lines worked from his lean mass. */
+/** Stand-ins in TOPICS for the lines worked from his own numbers. */
+const RATE = "{rate}";
 const PROTEIN = "{protein}";
 const ENERGY_AVAILABILITY = "{energy-availability}";
 
-/** The Lose It budget of 30 Oct 2026, kcal a day. */
-const BUDGET_KCAL = 1714;
+/** The Lose It budget of 17 Dec 2026, kcal a day. Lose It's export carries no budget. */
+export const BUDGET_KCAL = 939;
 
 /** Exercise energy assumed for the estimate, kcal a day. */
 const EXERCISE_KCAL = 500;
@@ -250,16 +313,50 @@ export function leanMassPoints(leanKg: number): {
   const kg = leanKg.toFixed(1);
   const low = Math.round(2.3 * leanKg);
   const high = Math.round(3.1 * leanKg);
-  const ea = Math.round((BUDGET_KCAL - EXERCISE_KCAL) / leanKg);
+  const eaValue = (BUDGET_KCAL - EXERCISE_KCAL) / leanKg;
+  const ea = eaValue.toFixed(1);
+  const band =
+    eaValue < 9
+      ? "below the 9 to 25 band where the IOC says harm appears to start in men"
+      : eaValue <= 25
+        ? "inside the 9 to 25 band where the IOC says harm can start"
+        : "above the 9 to 25 band where the IOC says harm can start";
   return {
     protein: `Protein at 2.3 to 3.1 g per kg of lean mass is ${low} to ${high} g a day at your ${kg} kg of lean mass.`,
-    energyAvailability: `Energy availability, estimated: (1,714 kcal minus an assumed 500 kcal of exercise) ÷ ${kg} kg = ${ea} kcal/kg a day. The IOC band where harm can start is 9 to 25. Falling lifts, low libido, or testosterone in the lowest quarter of the range each point to eating more or slowing the rate.`,
+    energyAvailability: `Energy availability, estimated: (${BUDGET_KCAL.toLocaleString("en-US")} kcal, the Lose It budget of 17 Dec 2026, minus an assumed 500 kcal of exercise) ÷ ${kg} kg = ${ea} kcal/kg a day, ${band}. Falling lifts, low libido, or testosterone in the lowest quarter of the range each point to eating more or slowing the rate.`,
   };
 }
 
-/** TOPICS with the lean mass lines worked from his newest reading. */
-export function topicsFor(leanKg: number): Topic[] {
+const lb = (kg: number) => Math.round(kgToLb(kg));
+
+/** The weekly loss of his stated weight plan against Helms' range. */
+export function rateLine(
+  weightKg: number,
+  kgPerWeek: number | null | undefined,
+): string {
+  if (!kgPerWeek) {
+    return "No weight plan is set on the Weight plan card, so the rate is not checked.";
+  }
+  const pct = (kgPerWeek / weightKg) * 100;
+  const lbWeek = Number(kgToLb(kgPerWeek).toFixed(1));
+  const verdict =
+    pct > 1
+      ? "above Helms' 0.5 to 1%"
+      : pct < 0.5
+        ? "below Helms' 0.5 to 1%"
+        : "inside Helms' range";
+  const slow = Number(kgToLb(weightKg * 0.007).toFixed(1));
+  return `Your weight plan of ${lbWeek} lb a week is ${pct.toFixed(2)}% of your ${lb(weightKg)} lb, ${verdict}. Garthe's slow arm, which gained lean mass, would be ${slow} lb a week.`;
+}
+
+/** TOPICS with the lines worked from his newest reading and weight plan. */
+export function topicsFor(
+  leanKg: number,
+  weightKg?: number,
+  kgPerWeek?: number | null,
+): Topic[] {
   const lines = leanMassPoints(leanKg);
+  const rate = rateLine(weightKg ?? leanKg, kgPerWeek);
   return TOPICS.map((topic) => ({
     ...topic,
     points: topic.points.map((point) =>
@@ -267,7 +364,9 @@ export function topicsFor(leanKg: number): Topic[] {
         ? lines.protein
         : point === ENERGY_AVAILABILITY
           ? lines.energyAvailability
-          : point,
+          : point === RATE
+            ? rate
+            : point,
     ),
   }));
 }
@@ -298,7 +397,7 @@ export const TOPICS: Topic[] = [
     points: [
       "Elite athletes losing 0.7% of body weight a week gained 2.1% lean mass. Those aiming for 1.4% achieved 1.0% a week and held lean mass flat. Both lifted 4 times a week (Garthe et al. 2011, n = 24, DXA).",
       "Lose 0.5 to 1% of body weight a week, slower as you get leaner. Eat 2.3 to 3.1 g of protein per kg of lean mass (Helms, Aragon, and Fitschen 2014).",
-      "The Lose It plan of 1.5 lb a week is 0.88% of body weight, inside Helms' range. Garthe's slow arm would be 1.2 lb a week.",
+      RATE,
       PROTEIN,
       ENERGY_AVAILABILITY,
     ],
@@ -323,20 +422,24 @@ export const TOPICS: Topic[] = [
   },
 ];
 
-const lb = (kg: number) => Math.round(kgToLb(kg));
-
 export default function BodyCompositionResearchCard({
   body,
+  kgPerWeek,
 }: {
   body?: BodyReport;
+  /** The stated weight plan's loss in kilograms a week. */
+  kgPerWeek?: number | null;
 }) {
   const inPart = useInPart();
   const you = youRows(body);
-  const topics = topicsFor(you[0].leanKg);
+  // Lean mass from the newest DXA when there is one. The rate uses the newest weight.
+  const newest = you[you.length - 2] ?? you[0];
+  const topics = topicsFor(you[0].leanKg, newest.weightKg, kgPerWeek);
   return (
     <Card
       variant="outlined"
       component="section"
+      sx={{ minWidth: 0, maxWidth: "100%" }}
       aria-label={inPart ? undefined : "Body composition research"}
     >
       <CardContent>
@@ -347,9 +450,10 @@ export default function BodyCompositionResearchCard({
         )}
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
           Research of 14 Dec 2026. Male data only. Every athlete number was read
-          in the paper&apos;s text, table, or abstract. Your rows use 5 ft 8.7
-          in, your newest weigh-in, and your newest body fat reading, or your
-          18% estimate until one is logged.
+          in the paper&apos;s text, table, or abstract. Your newest DXA scan is
+          the source of truth and comes first. The row under it is your newest
+          scale reading, corrected by the gap between the scale and DXA on the
+          scan morning. Height is 5 ft 8.7 in.
         </Typography>
         <Typography variant="body2" sx={{ mb: 2 }}>
           <Link href={NOTION_PAGE} target="_blank" rel="noopener noreferrer">
@@ -357,7 +461,15 @@ export default function BodyCompositionResearchCard({
           </Link>
           .
         </Typography>
-        <Box sx={{ overflowX: "auto", mb: 2 }}>
+        {/* contain: inline-size keeps the table's width from widening the page on a phone. */}
+        <Box
+          sx={{
+            overflowX: "auto",
+            width: "100%",
+            contain: "inline-size",
+            mb: 2,
+          }}
+        >
           <Table size="small" aria-label="You against male athletes">
             <TableHead>
               <TableRow>
@@ -388,7 +500,11 @@ export default function BodyCompositionResearchCard({
                   <TableCell align="right">{lb(r.leanKg)}</TableCell>
                   <TableCell align="right">{r.ffmi.toFixed(1)}</TableCell>
                   <TableCell>
-                    {r.method === "arithmetic" ? "arithmetic" : "your own"}
+                    {r.method === "arithmetic"
+                      ? "arithmetic"
+                      : r.method === "DXA"
+                        ? "your scan"
+                        : "your own"}
                   </TableCell>
                 </TableRow>
               ))}

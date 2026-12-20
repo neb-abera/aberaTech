@@ -212,7 +212,10 @@ function inputsFor(
       key: "athletes",
       label: "You against male athletes",
       render: () => (
-        <BodyCompositionResearchCard body={summary.readiness?.body} />
+        <BodyCompositionResearchCard
+          body={summary.readiness?.body}
+          kgPerWeek={summary.settings.weightPlanKgPerWeek}
+        />
       ),
     });
   }

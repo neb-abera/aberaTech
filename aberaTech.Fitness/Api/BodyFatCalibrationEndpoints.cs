@@ -7,11 +7,11 @@ using NodaTime.Text;
 
 namespace aberaTech.Fitness.Api;
 
-/// <summary>One DXA scan to log: the day and its body fat.</summary>
-public sealed record DxaScanLog(string Date, double BodyFatPercent);
+/// <summary>One DXA scan to log: the day, its body fat, and the total mass it measured in kg when known.</summary>
+public sealed record DxaScanLog(string Date, double BodyFatPercent, double? WeightKg = null);
 
 /// <summary>A logged DXA scan.</summary>
-public sealed record DxaScanDto(Guid Id, string Date, double BodyFatPercent);
+public sealed record DxaScanDto(Guid Id, string Date, double BodyFatPercent, double? WeightKg = null);
 
 /// <summary>The offset in use, with its arithmetic, or null when no scan pairs with a scale weigh-in yet.</summary>
 public sealed record BodyFatOffsetDto(string ScanDate, double DxaPercent, string ScaleDate, double ScalePercent, double Points);
@@ -36,12 +36,13 @@ public static class BodyFatCalibrationEndpoints
             var date = parsed.Value;
             if (date > clock.GetCurrentInstant().InUtc().Date.PlusDays(1)) return Fail("The scan date cannot be in the future.");
             if (double.IsNaN(log.BodyFatPercent) || log.BodyFatPercent is < 2 or > 60) return Fail("Body fat is 2 to 60 percent.");
+            if (log.WeightKg is { } kg && (double.IsNaN(kg) || kg is < 30 or > 250)) return Fail("The scan's weight is 30 to 250 kg.");
             if (await database.DxaScans.AnyAsync(s => s.Date == date, cancellationToken))
             {
                 return Fail("A scan is already logged for that day. Remove it first to replace it.");
             }
 
-            var scan = new DxaScan { Id = Guid.NewGuid(), Date = date, BodyFatPercent = Math.Round(log.BodyFatPercent, 2), RecordedAt = clock.GetCurrentInstant() };
+            var scan = new DxaScan { Id = Guid.NewGuid(), Date = date, BodyFatPercent = Math.Round(log.BodyFatPercent, 2), WeightKg = log.WeightKg is { } w ? Math.Round(w, 3) : null, RecordedAt = clock.GetCurrentInstant() };
             database.DxaScans.Add(scan);
             await database.SaveChangesAsync(cancellationToken);
             cache.Invalidate();
@@ -65,7 +66,7 @@ public static class BodyFatCalibrationEndpoints
         var metrics = await ScaleReadingsNearAsync(database, scans, cancellationToken);
         var offset = BodyFatCalibration.Offset(scans, metrics);
         return new BodyFatCalibrationDto(
-            scans.Select(s => new DxaScanDto(s.Id, Iso(s.Date), s.BodyFatPercent)).ToList(),
+            scans.Select(s => new DxaScanDto(s.Id, Iso(s.Date), s.BodyFatPercent, s.WeightKg)).ToList(),
             offset is null ? null : new BodyFatOffsetDto(Iso(offset.ScanDate), offset.DxaPercent, Iso(offset.ScaleDate), offset.ScalePercent, offset.Points));
     }
 

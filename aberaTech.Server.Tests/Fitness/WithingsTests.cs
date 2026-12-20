@@ -178,15 +178,66 @@ public sealed class WithingsTests
         Assert.Equal(JsonValueKind.Null, calibration.GetProperty("offset").ValueKind);
     }
 
+    [Fact]
+    public async Task The_DXA_row_weighs_what_the_scan_weighed_not_the_morning_weigh_in()
+    {
+        // 16 Dec 2026: the scale read 173.4 lb that morning. The scan read
+        // 174.0 lb total, 26.6% fat. The DXA row is the scan's record.
+        using var app = App();
+        await app.SeedAsync(database =>
+        {
+            var morning = Scale(new LocalDate(2026, 6, 14), 21.72);
+            morning.WeightKg = 78.667;
+            database.BodyMetrics.Add(morning);
+            return Task.CompletedTask;
+        });
+        var client = app.Factory.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+
+        var logged = await client.PostAsJsonAsync("/api/fitness/dxa-scans", new { date = "2026-06-14", bodyFatPercent = 26.6, weightKg = 174.0 * 0.45359237 }, ct);
+        Assert.Equal(HttpStatusCode.OK, logged.StatusCode);
+
+        var calibration = await client.GetFromJsonAsync<JsonElement>("/api/fitness/body-fat-calibration", ct);
+        Assert.Equal(78.925, calibration.GetProperty("scans")[0].GetProperty("weightKg").GetDouble(), 3);
+
+        var summary = await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", ct);
+        var dxa = summary.GetProperty("readiness").GetProperty("body").GetProperty("latestDxa");
+        Assert.Equal("2026-06-14", dxa.GetProperty("date").GetString());
+        Assert.Equal(26.6, dxa.GetProperty("bodyFatPercent").GetDouble(), 2);
+        Assert.Equal(78.925, dxa.GetProperty("weightKg").GetDouble(), 3);
+    }
+
+    [Fact]
+    public async Task A_scan_logged_without_its_weight_takes_the_weigh_in_nearest_it()
+    {
+        using var app = App();
+        await app.SeedAsync(database =>
+        {
+            var morning = Scale(new LocalDate(2026, 6, 14), 21.72);
+            morning.WeightKg = 78.667;
+            database.BodyMetrics.Add(morning);
+            return Task.CompletedTask;
+        });
+        var client = app.Factory.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+
+        await client.PostAsJsonAsync("/api/fitness/dxa-scans", new { date = "2026-06-14", bodyFatPercent = 26.6 }, ct);
+
+        var summary = await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", ct);
+        var dxa = summary.GetProperty("readiness").GetProperty("body").GetProperty("latestDxa");
+        Assert.Equal(78.667, dxa.GetProperty("weightKg").GetDouble(), 3);
+    }
+
     [Theory]
     [InlineData("2026-06-17", 20, "The scan date cannot be in the future.")]
     [InlineData("16 Dec", 20, "The scan date is yyyy-mm-dd.")]
     [InlineData("2026-06-14", 75, "Body fat is 2 to 60 percent.")]
-    public async Task An_impossible_scan_is_refused_with_the_reason(string date, double fat, string reason)
+    [InlineData("2026-06-14", 20, "The scan's weight is 30 to 250 kg.", 300.0)]
+    public async Task An_impossible_scan_is_refused_with_the_reason(string date, double fat, string reason, double? weightKg = null)
     {
         using var app = App();
         var response = await app.Factory.CreateClient().PostAsJsonAsync(
-            "/api/fitness/dxa-scans", new { date, bodyFatPercent = fat }, TestContext.Current.CancellationToken);
+            "/api/fitness/dxa-scans", new { date, bodyFatPercent = fat, weightKg }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(reason, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }

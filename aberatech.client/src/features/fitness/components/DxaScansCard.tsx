@@ -15,6 +15,8 @@ import {
   logDxaScan,
 } from "../core/api";
 
+const KG_PER_LB = 0.45359237;
+
 const signed = (points: number) =>
   `${points >= 0 ? "+" : "−"}${Math.abs(points).toFixed(1)}`;
 
@@ -33,6 +35,7 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
     return local.toISOString().slice(0, 10);
   });
   const [bodyFat, setBodyFat] = React.useState("");
+  const [weightLb, setWeightLb] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
 
   const refresh = React.useCallback(() => {
@@ -49,10 +52,16 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
       setError("Body fat must be a number of percent.");
       return;
     }
+    const pounds = weightLb.trim() === "" ? null : Number(weightLb);
+    if (pounds !== null && !Number.isFinite(pounds)) {
+      setError("The scan's weight must be a number of pounds.");
+      return;
+    }
     try {
-      await logDxaScan(date, fat);
+      await logDxaScan(date, fat, pounds === null ? null : pounds * KG_PER_LB);
       setError(null);
       setBodyFat("");
+      setWeightLb("");
       refresh();
       onSaved();
     } catch (failure) {
@@ -82,7 +91,7 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
           A scale reads body fat off by an amount that differs per person. A DXA
           scan measures that amount. Weigh in on the scale the morning of the
-          scan, then log the scan's body fat here.
+          scan, then log the scan's body fat and total mass here.
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
           Log fat as a share of total mass, the way the scale reports it. A GE
@@ -104,7 +113,22 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
             onChange={(event) => setBodyFat(event.target.value)}
             sx={{ width: 140 }}
           />
-          <Button variant="contained" onClick={() => void save()}>
+          <TextField
+            label="Scan weight (lb)"
+            value={weightLb}
+            onChange={(event) => setWeightLb(event.target.value)}
+            helperText="Total Mass on the report"
+            sx={{ width: 160 }}
+          />
+          <Button
+            variant="contained"
+            onClick={() => void save()}
+            sx={{
+              alignSelf: "flex-start",
+              flexShrink: 0,
+              whiteSpace: "nowrap",
+            }}
+          >
             Save scan
           </Button>
         </Stack>
@@ -138,6 +162,8 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
               >
                 <Typography variant="body2" sx={{ minWidth: 200 }}>
                   {scan.date}: {scan.bodyFatPercent.toFixed(1)}% body fat
+                  {scan.weightKg != null &&
+                    `, ${(scan.weightKg / KG_PER_LB).toFixed(1)} lb`}
                 </Typography>
                 <IconButton
                   size="small"
