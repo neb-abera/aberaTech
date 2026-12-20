@@ -265,7 +265,7 @@ internal sealed class InMemoryAlertStore : IAlertStore
             return Task.FromResult<IReadOnlyList<RoutineDelay>>(
             [
                 .. _delays.Values
-                    .Where(delay => delay.CycleAt >= cyclesFrom)
+                    .Where(delay => delay.CycleAt >= cyclesFrom && !_deletedRoutines.ContainsKey(delay.RoutineId))
                     .OrderBy(delay => delay.CycleAt)
                     .ThenBy(delay => delay.RoutineId)
             ]);
