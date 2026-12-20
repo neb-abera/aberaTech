@@ -197,9 +197,7 @@ describe("AsksPanel", () => {
       "/api/asks/a1/skip",
       expect.objectContaining({ body: JSON.stringify({ reason: null }) }),
     );
-    expect(
-      screen.queryByText("Approve full-screen control on the MacBook"),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
     fireEvent.change(screen.getByLabelText(/Reason for the session/), {
       target: { value: "Use the simulator" },
     });
@@ -211,7 +209,7 @@ describe("AsksPanel", () => {
         body: JSON.stringify({ reason: "Use the simulator" }),
       }),
     );
-    expect(screen.queryByText(/Skipped:/)).toBeNull();
+    expect(screen.queryByText("Skipped:")).toBeNull();
   });
 
   it("drops an ask a session cleared at the next read", async () => {

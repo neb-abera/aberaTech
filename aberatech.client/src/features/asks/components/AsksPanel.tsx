@@ -340,9 +340,16 @@ function SkipReason({ ask, onClose }: { ask: Ask; onClose: () => void }) {
     else setState("failed");
   };
   return (
-    <Alert severity="info" onClose={onClose}>
+    <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack spacing={1}>
-        <span>{`Skipped: ${ask.action}`}</span>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+          <Typography sx={{ flex: 1, minWidth: 0 }}>
+            <strong>Skipped:</strong> {ask.action}
+          </Typography>
+          <Button size="small" color="inherit" onClick={onClose}>
+            Close
+          </Button>
+        </Stack>
         <Stack
           direction={{ xs: "column", sm: "row" }}
           spacing={1}
@@ -371,6 +378,6 @@ function SkipReason({ ask, onClose }: { ask: Ask; onClose: () => void }) {
           </Button>
         </Stack>
       </Stack>
-    </Alert>
+    </Paper>
   );
 }
