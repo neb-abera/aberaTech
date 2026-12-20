@@ -463,6 +463,29 @@ public sealed class DatabaseAlertStoreTests : IDisposable
         }
     }
 
+    [PostgresFact]
+    public async Task A_deleted_routines_delay_stays_out_of_reads_and_comes_back_with_Undo()
+    {
+        var id = Guid.NewGuid();
+        var meds = Guid.NewGuid();
+        var tomorrow = Now + Duration.FromDays(1);
+        await using var context = Context();
+        var store = new DatabaseAlertStore(context);
+        Assert.True(await store.AddRoutineAsync(Routine("Wake up", 7, 0, [1, 2, 3, 4, 5, 6, 7], id), CancellationToken.None));
+        await store.SaveCompletionAsync(Completion(id, meds, "2026-10-29T07:00", tomorrow), null, false, CancellationToken.None);
+        await store.SaveDelayAsync(new RoutineDelay(id, "2026-10-29T07:00", 30, tomorrow, Now), CancellationToken.None);
+
+        // Deleted: no ring of it is left, so its delay is in no read. History
+        // keeps its check-off by the labels it kept.
+        Assert.True(await store.DeleteRoutineAsync(id, Now, CancellationToken.None));
+        Assert.Empty(await store.DelaysAsync(Instant.MinValue, CancellationToken.None));
+        Assert.Single(await store.CompletionsAsync(Instant.MinValue, CancellationToken.None));
+
+        // Undo: the delay comes back with it.
+        Assert.Equal(RoutineRestore.Restored, await store.RestoreRoutineAsync(id, Now, CancellationToken.None));
+        Assert.Equal(30, Assert.Single(await store.DelaysAsync(Instant.MinValue, CancellationToken.None)).Minutes);
+    }
+
     private static RoutineCompletion Completion(Guid routine, Guid step, string cycle, Instant cycleAt, string? note = null) =>
         new(Guid.NewGuid(), routine, step, cycle, "Wake up", "Take medication", cycleAt, cycleAt + Duration.FromMinutes(5), cycleAt, note, false);
 

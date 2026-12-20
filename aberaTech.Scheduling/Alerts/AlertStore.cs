@@ -1089,6 +1089,10 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
     public async Task<IReadOnlyList<RoutineDelay>> DelaysAsync(Instant cyclesFrom, CancellationToken cancellationToken) =>
         await database.AlertRoutineDelays.AsNoTracking()
             .Where(row => row.CycleAt >= cyclesFrom)
+            // A deleted routine keeps its delay for Undo, but no ring of it is
+            // left to move, so the phone never hears of it.
+            .Where(row => !database.AlertRoutines.IgnoreQueryFilters()
+                .Any(routine => routine.Id == row.RoutineId && routine.DeletedAt != null))
             .OrderBy(row => row.CycleAt)
             .ThenBy(row => row.RoutineId)
             .Select(row => new RoutineDelay(row.RoutineId, row.Cycle, row.Minutes, row.CycleAt, row.At))
