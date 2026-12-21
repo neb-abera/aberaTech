@@ -39,6 +39,7 @@ import PlacesCard from "./PlacesCard";
 import PlanResearchCard from "./PlanResearchCard";
 import ProjectionPanel from "./ProjectionPanel";
 import ReadinessPanel from "./ReadinessPanel";
+import RoutesCard from "./RoutesCard";
 import SourcesPanel from "./SourcesPanel";
 import TestProtocolCard from "./TestProtocolCard";
 import ThresholdsCard from "./ThresholdsCard";
@@ -378,6 +379,9 @@ export default function FitnessPanel() {
             {...part("training", "tests")}
           >
             <TestProtocolCard />
+          </Part>
+          <Part title="Routes on your watch" {...part("training", "routes")}>
+            <RoutesCard />
           </Part>
           <Part title="Evoke plan" {...part("training", "evoke")}>
             <TrainingPlanPanel />
