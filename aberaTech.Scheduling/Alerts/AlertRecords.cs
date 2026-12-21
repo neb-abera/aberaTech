@@ -576,6 +576,14 @@ public class AlertCountdownRecord
     /// <summary>How many units between two dates.</summary>
     public int RepeatEvery { get; set; } = 1;
 
+    /// <summary>
+    /// When it was deleted. No read sees a deleted countdown, and Undo on the
+    /// phone brings it back under its own id within
+    /// <see cref="AlertRoutines.RestoreWindow"/>. Retention removes it after.
+    /// Until 2026-12-21 a delete removed the row (abera-alarms #131).
+    /// </summary>
+    public Instant? DeletedAt { get; set; }
+
     public Instant CreatedAt { get; set; }
 
     public Instant UpdatedAt { get; set; }

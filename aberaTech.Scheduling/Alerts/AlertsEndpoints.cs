@@ -594,6 +594,48 @@ public static class AlertsEndpoints
             return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
         }).RequireRateLimiting(ActionsPolicy);
 
+        // Undo of a deletion: the event comes back on Google Calendar, out of
+        // its trash or as the occurrence it canceled, with its reminders, and
+        // the stored deletion goes, so the plan lists it again. The type and
+        // the reminders kept here are keyed by the event and never left.
+        // Within a day of the delete, like a routine's restore. Neb asked
+        // for one tap with Undo on every delete on 2026-12-21 (abera-alarms #131).
+        shared.MapPost("/events/restore", async (
+            DeleteEventRequest request,
+            CalendarAlertWorker worker,
+            AlertPushWorker pushes,
+            AlertsStatus status,
+            PushoverSounds sounds,
+            IAlertDeviceStore devices,
+            IAlertStore store,
+            GoogleAlertEvents google,
+            IClock clock,
+            CancellationToken cancellationToken) =>
+        {
+            var errors = new Dictionary<string, string[]>();
+            if (!Valid(request.Key)) errors["key"] = ["Required, at most 200 characters."];
+            if (request.Scope is not (EventScopes.Occurrence or EventScopes.Series)) errors["scope"] = [EventScopes.Message];
+            if (errors.Count > 0) return Results.ValidationProblem(errors);
+
+            var since = clock.GetCurrentInstant() - AlertRoutines.RestoreWindow;
+            var deletion = (await store.EventChangesAsync(cancellationToken))
+                .Where(change => change.Deleted && change.CreatedAt >= since
+                                 && EventChanges.KeyAt(change.EventId, change.OriginalStartsAt) == request.Key)
+                .MaxBy(change => change.CreatedAt);
+            if (deletion is null) return Results.NotFound();
+
+            var (outcome, made) = await google.RestoreAsync(deletion.EventId, deletion.OriginalStartsAt, deletion.Series, cancellationToken);
+            if (outcome.Problem is not null) return WriteProblem(outcome);
+
+            // Planned from this row until the feed lists the event again, as a new one is.
+            var now = clock.GetCurrentInstant();
+            if (made is not null && made.StartsAt > now) await store.AddCreatedEventAsync(made, now, cancellationToken);
+            await store.ForgetEventChangesAsync([deletion.Id], cancellationToken);
+            await pushes.PlanChangedAsync(cancellationToken);
+            worker.Wake();
+            return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
+        }).RequireRateLimiting(ActionsPolicy);
+
         // Routine alarms: the phone rings them as phone alarms, and the
         // server rings them as alarms too, in a browser with Ring in this
         // browser on and through Pushover (RoutineRings). Each change pushes
@@ -1166,7 +1208,68 @@ public static class AlertsEndpoints
             var refused = await CountdownEvents.DeleteAsync(
                 saved, status.Snapshot(), settings, google, store, dispatcher, pushes, now, cancellationToken);
             if (refused is not null) return WriteProblem(refused);
-            if (!await store.DeleteCountdownAsync(id, cancellationToken)) return Results.NotFound();
+            if (!await store.DeleteCountdownAsync(id, now, cancellationToken)) return Results.NotFound();
+
+            await pushes.PlanChangedAsync(cancellationToken);
+            worker.Wake();
+            return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
+        }).RequireRateLimiting(ActionsPolicy);
+
+        // Undo of a countdown's delete: it comes back under its own id, and
+        // its calendar event comes out of Google's trash with its type, within
+        // a day of the delete. Neb asked for one tap with Undo on every delete
+        // on 2026-12-21 (abera-alarms #131).
+        shared.MapPost("/countdowns/{id:guid}/restore", async (
+            Guid id,
+            CalendarAlertWorker worker,
+            AlertPushWorker pushes,
+            AlertsStatus status,
+            PushoverSounds sounds,
+            IAlertDeviceStore devices,
+            IAlertStore store,
+            GoogleAlertEvents google,
+            IClock clock,
+            CancellationToken cancellationToken) =>
+        {
+            var now = clock.GetCurrentInstant();
+            var since = now - AlertRoutines.RestoreWindow;
+            var (restored, countdown) = await store.RestoreCountdownAsync(id, since, cancellationToken);
+            if (restored == CountdownRestore.NotFound) return Results.NotFound();
+            if (restored == CountdownRestore.Full)
+            {
+                return Results.Problem(
+                    detail: $"At most {AlertCountdowns.MaxCountdowns} countdowns. Delete one first.",
+                    statusCode: StatusCodes.Status409Conflict);
+            }
+
+            if (countdown!.CalendarEventId is { } uid)
+            {
+                var eventId = AlertPlanner.EventIdFor(uid);
+                var (outcome, _) = await google.RestoreAsync(
+                    uid, countdown.TargetAt, countdown.Repeat != CountdownRepeats.None, cancellationToken);
+                // Gone from Google's trash too is the one refusal that leaves the countdown without its event.
+                if (outcome.Problem is not null && outcome.Problem != CalendarWriteMessages.NotFound)
+                {
+                    await store.DeleteCountdownAsync(id, now, cancellationToken);
+                    return WriteProblem(outcome);
+                }
+
+                await store.SetEventTypeAsync(eventId, CountdownEvents.TypeFor(countdown.Alarm), now, cancellationToken);
+                // Planned from this row until the feed lists the event again, as a new countdown's is.
+                var made = CountdownEvents.NewEvent(countdown, now);
+                if (made.StartsAt > now)
+                {
+                    await store.AddCreatedEventAsync(
+                        new CreatedAlertEvent(uid, made.Title, made.Location, made.StartsAt, made.EndsAt, made.LeadMinutes, countdown.Alarm),
+                        now,
+                        cancellationToken);
+                }
+                var deletions = (await store.EventChangesAsync(cancellationToken))
+                    .Where(change => change.Deleted && change.EventId == eventId && change.CreatedAt >= since)
+                    .Select(change => change.Id)
+                    .ToList();
+                if (deletions.Count > 0) await store.ForgetEventChangesAsync(deletions, cancellationToken);
+            }
 
             await pushes.PlanChangedAsync(cancellationToken);
             worker.Wake();

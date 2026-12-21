@@ -6,8 +6,9 @@ aberaTech.Scheduling/Alerts/AlertPlanner.cs	"CANCELLED"	iCalendar STATUS value
 aberaTech.Scheduling/Alerts/CalendarWrites.cs	== "cancelled"	Google Calendar event status value
 aberaTech.Scheduling/Alerts/AlertsEndpoints.cs	/fake/cancelled	test fake that mirrors Google Calendar's cancelled status
 aberaTech.Scheduling/Alerts/FakeAlertServices.cs	.	test fake that mirrors Google Calendar's cancelled status and STATUS:CANCELLED
-aberaTech.Scheduling/Alerts/FakeGoogleCalendar.cs	Cancelled	fake of Google Calendar, named for its cancelled status
+aberaTech.Scheduling/Alerts/FakeGoogleCalendar.cs	Cancelled|"cancelled"	fake of Google Calendar, named for its cancelled status, and that status value
 aberaTech.Server.Tests/Alerts/AlertEventEditRouteTests.cs	_google\.Cancelled	the Google Calendar fake's name
+aberaTech.Server.Tests/Alerts/AlertEventRestoreRouteTests.cs	_google\.Cancelled	the Google Calendar fake's name
 aberaTech.Server.Tests/Alerts/AlertPlannerTests.cs	STATUS:CANCELLED|cancelled@google\.com	iCalendar STATUS value and a Google event uid
 aberaTech.Server.Tests/Alerts/AlertsDevelopmentTests.cs	E2E cancelled	the fake's fixture event title
 aberaTech.Server.Tests/Alerts/CalendarWriteTests.cs	\\"cancelled\\"	Google Calendar event status value

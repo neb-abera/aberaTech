@@ -11,7 +11,7 @@ namespace aberaTech.Scheduling.Alerts;
 /// <summary>
 /// One write the fake Google Calendar took. Kind is "insert", "patch" (a
 /// description alone, for a type change), "patch-master", "patch-instance",
-/// "delete-master" or "delete-instance".
+/// "delete-master", "delete-instance", "restore-master" or "restore-instance".
 /// </summary>
 /// <param name="PopupMinutes">The one popup reminder asked for. Null when the body set none.</param>
 /// <param name="Target">For an edit or a deletion: the Google id it went to, the master's or an instance's.</param>
@@ -58,6 +58,9 @@ public sealed class FakeGoogleCalendar : IAlertCalendarGrant
 
     private readonly Lock _lock = new();
     private readonly Dictionary<string, FakeEvent> _events = new(StringComparer.Ordinal);
+
+    /// <summary>Deleted events, by UID. Google keeps them in its trash, listed with showDeleted, until restored.</summary>
+    private readonly Dictionary<string, FakeEvent> _deleted = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<FakeGoogleWrite> _writes = new();
     private readonly ConcurrentQueue<FakeGoogleLookup> _lookups = new();
     private int _ids;
@@ -175,7 +178,11 @@ public sealed class FakeGoogleCalendar : IAlertCalendarGrant
     /// <summary>Forgets every event and write. The grant and the switches stay.</summary>
     public void Clear()
     {
-        lock (_lock) _events.Clear();
+        lock (_lock)
+        {
+            _events.Clear();
+            _deleted.Clear();
+        }
         _writes.Clear();
         _lookups.Clear();
     }
@@ -188,6 +195,7 @@ public sealed class FakeGoogleCalendar : IAlertCalendarGrant
         {
             gone = [.. _events.Values.Where(item => item.Inserted).Select(item => item.Uid)];
             foreach (var uid in gone) _events.Remove(uid);
+            foreach (var uid in _deleted.Values.Where(item => item.Inserted).Select(item => item.Uid).ToList()) _deleted.Remove(uid);
         }
 
         _writes.Clear();
@@ -220,7 +228,9 @@ public sealed class FakeGoogleCalendar : IAlertCalendarGrant
 
         if (request.Method == HttpMethod.Get && id.Length == 0)
         {
-            return Json(HttpStatusCode.OK, List(query.GetValueOrDefault("iCalUID").ToString()));
+            return Json(HttpStatusCode.OK, List(
+                query.GetValueOrDefault("iCalUID").ToString(),
+                string.Equals(query.GetValueOrDefault("showDeleted").ToString(), "true", StringComparison.Ordinal)));
         }
 
         if (request.Method == HttpMethod.Get && rest.EndsWith("/instances", StringComparison.Ordinal))
@@ -272,6 +282,10 @@ public sealed class FakeGoogleCalendar : IAlertCalendarGrant
     {
         lock (_lock)
         {
+            // events.patch with status confirmed takes a deleted event out of the trash,
+            // or brings back a canceled instance of a series.
+            if (body["status"]?.GetValue<string>() == "confirmed") return Restore(id);
+
             var (item, instance) = Find(id);
             if (item is null) return new HttpResponseMessage(HttpStatusCode.NotFound);
             if (!item.OrganisedHere) return NotOrganiser();
@@ -321,6 +335,30 @@ public sealed class FakeGoogleCalendar : IAlertCalendarGrant
         }
     }
 
+    private HttpResponseMessage Restore(string id)
+    {
+        var gone = _deleted.Values.FirstOrDefault(candidate => candidate.Id == id);
+        if (gone is not null)
+        {
+            if (!gone.OrganisedHere) return NotOrganiser();
+            _deleted.Remove(gone.Uid);
+            _events[gone.Uid] = gone;
+            _writes.Enqueue(new FakeGoogleWrite("restore-master", gone.Uid, null, null, null, id));
+            return Json(HttpStatusCode.OK, Item(gone).ToJsonString());
+        }
+
+        var (item, instance) = Find(id);
+        if (item is null) return new HttpResponseMessage(HttpStatusCode.NotFound);
+        if (!item.OrganisedHere) return NotOrganiser();
+        if (instance is { } original && item.Overrides.TryGetValue(original, out var own))
+        {
+            item.Overrides[original] = own with { Cancelled = false };
+        }
+
+        _writes.Enqueue(new FakeGoogleWrite(instance is null ? "restore-master" : "restore-instance", item.Uid, null, null, null, id));
+        return Json(HttpStatusCode.OK, Item(item).ToJsonString());
+    }
+
     private HttpResponseMessage Delete(string id)
     {
         lock (_lock)
@@ -337,6 +375,7 @@ public sealed class FakeGoogleCalendar : IAlertCalendarGrant
             else
             {
                 _events.Remove(item.Uid);
+                _deleted[item.Uid] = item;
             }
 
             _writes.Enqueue(new FakeGoogleWrite(instance is null ? "delete-master" : "delete-instance", item.Uid, null, null, null, id));
@@ -453,11 +492,18 @@ public sealed class FakeGoogleCalendar : IAlertCalendarGrant
     private static string InstanceId(FakeEvent item, Instant original) =>
         $"{item.Id}_{original.ToDateTimeUtc():yyyyMMdd'T'HHmmss'Z'}";
 
-    private string List(string uid)
+    private string List(string uid, bool showDeleted = false)
     {
         lock (_lock)
         {
             var items = new JsonArray();
+            if (showDeleted && _deleted.TryGetValue(uid, out var gone))
+            {
+                var trashed = Item(gone);
+                trashed["status"] = "cancelled";
+                items.Add(trashed);
+            }
+
             if (_events.TryGetValue(uid, out var item))
             {
                 // Google lists a moved occurrence of a series as its own item,
@@ -497,6 +543,15 @@ public sealed class FakeGoogleCalendar : IAlertCalendarGrant
         };
         if (Rules(item) is { } rules) json["recurrence"] = new JsonArray([.. rules.Select(rule => JsonValue.Create(rule))]);
         if (item.Location is not null) json["location"] = item.Location;
+        if (item.Popup is { } popup)
+        {
+            json["reminders"] = new JsonObject
+            {
+                ["useDefault"] = false,
+                ["overrides"] = new JsonArray(new JsonObject { ["method"] = "popup", ["minutes"] = popup })
+            };
+        }
+
         return json;
     }
 

@@ -753,7 +753,10 @@ public sealed class CalendarAlertWorkerTests : IDisposable
 
         public Task<bool> UpdateCountdownAsync(AlertCountdown countdown, CancellationToken cancellationToken) => Down<bool>();
 
-        public Task<bool> DeleteCountdownAsync(Guid id, CancellationToken cancellationToken) => Down<bool>();
+        public Task<bool> DeleteCountdownAsync(Guid id, Instant at, CancellationToken cancellationToken) => Down<bool>();
+
+        public Task<(CountdownRestore Outcome, AlertCountdown? Countdown)> RestoreCountdownAsync(
+            Guid id, Instant deletedSince, CancellationToken cancellationToken) => Down<(CountdownRestore, AlertCountdown?)>();
 
         public Task<ReceiptDelivery?> DeliveryByReceiptAsync(string receipt, CancellationToken cancellationToken) => Down<ReceiptDelivery?>();
 
@@ -920,7 +923,12 @@ public sealed class CalendarAlertWorkerTests : IDisposable
         public Task<bool> UpdateCountdownAsync(AlertCountdown countdown, CancellationToken cancellationToken) =>
             _inner.UpdateCountdownAsync(countdown, cancellationToken);
 
-        public Task<bool> DeleteCountdownAsync(Guid id, CancellationToken cancellationToken) => _inner.DeleteCountdownAsync(id, cancellationToken);
+        public Task<bool> DeleteCountdownAsync(Guid id, Instant at, CancellationToken cancellationToken) =>
+            _inner.DeleteCountdownAsync(id, at, cancellationToken);
+
+        public Task<(CountdownRestore Outcome, AlertCountdown? Countdown)> RestoreCountdownAsync(
+            Guid id, Instant deletedSince, CancellationToken cancellationToken) =>
+            _inner.RestoreCountdownAsync(id, deletedSince, cancellationToken);
 
         public Task<ReceiptDelivery?> DeliveryByReceiptAsync(string receipt, CancellationToken cancellationToken) =>
             _inner.DeliveryByReceiptAsync(receipt, cancellationToken);
@@ -1390,7 +1398,12 @@ public sealed class CalendarAlertWorkerTests : IDisposable
         public Task<bool> UpdateCountdownAsync(AlertCountdown countdown, CancellationToken cancellationToken) =>
             _inner.UpdateCountdownAsync(countdown, cancellationToken);
 
-        public Task<bool> DeleteCountdownAsync(Guid id, CancellationToken cancellationToken) => _inner.DeleteCountdownAsync(id, cancellationToken);
+        public Task<bool> DeleteCountdownAsync(Guid id, Instant at, CancellationToken cancellationToken) =>
+            _inner.DeleteCountdownAsync(id, at, cancellationToken);
+
+        public Task<(CountdownRestore Outcome, AlertCountdown? Countdown)> RestoreCountdownAsync(
+            Guid id, Instant deletedSince, CancellationToken cancellationToken) =>
+            _inner.RestoreCountdownAsync(id, deletedSince, cancellationToken);
 
         public Task<ReceiptDelivery?> DeliveryByReceiptAsync(string receipt, CancellationToken cancellationToken) =>
             _inner.DeliveryByReceiptAsync(receipt, cancellationToken);

@@ -142,7 +142,11 @@ public sealed class DatabaseLeastPrivilegeTests : IDisposable
             Assert.True(await alerts.AddCountdownAsync(countdown, CancellationToken.None));
             Assert.Single(await alerts.CountdownsAsync(CancellationToken.None));
             Assert.True(await alerts.UpdateCountdownAsync(countdown with { Label = "Changed" }, CancellationToken.None));
-            Assert.True(await alerts.DeleteCountdownAsync(countdown.Id, CancellationToken.None));
+            Assert.True(await alerts.DeleteCountdownAsync(countdown.Id, now, CancellationToken.None));
+            Assert.Equal(
+                aberaTech.Scheduling.Alerts.CountdownRestore.Restored,
+                (await alerts.RestoreCountdownAsync(countdown.Id, now, CancellationToken.None)).Outcome);
+            Assert.True(await alerts.DeleteCountdownAsync(countdown.Id, now, CancellationToken.None));
         }
 
         var joined = await client.PostAsJsonAsync("/api/scheduling/queue", new { name = "Private Snuffy" });

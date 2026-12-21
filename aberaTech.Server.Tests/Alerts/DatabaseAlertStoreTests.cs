@@ -702,9 +702,44 @@ public sealed class DatabaseAlertStoreTests : IDisposable
                 (read.Id, read.Label, read.TargetAt, read.TimeZone, read.UpdatedAt, read.Alarm, read.CalendarEventId, read.Repeat));
             Assert.Equal(Now, (await context.AlertCountdowns.AsNoTracking().SingleAsync()).CreatedAt);
 
-            Assert.True(await store.DeleteCountdownAsync(id, CancellationToken.None));
-            Assert.False(await store.DeleteCountdownAsync(id, CancellationToken.None));
+            Assert.True(await store.DeleteCountdownAsync(id, Now, CancellationToken.None));
+            Assert.False(await store.DeleteCountdownAsync(id, Now, CancellationToken.None));
             Assert.Empty(await store.CountdownsAsync(CancellationToken.None));
+        }
+    }
+
+    /// <summary>
+    /// A deleted countdown is kept, out of every read, so Undo brings it back
+    /// under its own id within the window (abera-alarms #131). Retention
+    /// removes it once the window has passed.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_deleted_countdown_comes_back_by_id_within_the_window_and_retention_removes_it_after()
+    {
+        var kept = Countdown("Leave");
+        var old = Countdown("Old");
+        await using (var context = Context())
+        {
+            var store = new DatabaseAlertStore(context);
+            Assert.True(await store.AddCountdownAsync(kept, CancellationToken.None));
+            Assert.True(await store.AddCountdownAsync(old, CancellationToken.None));
+            Assert.True(await store.DeleteCountdownAsync(kept.Id, Now, CancellationToken.None));
+            Assert.True(await store.DeleteCountdownAsync(old.Id, Now - Duration.FromDays(30), CancellationToken.None));
+            Assert.Empty(await store.CountdownsAsync(CancellationToken.None));
+
+            Assert.Equal(
+                CountdownRestore.NotFound,
+                (await store.RestoreCountdownAsync(kept.Id, Now + Duration.FromSeconds(1), CancellationToken.None)).Outcome);
+            var (outcome, restored) = await store.RestoreCountdownAsync(kept.Id, Now - Duration.FromDays(1), CancellationToken.None);
+            Assert.Equal(CountdownRestore.Restored, outcome);
+            Assert.Equal(kept.Id, restored!.Id);
+            Assert.Equal(kept.Id, Assert.Single(await store.CountdownsAsync(CancellationToken.None)).Id);
+        }
+
+        await using (var context = Context())
+        {
+            await new DatabaseAlertStore(context).PruneAsync(Now - Duration.FromDays(14), CancellationToken.None);
+            Assert.Equal(kept.Id, (await context.AlertCountdowns.IgnoreQueryFilters().SingleAsync()).Id);
         }
     }
 

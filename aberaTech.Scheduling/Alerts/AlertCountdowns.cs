@@ -33,6 +33,18 @@ public sealed record AlertCountdown(
 }
 
 /// <summary>The bounds of a countdown, and the check a create or an update passes before it is stored.</summary>
+/// <summary>What a restore of a deleted countdown found.</summary>
+public enum CountdownRestore
+{
+    Restored,
+
+    /// <summary>No countdown by that id was deleted within the window.</summary>
+    NotFound,
+
+    /// <summary><see cref="AlertCountdowns.MaxCountdowns"/> are already kept.</summary>
+    Full,
+}
+
 public static class AlertCountdowns
 {
     /// <summary>At most this many. A create beyond it is refused.</summary>
