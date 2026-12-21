@@ -499,9 +499,9 @@ public sealed class FakeGoogleCalendar : IAlertCalendarGrant
             var items = new JsonArray();
             if (showDeleted && _deleted.TryGetValue(uid, out var gone))
             {
-                var cancelled = Item(gone);
-                cancelled["status"] = "cancelled";
-                items.Add(cancelled);
+                var trashed = Item(gone);
+                trashed["status"] = "cancelled";
+                items.Add(trashed);
             }
 
             if (_events.TryGetValue(uid, out var item))
