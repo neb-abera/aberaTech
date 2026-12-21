@@ -8,7 +8,7 @@ import { useInPart } from "./Part";
 /**
  * The routes saved as Garmin Connect courses and sent to his Forerunner on
  * 20 and 21 Dec 2026. Each group and row leads with where the run starts and
- * how far it is, as he asked on 21 Dec 2026. Drive distance and time come
+ * how far it is, as he asked on 21 Dec 2026. Drive distance, in km, and time come
  * from Google Maps, from his saved Home, on Mon 21 Dec 2026 at 10:00 AM: the
  * shortest route offered, with Maps' time for it. Certified courses were
  * drawn from their USATF certificates on OpenStreetMap centerlines. Trail
@@ -16,7 +16,7 @@ import { useInPart } from "./Part";
  * watch's course list tells them from the time trials. Each name opens the
  * course in Garmin Connect, where Send to Device loads it again.
  */
-export type Drive = { mi: number; min: number };
+export type Drive = { km: number; min: number };
 
 export type CertifiedCourse = {
   /** The name on the watch and in Garmin Connect. */
@@ -46,7 +46,7 @@ export type TrailRoute = {
 };
 
 const garmin = (id: number) => `https://connect.garmin.com/app/course/${id}`;
-const driveText = (d: Drive) => `${d.mi.toFixed(1)} mi, ${d.min} min drive`;
+const driveText = (d: Drive) => `${d.km.toFixed(1)} km, ${d.min} min drive`;
 
 export const TIME_TRIAL_PAGE =
   "https://claude.ai/artifact/UoWGAJp9Pv6TqrNUWYTavB";
@@ -55,7 +55,7 @@ export const TRAIL_PAGE = "https://claude.ai/artifact/WjzhEpix8xfVZ5WVKKHXLA";
 export const START_AREAS: StartArea[] = [
   {
     area: "Hains Point, East Potomac Park",
-    drive: { mi: 4.7, min: 14 },
+    drive: { km: 7.6, min: 14 },
     start:
       "Park on Ohio Dr SW by the golf course. Every start is within 40 m of the gate on the channel side of Ohio Dr. Each runs south along the Washington Channel, around Hains Point, and north on the river side to a turnaround.",
     courses: [
@@ -66,7 +66,7 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485263,
         garminKm: 8.02,
         route:
-          "Start at the first light pole 105 ft south of the gate. Turn 48 ft south of the river-side gate. On the way out, run into the picnic loop 224 ft west of Ohio Dr and back. Garmin does not draw it and reads 137 m short. Marks: AL.",
+          "Start at the first light pole 32 m south of the gate. Turn 15 m south of the river-side gate. On the way out, run into the picnic loop 68 m west of Ohio Dr and back. Garmin does not draw it and reads 137 m short. Marks: AL.",
       },
       {
         name: "Hains Pt 10 mi DC24001RT",
@@ -84,7 +84,7 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485265,
         garminKm: 21.4,
         route:
-          "Start at the storm grate 68 ft south of the gateposts. Turn 103 ft north of parking bay 22. 3 laps of 7.03 km. Marks: J.",
+          "Start at the storm grate 21 m south of the gateposts. Turn 31 m north of parking bay 22. 3 laps of 7.03 km. Marks: J.",
       },
       {
         name: "Hains Pt Marathon 6 laps DC20007RT",
@@ -101,13 +101,13 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485267,
         garminKm: 42.8,
         route:
-          "Start 11 ft north of the gateposts, by the golf course parking entrance. Turn at the parking area near Buckeye Dr, marked M/10. 5 laps of 8.44 km.",
+          "Start 3 m north of the gateposts, by the golf course parking entrance. Turn at the parking area near Buckeye Dr, marked M/10. 5 laps of 8.44 km.",
       },
     ],
   },
   {
     area: "West Potomac Park",
-    drive: { mi: 4.8, min: 15 },
+    drive: { km: 7.7, min: 15 },
     start:
       "Park on Ohio Dr SW between the Lincoln and Jefferson Memorials. Both courses cross the Inlet Bridge into East Potomac Park and run the river side.",
     courses: [
@@ -118,7 +118,7 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485179,
         garminKm: 5.08,
         route:
-          "Start on Ohio Dr 150 ft northwest of ballfield backstop 4, north of the Inlet Bridge. Turn 67 ft north of parking bay 18. Marks: C.",
+          "Start on Ohio Dr 46 m northwest of ballfield backstop 4, north of the Inlet Bridge. Turn 20 m north of parking bay 18. Marks: C.",
       },
       {
         name: "Lincoln Mem 10K DC17007RT",
@@ -127,13 +127,13 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485198,
         garminKm: 10.15,
         route:
-          "Start on Ohio Dr 147 yd southeast of the crosswalk by the Ericsson Memorial, 6.2 mi and 15 min from home. Run around Hains Point and north on the channel side. Go around the island at the turn, and return through the bus loop at Hains Point. Garmin draws neither. Marks: V.",
+          "Start on Ohio Dr 134 m southeast of the crosswalk by the Ericsson Memorial, 10.0 km and 15 min from home. Run around Hains Point and north on the channel side. Go around the island at the turn, and return through the bus loop at Hains Point. Garmin draws neither. Marks: V.",
       },
     ],
   },
   {
     area: "Fletchers Cove, C&O towpath",
-    drive: { mi: 10.5, min: 25 },
+    drive: { km: 16.9, min: 25 },
     start:
       "Park at Fletchers Boathouse, 4940 Canal Rd NW. Start at the northwest end of the footbridge railing at the boat ramp.",
     courses: [
@@ -144,7 +144,7 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485269,
         garminKm: 21.19,
         route:
-          "Upstream on the towpath, under I-495, to the turn 170 yd east of the Billy Goat Trail sign by the old bridge piers. Back the same way.",
+          "Upstream on the towpath, under I-495, to the turn 155 m east of the Billy Goat Trail sign by the old bridge piers. Back the same way.",
       },
       {
         name: "Fletchers Cove Marathon DC21001RT",
@@ -158,9 +158,9 @@ export const START_AREAS: StartArea[] = [
   },
   {
     area: "Capital Crescent Trail at River Rd, Bethesda",
-    drive: { mi: 16.1, min: 37 },
+    drive: { km: 25.9, min: 37 },
     start:
-      "Start on the trail just south of the River Rd bridge, 39 ft 11 in from the square drain.",
+      "Start on the trail just south of the River Rd bridge, 12.2 m from the square drain.",
     courses: [
       {
         name: "CCT River Rd 5K MD19009NP",
@@ -185,49 +185,49 @@ export const TRAILS: TrailRoute[] = [
     courseId: 535543343,
     km: 13.73,
     start: "Theodore Roosevelt Island lot, George Washington Pkwy",
-    drive: { mi: 8.0, min: 15 },
+    drive: { km: 12.9, min: 15 },
   },
   {
     name: "Trail: Rock Creek Valley and Ridge",
     courseId: 535543347,
     km: 15.98,
     start: "Rock Creek Park Nature Center, 5200 Glover Rd NW",
-    drive: { mi: 8.9, min: 35 },
+    drive: { km: 14.3, min: 35 },
   },
   {
     name: "Trail: Great Falls MD Overlook and Billy Goat A",
     courseId: 535543338,
     km: 7.11,
     start: "Great Falls Tavern, C&O Canal NHP, Potomac MD",
-    drive: { mi: 22.7, min: 37 },
+    drive: { km: 36.5, min: 37 },
   },
   {
     name: "Trail: Great Falls VA",
     courseId: 535543337,
     km: 5.45,
     start: "Great Falls Park visitor center, McLean VA",
-    drive: { mi: 22.8, min: 37 },
+    drive: { km: 36.7, min: 37 },
   },
   {
     name: "Trail: Schaeffer Farm 10K",
     courseId: 535543346,
     km: 10.57,
     start: "Schaeffer Farm trailhead, Seneca Creek State Park, Germantown MD",
-    drive: { mi: 40.3, min: 55 },
+    drive: { km: 64.9, min: 55 },
   },
   {
     name: "Trail: Sugarloaf Loop",
     courseId: 535543339,
     km: 10.71,
     start: "Sugarloaf Mountain base, Dickerson MD",
-    drive: { mi: 49.2, min: 65 },
+    drive: { km: 79.2, min: 65 },
   },
   {
     name: "Trail: Maryland Heights",
     courseId: 535543344,
     km: 7.79,
     start: "Sandy Hook Rd trailhead across the river from Harpers Ferry",
-    drive: { mi: 71.3, min: 80 },
+    drive: { km: 114.7, min: 80 },
   },
 ];
 

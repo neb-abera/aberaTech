@@ -46,13 +46,19 @@ describe("RoutesCard", () => {
 
   it("leads each start with its drive from home", () => {
     render(<RoutesCard />);
-    expect(screen.getByText("4.7 mi, 14 min drive")).toBeTruthy();
-    expect(screen.getByText(/7\.8 km · 71\.3 mi, 80 min drive/)).toBeTruthy();
+    expect(screen.getByText("7.6 km, 14 min drive")).toBeTruthy();
+    expect(screen.getByText(/7\.8 km · 114\.7 km, 80 min drive/)).toBeTruthy();
+  });
+
+  it("gives no drive in miles", () => {
+    render(<RoutesCard />);
+    expect(screen.queryByText(/\d mi, \d+ min drive/)).toBeNull();
+    expect(screen.queryByText(/mi and \d+ min from home/)).toBeNull();
   });
 
   it("lists start areas and trails nearest first", () => {
-    const areas = START_AREAS.map((a) => a.drive.mi);
-    const trails = TRAILS.map((t) => t.drive.mi);
+    const areas = START_AREAS.map((a) => a.drive.km);
+    const trails = TRAILS.map((t) => t.drive.km);
     expect(areas).toEqual([...areas].sort((a, b) => a - b));
     expect(trails).toEqual([...trails].sort((a, b) => a - b));
   });
