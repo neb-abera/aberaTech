@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import RoutesCard, { CERTIFIED, TRAILS } from "../RoutesCard";
+import RoutesCard, { CERTIFIED, START_AREAS, TRAILS } from "../RoutesCard";
 
 afterEach(cleanup);
+
+const hrefs = () =>
+  screen.getAllByRole("link").map((a) => a.getAttribute("href"));
 
 describe("RoutesCard", () => {
   it("links every course to Garmin Connect and both guides", () => {
     render(<RoutesCard />);
-    for (const route of [...CERTIFIED, ...TRAILS]) {
-      expect(
-        screen.getByRole("link", { name: route.name }).getAttribute("href"),
-      ).toBe(`https://connect.garmin.com/app/course/${route.courseId}`);
-    }
+    const links = hrefs();
+    for (const route of [...CERTIFIED, ...TRAILS])
+      expect(links).toContain(
+        `https://connect.garmin.com/app/course/${route.courseId}`,
+      );
     expect(screen.getByRole("link", { name: "Course guide" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Trail guide" })).toBeTruthy();
   });
@@ -31,10 +34,26 @@ describe("RoutesCard", () => {
       expect(route.name.startsWith("Trail")).toBe(false);
   });
 
-  it("states the certified distance beside Garmin's reading", () => {
+  it("groups the five Hains Point courses under one start", () => {
     render(<RoutesCard />);
+    expect(START_AREAS[0].courses).toHaveLength(5);
+    for (const c of START_AREAS[0].courses)
+      expect(c.name.startsWith("Hains Pt")).toBe(true);
     expect(
-      screen.getByText(/5 mi certified · Garmin reads 8\.02 km/),
+      screen.getByRole("heading", { name: "Hains Point, East Potomac Park" }),
     ).toBeTruthy();
+  });
+
+  it("leads each start with its drive from home", () => {
+    render(<RoutesCard />);
+    expect(screen.getByText("4.7 mi, 14 min drive")).toBeTruthy();
+    expect(screen.getByText(/7\.8 km · 71\.3 mi, 80 min drive/)).toBeTruthy();
+  });
+
+  it("lists start areas and trails nearest first", () => {
+    const areas = START_AREAS.map((a) => a.drive.mi);
+    const trails = TRAILS.map((t) => t.drive.mi);
+    expect(areas).toEqual([...areas].sort((a, b) => a - b));
+    expect(trails).toEqual([...trails].sort((a, b) => a - b));
   });
 });

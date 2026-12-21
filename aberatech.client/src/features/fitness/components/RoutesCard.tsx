@@ -7,184 +7,243 @@ import { useInPart } from "./Part";
 
 /**
  * The routes saved as Garmin Connect courses and sent to his Forerunner on
- * 20 and 21 Dec 2026. Certified courses were drawn from their USATF
- * certificates on OpenStreetMap centerlines, so start and turnaround sit
- * where the certificate puts them. Trail courses are his own copies of
- * public courses, named "Trail: ..." so the watch's course list tells them
- * from the time trials. Each name opens the course in Garmin Connect, where
- * Send to Device loads it again.
+ * 20 and 21 Dec 2026. Each group and row leads with where the run starts and
+ * how far it is, as he asked on 21 Dec 2026. Drive distance and time come
+ * from Google Maps, from his saved Home, on Mon 21 Dec 2026 at 10:00 AM: the
+ * shortest route offered, with Maps' time for it. Certified courses were
+ * drawn from their USATF certificates on OpenStreetMap centerlines. Trail
+ * courses are his own copies of public courses, named "Trail: ..." so the
+ * watch's course list tells them from the time trials. Each name opens the
+ * course in Garmin Connect, where Send to Device loads it again.
  */
-export type WatchRoute = {
+export type Drive = { mi: number; min: number };
+
+export type CertifiedCourse = {
+  /** The name on the watch and in Garmin Connect. */
+  name: string;
+  distance: string;
+  certificate: string;
+  courseId: number;
+  garminKm: number;
+  /** Exact start, then the way to the turnaround and back. */
+  route: string;
+};
+
+export type StartArea = {
+  area: string;
+  drive: Drive;
+  /** Where to park and find the start. */
+  start: string;
+  courses: CertifiedCourse[];
+};
+
+export type TrailRoute = {
   name: string;
   courseId: number;
-  distance: string;
-  garminKm: number;
-  note?: string;
+  km: number;
+  start: string;
+  drive: Drive;
 };
 
 const garmin = (id: number) => `https://connect.garmin.com/app/course/${id}`;
+const driveText = (d: Drive) => `${d.mi.toFixed(1)} mi, ${d.min} min drive`;
 
 export const TIME_TRIAL_PAGE =
   "https://claude.ai/artifact/UoWGAJp9Pv6TqrNUWYTavB";
 export const TRAIL_PAGE = "https://claude.ai/artifact/WjzhEpix8xfVZ5WVKKHXLA";
 
-export const CERTIFIED: WatchRoute[] = [
+export const START_AREAS: StartArea[] = [
   {
-    name: "Ohio Drive 5K, DC24008RT",
-    courseId: 535485179,
-    distance: "5 km",
-    garminKm: 5.08,
-    note: "Out-and-back on Ohio Drive. Painted marks carry the letter C.",
+    area: "Hains Point, East Potomac Park",
+    drive: { mi: 4.7, min: 14 },
+    start:
+      "Park on Ohio Dr SW by the golf course. Every start is within 40 m of the gate on the channel side of Ohio Dr. Each runs south along the Washington Channel, around Hains Point, and north on the river side to a turnaround.",
+    courses: [
+      {
+        name: "Hains Pt 5 mi DC24001RT",
+        distance: "5 mi",
+        certificate: "DC24001RT",
+        courseId: 535485263,
+        garminKm: 8.02,
+        route:
+          "Start at the first light pole 105 ft south of the gate. Turn 48 ft south of the river-side gate. On the way out, run into the picnic loop 224 ft west of Ohio Dr and back. Garmin does not draw it and reads 137 m short. Marks: AL.",
+      },
+      {
+        name: "Hains Pt 10 mi DC24001RT",
+        distance: "10 mi",
+        certificate: "DC24001RT",
+        courseId: 535485264,
+        garminKm: 16.05,
+        route:
+          "The 5 mi twice, with the picnic loop on each outbound leg. Marks: AL.",
+      },
+      {
+        name: "Hains Pt Half 3 laps DC20007RT",
+        distance: "Half marathon",
+        certificate: "DC20007RT",
+        courseId: 535485265,
+        garminKm: 21.4,
+        route:
+          "Start at the storm grate 68 ft south of the gateposts. Turn 103 ft north of parking bay 22. 3 laps of 7.03 km. Marks: J.",
+      },
+      {
+        name: "Hains Pt Marathon 6 laps DC20007RT",
+        distance: "Marathon",
+        certificate: "DC20007RT",
+        courseId: 535485266,
+        garminKm: 42.79,
+        route: "The half's lap, 6 times. Marks: J.",
+      },
+      {
+        name: "Hains Pt Marathon 5 laps DC20006RT",
+        distance: "Marathon",
+        certificate: "DC20006RT",
+        courseId: 535485267,
+        garminKm: 42.8,
+        route:
+          "Start 11 ft north of the gateposts, by the golf course parking entrance. Turn at the parking area near Buckeye Dr, marked M/10. 5 laps of 8.44 km.",
+      },
+    ],
   },
   {
-    name: "Veterans Day 10K, DC17007RT",
-    courseId: 535485198,
-    distance: "10 km",
-    garminKm: 10.15,
-    note: "Go around the island at the turnaround, and back through the bus loop at Hains Point. Neither is drawn. Marks carry V.",
+    area: "West Potomac Park",
+    drive: { mi: 4.8, min: 15 },
+    start:
+      "Park on Ohio Dr SW between the Lincoln and Jefferson Memorials. Both courses cross the Inlet Bridge into East Potomac Park and run the river side.",
+    courses: [
+      {
+        name: "W Potomac Park 5K DC24008RT",
+        distance: "5K",
+        certificate: "DC24008RT",
+        courseId: 535485179,
+        garminKm: 5.08,
+        route:
+          "Start on Ohio Dr 150 ft northwest of ballfield backstop 4, north of the Inlet Bridge. Turn 67 ft north of parking bay 18. Marks: C.",
+      },
+      {
+        name: "Lincoln Mem 10K DC17007RT",
+        distance: "10K",
+        certificate: "DC17007RT",
+        courseId: 535485198,
+        garminKm: 10.15,
+        route:
+          "Start on Ohio Dr 147 yd southeast of the crosswalk by the Ericsson Memorial, 6.2 mi and 15 min from home. Run around Hains Point and north on the channel side. Go around the island at the turn, and return through the bus loop at Hains Point. Garmin draws neither. Marks: V.",
+      },
+    ],
   },
   {
-    name: "Al Lewis 5 Mile, DC24001RT",
-    courseId: 535485263,
-    distance: "5 mi",
-    garminKm: 8.02,
-    note: "Run the picnic loop 224 ft west of Ohio Drive on the way out. It is not drawn, so Garmin reads 137 m short. Marks carry AL.",
+    area: "Fletchers Cove, C&O towpath",
+    drive: { mi: 10.5, min: 25 },
+    start:
+      "Park at Fletchers Boathouse, 4940 Canal Rd NW. Start at the northwest end of the footbridge railing at the boat ramp.",
+    courses: [
+      {
+        name: "Fletchers Cove Half DC21001RT",
+        distance: "Half marathon",
+        certificate: "DC21001RT",
+        courseId: 535485269,
+        garminKm: 21.19,
+        route:
+          "Upstream on the towpath, under I-495, to the turn 170 yd east of the Billy Goat Trail sign by the old bridge piers. Back the same way.",
+      },
+      {
+        name: "Fletchers Cove Marathon DC21001RT",
+        distance: "Marathon",
+        certificate: "DC21001RT",
+        courseId: 535485272,
+        garminKm: 42.38,
+        route: "The half course twice.",
+      },
+    ],
   },
   {
-    name: "Al Lewis 10 Mile, DC24001RT",
-    courseId: 535485264,
-    distance: "10 mi",
-    garminKm: 16.05,
-    note: "The 5 mile twice, with the picnic loop on each outbound leg.",
-  },
-  {
-    name: "Inside the Gate Half, DC20007RT",
-    courseId: 535485265,
-    distance: "21.0975 km",
-    garminKm: 21.4,
-    note: "3 laps of 7.03 km. Marks carry J.",
-  },
-  {
-    name: "Inside the Gate Marathon, DC20007RT",
-    courseId: 535485266,
-    distance: "42.195 km",
-    garminKm: 42.79,
-    note: "6 laps of 7.03 km.",
-  },
-  {
-    name: "East Potomac Park Marathon, DC20006RT",
-    courseId: 535485267,
-    distance: "42.195 km",
-    garminKm: 42.8,
-    note: "5 laps of 8.44 km. The river-side turnaround is marked M/10.",
-  },
-  {
-    name: "Potomac River Half, DC21001RT",
-    courseId: 535485269,
-    distance: "21.0975 km",
-    garminKm: 21.19,
-    note: "C&O towpath from the Fletchers Cove footbridge. Turn 170 yd east of the Billy Goat Trail sign.",
-  },
-  {
-    name: "Potomac River Marathon, DC21001RT",
-    courseId: 535485272,
-    distance: "42.195 km",
-    garminKm: 42.38,
-    note: "The half run twice.",
-  },
-  {
-    name: "Capital Crescent 5K, MD19009NP",
-    courseId: 535485273,
-    distance: "5 km",
-    garminKm: 5.0,
-    note: "Start just south of the River Road bridge. Turn at the double-stacked rail ties north of MacArthur Boulevard.",
+    area: "Capital Crescent Trail at River Rd, Bethesda",
+    drive: { mi: 16.1, min: 37 },
+    start:
+      "Start on the trail just south of the River Rd bridge, 39 ft 11 in from the square drain.",
+    courses: [
+      {
+        name: "CCT River Rd 5K MD19009NP",
+        distance: "5K",
+        certificate: "MD19009NP",
+        courseId: 535485273,
+        garminKm: 5.0,
+        route:
+          "South on the trail to the stacked rail ties just north of the Dalecarlia Tunnel and MacArthur Blvd. Back the same way. Mile marks are tied to Pepco poles.",
+      },
+    ],
   },
 ];
 
-export const TRAILS: WatchRoute[] = [
+export const CERTIFIED: CertifiedCourse[] = START_AREAS.flatMap(
+  (a) => a.courses,
+);
+
+export const TRAILS: TrailRoute[] = [
+  {
+    name: "Trail: Potomac Heritage and C&O loop",
+    courseId: 535543343,
+    km: 13.73,
+    start: "Theodore Roosevelt Island lot, George Washington Pkwy",
+    drive: { mi: 8.0, min: 15 },
+  },
   {
     name: "Trail: Rock Creek Valley and Ridge",
     courseId: 535543347,
-    distance: "15.98 km",
-    garminKm: 15.98,
+    km: 15.98,
+    start: "Rock Creek Park Nature Center, 5200 Glover Rd NW",
+    drive: { mi: 8.9, min: 35 },
   },
   {
     name: "Trail: Great Falls MD Overlook and Billy Goat A",
     courseId: 535543338,
-    distance: "7.11 km",
-    garminKm: 7.11,
-    note: "From Great Falls Tavern.",
+    km: 7.11,
+    start: "Great Falls Tavern, C&O Canal NHP, Potomac MD",
+    drive: { mi: 22.7, min: 37 },
   },
   {
     name: "Trail: Great Falls VA",
     courseId: 535543337,
-    distance: "5.45 km",
-    garminKm: 5.45,
-    note: "Virginia side.",
-  },
-  {
-    name: "Trail: Potomac Heritage and C&O loop",
-    courseId: 535543343,
-    distance: "13.73 km",
-    garminKm: 13.73,
-  },
-  {
-    name: "Trail: Sugarloaf Loop",
-    courseId: 535543339,
-    distance: "10.71 km",
-    garminKm: 10.71,
-  },
-  {
-    name: "Trail: Maryland Heights",
-    courseId: 535543344,
-    distance: "7.79 km",
-    garminKm: 7.79,
+    km: 5.45,
+    start: "Great Falls Park visitor center, McLean VA",
+    drive: { mi: 22.8, min: 37 },
   },
   {
     name: "Trail: Schaeffer Farm 10K",
     courseId: 535543346,
-    distance: "10.57 km",
-    garminKm: 10.57,
+    km: 10.57,
+    start: "Schaeffer Farm trailhead, Seneca Creek State Park, Germantown MD",
+    drive: { mi: 40.3, min: 55 },
+  },
+  {
+    name: "Trail: Sugarloaf Loop",
+    courseId: 535543339,
+    km: 10.71,
+    start: "Sugarloaf Mountain base, Dickerson MD",
+    drive: { mi: 49.2, min: 65 },
+  },
+  {
+    name: "Trail: Maryland Heights",
+    courseId: 535543344,
+    km: 7.79,
+    start: "Sandy Hook Rd trailhead across the river from Harpers Ferry",
+    drive: { mi: 71.3, min: 80 },
   },
 ];
 
-function RouteList({
-  routes,
-  certified,
-}: {
-  routes: WatchRoute[];
-  certified: boolean;
-}) {
+const muted = { color: "text.secondary" } as const;
+
+function CourseLink({ id, children }: { id: number; children: string }) {
   return (
-    <Stack component="ul" spacing={1} sx={{ pl: 0, m: 0, listStyle: "none" }}>
-      {routes.map((route) => (
-        <li key={route.courseId}>
-          <Link
-            href={garmin(route.courseId)}
-            target="_blank"
-            rel="noopener noreferrer"
-            variant="body2"
-            sx={{ fontWeight: 600 }}
-          >
-            {route.name}
-          </Link>
-          <Typography
-            variant="body2"
-            component="span"
-            sx={{ color: "text.secondary" }}
-          >
-            {certified
-              ? ` · ${route.distance} certified · Garmin reads ${route.garminKm.toFixed(2)} km`
-              : ` · ${route.distance}`}
-          </Typography>
-          {route.note && (
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {route.note}
-            </Typography>
-          )}
-        </li>
-      ))}
-    </Stack>
+    <Link
+      href={garmin(id)}
+      target="_blank"
+      rel="noopener noreferrer"
+      variant="body2"
+      sx={{ fontWeight: 600 }}
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -194,21 +253,19 @@ export default function RoutesCard() {
     <Card variant="outlined">
       <CardContent>
         {!inPart && <Typography variant="h6">Routes on your watch</Typography>}
-        <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-          These 17 courses are starred in Garmin Connect and were sent to your
-          Forerunner 970 on 20 and 21 Dec 2026. Each loads at the watch&apos;s
-          next sync. A name opens its course, where Send to Device loads it
+        <Typography variant="body2" sx={{ ...muted, mb: 2 }}>
+          17 courses are starred in Garmin Connect and on your Forerunner 970.
+          Drives are from home on Google Maps, Mon 21 Dec 2026 at 10:00 AM. A
+          course name opens it in Garmin Connect, where Send to Device loads it
           again.
         </Typography>
 
         <Typography variant="subtitle2" component="h3">
-          Certified time trial courses
+          Certified time trials, by start
         </Typography>
-        <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
-          Each is drawn from its USATF certificate: start, turnaround, and mile
-          points where the certificate puts them. Garmin measures the road
-          centerline, so it reads up to 1.5% long. Log a run here at the
-          certified distance with the watch&apos;s time.{" "}
+        <Typography variant="body2" sx={{ ...muted, mb: 1 }}>
+          Log a run at the certified distance with the watch&apos;s time. Garmin
+          reads up to 1.5% long.{" "}
           <Link
             href={TIME_TRIAL_PAGE}
             target="_blank"
@@ -217,19 +274,70 @@ export default function RoutesCard() {
             Course guide
           </Link>
         </Typography>
-        <RouteList routes={CERTIFIED} certified />
+
+        <Stack spacing={2.5}>
+          {START_AREAS.map((a) => (
+            <section key={a.area}>
+              <Typography
+                variant="body1"
+                component="h4"
+                sx={{ fontWeight: 700 }}
+              >
+                {a.area}
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                {driveText(a.drive)}
+              </Typography>
+              <Typography variant="body2" sx={{ ...muted, mb: 1 }}>
+                {a.start}
+              </Typography>
+              <Stack
+                component="ul"
+                spacing={1}
+                sx={{ pl: 0, m: 0, listStyle: "none" }}
+              >
+                {a.courses.map((c) => (
+                  <li key={c.courseId}>
+                    <CourseLink id={c.courseId}>{c.distance}</CourseLink>
+                    <Typography variant="body2" component="span" sx={muted}>
+                      {` · ${c.certificate} · Garmin reads ${c.garminKm.toFixed(2)} km`}
+                    </Typography>
+                    <Typography variant="body2" sx={muted}>
+                      {c.route}
+                    </Typography>
+                  </li>
+                ))}
+              </Stack>
+            </section>
+          ))}
+        </Stack>
 
         <Typography variant="subtitle2" component="h3" sx={{ mt: 3 }}>
-          Trail runs
+          Trail runs, nearest first
         </Typography>
-        <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
-          Each name starts with Trail, as on the watch. Each is your copy of a
-          public course another runner drew, checked against the trail.{" "}
+        <Typography variant="body2" sx={{ ...muted, mb: 1 }}>
+          Each name starts with Trail, as on the watch.{" "}
           <Link href={TRAIL_PAGE} target="_blank" rel="noopener noreferrer">
             Trail guide
           </Link>
         </Typography>
-        <RouteList routes={TRAILS} certified={false} />
+        <Stack
+          component="ul"
+          spacing={1}
+          sx={{ pl: 0, m: 0, listStyle: "none" }}
+        >
+          {TRAILS.map((t) => (
+            <li key={t.courseId}>
+              <CourseLink id={t.courseId}>{t.name}</CourseLink>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                {`${t.km.toFixed(1)} km · ${driveText(t.drive)}`}
+              </Typography>
+              <Typography variant="body2" sx={muted}>
+                Start: {t.start}
+              </Typography>
+            </li>
+          ))}
+        </Stack>
       </CardContent>
     </Card>
   );
