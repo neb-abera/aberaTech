@@ -1039,7 +1039,8 @@ public static class AlertsEndpoints
                 await store.AcknowledgementsAsync(cancellationToken),
                 await RoutineRings.ZoneAsync(devices, settings, cancellationToken),
                 now,
-                await store.OutcomesAsync(now - RoutineCompletions.KeepFor, cancellationToken)));
+                await store.OutcomesAsync(now - RoutineCompletions.KeepFor, cancellationToken),
+                await store.DelaysAsync(now - RoutineCompletions.KeepFor, cancellationToken)));
         });
 
         // A completion's photo. The JPEG was sniffed on the way in. Never stored by a cache.
