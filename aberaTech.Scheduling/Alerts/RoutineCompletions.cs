@@ -106,7 +106,8 @@ public static class RoutineCompletions
         IReadOnlyDictionary<string, AlertAcknowledgement> acknowledged,
         DateTimeZone zone,
         Instant now,
-        IReadOnlyList<RoutineOutcome>? outcomes = null)
+        IReadOnlyList<RoutineOutcome>? outcomes = null,
+        IReadOnlyList<RoutineDelay>? delays = null)
     {
         var from = now - KeepFor;
         // Every record by the cycle of its date under the routine's current
@@ -130,6 +131,12 @@ public static class RoutineCompletions
             .Concat(marked.Values.Select(outcome => (outcome.RoutineId, outcome.Cycle, outcome.CycleAt)))
             .GroupBy(record => (record.RoutineId, record.Cycle))
             .ToDictionary(group => group.Key, group => group.Min(record => record.CycleAt));
+        // A delay moves its ring and the ring's steps. Before 2026-12-21
+        // history listed a delayed ring at its planned time: the wake up Neb
+        // delayed from 07:30 to 08:30 read 07:30 in History and 08:30 on the Day tab.
+        var moved = (delays ?? [])
+            .GroupBy(delay => (delay.RoutineId, Cycle: canonical(delay.RoutineId, delay.Cycle)))
+            .ToDictionary(group => group.Key, group => group.MaxBy(delay => delay.At)!.Shift);
         var stopped = new Dictionary<string, AlertAcknowledgement>(StringComparer.Ordinal);
         foreach (var (key, acknowledgement) in acknowledged)
         {
@@ -148,7 +155,7 @@ public static class RoutineCompletions
             {
                 if (at < from || at > now || at < routine.CreatedAt) continue;
                 var cycle = RoutineRings.Stamp(scheduled);
-                var ringAt = rang.GetValueOrDefault((routine.Id, cycle), at);
+                var ringAt = rang.GetValueOrDefault((routine.Id, cycle), at) + moved.GetValueOrDefault((routine.Id, cycle));
                 var entry = new HistoryCycle(
                     routine.Id, routine.Label, cycle, ringAt, acknowledged.GetValueOrDefault(RoutineRings.Key(routine.Id, scheduled)),
                     marked.GetValueOrDefault((routine.Id, cycle)));
