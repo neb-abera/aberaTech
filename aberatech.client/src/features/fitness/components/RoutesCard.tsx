@@ -45,6 +45,80 @@ export type TrailRoute = {
   drive: Drive;
 };
 
+/**
+ * From the approved DC time trial courses guide (20 Dec 2026), read from each
+ * USATF certificate. Each URL opens the certificate PDF, whose map shows the
+ * start, the turnaround, and every mark.
+ */
+export type Certificate = {
+  url: string;
+  until: number;
+  marks: string;
+  surface: string;
+  drawbacks: string;
+};
+
+const pdf = (type: "m" | "l", id: string | number) =>
+  `https://certifiedroadraces.com/certificate/generate-view.php/?type=${type}&id=${id}`;
+
+export const CERTIFICATES: Record<string, Certificate> = {
+  DC24001RT: {
+    url: pdf("m", 3022),
+    until: 2034,
+    marks: 'Miles 1 and 4, 2, 2.5, and 3, plus both turnarounds, painted "AL".',
+    surface: "Paved and flat.",
+    drawbacks: "Ohio Dr is open to cars at 24 km/h.",
+  },
+  DC20007RT: {
+    url: pdf("m", 710),
+    until: 2030,
+    marks:
+      'Miles 1 and 2, painted "J". They match race distance on the first lap only.',
+    surface: "Paved, 1 to 3 m elevation.",
+    drawbacks: "Cars at 24 km/h. A marathon is 6 laps of the same road.",
+  },
+  DC20006RT: {
+    url: pdf("m", 704),
+    until: 2030,
+    marks:
+      'Mile 1 at parking bay 12 and mile 2 near bay 20. The turnaround is marked "M/10".',
+    surface: "Paved, 1 to 3 m elevation.",
+    drawbacks: "Cars at 24 km/h.",
+  },
+  DC24008RT: {
+    url: pdf("m", 3524),
+    until: 2034,
+    marks:
+      'Miles 1 to 3, painted "C", at parking bays 23 and 22 and about 229 m past the Inlet Bridge.',
+    surface: "Paved, 1.2 to 3.5 m elevation. Runners may use the full road.",
+    drawbacks: "Ohio Dr is open to cars at 24 km/h.",
+  },
+  DC17007RT: {
+    url: pdf("l", "DC17007RT"),
+    until: 2027,
+    marks: 'Each mile and the 5 km point, painted "V".',
+    surface: "Paved, 1 to 3 m elevation.",
+    drawbacks: "The certificate expires in 2027. Cars at 24 km/h.",
+  },
+  DC21001RT: {
+    url: pdf("m", 880),
+    until: 2031,
+    marks:
+      "No race marks. Use the National Park Service mileposts the map shows. Both turnarounds are iron pipes at ground level.",
+    surface: "99.8% gravel, 12 to 35 m elevation. No cars.",
+    drawbacks:
+      "Gravel is slower than pavement. The iron pipes are hard to find.",
+  },
+  MD19009NP: {
+    url: pdf("l", "MD19009NP"),
+    until: 2029,
+    marks: "Miles 1 to 3, tied to numbered Pepco poles.",
+    surface:
+      "Paved, gentle grade. Bridges over Massachusetts Ave and River Rd, so no road crossings.",
+    drawbacks: "Busy with cyclists.",
+  },
+};
+
 const garmin = (id: number) => `https://connect.garmin.com/app/course/${id}`;
 const driveText = (d: Drive) => `${d.km.toFixed(1)} km, ${d.min} min drive`;
 
@@ -66,7 +140,7 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485263,
         garminKm: 8.02,
         route:
-          "Start at the first light pole 32 m south of the gate. Turn 15 m south of the river-side gate. On the way out, run into the picnic loop 68 m west of Ohio Dr and back. Garmin does not draw it and reads 137 m short. Marks: AL.",
+          "Start at the first light pole 32 m south of the gate. Turn 15 m south of the river-side gate. On the way out, run into the picnic loop 68 m west of Ohio Dr and back. Garmin does not draw it and reads 137 m short.",
       },
       {
         name: "Hains Pt 10 mi DC24001RT",
@@ -74,8 +148,7 @@ export const START_AREAS: StartArea[] = [
         certificate: "DC24001RT",
         courseId: 535485264,
         garminKm: 16.05,
-        route:
-          "The 5 mi twice, with the picnic loop on each outbound leg. Marks: AL.",
+        route: "The 5 mi twice, with the picnic loop on each outbound leg.",
       },
       {
         name: "Hains Pt Half 3 laps DC20007RT",
@@ -84,7 +157,7 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485265,
         garminKm: 21.4,
         route:
-          "Start at the storm grate 21 m south of the gateposts. Turn 31 m north of parking bay 22. 3 laps of 7.03 km. Marks: J.",
+          "Start at the storm grate 21 m south of the gateposts. Turn 31 m north of parking bay 22. 3 laps of 7.03 km.",
       },
       {
         name: "Hains Pt Marathon 6 laps DC20007RT",
@@ -92,7 +165,7 @@ export const START_AREAS: StartArea[] = [
         certificate: "DC20007RT",
         courseId: 535485266,
         garminKm: 42.79,
-        route: "The half's lap, 6 times. Marks: J.",
+        route: "The half's lap, 6 times.",
       },
       {
         name: "Hains Pt Marathon 5 laps DC20006RT",
@@ -101,7 +174,7 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485267,
         garminKm: 42.8,
         route:
-          "Start 3 m north of the gateposts, by the golf course parking entrance. Turn at the parking area near Buckeye Dr, marked M/10. 5 laps of 8.44 km.",
+          "Start 3 m north of the gateposts, by the golf course parking entrance. Turn at the parking area near Buckeye Dr. 5 laps of 8.44 km.",
       },
     ],
   },
@@ -118,7 +191,7 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485179,
         garminKm: 5.08,
         route:
-          "Start on Ohio Dr 46 m northwest of ballfield backstop 4, north of the Inlet Bridge. Turn 20 m north of parking bay 18. Marks: C.",
+          "Start on Ohio Dr 46 m northwest of ballfield backstop 4, north of the Inlet Bridge. Turn 20 m north of parking bay 18.",
       },
       {
         name: "Lincoln Mem 10K DC17007RT",
@@ -127,7 +200,7 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485198,
         garminKm: 10.15,
         route:
-          "Start on Ohio Dr 134 m southeast of the crosswalk by the Ericsson Memorial, 10.0 km and 15 min from home. Run around Hains Point and north on the channel side. Go around the island at the turn, and return through the bus loop at Hains Point. Garmin draws neither. Marks: V.",
+          "Start on Ohio Dr 134 m southeast of the crosswalk by the Ericsson Memorial, 10.0 km and 15 min from home. Run around Hains Point and north on the channel side. Go around the island at the turn, and return through the bus loop at Hains Point. Garmin draws neither.",
       },
     ],
   },
@@ -169,7 +242,7 @@ export const START_AREAS: StartArea[] = [
         courseId: 535485273,
         garminKm: 5.0,
         route:
-          "South on the trail to the stacked rail ties just north of the Dalecarlia Tunnel and MacArthur Blvd. Back the same way. Mile marks are tied to Pepco poles.",
+          "South on the trail to the stacked rail ties just north of the Dalecarlia Tunnel and MacArthur Blvd. Back the same way.",
       },
     ],
   },
@@ -233,6 +306,27 @@ export const TRAILS: TrailRoute[] = [
 
 const muted = { color: "text.secondary" } as const;
 
+function CourseDetail({ cert }: { cert: Certificate }) {
+  return (
+    <>
+      <Typography variant="body2" sx={muted}>
+        <b>Marks:</b> {cert.marks}
+      </Typography>
+      <Typography variant="body2" sx={muted}>
+        <b>Surface:</b> {cert.surface} <b>Drawbacks:</b> {cert.drawbacks}
+      </Typography>
+      <Link
+        href={cert.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        variant="body2"
+      >
+        Certificate and map (PDF), certified through {cert.until}
+      </Link>
+    </>
+  );
+}
+
 function CourseLink({ id, children }: { id: number; children: string }) {
   return (
     <Link
@@ -264,8 +358,11 @@ export default function RoutesCard() {
           Certified time trials, by start
         </Typography>
         <Typography variant="body2" sx={{ ...muted, mb: 1 }}>
-          Log a run at the certified distance with the watch&apos;s time. Garmin
-          reads up to 1.5% long.{" "}
+          Each course links its certificate. Its map shows the start, the
+          turnaround, and every mark. The marks come from the certificates, and
+          nobody has walked them to check which are still visible. Log a run at
+          the certified distance with the watch&apos;s time. Garmin reads up to
+          1.5% long.{" "}
           <Link
             href={TIME_TRIAL_PAGE}
             target="_blank"
@@ -305,6 +402,7 @@ export default function RoutesCard() {
                     <Typography variant="body2" sx={muted}>
                       {c.route}
                     </Typography>
+                    <CourseDetail cert={CERTIFICATES[c.certificate]} />
                   </li>
                 ))}
               </Stack>

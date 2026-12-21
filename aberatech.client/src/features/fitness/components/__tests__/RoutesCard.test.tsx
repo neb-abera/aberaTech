@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import RoutesCard, { CERTIFIED, START_AREAS, TRAILS } from "../RoutesCard";
+import RoutesCard, {
+  CERTIFICATES,
+  CERTIFIED,
+  START_AREAS,
+  TRAILS,
+} from "../RoutesCard";
 
 afterEach(cleanup);
 
@@ -61,5 +66,28 @@ describe("RoutesCard", () => {
     const trails = TRAILS.map((t) => t.drive.km);
     expect(areas).toEqual([...areas].sort((a, b) => a - b));
     expect(trails).toEqual([...trails].sort((a, b) => a - b));
+  });
+
+  // Every field of the approved DC time trial courses guide ships on the card:
+  // the certificate and map, certified-through year, where each mark sits,
+  // surface, and drawbacks. On 21 Dec 2026 the card shipped without them.
+  it("carries every approved guide field for each certified course", () => {
+    render(<RoutesCard />);
+    const links = hrefs();
+    for (const c of CERTIFIED) {
+      const cert = CERTIFICATES[c.certificate];
+      expect(cert, c.certificate).toBeTruthy();
+      expect(cert.url).toMatch(
+        /^https:\/\/certifiedroadraces\.com\/certificate\/generate-view\.php\//,
+      );
+      expect(links).toContain(cert.url);
+      expect(cert.until).toBeGreaterThanOrEqual(2027);
+      for (const field of [cert.marks, cert.surface, cert.drawbacks])
+        expect(field.length).toBeGreaterThan(10);
+      expect(screen.getAllByText(cert.marks).length).toBeGreaterThan(0);
+    }
+    expect(
+      screen.getAllByText(/Certificate and map \(PDF\), certified through/),
+    ).toHaveLength(CERTIFIED.length);
   });
 });
