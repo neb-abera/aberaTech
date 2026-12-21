@@ -424,7 +424,9 @@ public sealed class AlertCountdownRouteTests : IDisposable
         _clock.Now = Instant.FromUtc(2026, 10, 28, 14, 0, 30);
         await _app.Factory.Services.GetRequiredService<CalendarAlertWorker>().TickAsync(CancellationToken.None);
 
-        Assert.Contains(_pushover.Requests, request => request.Form.Values.Any(value => value.Contains("Leave", StringComparison.Ordinal)));
+        // Listed again, where a deleted one never is (An_alarm_countdown_deleted_before_its_target_never_rings).
+        Assert.Contains(
+            (await StatusAsync(owner)).GetProperty("alerts").EnumerateArray(), alert => alert.GetProperty("title").GetString() == "Leave");
     }
 
     [Theory]
@@ -824,5 +826,85 @@ public sealed class AlertCountdownRouteTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Empty(await _store.CountdownsAsync(CancellationToken.None));
+    }
+
+    // ----- Undo of a delete (abera-alarms #131) -----
+
+    [Fact]
+    public async Task Undo_of_a_delete_brings_the_countdown_back_by_id_with_its_event_and_type()
+    {
+        using var owner = Owner();
+        using var created = await Send(owner, "POST", "/api/alerts/countdowns",
+            Body(label: "Leave", targetAt: "2026-10-28T14:00:00Z", alarm: true));
+        var id = (await CountdownsIn(created)).Single().GetProperty("id").GetGuid();
+        var uid = OnlyEvent();
+        using var deleted = await Send(owner, "DELETE", $"/api/alerts/countdowns/{id}", null);
+        Assert.Null(_google.Master(uid));
+
+        using var restored = await Send(owner, "POST", $"/api/alerts/countdowns/{id}/restore", null);
+
+        Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+        var back = Assert.Single(await CountdownsIn(restored));
+        Assert.Equal(id, back.GetProperty("id").GetGuid());
+        Assert.Equal("Leave", back.GetProperty("label").GetString());
+        Assert.NotNull(_google.Master(uid));
+        Assert.Equal("restore-master", _google.Writes[^1].Kind);
+        Assert.Equal(AlertTypes.Alarm, (await _store.EventTypesAsync(CancellationToken.None))[AlertPlanner.EventIdFor(uid)]);
+        Assert.DoesNotContain(await _store.EventChangesAsync(CancellationToken.None), change => change.Deleted);
+    }
+
+    [Fact]
+    public async Task Undo_of_a_delete_lists_the_countdowns_alert_again()
+    {
+        using var owner = Owner();
+        using var created = await Send(owner, "POST", "/api/alerts/countdowns",
+            Body(label: "Leave", targetAt: "2026-10-28T14:00:00Z", alarm: true));
+        var id = (await CountdownsIn(created)).Single().GetProperty("id").GetGuid();
+        await Send(owner, "DELETE", $"/api/alerts/countdowns/{id}", null);
+        await Send(owner, "POST", $"/api/alerts/countdowns/{id}/restore", null);
+
+        _clock.Now = Instant.FromUtc(2026, 10, 28, 14, 0, 30);
+        await _app.Factory.Services.GetRequiredService<CalendarAlertWorker>().TickAsync(CancellationToken.None);
+
+        // Listed again, where a deleted one never is (An_alarm_countdown_deleted_before_its_target_never_rings).
+        Assert.Contains(
+            (await StatusAsync(owner)).GetProperty("alerts").EnumerateArray(), alert => alert.GetProperty("title").GetString() == "Leave");
+    }
+
+    [Fact]
+    public async Task Undo_of_a_countdown_never_deleted_or_deleted_over_a_day_ago_is_not_found()
+    {
+        using var owner = Owner();
+        using var created = await Send(owner, "POST", "/api/alerts/countdowns", Home);
+        var id = (await CountdownsIn(created)).Single().GetProperty("id").GetGuid();
+
+        using var never = await Send(owner, "POST", $"/api/alerts/countdowns/{id}/restore", null);
+        Assert.Equal(HttpStatusCode.NotFound, never.StatusCode);
+
+        await Send(owner, "DELETE", $"/api/alerts/countdowns/{id}", null);
+        _clock.Now += Duration.FromHours(25);
+        using var late = await Send(owner, "POST", $"/api/alerts/countdowns/{id}/restore", null);
+        Assert.Equal(HttpStatusCode.NotFound, late.StatusCode);
+        Assert.Empty(await _store.CountdownsAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Undo_that_google_refuses_leaves_the_countdown_deleted()
+    {
+        using var owner = Owner();
+        using var created = await Send(owner, "POST", "/api/alerts/countdowns", Home);
+        var id = (await CountdownsIn(created)).Single().GetProperty("id").GetGuid();
+        await Send(owner, "DELETE", $"/api/alerts/countdowns/{id}", null);
+        _google.RefusingWrites = (HttpStatusCode.Forbidden, null);
+
+        using var restored = await Send(owner, "POST", $"/api/alerts/countdowns/{id}/restore", null);
+
+        Assert.Equal(HttpStatusCode.BadGateway, restored.StatusCode);
+        Assert.Empty(await _store.CountdownsAsync(CancellationToken.None));
+
+        _google.RefusingWrites = null;
+        using var again = await Send(owner, "POST", $"/api/alerts/countdowns/{id}/restore", null);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Single(await _store.CountdownsAsync(CancellationToken.None));
     }
 }

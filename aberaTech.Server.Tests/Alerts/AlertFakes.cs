@@ -607,9 +607,37 @@ internal sealed class InMemoryAlertStore : IAlertStore
         }
     }
 
-    public Task<bool> DeleteCountdownAsync(Guid id, CancellationToken cancellationToken)
+    private readonly Dictionary<Guid, (AlertCountdown Countdown, Instant At)> _deletedCountdowns = [];
+
+    public Task<bool> DeleteCountdownAsync(Guid id, Instant at, CancellationToken cancellationToken)
     {
-        lock (_lock) return Task.FromResult(_countdowns.Remove(id));
+        lock (_lock)
+        {
+            if (!_countdowns.Remove(id, out var countdown)) return Task.FromResult(false);
+            _deletedCountdowns[id] = (countdown, at);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<(CountdownRestore Outcome, AlertCountdown? Countdown)> RestoreCountdownAsync(
+        Guid id, Instant deletedSince, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            if (!_deletedCountdowns.TryGetValue(id, out var deleted) || deleted.At < deletedSince)
+            {
+                return Task.FromResult<(CountdownRestore, AlertCountdown?)>((CountdownRestore.NotFound, null));
+            }
+
+            if (_countdowns.Count >= AlertCountdowns.MaxCountdowns)
+            {
+                return Task.FromResult<(CountdownRestore, AlertCountdown?)>((CountdownRestore.Full, null));
+            }
+
+            _deletedCountdowns.Remove(id);
+            _countdowns[id] = deleted.Countdown;
+            return Task.FromResult<(CountdownRestore, AlertCountdown?)>((CountdownRestore.Restored, deleted.Countdown));
+        }
     }
 }
 

@@ -81,7 +81,7 @@ public static class OneTimeAlarms
             if (!countdown.Alarm || countdown.Repeat != CountdownRepeats.None || countdown.CalendarEventId is not { } uid) continue;
             if (countdown.TargetAt > now) continue;
             if (!acknowledged.ContainsKey(AlertPlanner.KeyFor(uid, countdown.TargetAt))) continue;
-            gone |= await store.DeleteCountdownAsync(countdown.Id, cancellationToken);
+            gone |= await store.DeleteCountdownAsync(countdown.Id, now, cancellationToken);
         }
 
         return gone;

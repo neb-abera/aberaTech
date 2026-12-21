@@ -248,8 +248,16 @@ public interface IAlertStore
     /// <summary>Replaces every field but the id and the creation time. False when there is no such countdown.</summary>
     Task<bool> UpdateCountdownAsync(AlertCountdown countdown, CancellationToken cancellationToken);
 
-    /// <summary>False when there was no such countdown.</summary>
-    Task<bool> DeleteCountdownAsync(Guid id, CancellationToken cancellationToken);
+    /// <summary>
+    /// Marks it deleted at <paramref name="at"/>: no read sees it, and it
+    /// stays for <see cref="RestoreCountdownAsync"/>. False when there was no
+    /// such countdown.
+    /// </summary>
+    Task<bool> DeleteCountdownAsync(Guid id, Instant at, CancellationToken cancellationToken);
+
+    /// <summary>Brings back a countdown deleted at or after <paramref name="deletedSince"/>, under its own id.</summary>
+    Task<(CountdownRestore Outcome, AlertCountdown? Countdown)> RestoreCountdownAsync(
+        Guid id, Instant deletedSince, CancellationToken cancellationToken);
 }
 
 /// <summary>The store in the scheduling database, which the site already has.</summary>
@@ -497,6 +505,9 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
         await database.AlertNotificationDelays.Where(row => row.StartsAt < before).ExecuteDeleteAsync(cancellationToken);
         // A routine deleted before the window goes for good, its steps and history with it.
         await database.AlertRoutines.IgnoreQueryFilters()
+            .Where(row => row.DeletedAt != null && row.DeletedAt < before)
+            .ExecuteDeleteAsync(cancellationToken);
+        await database.AlertCountdowns.IgnoreQueryFilters()
             .Where(row => row.DeletedAt != null && row.DeletedAt < before)
             .ExecuteDeleteAsync(cancellationToken);
     }
@@ -1169,6 +1180,27 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                     .SetProperty(row => row.UpdatedAt, countdown.UpdatedAt),
                 cancellationToken) == 1;
 
-    public async Task<bool> DeleteCountdownAsync(Guid id, CancellationToken cancellationToken) =>
-        await database.AlertCountdowns.Where(row => row.Id == id).ExecuteDeleteAsync(cancellationToken) > 0;
+    public async Task<bool> DeleteCountdownAsync(Guid id, Instant at, CancellationToken cancellationToken) =>
+        await database.AlertCountdowns.Where(row => row.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.DeletedAt, at), cancellationToken) > 0;
+
+    public async Task<(CountdownRestore Outcome, AlertCountdown? Countdown)> RestoreCountdownAsync(
+        Guid id, Instant deletedSince, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({CountdownsLock})", cancellationToken);
+        var deleted = database.AlertCountdowns.IgnoreQueryFilters()
+            .Where(row => row.Id == id && row.DeletedAt != null && row.DeletedAt >= deletedSince);
+        var row = await deleted.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+        if (row is null) return (CountdownRestore.NotFound, null);
+        if (await database.AlertCountdowns.CountAsync(cancellationToken) >= AlertCountdowns.MaxCountdowns)
+        {
+            return (CountdownRestore.Full, null);
+        }
+
+        await deleted.ExecuteUpdateAsync(set => set.SetProperty(record => record.DeletedAt, (Instant?)null), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return (CountdownRestore.Restored, new AlertCountdown(
+            row.Id, row.Label, row.TargetAt, row.TimeZone, row.UpdatedAt, row.Alarm, row.CalendarEventId, row.Repeat, row.RepeatEvery));
+    }
 }

@@ -145,6 +145,30 @@ public sealed class DevelopmentCalendarTests : IDisposable
         Assert.Equal("E2E daily", fake.Google.Master("e2e-daily")!.Value.Summary);
     }
 
+    /// <summary>
+    /// Undo on the development copy, against its fake Google and its
+    /// Postgres store: a deleted series comes back on the list and out of
+    /// the fake's trash, and nothing reaches a real calendar (abera-alarms #131).
+    /// </summary>
+    [PostgresFact]
+    public async Task A_deleted_event_comes_back_with_undo_in_the_fake_google_and_on_the_list()
+    {
+        using var owner = Owner();
+        using var first = await owner.PostAsync("/api/alerts/fake/reset", null);
+        var review = JsonDocument.Parse(await first.Content.ReadAsStringAsync()).RootElement.GetProperty("alerts").EnumerateArray()
+            .First(alert => alert.GetProperty("title").GetString() == "E2E review").GetProperty("key").GetString()!;
+        using var deleted = await owner.PostAsync("/api/alerts/events/delete", Json(new { key = review, scope = "series" }));
+        Assert.DoesNotContain("E2E review", Titles(JsonDocument.Parse(await deleted.Content.ReadAsStringAsync()).RootElement));
+
+        using var restored = await owner.PostAsync("/api/alerts/events/restore", Json(new { key = review, scope = "series" }));
+
+        Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+        Assert.Contains("E2E review", Titles(JsonDocument.Parse(await restored.Content.ReadAsStringAsync()).RootElement));
+        var fake = _app!.Factory.Services.GetRequiredService<FakeAlertServices>();
+        Assert.Equal(["delete-master", "restore-master"], fake.Google.Writes.Select(write => write.Kind));
+        Assert.NotNull(fake.Google.Master("e2e-review"));
+    }
+
     private static StringContent Json(object body) =>
         new(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
 

@@ -483,6 +483,114 @@ public sealed class GoogleAlertEvents(
     }
 
     /// <summary>
+    /// Undoes <see cref="DeleteAsync"/>: a deleted event comes out of
+    /// Google's trash, or a canceled occurrence of a series comes back, with
+    /// its title, place, times and reminders. events.patch with status
+    /// confirmed is the restore. The series is found with showDeleted, since
+    /// a deleted one is listed only then, and an occurrence by the instance
+    /// id Google gives it: the series' id and its original start in UTC.
+    /// </summary>
+    /// <param name="eventId">The event's UID.</param>
+    /// <param name="originalStart">The start of the occurrence that was deleted.</param>
+    /// <param name="series">The whole event was deleted.</param>
+    /// <returns>
+    /// The outcome, and for an event that does not repeat, the event as
+    /// Google holds it again, to plan from until the feed lists it: a delete
+    /// forgets the row an event made through /alerts is planned from.
+    /// </returns>
+    public async Task<(EventWriteOutcome Outcome, CreatedAlertEvent? Event)> RestoreAsync(
+        string eventId, Instant originalStart, bool series, CancellationToken cancellationToken)
+    {
+        // A UID too long for the key column is kept as its hash, which Google cannot look up.
+        if (eventId.Length == 0 || eventId.StartsWith("sha256:", StringComparison.Ordinal))
+        {
+            return (EventWriteOutcome.Failed(CalendarWriteMessages.NotFound), null);
+        }
+
+        var (calendar, token, problem) = await ReadyAsync(cancellationToken);
+        if (problem is not null) return (EventWriteOutcome.Failed(problem), null);
+
+        try
+        {
+            using var find = Request(
+                HttpMethod.Get, $"{Api}{Escape(calendar!)}/events?iCalUID={Escape(eventId)}&showDeleted=true&maxResults=50", token!);
+            using var listed = await http.SendAsync(find, cancellationToken);
+            if (!listed.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Google answered {StatusCode} looking up an event for /alerts.", (int)listed.StatusCode);
+                return (EventWriteOutcome.Failed(CalendarWriteMessages.Refused(listed.StatusCode)), null);
+            }
+
+            var master = MasterWithDeleted(await listed.Content.ReadAsStringAsync(cancellationToken));
+            if (master is null) return (EventWriteOutcome.Failed(CalendarWriteMessages.NotFound), null);
+            if (!master.Value.OrganisedHere) return (EventWriteOutcome.Failed(CalendarWriteMessages.OnlyOrganizer), null);
+
+            var target = series || !master.Value.Recurring
+                ? master.Value.Id
+                : $"{master.Value.Id}_{InstantPattern.Create("uuuuMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture).Format(originalStart)}";
+            using var patch = Request(HttpMethod.Patch, $"{Api}{Escape(calendar!)}/events/{Escape(target)}?sendUpdates=none", token!);
+            patch.Content = new StringContent(JsonSerializer.Serialize(new { status = "confirmed" }), Encoding.UTF8, "application/json");
+            using var restored = await http.SendAsync(patch, cancellationToken);
+            var answer = await restored.Content.ReadAsStringAsync(cancellationToken);
+            if (restored.IsSuccessStatusCode)
+            {
+                var made = master.Value.Recurring ? null : Created(eventId, answer);
+                return (new EventWriteOutcome(null, false, master.Value.Recurring && series), made);
+            }
+
+            logger.LogWarning("Google answered {StatusCode} to an event restore from /alerts.", (int)restored.StatusCode);
+            return (EventWriteOutcome.Failed(Refusal(restored.StatusCode, answer)), null);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException
+                                          && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("Google Calendar did not answer an event restore from /alerts ({Failure}).", exception.GetType().Name);
+            return (EventWriteOutcome.Failed(CalendarWriteMessages.Unreachable), null);
+        }
+    }
+
+    /// <summary>An event Google answered with, as a created event: its title, place, times, popup reminder and mark. Null when it has no timed start and end.</summary>
+    internal static CreatedAlertEvent? Created(string eventId, string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var item = document.RootElement;
+        var (start, _) = When(item, "start");
+        var (end, _) = When(item, "end");
+        if (start is null || end is null) return null;
+        var title = item.TryGetProperty("summary", out var summary) ? summary.GetString() ?? "" : "";
+        var location = item.TryGetProperty("location", out var place) ? place.GetString() : null;
+        var lead = item.TryGetProperty("reminders", out var reminders)
+                   && reminders.TryGetProperty("overrides", out var overrides)
+                   && overrides.ValueKind == JsonValueKind.Array
+                   && overrides.EnumerateArray().FirstOrDefault() is { ValueKind: JsonValueKind.Object } first
+                   && first.TryGetProperty("minutes", out var minutes)
+            ? minutes.GetInt32()
+            : 0;
+        var description = item.TryGetProperty("description", out var text) ? text.GetString() : null;
+        var critical = description?.Contains(AlertPlanner.CriticalMark, StringComparison.OrdinalIgnoreCase) == true;
+        return new CreatedAlertEvent(eventId, title, location, start.Value, end.Value, lead, critical);
+    }
+
+    /// <summary>The series or single event for a UID, deleted or not: its id, whether this calendar organizes it, and whether it repeats.</summary>
+    internal static (string Id, bool OrganisedHere, bool Recurring)? MasterWithDeleted(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (!document.RootElement.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array) return null;
+
+        foreach (var item in items.EnumerateArray())
+        {
+            if (item.TryGetProperty("recurringEventId", out _)) continue;
+            if (!item.TryGetProperty("id", out var id) || id.GetString() is not { Length: > 0 } eventId) continue;
+            var here = !item.TryGetProperty("organizer", out var organizer)
+                       || (organizer.TryGetProperty("self", out var self) && self.ValueKind == JsonValueKind.True);
+            var recurring = item.TryGetProperty("recurrence", out var rules) && rules.ValueKind == JsonValueKind.Array && rules.GetArrayLength() > 0;
+            return (eventId, here, recurring);
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// The master event for an occurrence, and for one occurrence of a
     /// series, the instance at its start. Or why there is none.
     /// </summary>

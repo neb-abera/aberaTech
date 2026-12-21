@@ -456,6 +456,8 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
             entity.Property(countdown => countdown.CalendarEventId).HasMaxLength(AlertPlanner.MaxKeyLength);
             entity.Property(countdown => countdown.Repeat).HasMaxLength(CountdownRepeats.MaxLength).HasDefaultValue(CountdownRepeats.None).IsRequired();
             entity.Property(countdown => countdown.RepeatEvery).HasDefaultValue(1);
+            // A deleted countdown is kept for Undo, and no query sees it.
+            entity.HasQueryFilter(countdown => countdown.DeletedAt == null);
         });
 
         builder.Entity<AlertSkipRecord>(entity =>
