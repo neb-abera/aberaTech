@@ -428,7 +428,7 @@ export default function RoutesCard() {
             <li key={t.courseId}>
               <CourseLink id={t.courseId}>{t.name}</CourseLink>
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {`${t.km.toFixed(1)} km · ${driveText(t.drive)}`}
+                {`${t.km.toFixed(1)} km route · ${driveText(t.drive)}`}
               </Typography>
               <Typography variant="body2" sx={muted}>
                 Start: {t.start}

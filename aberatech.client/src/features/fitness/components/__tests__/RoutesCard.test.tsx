@@ -52,7 +52,9 @@ describe("RoutesCard", () => {
   it("leads each start with its drive from home", () => {
     render(<RoutesCard />);
     expect(screen.getByText("7.6 km, 14 min drive")).toBeTruthy();
-    expect(screen.getByText(/7\.8 km · 114\.7 km, 80 min drive/)).toBeTruthy();
+    expect(
+      screen.getByText(/7\.8 km route · 114\.7 km, 80 min drive/),
+    ).toBeTruthy();
   });
 
   it("gives no drive in miles", () => {
