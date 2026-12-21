@@ -7,11 +7,12 @@ import { useInPart } from "./Part";
 
 /**
  * The routes saved as Garmin Connect courses and sent to his Forerunner on
- * 20 Dec 2026. Certified courses were drawn from their USATF certificates on
- * OpenStreetMap centerlines, so start and turnaround sit where the
- * certificate puts them. Trail courses are public courses other runners
- * drew. Each name opens the course in Garmin Connect, where Send to Device
- * loads it again.
+ * 20 and 21 Dec 2026. Certified courses were drawn from their USATF
+ * certificates on OpenStreetMap centerlines, so start and turnaround sit
+ * where the certificate puts them. Trail courses are his own copies of
+ * public courses, named "Trail: ..." so the watch's course list tells them
+ * from the time trials. Each name opens the course in Garmin Connect, where
+ * Send to Device loads it again.
  */
 export type WatchRoute = {
   name: string;
@@ -102,46 +103,46 @@ export const CERTIFIED: WatchRoute[] = [
 
 export const TRAILS: WatchRoute[] = [
   {
-    name: "Rock Creek Park Valley and Ridge Loop",
-    courseId: 486361761,
+    name: "Trail: Rock Creek Valley and Ridge",
+    courseId: 535543347,
     distance: "15.98 km",
     garminKm: 15.98,
   },
   {
-    name: "Great Falls Overlook and Billy Goat Trail A",
-    courseId: 89464482,
+    name: "Trail: Great Falls MD Overlook and Billy Goat A",
+    courseId: 535543338,
     distance: "7.11 km",
     garminKm: 7.11,
     note: "From Great Falls Tavern.",
   },
   {
-    name: "Great Falls 3.5",
-    courseId: 41771488,
+    name: "Trail: Great Falls VA",
+    courseId: 535543337,
     distance: "5.45 km",
     garminKm: 5.45,
     note: "Virginia side.",
   },
   {
-    name: "Potomac Heritage and C&O Canal loop",
-    courseId: 321519286,
+    name: "Trail: Potomac Heritage and C&O loop",
+    courseId: 535543343,
     distance: "13.73 km",
     garminKm: 13.73,
   },
   {
-    name: "Sugarloaf Loop",
-    courseId: 321354689,
+    name: "Trail: Sugarloaf Loop",
+    courseId: 535543339,
     distance: "10.71 km",
     garminKm: 10.71,
   },
   {
-    name: "Maryland Heights",
-    courseId: 330541108,
+    name: "Trail: Maryland Heights",
+    courseId: 535543344,
     distance: "7.79 km",
     garminKm: 7.79,
   },
   {
-    name: "Schaeffer 10K++ Course",
-    courseId: 416351142,
+    name: "Trail: Schaeffer Farm 10K",
+    courseId: 535543346,
     distance: "10.57 km",
     garminKm: 10.57,
   },
@@ -195,8 +196,9 @@ export default function RoutesCard() {
         {!inPart && <Typography variant="h6">Routes on your watch</Typography>}
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
           These 17 courses are starred in Garmin Connect and were sent to your
-          Forerunner 970 on 20 Dec 2026. Each loads at the watch&apos;s next
-          sync. A name opens its course, where Send to Device loads it again.
+          Forerunner 970 on 20 and 21 Dec 2026. Each loads at the watch&apos;s
+          next sync. A name opens its course, where Send to Device loads it
+          again.
         </Typography>
 
         <Typography variant="subtitle2" component="h3">
@@ -221,7 +223,8 @@ export default function RoutesCard() {
           Trail runs
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
-          Public courses other runners drew, checked against each trail.{" "}
+          Each name starts with Trail, as on the watch. Each is your copy of a
+          public course another runner drew, checked against the trail.{" "}
           <Link href={TRAIL_PAGE} target="_blank" rel="noopener noreferrer">
             Trail guide
           </Link>

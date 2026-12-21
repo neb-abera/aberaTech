@@ -24,6 +24,13 @@ describe("RoutesCard", () => {
     expect(new Set(ids).size).toBe(17);
   });
 
+  it("names every trail course Trail: and no time trial", () => {
+    for (const route of TRAILS)
+      expect(route.name.startsWith("Trail: ")).toBe(true);
+    for (const route of CERTIFIED)
+      expect(route.name.startsWith("Trail")).toBe(false);
+  });
+
   it("states the certified distance beside Garmin's reading", () => {
     render(<RoutesCard />);
     expect(
