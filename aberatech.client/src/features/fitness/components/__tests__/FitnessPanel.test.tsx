@@ -324,6 +324,33 @@ describe("FitnessPanel", () => {
     expect(tests.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("puts the trends first and the routes second on the Training tab", async () => {
+    // Neb, 2026-12-22: trends, then routes on his watch, then the rest.
+    // An earlier test opens the trends, and the browser remembers it.
+    localStorage.clear();
+    mockOwner();
+    mount("/fitness?tab=training");
+    await screen.findByRole("button", { name: "This week and your trends" });
+    const headings = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '[id^="part-training-"][aria-expanded]',
+      ),
+    );
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      "This week and your trends",
+      "Routes on your watch",
+      "Mileage build toward a Daniels plan",
+      "Plan research: 2-mile and 5K",
+      "Lessons learned",
+      "Next 8 weeks: AeT pace",
+      "How to run a threshold test",
+      "Evoke plan",
+    ]);
+    for (const heading of headings) {
+      expect(heading.getAttribute("aria-expanded")).toBe("false");
+    }
+  });
+
   it("opens the good times on the Calculators tab", async () => {
     mockOwner();
     mount("/fitness?tab=calculators&open=benchmarks");
