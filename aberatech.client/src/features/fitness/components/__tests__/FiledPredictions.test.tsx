@@ -21,7 +21,7 @@ const row: FiledRow = {
   goal: 570,
   dueOn: "2031-12-22",
   predicted: 612,
-  low: 588,
+  low: 588.2,
   high: 640,
   probability: 0.02,
   reachOn: null,

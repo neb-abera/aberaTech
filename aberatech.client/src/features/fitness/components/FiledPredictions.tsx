@@ -191,7 +191,11 @@ export function FiledBlock({
     );
   }
 
-  const value = (v: number | null) => (v === null ? "no value" : format(row.unit, v));
+  // Tenths are for a sprint. A filed range end of a longer run is whole seconds.
+  const value = (v: number | null) =>
+    v === null
+      ? "no value"
+      : format(row.unit, TIME_UNITS.has(row.unit) && v >= 120 ? Math.round(v) : v);
   const result = resultFor(filing, row.key);
   const shift = moved(row, live);
   const due = row.dueOn ? longDate(row.dueOn) : null;
