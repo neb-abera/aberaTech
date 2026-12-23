@@ -1,0 +1,275 @@
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import * as React from "react";
+import {
+  type Filing,
+  type FiledRow,
+  type FilingPlanRequest,
+  fileFilings,
+  type GoalForecast,
+  linkFilingNotion,
+} from "../core/api";
+import { longDate } from "../core/basis";
+import {
+  moved,
+  movedCount,
+  resultFor,
+  tierCounts,
+} from "../core/filings";
+import { formatChance, formatSeconds } from "../core/format";
+
+type Format = (unit: string, value: number) => string;
+
+const TIME_UNITS = new Set(["s", "s/mi"]);
+
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+function dayOf(iso: string): string {
+  return longDate(iso.slice(0, 10));
+}
+
+/** A change in the row's unit, said in words: "7 s faster", "3 lb higher". */
+export function changeText(unit: string, change: number, format: Format): string {
+  const size = Math.abs(change);
+  if (TIME_UNITS.has(unit)) {
+    const amount = size < 60 ? `${Math.round(size)} s` : formatSeconds(size);
+    return `${amount} ${change < 0 ? "faster" : "slower"}`;
+  }
+  return `${format(unit, size)} ${change < 0 ? "lower" : "higher"}`;
+}
+
+/**
+ * The line above the goals: when the predictions were filed, what the
+ * filing holds, how much of it is scored, and the button that files today's.
+ */
+export function FilingLine({
+  filing,
+  live,
+  plan,
+  onFiled,
+}: {
+  filing: Filing | null;
+  /** Each goal's live forecast, by metric. */
+  live: Map<string, GoalForecast | null | undefined>;
+  /** The plan the filing forecasts; null when the log has no week yet. */
+  plan: FilingPlanRequest | null;
+  onFiled: (filing: Filing) => void;
+}) {
+  const [status, setStatus] = React.useState<string | null>(null);
+  const [notion, setNotion] = React.useState("");
+  const [linking, setLinking] = React.useState(false);
+
+  const file = () => {
+    setStatus("Filing");
+    fileFilings(plan)
+      .then((made) => {
+        setStatus(null);
+        onFiled(made);
+      })
+      .catch((e: unknown) =>
+        setStatus(`Not filed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+  };
+
+  const button = (
+    <Button size="small" variant="outlined" onClick={file} disabled={status === "Filing"}>
+      {filing ? "File again" : "File predictions"}
+    </Button>
+  );
+
+  if (!filing) {
+    return (
+      <Alert severity="info" action={button} data-testid="filing-line">
+        No prediction filed yet. Filing keeps today's forecast for every goal
+        and the plan, read only. The tests you run near each date score it.
+        {status ? ` ${status}.` : ""}
+      </Alert>
+    );
+  }
+
+  const tiers = tierCounts(filing);
+  const shifted = movedCount(filing, live);
+  const { scored, total } = filing.score;
+  return (
+    <Stack spacing={1} data-testid="filing-line">
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={1.5}
+        sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
+      >
+        <Typography variant="body2" color="text.secondary">
+          <strong>Filed predictions</strong> {dayOf(filing.filedOn)}:{" "}
+          {count(tiers.running, "running goal")},{" "}
+          {count(tiers.tertiary, "other goal")}
+          {filing.filing.plan ? ", and the plan" : ""}. {scored} of {total}{" "}
+          scored.
+          {shifted > 0
+            ? ` The live forecast has moved on ${shifted} of them since.`
+            : ""}{" "}
+          {filing.notionUrl ? (
+            <Link href={filing.notionUrl} target="_blank" rel="noopener">
+              Notion page
+            </Link>
+          ) : (
+            <Link component="button" variant="body2" onClick={() => setLinking(!linking)}>
+              Link its Notion page
+            </Link>
+          )}
+          {status ? ` ${status}.` : ""}
+        </Typography>
+        {button}
+      </Stack>
+      {linking && !filing.notionUrl ? (
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <TextField
+            size="small"
+            label="Notion page link"
+            value={notion}
+            onChange={(e) => setNotion(e.target.value)}
+            sx={{ flex: 1, maxWidth: 480 }}
+          />
+          <Button
+            size="small"
+            onClick={() =>
+              linkFilingNotion(filing.id, notion.trim())
+                .then(() => {
+                  setLinking(false);
+                  onFiled({ ...filing, notionUrl: notion.trim() });
+                })
+                .catch((e: unknown) =>
+                  setStatus(e instanceof Error ? e.message : String(e)),
+                )
+            }
+          >
+            Save
+          </Button>
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+}
+
+/** What the filing said for one goal, under its live Forecast. */
+export function FiledBlock({
+  filing,
+  row,
+  live,
+  format,
+}: {
+  filing: Filing | null;
+  row: FiledRow | null;
+  live: GoalForecast | null | undefined;
+  format: Format;
+}) {
+  if (!filing || !row) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        {filing
+          ? "The filing of " + dayOf(filing.filedOn) + " holds no forecast for this goal."
+          : "Not filed yet. File predictions above the goals to keep today's forecast."}
+      </Typography>
+    );
+  }
+
+  const value = (v: number | null) => (v === null ? "no value" : format(row.unit, v));
+  const result = resultFor(filing, row.key);
+  const shift = moved(row, live);
+  const due = row.dueOn ? longDate(row.dueOn) : null;
+
+  return (
+    <Stack spacing={0.75} data-testid="filed-block">
+      <Typography variant="body2">
+        Filed {dayOf(filing.filedOn)}, read only.{" "}
+        <strong>{value(row.predicted)}</strong>
+        {due ? ` on ${due}` : ""}
+        {row.low !== null && row.high !== null
+          ? `, middle 80% ${value(row.low)} to ${value(row.high)}`
+          : ""}
+        .
+        {row.probability !== null && row.goal !== null
+          ? ` Chance of ${value(row.goal)}: ${formatChance(row.probability)}.`
+          : ""}
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        {result?.status === "scored" && result.actual !== null
+          ? `Scored by ${result.actualSource ?? "a test"} on ${longDate(result.actualOn ?? "")}: ${value(result.actual)}` +
+            (result.error !== null ? `, ${changeText(row.unit, result.error, format)} than filed` : "") +
+            (result.inside === null ? "." : result.inside ? ", inside the range." : ", outside the range.")
+          : result?.status === "unscored"
+            ? "No named test within 14 days of the date, so it stays unscored."
+            : result?.status === "awaiting"
+              ? "Waiting for a named test within 14 days after the date."
+              : due
+                ? `A named test within 14 days of ${due} scores it.`
+                : "No date to score it on."}
+        {shift !== null && live?.projected != null
+          ? ` The live forecast is now ${value(live.projected)}, ${changeText(row.unit, shift, format)}.`
+          : ""}
+      </Typography>
+      {row.tier === "primary" && filing.filing.plan ? (
+        <PlanTable filing={filing} />
+      ) : null}
+    </Stack>
+  );
+}
+
+/** The plan's filed checkpoints: the 3200 m and fitness at each stage. */
+function PlanTable({ filing }: { filing: Filing }) {
+  const plan = filing.filing.plan;
+  if (!plan) return null;
+  return (
+    <Stack spacing={0.5}>
+      <Typography variant="body2" color="text.secondary">
+        The plan: the mileage build from {plan.startMiles} to {plan.targetMiles}{" "}
+        miles a week, then {plan.name}. Hours rise from {plan.startHours} to{" "}
+        {plan.targetHours} a week. Weight: {plan.weightBasis}.
+      </Typography>
+      <Table size="small" aria-label="Filed plan checkpoints">
+        <TableHead>
+          <TableRow>
+            <TableCell>Date</TableCell>
+            <TableCell>Stage</TableCell>
+            <TableCell align="right">3200 m</TableCell>
+            <TableCell align="right">Middle 80%</TableCell>
+            <TableCell align="right">VDOT</TableCell>
+            <TableCell>Scored</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {plan.checkpoints.map((c) => {
+            const result = resultFor(filing, `plan:${c.on}`);
+            return (
+              <TableRow key={c.on}>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>{longDate(c.on)}</TableCell>
+                <TableCell>{c.stage}</TableCell>
+                <TableCell align="right">{formatSeconds(c.seconds3200)}</TableCell>
+                <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                  {formatSeconds(c.fast3200)} to {formatSeconds(c.slow3200)}
+                </TableCell>
+                <TableCell align="right">{c.vdot.toFixed(1)}</TableCell>
+                <TableCell>
+                  {result?.status === "scored" && result.actual !== null
+                    ? `VDOT ${result.actual.toFixed(1)}${result.inside ? ", inside" : ", outside"}`
+                    : result?.status === "unscored"
+                      ? "No race in the window"
+                      : "Pending"}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </Stack>
+  );
+}

@@ -137,10 +137,17 @@ const sections: GoalSection[] = [
 ];
 
 function serve(goals: Goals) {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(
-    new Response(JSON.stringify(goals), {
-      headers: { "Content-Type": "application/json" },
-    }),
+  // A fresh body each call: a response is read once. No filing yet.
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    async (input) =>
+      new Response(
+        JSON.stringify(
+          String(input).startsWith("/api/fitness/predictions/filings")
+            ? []
+            : goals,
+        ),
+        { headers: { "Content-Type": "application/json" } },
+      ),
   );
 }
 

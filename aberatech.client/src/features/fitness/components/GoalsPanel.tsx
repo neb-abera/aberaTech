@@ -20,6 +20,8 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import {
+  type Filing,
+  fetchFilings,
   fetchGoals,
   type GoalForecast,
   type GoalRow,
@@ -32,6 +34,8 @@ import {
   saveGoalsDue,
 } from "../core/api";
 import { formatChance, formatSeconds } from "../core/format";
+import { filedRowFor, filingPlan } from "../core/filings";
+import { FiledBlock, FilingLine } from "./FiledPredictions";
 import GoalPage, { type OpenTab } from "./GoalPage";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
@@ -333,6 +337,8 @@ function Points({ value }: { value: number | null }) {
 /** What a goal row needs to open its goal page. */
 interface PageContext {
   goals: Goals;
+  /** The newest filed prediction; null before the first. */
+  filing: Filing | null;
   summary: Summary | null;
   onChanged: () => void;
   onGoalSaved: (row: number, value: number | null) => void;
@@ -519,6 +525,14 @@ function GoalLine({
                     forecast ? (
                       <ForecastLines row={row} forecast={forecast} />
                     ) : null
+                  }
+                  filedParts={
+                    <FiledBlock
+                      filing={page.filing}
+                      row={filedRowFor(page.filing, row.metric)}
+                      live={forecast}
+                      format={formatGoalValue}
+                    />
                   }
                 />
               </Box>
@@ -1213,6 +1227,19 @@ export default function GoalsPanel({
   const [error, setError] = React.useState<string | null>(null);
 
   const [version, setVersion] = React.useState(0);
+  const [filing, setFiling] = React.useState<Filing | null>(null);
+
+  // A filing never changes, so it is read once a visit and replaced only
+  // when a new one is filed.
+  React.useEffect(() => {
+    const controller = new AbortController();
+    fetchFilings(controller.signal)
+      .then((all) => setFiling(all[0] ?? null))
+      .catch(() => {
+        // No filing shown is the same as none filed.
+      });
+    return () => controller.abort();
+  }, []);
 
   React.useEffect(() => {
     void version;
@@ -1230,6 +1257,7 @@ export default function GoalsPanel({
   const page: PageContext | null = goals
     ? {
         goals,
+        filing,
         summary,
         onOpenTab,
         onChanged: () => {
@@ -1272,6 +1300,12 @@ export default function GoalsPanel({
   return (
     <Stack spacing={2}>
       <SourceLine goals={goals} onHoursSaved={() => setVersion((v) => v + 1)} />
+      <FilingLine
+        filing={filing}
+        live={liveForecasts(goals)}
+        plan={summary ? filingPlan(summary) : null}
+        onFiled={setFiling}
+      />
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         Open a goal to change it, see where you are and its forecast, and log
         what feeds it. The forecasts use the model factors set in the{" "}
@@ -1331,4 +1365,13 @@ export default function GoalsPanel({
       <Terms />
     </Stack>
   );
+}
+
+/** Each goal's live forecast, by metric, to tell how far a filing has moved. */
+function liveForecasts(goals: Goals): Map<string, GoalForecast | null | undefined> {
+  const map = new Map<string, GoalForecast | null | undefined>();
+  for (const section of goals.sections) {
+    for (const row of section.rows) if (row.metric) map.set(row.metric, row.forecast);
+  }
+  return map;
 }
