@@ -181,9 +181,15 @@ public sealed class RoutineExceptionsTests
             [new RoutineOutcome(Id, "2026-12-16T06:45", RoutineOutcomes.DoneStatus, "Wake up", Local(16, 5, 30), Local(16, 5, 20), null)]);
         var completed = new HashSet<string>(StringComparer.Ordinal) { RoutineRings.StepKey(Id, "2026-12-16T06:45", Meds) };
 
-        var rings = RoutineRings.Plan([routine], NewYork, Midnight(16), Midnight(17), ThreeHours, completed, outcomes);
+        // The check-off alone keys on the exception day's stamp: the ring and
+        // the open step still ring.
+        var checkedOff = RoutineRings.Plan([routine], NewYork, Midnight(16), Midnight(17), ThreeHours, completed, null);
+        Assert.Equal([null, Beauty], checkedOff.Select(ring => ring.StepId));
 
-        Assert.Equal([Beauty], rings.Select(ring => ring.StepId));
+        // Done on that stamp silences the ring and its open step too (Neb,
+        // 2026-12-23: done with it as is).
+        var rings = RoutineRings.Plan([routine], NewYork, Midnight(16), Midnight(17), ThreeHours, completed, outcomes);
+        Assert.Empty(rings);
     }
 
     // ------------------------------------------------------------------ cycles matched by date
