@@ -61,12 +61,13 @@ export const TAB_SLUGS: readonly string[] = [
  * The slug goes in the address as `open`, so a link lands on a section.
  */
 const PARTS: Readonly<Record<string, readonly string[]>> = {
-  // Neb, 2026-12-17: he follows no plan yet. He builds mileage toward a
-  // Daniels 1500 m to 2-mile plan, so the build leads and the Evoke plan,
-  // the AeT pace outlook, and the threshold test go last.
+  // Neb, 2026-12-22: his trends lead, the routes on his watch come second,
+  // and the rest keep their order. He follows no plan yet (2026-12-17), so
+  // the mileage build comes before the research and the Evoke plan is last.
   training: [
-    "build",
     "trends",
+    "routes",
+    "build",
     "research",
     "lessons",
     "outlook",
@@ -351,16 +352,19 @@ export default function FitnessPanel() {
       <Section index={1} tab={tab} visited={visited}>
         <Stack spacing={2}>
           <Part
-            title="Mileage build toward a Daniels plan"
-            {...part("training", "build")}
-          >
-            <BuildWeekCard summary={summary} />
-          </Part>
-          <Part
             title="This week and your trends"
             {...part("training", "trends")}
           >
             <Dashboard summary={summary} />
+          </Part>
+          <Part title="Routes on your watch" {...part("training", "routes")}>
+            <RoutesCard />
+          </Part>
+          <Part
+            title="Mileage build toward a Daniels plan"
+            {...part("training", "build")}
+          >
+            <BuildWeekCard summary={summary} />
           </Part>
           <Part
             title="Plan research: 2-mile and 5K"
@@ -379,9 +383,6 @@ export default function FitnessPanel() {
             {...part("training", "tests")}
           >
             <TestProtocolCard />
-          </Part>
-          <Part title="Routes on your watch" {...part("training", "routes")}>
-            <RoutesCard />
           </Part>
           <Part title="Evoke plan" {...part("training", "evoke")}>
             <TrainingPlanPanel />
