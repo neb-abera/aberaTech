@@ -21,6 +21,47 @@ public class FitnessDbContext(DbContextOptions<FitnessDbContext> options) : DbCo
     public DbSet<OneDriveConnection> OneDriveConnections => Set<OneDriveConnection>();
 
     public DbSet<DxaScan> DxaScans => Set<DxaScan>();
+    public DbSet<PredictionFiling> Filings => Set<PredictionFiling>();
+
+    /// <summary>
+    /// A filing is read only. Refused here: a delete, and any change but
+    /// setting its Notion link for the first time.
+    /// </summary>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        RefuseFilingChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        RefuseFilingChanges();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void RefuseFilingChanges()
+    {
+        foreach (var entry in ChangeTracker.Entries<PredictionFiling>())
+        {
+            if (entry.State == EntityState.Deleted)
+            {
+                throw new FilingLockedException("A filed prediction is never deleted.");
+            }
+
+            if (entry.State != EntityState.Modified) continue;
+
+            foreach (var property in entry.Properties.Where(p => p.IsModified))
+            {
+                var linkSetOnce = property.Metadata.Name == nameof(PredictionFiling.NotionUrl)
+                                  && property.OriginalValue is null;
+                if (!linkSetOnce)
+                {
+                    throw new FilingLockedException(
+                        $"A filed prediction is read only. {property.Metadata.Name} cannot change.");
+                }
+            }
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -90,8 +131,14 @@ public class FitnessDbContext(DbContextOptions<FitnessDbContext> options) : DbCo
         modelBuilder.Entity<RaceResult>().HasIndex(r => r.Date);
         modelBuilder.Entity<TrainingPlace>().Property(p => p.Place).HasMaxLength(128);
 
+        modelBuilder.Entity<PredictionFiling>().HasIndex(f => f.FiledAt);
+        modelBuilder.Entity<PredictionFiling>().Property(f => f.NotionUrl).HasMaxLength(512);
+
         modelBuilder.Entity<OwnerDocument>().HasKey(d => d.Key);
         modelBuilder.Entity<OwnerDocument>().Property(d => d.Key).HasMaxLength(64);
         modelBuilder.Entity<OwnerDocument>().Property(d => d.Json).HasColumnType("jsonb");
     }
 }
+
+/// <summary>A change to a filed prediction, which is read only.</summary>
+public sealed class FilingLockedException(string message) : InvalidOperationException(message);
