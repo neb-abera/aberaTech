@@ -1,4 +1,6 @@
+import { weekText } from "./format";
 import type {
+  FiledPredictionDocument,
   Filing,
   FiledRow,
   FilingPlanRequest,
@@ -108,4 +110,28 @@ export function tierCounts(filing: Filing): {
     running: rows.filter((r) => r.tier !== "tertiary").length,
     tertiary: rows.filter((r) => r.tier === "tertiary").length,
   };
+}
+
+/**
+ * What a filing assumed, so a score is read against the inputs that made it:
+ * the running week, what rode along beside it, and every model factor.
+ */
+export function assumptionsText(document: FiledPredictionDocument): string | null {
+  const { week, factors } = document;
+  if (!week || !factors) return null;
+  const names = (on: boolean) =>
+    factors
+      .filter((f) => f.on === on)
+      .map((f) => f.name.toLowerCase())
+      .join(", ");
+  const on = names(true);
+  const off = names(false);
+  return [
+    `${weekText(week.runningHours, week.liftingHours, week.cardio)}, from ${week.basis}.`,
+    `Your log's last 8 weeks show ${week.loggedRunningHours.toFixed(1)} h of running.`,
+    on ? `Factors on: ${on}.` : "",
+    off ? `Off: ${off}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

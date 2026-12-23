@@ -275,6 +275,43 @@ public sealed class PredictionFilingEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_filing_records_every_factor_and_the_week_it_assumed()
+    {
+        // Neb, 2026-12-23: file it so the model factors are included, and
+        // say which weekly running hours it used.
+        var path = Path.Combine(_directory, "physical fitness goals.xlsx");
+        File.WriteAllBytes(path, WorkbookFixture.Build(WorkbookFixture.WithLifetime()));
+        using var app = new FitnessApp(builder => builder.UseSetting("OneDrive:LocalWorkbookPath", path));
+        await app.SeedAsync(FitnessSeed.AthleteAsync);
+        using var client = app.Factory.CreateClient();
+
+        var plan = new FilingPlanRequest("Daniels' 45-mile 1,500 m to 2-mile plan", 3.4, 8.1, 19, 45, "2026-12-14", "2027-05-30");
+        var response = await client.PostAsJsonAsync("/api/fitness/predictions/filings", new FilePredictionRequest(plan, 8.1),
+            TestContext.Current.CancellationToken);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var document = (await response.Content.ReadFromJsonAsync<FilingDto>(TestContext.Current.CancellationToken))!.Filing;
+
+        Assert.Equal(2, document.Version);
+        Assert.Equal(ModelFactors.All.Select(f => f.Id), document.Factors!.Select(f => f.Id));
+        Assert.Contains(document.Factors!, f => f.Id == ModelFactors.RaceWeight && f.On);
+        Assert.Contains(document.Factors!, f => f.Id == ModelFactors.CrossTraining && f.On);
+        Assert.Equal(8.1, document.WeeklyHours, precision: 6);
+        Assert.Equal(8.1, document.Week!.RunningHours, precision: 6);
+        Assert.Contains("Daniels", document.Week.Basis);
+        Assert.True(document.Week.LoggedRunningHours > 0);
+    }
+
+    [Fact]
+    public async Task A_running_week_past_40_hours_is_refused()
+    {
+        using var app = new FitnessApp();
+        using var client = app.Factory.CreateClient();
+        var response = await client.PostAsJsonAsync("/api/fitness/predictions/filings", new FilePredictionRequest(null, 41),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task A_plan_that_ends_before_its_build_is_refused()
     {
         using var app = new FitnessApp();

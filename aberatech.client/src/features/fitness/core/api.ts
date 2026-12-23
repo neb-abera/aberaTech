@@ -1519,6 +1519,24 @@ export interface FiledPredictionDocument {
   rows: FiledRow[];
   plan: FiledPlan | null;
   notFiled: string[];
+  /** Every model factor and whether it was on. Filings before version 2 lack it. */
+  factors?: FiledFactor[] | null;
+  /** The running week assumed, and the lifting and cardio beside it. */
+  week?: FiledWeek | null;
+}
+
+export interface FiledFactor {
+  id: string;
+  name: string;
+  on: boolean;
+}
+
+export interface FiledWeek {
+  runningHours: number;
+  basis: string;
+  loggedRunningHours: number;
+  liftingHours: number;
+  cardio: CardioWeek[];
 }
 
 export interface FilingResult {
@@ -1549,8 +1567,10 @@ export const fetchFilings = (signal?: AbortSignal) =>
 export async function fileFilings(
   plan: FilingPlanRequest | null,
 ): Promise<Filing> {
+  // The plan's week is the running every goal is filed at (Neb, 2026-12-23).
   const response = await send("/api/fitness/predictions/filings", "POST", {
     plan,
+    weeklyHours: plan?.targetHours ?? null,
   });
   return (await response.json()) as Filing;
 }

@@ -25,7 +25,23 @@ public sealed record FilingPlanRequest(
     string BuildEndsOn,
     string PlanEndsOn);
 
-public sealed record FilePredictionRequest(FilingPlanRequest? Plan);
+/// <param name="WeeklyHours">The running week to file at. Null files at the Forecast's week.</param>
+public sealed record FilePredictionRequest(FilingPlanRequest? Plan, double? WeeklyHours = null);
+
+/// <summary>One model factor as it stood when the filing was made.</summary>
+public sealed record FiledFactor(string Id, string Name, bool On);
+
+/// <summary>The week every goal was forecast at: running, and what rode along beside it.</summary>
+/// <param name="RunningHours">The running hours a week the forecast assumes.</param>
+/// <param name="LoggedRunningHours">The running the log's last eight weeks show, for comparison.</param>
+/// <param name="LiftingHours">The lifting a week from the log, carried beside the running.</param>
+/// <param name="Cardio">The bike, air bike, ski erg, and rower a week from the log, each with the running it counts as.</param>
+public sealed record FiledWeek(
+    double RunningHours,
+    string Basis,
+    double LoggedRunningHours,
+    double LiftingHours,
+    IReadOnlyList<CardioWeek> Cardio);
 
 public sealed record FilingNotionUpdate(string Url);
 
@@ -87,7 +103,9 @@ public sealed record FiledPredictionDocument(
     string? RaceWeightNote,
     IReadOnlyList<FiledRow> Rows,
     FiledPlan? Plan,
-    IReadOnlyList<string> NotFiled);
+    IReadOnlyList<string> NotFiled,
+    IReadOnlyList<FiledFactor>? Factors = null,
+    FiledWeek? Week = null);
 
 /// <summary>How a filed value stands against what happened.</summary>
 /// <param name="Status">pending (before its date), awaiting (in the 14 days after it, no test yet), scored, or unscored (no named test within 14 days).</param>
@@ -132,7 +150,8 @@ public static class PredictionFilings
     /// <summary>A test this many days either side of a date scores it.</summary>
     public const int WindowDays = 14;
 
-    public const int DocumentVersion = 1;
+    /// <summary>2 added every factor by name and the week split (2026-12-23). Version 1 filings lack both.</summary>
+    public const int DocumentVersion = 2;
 
     /// <summary>Kilometers in a mile. Neb reads distances in SI (2026-12-21).</summary>
     private const double MileKm = 1.609344;
@@ -163,9 +182,10 @@ public static class PredictionFilings
             CancellationToken cancellationToken) =>
         {
             if (request.Plan is { } plan && Invalid(plan) is { } why) return Fail(why);
+            if (request.WeeklyHours is <= 0 or > 40) return Fail("The running week is 0 to 40 hours.");
 
             var now = clock.GetCurrentInstant();
-            var document = await BuildAsync(database, source, cache, now, request.Plan, cancellationToken);
+            var document = await BuildAsync(database, source, cache, now, request.Plan, cancellationToken, request.WeeklyHours);
             if (document.Rows.Count == 0)
             {
                 return Fail("Nothing to file: the goals workbook could not be read, or no goal has a forecast.");
@@ -234,11 +254,12 @@ public static class PredictionFilings
         PosteriorCache cache,
         Instant now,
         FilingPlanRequest? plan,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        double? weeklyHours = null)
     {
         OutlookReports.Frame? frame = null;
         var goals = await GoalReports.BuildAsync(
-            database, source, null, 1.0, cache, now, cancellationToken, ranges: true, onFrame: f => frame = f);
+            database, source, weeklyHours, 1.0, cache, now, cancellationToken, ranges: true, onFrame: f => frame = f);
 
         var rows = new List<FiledRow>();
         var notFiled = new List<string>();
@@ -274,6 +295,14 @@ public static class PredictionFilings
         }
 
         var settings = await database.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Id == 1, cancellationToken);
+        var disabled = settings?.DisabledFactors ?? [.. ModelFactors.OffByDefault];
+        var factors = ModelFactors.All
+            .Select(f => new FiledFactor(f.Id, f.Name, ModelFactors.IsOn(disabled, f.Id)))
+            .ToArray();
+        var basis = weeklyHours is { } named && plan is not null && Math.Abs(named - plan.TargetHours) < 0.05
+            ? $"the week of {plan.Name}, {plan.TargetMiles} miles at Easy pace"
+            : goals.WeekBasis;
+        var week = frame is null ? null : WeekOf(frame, goals.WeeklyHours, basis);
         var filedPlan = plan is not null && frame is not null
             ? await PlanAsync(database, cache, now, plan, frame, goals.DueOn, cancellationToken)
             : null;
@@ -283,14 +312,29 @@ public static class PredictionFilings
             now.ToString("uuuu-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
             Iso(now.InUtc().Date),
             goals.WeeklyHours,
-            goals.WeekBasis,
+            basis,
             goals.DueOn,
-            (settings?.DisabledFactors ?? [.. ModelFactors.OffByDefault]).Order(StringComparer.Ordinal).ToArray(),
+            disabled.Order(StringComparer.Ordinal).ToArray(),
             goals.WorkoutsThrough,
             goals.RaceWeightNote,
             rows.OrderBy(r => TierRank(r.Tier)).ToArray(),
             filedPlan,
-            notFiled);
+            notFiled,
+            factors,
+            week);
+    }
+
+    /// <summary>The running the forecast assumed, and the lifting and cardio the log carries beside it.</summary>
+    internal static FiledWeek WeekOf(OutlookReports.Frame frame, double runningHours, string basis)
+    {
+        var athlete = frame.Athlete;
+        var cross = athlete.CrossDose?.RunningHours ?? 0;
+        return new FiledWeek(
+            Math.Round(runningHours, 2),
+            basis,
+            Math.Round(Math.Max(0, athlete.MeasuredDose.RunningHours - cross), 2),
+            Math.Round(athlete.MeasuredDose.StrengthHours, 2),
+            athlete.Cardio ?? []);
     }
 
     /// <summary>The lifetime run is primary, the other runs secondary, the rest tertiary. Neb, 2026-12-22.</summary>

@@ -21,6 +21,7 @@ import {
 } from "../core/api";
 import { longDate } from "../core/basis";
 import {
+  assumptionsText,
   moved,
   movedCount,
   resultFor,
@@ -149,6 +150,11 @@ export function FilingLine({
         </Typography>
         {button}
       </Stack>
+      {assumptionsText(filing.filing) ? (
+        <Typography variant="body2" color="text.secondary" data-testid="filing-assumptions">
+          {assumptionsText(filing.filing)}
+        </Typography>
+      ) : null}
       {linking && !filing.notionUrl ? (
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <TextField

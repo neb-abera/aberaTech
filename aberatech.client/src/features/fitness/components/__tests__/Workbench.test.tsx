@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NumberInput } from "../NumberInput";
 import type { SolveResult } from "../../core/api";
-import { Answer, plotAxes, type WorkbenchState, weekText } from "../Workbench";
+import { weekText } from "../../core/format";
+import { Answer, plotAxes, type WorkbenchState } from "../Workbench";
 
 afterEach(() => {
   cleanup();

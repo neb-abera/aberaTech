@@ -159,7 +159,7 @@ describe("FilingLine", () => {
     );
     expect(spy).toHaveBeenCalledWith(
       "/api/fitness/predictions/filings",
-      expect.objectContaining({ method: "POST", body: JSON.stringify({ plan }) }),
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ plan, weeklyHours: plan.targetHours }) }),
     );
   });
 

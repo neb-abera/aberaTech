@@ -1,3 +1,4 @@
+import type { CardioWeek } from "./api";
 /** Seconds to m:ss or h:mm:ss, for race times and durations. */
 export function formatSeconds(totalSeconds: number): string {
   const seconds = Math.round(totalSeconds);
@@ -182,4 +183,25 @@ export function formatChance(probability: number): string {
 /** A stable goal key for a distance the athlete named themselves. */
 export function goalKey(distanceMeters: number): string {
   return `run-${Math.round(distanceMeters)}m`;
+}
+
+/**
+ * The week a forecast assumes, in Neb's words: running, lifting, and the other
+ * cardio from the log, with what that cardio counts as (Neb, 2026-12-22).
+ */
+export function weekText(
+  runningHours: number,
+  liftingHours: number,
+  cardio: CardioWeek[] | undefined,
+): string {
+  const machines = (cardio ?? []).filter((c) => c.hours >= 0.05);
+  const run = `${runningHours.toFixed(1)} h/week of running`;
+  const lift = `${liftingHours.toFixed(1)} h of lifting`;
+  if (machines.length === 0) return `At ${run} and ${lift}`;
+  const total = machines.reduce((sum, c) => sum + c.hours, 0);
+  const counted = machines.reduce((sum, c) => sum + c.runningHours, 0);
+  const parts = machines
+    .map((c) => `${c.hours.toFixed(1)} h ${c.label}`)
+    .join(", ");
+  return `At ${run}, ${lift}, and ${total.toFixed(1)} h of other cardio (${parts}, counted as ${counted.toFixed(1)} h of running)`;
 }

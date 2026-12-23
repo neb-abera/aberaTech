@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Filing, FiledRow, GoalForecast, Summary } from "../api";
+import type { FiledPredictionDocument, Filing, FiledRow, GoalForecast, Summary } from "../api";
 import { MILE_METERS, nextMonday } from "../buildWeek";
-import { filedRowFor, filingPlan, moved, movedCount, tierCounts } from "../filings";
+import { assumptionsText, filedRowFor, filingPlan, moved, movedCount, tierCounts } from "../filings";
 
 // Easy at 10:00 to 11:00 a mile, the band the Training tab reads.
 const easyBand = {
@@ -100,5 +100,31 @@ describe("moved", () => {
     expect(filedRowFor(filing, "b")?.predicted).toBe(300);
     expect(filedRowFor(filing, null)).toBeNull();
     expect(filedRowFor(null, "b")).toBeNull();
+  });
+});
+
+describe("assumptionsText", () => {
+  it("names the running week, what rode beside it, and every factor", () => {
+    const document = {
+      week: {
+        runningHours: 8.1,
+        basis: "the week of Daniels' plan, 45 miles at Easy pace",
+        loggedRunningHours: 3.09,
+        liftingHours: 2.29,
+        cardio: [{ sport: "cycle", label: "bike", hours: 0.26, runningHours: 0.13 }],
+      },
+      factors: [
+        { id: "race-weight", name: "Race weight", on: true },
+        { id: "cross-training", name: "Cross-training", on: true },
+        { id: "ageing", name: "Ageing", on: false },
+      ],
+    } as unknown as FiledPredictionDocument;
+    expect(assumptionsText(document)).toBe(
+      "At 8.1 h/week of running, 2.3 h of lifting, and 0.3 h of other cardio (0.3 h bike, counted as 0.1 h of running), from the week of Daniels' plan, 45 miles at Easy pace. Your log's last 8 weeks show 3.1 h of running. Factors on: race weight, cross-training. Off: ageing.",
+    );
+  });
+
+  it("says nothing for a filing made before it recorded them", () => {
+    expect(assumptionsText({ week: null, factors: null } as unknown as FiledPredictionDocument)).toBeNull();
   });
 });
