@@ -109,6 +109,33 @@ public sealed class GoalEndpointTests : IDisposable
         Assert.NotEqual("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", response.Content.Headers.ContentType?.MediaType);
     }
 
+    [Theory]
+    [InlineData(7)]
+    [InlineData(13)]
+    [InlineData(20)]
+    [InlineData(30)]
+    public async Task A_lifetime_goal_the_projection_beats_has_a_date_it_is_reached(double hours)
+    {
+        File.WriteAllBytes(WorkbookPath, WorkbookFixture.Build(WorkbookFixture.WithLifetime()));
+        using var app = new FitnessApp(builder => builder.UseSetting("OneDrive:LocalWorkbookPath", WorkbookPath));
+        await SeedAsync(app);
+
+        var client = app.Factory.CreateClient();
+        var goals = await client.GetFromJsonAsync<JsonElement>($"/api/fitness/goals?weeklyHours={hours}", TestContext.Current.CancellationToken);
+        var row = goals.GetProperty("sections")[0].GetProperty("rows")[0];
+        var forecast = row.GetProperty("forecast");
+        var projected = forecast.GetProperty("projected").GetDouble();
+        var reach = forecast.GetProperty("reachOn");
+        TestContext.Current.TestOutputHelper?.WriteLine($"{hours} h: {projected} reach {reach} {forecast.GetProperty("evidence").GetString()}");
+
+        // A central projection that beats the goal within the horizon reached
+        // it on some day, and the page names that day.
+        if (projected <= row.GetProperty("goal").GetDouble())
+        {
+            Assert.Equal(JsonValueKind.String, reach.ValueKind);
+        }
+    }
+
     [Fact]
     public async Task A_lifetime_goal_has_no_due_date_and_is_read_over_five_years()
     {

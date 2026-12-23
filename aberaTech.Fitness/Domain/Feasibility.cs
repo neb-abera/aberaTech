@@ -299,7 +299,7 @@ public static class Feasibility
                 $"The date needs {requiredHours.Value:0.0} h/week; you have said you can give {available:0.0}.",
                 atAvailable is { } months
                     ? $"On {available:0.0} h/week the same target arrives around month {months:0.0} instead. Holding your date would mean finding {requiredHours.Value - available:0.0} more hours a week, or accepting {Format.Clock(BestTime(byDate, goal.DistanceMeters, athlete.AltitudeMeters))} on the day."
-                    : $"On {available:0.0} h/week it does not arrive at all. That week supports VDOT {Trajectory.Ceiling(p, DoseResponse.Allocate(available, athlete.Limits).Dose):0.0}.",
+                    : $"On {available:0.0} h/week it does not arrive at all. That week supports VDOT {Trajectory.Ceiling(p, DoseResponse.Allocate(available, athlete.Limits).Dose) * p.MassFactor:0.0}.",
                 $"your available time: {available:0.0} h/week against {requiredHours.Value:0.0} needed",
                 prescription,
                 atAvailable,

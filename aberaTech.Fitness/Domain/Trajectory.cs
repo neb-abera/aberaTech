@@ -358,7 +358,9 @@ public static class Trajectory
     public static double? MonthsToReach(TrajectoryParameters p, DoseSchedule schedule, double targetVdot)
     {
         if (targetVdot <= p.StartVdot) return 0;
-        if (Ceiling(p, schedule.Target) <= targetVdot) return null;
+        // The curve levels off at the ceiling times the mass factor (VdotAt),
+        // so a goal only racing lighter reaches is still reached.
+        if (Ceiling(p, schedule.Target) * p.MassFactor <= targetVdot) return null;
 
         // With ageing the curve rises, peaks, and falls, so the bracket ends
         // at the peak, where it is still increasing up to.

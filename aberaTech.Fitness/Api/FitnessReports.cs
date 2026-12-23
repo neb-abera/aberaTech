@@ -394,7 +394,8 @@ public static class FitnessReports
             Dose(plan),
             Dose(athlete.MeasuredDose),
             Dose(effective),
-            Trajectory.Ceiling(p, effective),
+            // At race weight the curve levels off this much higher (VdotAt).
+            Trajectory.Ceiling(p, effective) * p.MassFactor,
             allocation.HourPrice,
             allocation.StrainPrice,
             schedule.MonthsToFullDose(),

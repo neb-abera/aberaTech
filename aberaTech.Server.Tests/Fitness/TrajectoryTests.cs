@@ -220,4 +220,22 @@ public sealed class ModelFactorSwitchTests
         var far = Trajectory.VdotAt(now, schedule, 120);
         Assert.Equal(far * 77.1 / 72.6, Trajectory.VdotAt(lighter, schedule, 120), precision: 1);
     }
+
+    [Fact]
+    public void A_goal_only_racing_lighter_reaches_still_has_a_date()
+    {
+        // 2026-12-22: at 13 h/week and race weight the lifetime 3200 m peaked
+        // at VDOT 68.9, above the 67.5 it needs, and the page said it never
+        // got there. The shortcut read the ceiling at today's weight.
+        var schedule = DoseSchedule.Constant(DoseResponse.Allocate(12).Dose);
+        var now = new TrajectoryParameters(38);
+        var lighter = now with { MassFactor = 169.4 / 150 };
+        var atToday = Trajectory.Ceiling(now, schedule.Target);
+        var target = atToday + 1;
+
+        Assert.Null(Trajectory.MonthsToReach(now, schedule, target));
+        var months = Trajectory.MonthsToReach(lighter, schedule, target);
+        Assert.NotNull(months);
+        Assert.Equal(target, Trajectory.VdotAt(lighter, schedule, months!.Value), precision: 2);
+    }
 }
