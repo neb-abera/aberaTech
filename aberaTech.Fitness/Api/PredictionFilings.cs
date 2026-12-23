@@ -365,8 +365,13 @@ public static class PredictionFilings
         var buildEnds = ParseDate(plan.BuildEndsOn)!.Value;
         var planEnds = ParseDate(plan.PlanEndsOn)!.Value;
         var weeks = Math.Max(1, Period.Between(today, buildEnds, PeriodUnits.Days).Days / 7.0);
-        var ramp = plan.TargetHours > plan.StartHours
-            ? Math.Min(0.5, Math.Pow(plan.TargetHours / plan.StartHours, 1 / weeks) - 1)
+        // The build starts from the running the log shows. The client's
+        // number counts the bike and ergs as running too, and those ride
+        // along beside the build already.
+        var logged = WeekOf(frame, plan.TargetHours, "").LoggedRunningHours;
+        var startHours = logged > 0 ? logged : plan.StartHours;
+        var ramp = plan.TargetHours > startHours
+            ? Math.Min(0.5, Math.Pow(plan.TargetHours / startHours, 1 / weeks) - 1)
             : 0;
 
         var stops = new List<(LocalDate On, string Stage)>
@@ -398,7 +403,7 @@ public static class PredictionFilings
                 today.Year,
                 cache,
                 cancellationToken,
-                plan.StartHours,
+                startHours,
                 ramp,
                 splitTotal: true,
                 alongside: frame.Context.Alongside);
@@ -415,7 +420,7 @@ public static class PredictionFilings
                 : "the weight plan's weight on each date, from Lose It's plan and the weigh-ins since it began"
             : "today's weight: the race weight switch is off";
 
-        return new FiledPlan(plan.Name, plan.StartHours, plan.TargetHours, ramp, plan.StartMiles, plan.TargetMiles, basis, checkpoints);
+        return new FiledPlan(plan.Name, Math.Round(startHours, 1), plan.TargetHours, ramp, plan.StartMiles, plan.TargetMiles, basis, checkpoints);
     }
 
     internal static FiledPredictionDocument? Read(PredictionFiling filing)

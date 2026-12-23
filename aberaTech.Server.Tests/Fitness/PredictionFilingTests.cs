@@ -299,6 +299,8 @@ public sealed class PredictionFilingEndpointTests : IDisposable
         Assert.Equal(8.1, document.Week!.RunningHours, precision: 6);
         Assert.Contains("Daniels", document.Week.Basis);
         Assert.True(document.Week.LoggedRunningHours > 0);
+        // The build climbs from the running the log shows, without the cardio's credit.
+        Assert.Equal(Math.Round(document.Week.LoggedRunningHours, 1), document.Plan!.StartHours, precision: 6);
     }
 
     [Fact]
