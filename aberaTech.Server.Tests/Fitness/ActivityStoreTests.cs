@@ -41,6 +41,21 @@ public sealed class ActivityStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task An_air_bike_ride_stays_an_air_bike_when_it_arrives_again()
+    {
+        // No source tells the Assault bike from a bike, so a re-sync must not
+        // undo what the name or Neb's word set (2026-12-22).
+        var air = Run("intervals-icu", "i1", Start, 900, 0);
+        air.Sport = "air-bike";
+        await UpsertAsync([air]);
+        var again = Run("intervals-icu", "i1", Start, 900, 0);
+        again.Sport = "cycle";
+        await UpsertAsync([again]);
+
+        Assert.Equal("air-bike", Assert.Single(await AllAsync()).Sport);
+    }
+
+    [Fact]
     public async Task A_wall_clock_row_the_export_already_describes_is_not_stored()
     {
         await UpsertAsync([Run("garmin-export", "a1", Start, 3600, 10_000)]);
