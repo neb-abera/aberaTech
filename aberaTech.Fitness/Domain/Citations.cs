@@ -272,6 +272,14 @@ public static class Citations
         2006,
         "https://www.trainingpeaks.com/blog/joe-friel-s-quick-guide-to-setting-zones/");
 
+    public static readonly Citation EvokeFiveMileLt = new(
+        "evoke-five-mile-lt",
+        "After a full warm-up, run 5 miles at an even all-out pace. The average heart rate from the point the graph levels off to the end approximates the lactate-threshold heart rate. Zone 4 runs from it to the maximum.",
+        "Evoke Endurance, the coaches behind Training for the Military Athlete, in the plan Neb follows.",
+        "Military Athlete Foundational Plan v1.1, Block 2 test week, 5 Mile TT Note (Evoke Endurance, TrainingPeaks)",
+        2026,
+        null);
+
     public static readonly Citation MaffetoneMaf = new(
         "maffetone-maf",
         "Pace at a fixed aerobic heart rate, retested monthly on the same course (the MAF test), is the field measure of aerobic development.",
@@ -440,7 +448,7 @@ public static class Citations
         RonnestadStrength, GabbettWorkload, NonlinearRegression,
         PandolfLoadCarriage, FarinaSfasPredictors, FarinaSfasBody, ArmyAft,
         SfasCompetitive,
-        EvokeSfasReady, MtiGrip, NebFitnessGoals, UphillAthleteHrDrift, FrielLthr,
+        EvokeSfasReady, MtiGrip, NebFitnessGoals, UphillAthleteHrDrift, FrielLthr, EvokeFiveMileLt,
         MaffetoneMaf, FosterMonotony, FbiPft, AcsmRunningEquation, JonesDoustTreadmillGrade,
         LatellaStrength, LatellaTimeCourse, SchumannConcurrent, MurphyDeficit, StrengthRetraining, ReynoldsRepMax,
         ThomasWeightLoss, HeymsfieldWeightLoss, HelanderWeighIns, FestaThresholdSpeed,

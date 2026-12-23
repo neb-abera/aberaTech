@@ -82,9 +82,9 @@ public sealed class FieldTestsTests
     }
 
     [Fact]
-    public void A_thirty_minute_time_trial_reads_its_threshold_from_the_final_twenty_minutes()
+    public void A_time_trial_reads_its_threshold_from_where_the_heart_rate_leveled_off()
     {
-        // Six 5-minute laps: the climb in the first ten minutes, then steady.
+        // Six 5-minute laps: the climb, then 170 held within 2 bpm by the next lap.
         var laps = Laps(300, (300, 155), (296, 164), (295, 170), (295, 172), (294, 173), (293, 174));
         var run = Run("30 min TT", 1800, 295, 168, laps);
 
@@ -94,7 +94,39 @@ public sealed class FieldTestsTests
         Assert.Equal(FieldTests.ThresholdKind, test!.Kind);
         Assert.Equal(172, test.AverageHr);
         Assert.InRange(test.SecPerKm, 293, 296);
-        Assert.Contains("final 20 min", test.Evidence);
+        Assert.Contains("20 min from where the heart rate leveled off", test.Evidence);
+        Assert.Contains("first 10 min of climb left out", test.Evidence);
+        Assert.Contains("read from the laps", test.Evidence);
+    }
+
+    [Fact]
+    public void The_recording_gives_the_leveled_off_point_to_the_second()
+    {
+        // His 2026-12-03 Hains Point 5-mile: 41:31, settled after 5 min.
+        var halves = new RecordingHalves(175.6, 176.6, 3.18, 3.22, Seconds: 2191);
+        var laps = Laps(300, (320, 160), (315, 173), (316, 174), (312, 177), (318, 171));
+        var run = Run("5 mile time trial", 2491, 311, 174, laps) with { Halves = halves };
+
+        var test = FieldTests.AsThresholdTest(run, Bands, Vdot);
+
+        Assert.NotNull(test);
+        Assert.Equal(176, test!.AverageHr);
+        Assert.Equal(1000 / 3.2, test.SecPerKm, 1);
+        Assert.Contains("37 min from where the heart rate leveled off", test.Evidence);
+        Assert.Contains("first 5 min of climb left out", test.Evidence);
+        Assert.Contains("read from the recording", test.Evidence);
+    }
+
+    [Fact]
+    public void A_heart_rate_that_never_levels_off_is_read_over_the_whole_run()
+    {
+        var laps = Laps(300, (300, 150), (300, 155), (300, 160), (300, 165), (300, 170), (300, 175));
+        var run = Run("30 min TT", 1800, 300, 163, laps);
+
+        var test = FieldTests.AsThresholdTest(run, Bands, Vdot);
+
+        Assert.Equal(163, test!.AverageHr);
+        Assert.Contains("whole run", test.Evidence);
     }
 
     [Fact]
@@ -106,11 +138,12 @@ public sealed class FieldTestsTests
 
         Assert.Null(FieldTests.AsThresholdTest(Run("Tempo", 1500, pace, 169, laps), Bands, Vdot));
 
-        // Evoke's Block 3 test: a 5-mile time trial, about 44 minutes here.
+        // Evoke's 5-mile time trial, about 44 minutes here.
         var fiveMile = Laps(330, (330, 160), (330, 168), (330, 171), (330, 172), (330, 173), (330, 173), (330, 174), (330, 174));
         var test = FieldTests.AsThresholdTest(Run("5 mile time trial", 2640, 330, 171, fiveMile), Bands, Vdot);
         Assert.NotNull(test);
-        Assert.Contains("final 20 min", test!.Evidence);
+        Assert.Equal(173, test!.AverageHr);
+        Assert.Contains("leveled off", test.Evidence);
     }
 
     [Fact]
@@ -172,7 +205,8 @@ public sealed class FieldTestsTests
         var fresh = FieldTests.Suggest([test], Bands, 340, Day.PlusDays(30));
         Assert.Equal(172, fresh!.LtHr);
         Assert.Equal(295, fresh.LtSecPerKm);
-        Assert.Equal(Citations.FrielLthr.Id, fresh.Basis);
+        Assert.Equal(Citations.EvokeFiveMileLt.Id, fresh.Basis);
+        Assert.Contains("leveled off", fresh.Reason);
 
         Assert.Null(FieldTests.Suggest([test], Bands, 340, Day.PlusDays(FieldTests.SuggestionWindowDays + 1)));
     }

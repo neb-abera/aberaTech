@@ -2676,79 +2676,79 @@
       "kind": "threshold",
       "activityId": "00000001-0000-4000-8000-000000000172",
       "date": "2025-12-25",
-      "secPerKm": 271.9033232628399,
-      "averageHr": 175,
+      "secPerKm": 271.90332326283993,
+      "averageHr": 173,
       "driftPercent": null,
       "indoor": false,
-      "evidence": "Named as a threshold test; 4:32/km at 175 bpm over the final 20 min."
+      "evidence": "Named as a threshold test; 4:32/km at 173 bpm over the whole 30 min, level from the start (read from the laps)."
     },
     {
       "kind": "threshold",
       "activityId": "00000001-0000-4000-8000-000000000144",
       "date": "2026-01-22",
       "secPerKm": 269.62252846015576,
-      "averageHr": 175,
+      "averageHr": 173,
       "driftPercent": null,
       "indoor": false,
-      "evidence": "Named as a threshold test; 4:30/km at 175 bpm over the final 20 min."
+      "evidence": "Named as a threshold test; 4:30/km at 173 bpm over the whole 30 min, level from the start (read from the laps)."
     },
     {
       "kind": "threshold",
       "activityId": "00000001-0000-4000-8000-000000000116",
       "date": "2026-02-19",
       "secPerKm": 267.379679144385,
-      "averageHr": 175,
+      "averageHr": 173,
       "driftPercent": null,
       "indoor": false,
-      "evidence": "Named as a threshold test; 4:27/km at 175 bpm over the final 20 min."
+      "evidence": "Named as a threshold test; 4:27/km at 173 bpm over the whole 30 min, level from the start (read from the laps)."
     },
     {
       "kind": "threshold",
       "activityId": "00000001-0000-4000-8000-000000000088",
       "date": "2026-03-19",
       "secPerKm": 265.17383618149677,
-      "averageHr": 175,
+      "averageHr": 173,
       "driftPercent": null,
       "indoor": false,
-      "evidence": "Named as a threshold test; 4:25/km at 175 bpm over the final 20 min."
+      "evidence": "Named as a threshold test; 4:25/km at 173 bpm over the whole 30 min, level from the start (read from the laps)."
     },
     {
       "kind": "threshold",
       "activityId": "00000001-0000-4000-8000-000000000060",
       "date": "2026-04-16",
       "secPerKm": 263.0040911747516,
-      "averageHr": 175,
+      "averageHr": 173,
       "driftPercent": null,
       "indoor": false,
-      "evidence": "Named as a threshold test; 4:23/km at 175 bpm over the final 20 min."
+      "evidence": "Named as a threshold test; 4:23/km at 173 bpm over the whole 30 min, level from the start (read from the laps)."
     },
     {
       "kind": "threshold",
       "activityId": "00000001-0000-4000-8000-000000000032",
       "date": "2026-05-14",
       "secPerKm": 260.8695652173913,
-      "averageHr": 175,
+      "averageHr": 173,
       "driftPercent": null,
       "indoor": false,
-      "evidence": "Named as a threshold test; 4:21/km at 175 bpm over the final 20 min."
+      "evidence": "Named as a threshold test; 4:21/km at 173 bpm over the whole 30 min, level from the start (read from the laps)."
     },
     {
       "kind": "threshold",
       "activityId": "00000001-0000-4000-8000-000000000004",
       "date": "2026-06-11",
       "secPerKm": 258.7694077055779,
-      "averageHr": 175,
+      "averageHr": 173,
       "driftPercent": null,
       "indoor": false,
-      "evidence": "Named as a threshold test; 4:19/km at 175 bpm over the final 20 min."
+      "evidence": "Named as a threshold test; 4:19/km at 173 bpm over the whole 30 min, level from the start (read from the laps)."
     }
   ],
   "thresholdSuggestion": {
     "aetHr": null,
-    "ltHr": 175,
+    "ltHr": null,
     "ltSecPerKm": 258.7694077055779,
-    "reason": "The 2026-06-11 threshold test held 4:19/km at 175 bpm over its final 20 minutes.",
-    "basis": "friel-lthr"
+    "reason": "The 2026-06-11 threshold test held 4:19/km at 173 bpm from where its heart rate leveled off.",
+    "basis": "evoke-five-mile-lt"
   },
   "durability": {
     "acuteLoad": 7.264722222222222,
