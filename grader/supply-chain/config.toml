@@ -40,10 +40,6 @@ criteria = "safe-to-deploy"
 version = "0.5.6"
 criteria = "safe-to-deploy"
 
-[[exemptions.base64]]
-version = "0.23.1"
-criteria = "safe-to-deploy"
-
 [[exemptions.bitflags]]
 version = "2.13.2"
 criteria = "safe-to-deploy"
@@ -358,10 +354,6 @@ criteria = "safe-to-run"
 version = "0.10.0"
 criteria = "safe-to-run"
 
-[[exemptions.rand_xorshift]]
-version = "0.5.0"
-criteria = "safe-to-run"
-
 [[exemptions.rayon]]
 version = "1.12.0"
 criteria = "safe-to-run"
@@ -395,7 +387,7 @@ version = "1.1.6"
 criteria = "safe-to-run"
 
 [[exemptions.rustls]]
-version = "0.23.48"
+version = "0.23.49"
 criteria = "safe-to-deploy"
 
 [[exemptions.rustls-native-certs]]
@@ -519,7 +511,7 @@ version = "0.8.5"
 criteria = "safe-to-deploy"
 
 [[exemptions.tokio]]
-version = "1.54.1"
+version = "1.54.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.tokio-macros]]
@@ -567,11 +559,11 @@ version = "0.3.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.tracing]]
-version = "0.1.44"
+version = "0.1.45"
 criteria = "safe-to-deploy"
 
 [[exemptions.tracing-attributes]]
-version = "0.1.31"
+version = "0.1.32"
 criteria = "safe-to-deploy"
 
 [[exemptions.tracing-serde]]
@@ -579,7 +571,7 @@ version = "0.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.tracing-subscriber]]
-version = "0.3.23"
+version = "0.3.24"
 criteria = "safe-to-deploy"
 
 [[exemptions.unicode-ident]]
