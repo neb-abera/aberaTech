@@ -66,7 +66,8 @@ public sealed record SolveDto(
     IReadOnlyList<SensitivityDto> Sensitivities,
     IReadOnlyList<BandDto> Fan,
     ModelDto Model,
-    IReadOnlyList<StepDto> Steps);
+    IReadOnlyList<StepDto> Steps,
+    IReadOnlyList<CardioWeek>? Cardio = null);
 
 public sealed record SurfaceDto(
     string Across,
@@ -163,7 +164,8 @@ public static class SolverEndpoints
                 sensitivities.Select(Dto).ToArray(),
                 fan,
                 Model(context.Posterior),
-                steps.Select(Step).ToArray()));
+                steps.Select(Step).ToArray(),
+                context.Cardio ?? []));
         });
 
         api.MapPost("/surface", async (

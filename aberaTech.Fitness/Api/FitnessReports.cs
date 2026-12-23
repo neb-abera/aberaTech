@@ -24,7 +24,8 @@ internal sealed record AthleteSnapshot(
     IReadOnlyList<MonthlyAerobicPoint> Trend,
     IReadOnlyList<FitObservation> Observations,
     EvidenceWindow Evidence,
-    TrainingDose? CrossDose = null);
+    TrainingDose? CrossDose = null,
+    IReadOnlyList<CardioWeek>? Cardio = null);
 
 /// <summary>Builds the analysis and prediction views out of stored data and the domain models.</summary>
 public static class FitnessReports
@@ -502,7 +503,8 @@ public static class FitnessReports
             LimitsFor(athlete),
             athlete.Row.PastPeakWeightKg,
             AgeOf(athlete.Row, currentYear),
-            athlete.CrossDose);
+            athlete.CrossDose,
+            athlete.Cardio);
     }
 
     /// <summary>
@@ -616,7 +618,8 @@ public static class FitnessReports
             trend,
             observations,
             evidence,
-            CrossDose(history.Activities, row, now));
+            CrossDose(history.Activities, row, now),
+            CrossOn(row) ? SessionMix.Cardio(RecentSessions(history.Activities, now), RecentWeeks) : []);
     }
 
     /// <summary>The evidence rule, applied to this log.</summary>

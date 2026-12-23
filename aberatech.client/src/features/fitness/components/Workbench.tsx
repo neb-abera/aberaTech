@@ -24,6 +24,7 @@ import {
   type LockedPrediction,
   lockPrediction,
   type MeasurePlan,
+  type CardioWeek,
   type ScenarioRequest,
   type SolveResult,
   type SpreadValue,
@@ -156,6 +157,27 @@ function toRequest(state: WorkbenchState): ScenarioRequest {
     startHours: state.startHours,
     rampPerWeek: state.rampPercent / 100,
   };
+}
+
+/**
+ * The week a forecast assumes, in Neb's words: running, lifting, and the other
+ * cardio from the log, with what that cardio counts as (Neb, 2026-12-22).
+ */
+export function weekText(
+  runningHours: number,
+  liftingHours: number,
+  cardio: CardioWeek[] | undefined,
+): string {
+  const machines = (cardio ?? []).filter((c) => c.hours >= 0.05);
+  const run = `${runningHours.toFixed(1)} h/week of running`;
+  const lift = `${liftingHours.toFixed(1)} h of lifting`;
+  if (machines.length === 0) return `At ${run} and ${lift}`;
+  const total = machines.reduce((sum, c) => sum + c.hours, 0);
+  const counted = machines.reduce((sum, c) => sum + c.runningHours, 0);
+  const parts = machines
+    .map((c) => `${c.hours.toFixed(1)} h ${c.label}`)
+    .join(", ");
+  return `At ${run}, ${lift}, and ${total.toFixed(1)} h of other cardio (${parts}, counted as ${counted.toFixed(1)} h of running)`;
 }
 
 /** A solved factor, in the units the input for it uses. */
@@ -753,8 +775,8 @@ export function Answer({
                   </strong>{" "}
                 </>
               )}
-            At {state.weeklyHours.toFixed(1)} h/week of running and{" "}
-            {state.strengthHours.toFixed(1)} h of strength,{" "}
+            {weekText(state.weeklyHours, state.strengthHours, result.cardio)}
+            ,{" "}
             <strong>{formatChance(reached)}</strong> of the model&apos;s{" "}
             {result.model.draws} runs ever reach {target}.
             {reached > 0 && !Number.isNaN(result.solved.median) && (
@@ -781,8 +803,8 @@ export function Answer({
                 </strong>{" "}
               </>
             )}
-          At {state.weeklyHours.toFixed(1)} h/week of running and{" "}
-          {state.strengthHours.toFixed(1)} h of strength, the model puts your{" "}
+          {weekText(state.weeklyHours, state.strengthHours, result.cardio)},
+          the model puts your{" "}
           {formatDistance(state.distanceMeters)} at{" "}
           <strong>{formatSeconds(predicted.median)}</strong> in{" "}
           {state.months.toFixed(0)} months, and is 80% sure it lands between{" "}

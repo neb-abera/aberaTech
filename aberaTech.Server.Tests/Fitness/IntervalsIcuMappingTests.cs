@@ -165,4 +165,16 @@ public sealed class IntervalsIcuMappingTests
 
         Assert.Null(IntervalsIcuMapping.Started(zoned with { StartDate = null, StartDateLocal = null }));
     }
+
+    [Fact]
+    public void A_ride_named_for_the_assault_bike_is_the_air_bike()
+    {
+        var activity = new aberaTech.Fitness.Data.Activity { Source = "intervals-icu", Sport = "cycle", Name = "" };
+        IntervalsIcuMapping.Name(activity, "Assault bike 4x4");
+        Assert.Equal("air-bike", activity.Sport);
+
+        var bike = new aberaTech.Fitness.Data.Activity { Source = "intervals-icu", Sport = "cycle", Name = "" };
+        IntervalsIcuMapping.Name(bike, "Indoor Cycling");
+        Assert.Equal("cycle", bike.Sport);
+    }
 }

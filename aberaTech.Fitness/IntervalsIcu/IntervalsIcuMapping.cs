@@ -50,6 +50,7 @@ public static class IntervalsIcuMapping
         activity.Name = name;
         if (name.Contains("ruck", StringComparison.OrdinalIgnoreCase)) activity.Sport = "ruck";
         if (activity.Sport == "ruck") activity.LoadKg = RuckLoad.Parse(name) ?? activity.LoadKg;
+        if (activity.Sport is SessionMix.Cycle or "other" && SessionMix.NamesAirBike(name)) activity.Sport = SessionMix.AirBike;
     }
 
     /// <summary>The file as the device wrote it, gunzipped if intervals.icu stored it so.</summary>

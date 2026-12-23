@@ -94,6 +94,7 @@ public sealed class AerobicBaseTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("cycle", 0.5)]
+    [InlineData("air-bike", 0.45)]
     [InlineData("ski", 0.4)]
     [InlineData("row", 0.4)]
     [InlineData("other", 0.0)]
@@ -122,5 +123,31 @@ public sealed class AerobicBaseTests(ITestOutputHelper output)
         Assert.Equal(1.5, SessionMix.WeeklyDose(sessions, 1, 38).RunningHours, precision: 6);
         Assert.Equal(1.0, SessionMix.WeeklyDose(sessions, 1, 38, crossTraining: false).RunningHours, precision: 6);
         Assert.Equal(0.5, SessionMix.CrossDose(sessions, 1, 38).RunningHours, precision: 6);
+    }
+
+    [Theory]
+    [InlineData("Assault bike 10 x 30 s", true)]
+    [InlineData("Echo Bike intervals", true)]
+    [InlineData("Air bike", true)]
+    [InlineData("Indoor Cycling", false)]
+    [InlineData("Bike 4x4", false)]
+    public void The_air_bike_is_known_by_its_name(string name, bool airBike)
+    {
+        // Neb, 2026-12-22: the air bike works the arms too, so it is not the bike.
+        Assert.Equal(airBike, SessionMix.NamesAirBike(name));
+    }
+
+    [Fact]
+    public void Cardio_names_each_machine_with_the_running_it_counts_as()
+    {
+        var sessions = new[]
+        {
+            new LoggedSession("cycle", null, 7200), new LoggedSession("ski", null, 3600),
+            new LoggedSession("run", 10_000, 3600),
+        };
+        var cardio = SessionMix.Cardio(sessions, weeks: 2);
+        Assert.Collection(cardio,
+            bike => { Assert.Equal("bike", bike.Label); Assert.Equal(1.0, bike.Hours, 6); Assert.Equal(0.5, bike.RunningHours, 6); },
+            ski => { Assert.Equal("ski erg", ski.Label); Assert.Equal(0.5, ski.Hours, 6); Assert.Equal(0.2, ski.RunningHours, 6); });
     }
 }

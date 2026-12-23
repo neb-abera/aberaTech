@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NumberInput } from "../NumberInput";
 import type { SolveResult } from "../../core/api";
-import { Answer, plotAxes, type WorkbenchState } from "../Workbench";
+import { Answer, plotAxes, type WorkbenchState, weekText } from "../Workbench";
 
 afterEach(() => {
   cleanup();
@@ -98,6 +98,7 @@ describe("Answer", () => {
     );
     const text = document.body.textContent ?? "";
     expect(text).toContain("16% of model runs reach it");
+    expect(text).toContain("At 12.0 h/week of running and 2.3 h of lifting, 16% of the model's 240 runs");
     expect(text).toContain("of the model's 240 runs ever reach 3200 m in 9:30");
     expect(text).toContain("In those runs the middle date is");
     expect(text).not.toContain("10:42");
@@ -120,5 +121,27 @@ describe("Answer", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("10:42");
     expect(text).toContain("80% range 9:54 to 11:39");
+    expect(text).toContain("2.3 h of lifting, the model puts your 3200 m at 10:42");
+  });
+});
+
+describe("weekText", () => {
+  it("names running, lifting, and each machine with what it counts as", () => {
+    // Neb, 2026-12-22: the answer named running and strength only, while the
+    // model also counted his bike and ski erg time.
+    expect(
+      weekText(12, 2.3, [
+        { sport: "cycle", label: "bike", hours: 0.42, runningHours: 0.21 },
+        { sport: "ski", label: "ski erg", hours: 0.21, runningHours: 0.084 },
+      ]),
+    ).toBe(
+      "At 12.0 h/week of running, 2.3 h of lifting, and 0.6 h of other cardio (0.4 h bike, 0.2 h ski erg, counted as 0.3 h of running)",
+    );
+  });
+
+  it("leaves cardio out when the log holds none", () => {
+    expect(weekText(12, 2.3, [])).toBe(
+      "At 12.0 h/week of running and 2.3 h of lifting",
+    );
   });
 });

@@ -90,7 +90,8 @@ public sealed record SolverContext(
     DoseLimits Limits,
     double? PeakWeightKg = null,
     double? AgeYears = null,
-    TrainingDose? Cross = null)
+    TrainingDose? Cross = null,
+    IReadOnlyList<CardioWeek>? Cardio = null)
 {
     /// <summary>
     /// Draws to solve over. Solving is a bisection per draw, so the full cloud

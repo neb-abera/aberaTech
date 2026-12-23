@@ -19,6 +19,9 @@ namespace aberaTech.Fitness.Data.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""
+                UPDATE "Activities" SET "Sport" = 'air-bike'
+                WHERE "Sport" = 'other' AND (LOWER("Name") LIKE '%assault%' OR LOWER("Name") LIKE '%air bike%'
+                    OR LOWER("Name") LIKE '%airbike%' OR LOWER("Name") LIKE '%echo bike%' OR LOWER("Name") LIKE '%fan bike%');
                 UPDATE "Activities" SET "Sport" = 'cycle'
                 WHERE "Sport" = 'other' AND (LOWER("Name") LIKE '%cycl%' OR LOWER("Name") LIKE '%bike%');
                 UPDATE "Activities" SET "Sport" = 'ski'
@@ -31,7 +34,7 @@ namespace aberaTech.Fitness.Data.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""
-                UPDATE "Activities" SET "Sport" = 'other' WHERE "Sport" IN ('cycle', 'ski', 'row');
+                UPDATE "Activities" SET "Sport" = 'other' WHERE "Sport" IN ('cycle', 'air-bike', 'ski', 'row');
                 """);
         }
     }

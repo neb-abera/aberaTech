@@ -4,8 +4,11 @@ namespace aberaTech.Fitness.Domain;
 /// <param name="Intensity">The workout step's kind the watch wrote on the lap (warmup, active, cooldown and so on), when it wrote one.</param>
 public sealed record LoggedLap(double? DistanceMeters, double Seconds, int? AverageHr, string? Intensity = null);
 
+/// <summary>A machine's weekly hours, and the running they count as.</summary>
+public sealed record CardioWeek(string Sport, string Label, double Hours, double RunningHours);
+
 /// <summary>One logged session, reduced to what classifying it needs.</summary>
-/// <param name="Sport">run, ruck, strength, cycle, ski, row, or other.</param>
+/// <param name="Sport">run, ruck, strength, cycle, air-bike, ski, row, or other.</param>
 /// <param name="DistanceMeters">Distance, when the session had one.</param>
 /// <param name="Seconds">Duration.</param>
 /// <param name="Laps">The watch's laps, when the source carried them.</param>
@@ -96,8 +99,11 @@ public static class SessionMix
     /// </remarks>
     public const double RuckTransfer = 0.75;
 
-    /// <summary>The bike and the air bike: legs and heart, no impact.</summary>
+    /// <summary>A bike pedaled with the legs alone, indoors or out.</summary>
     public const string Cycle = "cycle";
+
+    /// <summary>A fan bike whose handles move with the pedals, such as the Assault bike.</summary>
+    public const string AirBike = "air-bike";
 
     /// <summary>The ski erg, and skiing outdoors.</summary>
     public const string Ski = "ski";
@@ -119,8 +125,10 @@ public static class SessionMix
     /// runners (Tanaka 1994). No trial ran longer than 6 weeks, and none
     /// tested the ski erg or the rower for running. So the numbers are this
     /// site's judgment, set below the ruck's 0.75: the bike shares the
-    /// running muscles' work, so 0.5, and the ski erg and the rower put much
-    /// of the work in the arms and trunk, so 0.4. Neb chose a discounted term
+    /// running muscles' work, so 0.5. The air bike splits the work between
+    /// the legs and the arms, so 0.45. The ski erg and the rower put much of
+    /// the work in the arms and trunk, so 0.4. Neb set the air bike apart
+    /// from the bike on 2026-12-22, since its handles work the arms. Neb chose a discounted term
     /// for each on 2026-12-22, after the model counted them as easy running
     /// at full credit.
     ///
@@ -130,11 +138,33 @@ public static class SessionMix
     public static double CrossTransfer(string sport) => sport switch
     {
         Cycle => 0.5,
+        AirBike => 0.45,
         Ski or Row => 0.4,
         _ => 0,
     };
 
-    /// <summary>Whether a session was on a bike, a ski erg, or a rower.</summary>
+    /// <summary>What the page calls each machine.</summary>
+    public static string CrossLabel(string sport) => sport switch
+    {
+        Cycle => "bike",
+        AirBike => "air bike",
+        Ski => "ski erg",
+        Row => "rower",
+        _ => sport,
+    };
+
+    /// <summary>
+    /// The air bike, from the name a session was given. No watch or service
+    /// tells a fan bike from any other bike, so the name is the only witness.
+    /// </summary>
+    public static bool NamesAirBike(string name)
+    {
+        var n = name.ToLowerInvariant();
+        return n.Contains("assault") || n.Contains("air bike") || n.Contains("airbike")
+            || n.Contains("echo bike") || n.Contains("fan bike") || n.Contains("airdyne");
+    }
+
+    /// <summary>Whether a session was on a bike, an air bike, a ski erg, or a rower.</summary>
     public static bool IsCross(string sport) => CrossTransfer(sport) > 0;
 
     /// <summary>
@@ -258,6 +288,22 @@ public static class SessionMix
     public static TrainingDose CrossDose(
         IEnumerable<LoggedSession> sessions, double weeks, double vdot, HeartRateBands? bands = null) =>
         WeeklyDose(sessions.Where(s => IsCross(s.Sport)), weeks, vdot, bands);
+
+    /// <summary>
+    /// The weekly hours on each machine, and the running they count as, for
+    /// the page to name beside the running and the lifting.
+    /// </summary>
+    public static IReadOnlyList<CardioWeek> Cardio(IEnumerable<LoggedSession> sessions, double weeks) =>
+        sessions
+            .Where(s => IsCross(s.Sport))
+            .GroupBy(s => s.Sport)
+            .Select(g =>
+            {
+                var hours = g.Sum(s => s.Seconds) / 3600.0 / weeks;
+                return new CardioWeek(g.Key, CrossLabel(g.Key), hours, hours * CrossTransfer(g.Key));
+            })
+            .OrderByDescending(c => c.Hours)
+            .ToArray();
 
     /// <summary>Whether a session's laps are complete enough to describe it.</summary>
     public static bool LapsDescribe(LoggedSession session)

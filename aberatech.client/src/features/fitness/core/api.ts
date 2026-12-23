@@ -918,6 +918,14 @@ export interface ModelCard {
   steps: Step[];
 }
 
+/** A machine's weekly hours from the log, and the running they count as. */
+export interface CardioWeek {
+  sport: string;
+  label: string;
+  hours: number;
+  runningHours: number;
+}
+
 export interface SolveResult {
   predicted: SpreadValue;
   solveFor: FactorName | null;
@@ -927,6 +935,8 @@ export interface SolveResult {
   fan: ProjectionPoint[];
   model: ModelCard;
   steps: Step[];
+  /** The bike, air bike, ski erg, and rower that ride along with the week. */
+  cardio?: CardioWeek[];
 }
 
 export interface SurfaceResult {

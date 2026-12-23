@@ -73,7 +73,7 @@ public static class ModelFactors
             "The 3200 m is quoted at the VDOT tables' time, as in traditional spikes or flats.",
             Citations.SpikesTimeTrial.Id),
         new(CrossTraining, "Cross-training",
-            "An hour on the bike or the air bike counts as half an hour of running, and an hour on the ski erg or the rower as 0.4 h, placed in its zone by heart rate. These sessions ride along with every forecast week, as your lifting does. Trials of 5 to 6 weeks found cycling transferred to running almost fully. None ran longer, and none tested the ski erg or the rower, so the discounts are this site's judgment.",
+            "An hour on the bike counts as 0.5 h of running, on the air bike as 0.45 h, and on the ski erg or the rower as 0.4 h, placed in its zone by heart rate. A session is an air bike session when its name says Assault, air bike, or Echo bike. These sessions ride along with every forecast week, as your lifting does. Trials of 5 to 6 weeks found cycling transferred to running almost fully. None ran longer, and none tested the ski erg or the rower, so the discounts are this site's judgment.",
             "Only running, rucking, and lifting count toward a run forecast.",
             Citations.MuttonCycleRun.Id,
             [
