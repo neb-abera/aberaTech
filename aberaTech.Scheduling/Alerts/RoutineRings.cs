@@ -146,11 +146,11 @@ public static class RoutineRings
             {
                 var cycle = Stamp(scheduled);
                 var at = planned + RoutineDelays.Shift(delays, routine.Id, cycle);
-                if (!RoutineOutcomes.Silences(outcomes, routine.Id, cycle, null)) Add(at, Key(routine.Id, scheduled), routine.Label, null);
+                if (!RoutineOutcomes.Silences(outcomes, routine.Id, cycle)) Add(at, Key(routine.Id, scheduled), routine.Label, null);
                 foreach (var (step, minutes) in AlertRoutines.Offsets(routine, scheduled))
                 {
                     var key = StepKey(routine.Id, cycle, step.Id);
-                    if (completed?.Contains(key) == true || RoutineOutcomes.Silences(outcomes, routine.Id, cycle, step.Id)) continue;
+                    if (completed?.Contains(key) == true || RoutineOutcomes.Silences(outcomes, routine.Id, cycle)) continue;
                     Add(at + Duration.FromMinutes(minutes), key, step.Label, step.Id);
                 }
             }

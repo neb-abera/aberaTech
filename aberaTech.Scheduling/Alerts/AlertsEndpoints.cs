@@ -937,7 +937,6 @@ public static class AlertsEndpoints
             // The rings of this cycle ringing now that the outcome silences.
             var ringing = (await RoutineRings.RingingAsync(store, devices, settings, now, cancellationToken))
                 .Where(ring => ring.RoutineId == id && RoutineRings.ParseKey(ring.Key)?.Cycle == cycle)
-                .Where(ring => ring.StepId is null || valid.Status == RoutineOutcomes.SkippedStatus)
                 .ToList();
             await store.SaveOutcomeAsync(
                 new RoutineOutcome(id, cycle, valid.Status, routine.Label, cycleAt, valid.At, valid.Note), cancellationToken);
