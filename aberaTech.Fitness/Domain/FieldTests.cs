@@ -234,9 +234,13 @@ public static class FieldTests
         var ltHr = leveled?.Hr ?? hr;
         var ltPace = leveled?.SecPerKm ?? pace;
         const string how = "Named as a threshold test";
-        var window = leveled is { } l
-            ? $"{l.Seconds / 60:0} min from where the heart rate leveled off, with the first {Math.Max(0, run.Seconds - l.Seconds) / 60:0} min of climb left out ({l.Source})"
-            : "whole run (the heart rate never held level for 10 min)";
+        var climb = leveled is { } c ? Math.Max(0, run.Seconds - c.Seconds) : 0;
+        var window = leveled switch
+        {
+            null => "whole run (the heart rate never held level for 10 min)",
+            { } l when climb < 30 => $"whole {l.Seconds / 60:0} min, level from the start ({l.Source})",
+            { } l => $"{l.Seconds / 60:0} min from where the heart rate leveled off, with the first {climb / 60:0} min of climb left out ({l.Source})"
+        };
 
         return new FieldTest(
             ThresholdKind, run.ActivityId, run.Date, ltPace, ltHr, null, run.Indoor == true,
