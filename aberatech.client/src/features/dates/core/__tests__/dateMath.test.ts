@@ -3,7 +3,7 @@
  * tests hold too, so the page and the phone give the same answers.
  */
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   addMonths,
