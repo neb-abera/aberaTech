@@ -329,7 +329,7 @@ public static class GateOutlook
     }
 
     /// <summary>The line's own unit at a projected VDOT, for the reader who does not think in VDOT.</summary>
-    private static double? ProjectedValue(Requirement requirement, double vdot, OutlookContext context) =>
+    internal static double? ProjectedValue(Requirement requirement, double vdot, OutlookContext context) =>
         requirement.Metric switch
         {
             SelectionReadiness.Metrics.RunTwoMile => Altitude.AtAltitude(Vdot.MinutesFor(2 * Vdot.MileMeters, vdot) * 60, context.HomeAltitudeMeters),

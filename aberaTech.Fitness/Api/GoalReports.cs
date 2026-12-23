@@ -30,6 +30,8 @@ public sealed record GoalSourceDto(
 /// <param name="ReachOn">The date the central projection first reaches the goal; null when no method could say or it does not.</param>
 /// <param name="ReadyOn">The date the chance of the goal first reaches 80%.</param>
 /// <param name="Steps">The arithmetic, line by line.</param>
+/// <param name="Low">The low end of the middle 80% at the due date, in the row's unit; set only for a filing.</param>
+/// <param name="High">The high end of that range.</param>
 public sealed record GoalForecastDto(
     double? Probability,
     double? Projected,
@@ -44,7 +46,9 @@ public sealed record GoalForecastDto(
     string? DueOn = null,
     string? ReachOn = null,
     string? ReadyOn = null,
-    IReadOnlyList<StepDto>? Steps = null);
+    IReadOnlyList<StepDto>? Steps = null,
+    double? Low = null,
+    double? High = null);
 
 /// <summary>One essential workbook row, against the log.</summary>
 /// <param name="Row">The sheet row, for "see row 7".</param>
@@ -178,7 +182,9 @@ internal static class GoalReports
         double compliance,
         PosteriorCache cache,
         Instant now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool ranges = false,
+        Action<OutlookReports.Frame>? onFrame = null)
     {
         var read = await source.ReadAsync(cancellationToken);
         var history = await TrainingHistory.LoadAsync(database, cancellationToken);
@@ -188,7 +194,7 @@ internal static class GoalReports
         var evidence = await ReadinessEvidence.LoadAsync(database, cancellationToken);
         var posterior = await FitnessReports.PosteriorAsync(
             FitnessReports.Snapshot(history, now, now.InUtc().Date.Year), cache, cancellationToken);
-        return Build(read, history, evidence, weeklyHours, compliance, now.InUtc().Date, now, posterior, setHere);
+        return Build(read, history, evidence, weeklyHours, compliance, now.InUtc().Date, now, posterior, setHere, ranges, onFrame);
     }
 
     internal static GoalsDto Build(
@@ -200,7 +206,9 @@ internal static class GoalReports
         LocalDate today,
         Instant now,
         PosteriorSamples? posterior = null,
-        IReadOnlyDictionary<string, double>? setHere = null)
+        IReadOnlyDictionary<string, double>? setHere = null,
+        bool ranges = false,
+        Action<OutlookReports.Frame>? onFrame = null)
     {
         var sourceDto = new GoalSourceDto(
             read.Origin,
@@ -214,6 +222,7 @@ internal static class GoalReports
             read.Path);
 
         var frame = OutlookReports.FrameFor(history, evidence, weeklyHours, compliance, today, now, posterior, BodyFatGoal(read.Sheet, setHere));
+        onFrame?.Invoke(frame);
         var modeledAt = now.ToString("uuuu-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         LocalDate? lastWorkout = history.Activities.Count > 0
             ? history.Activities.Max(a => a.StartedAt.InUtc().Date)
@@ -262,7 +271,7 @@ internal static class GoalReports
                 ? Pinned(pinAnchor, definition, frame.Context.BodyKg)
                 : null;
             var set = SetHere(definition, row, setHere);
-            var (dto, points) = RowFor(workbookRow, definition, test, frame, months, female, ageNow, ageThen, runLog, today, pin?.Seconds ?? set);
+            var (dto, points) = RowFor(workbookRow, definition, test, frame, months, female, ageNow, ageThen, runLog, today, pin?.Seconds ?? set, ranges);
             if (set is { } setValue && pin is null)
             {
                 // Tagged only when it differs from the sheet: a goal weight
@@ -441,7 +450,8 @@ internal static class GoalReports
         int ageThen,
         RunLog runLog,
         LocalDate today,
-        double? pinnedGoal = null)
+        double? pinnedGoal = null,
+        bool ranges = false)
     {
         var unit = definition?.Unit ?? GoalUnit.Reps;
         var lifetime = GoalCatalog.IsLifetime(workbookRow.Group);
@@ -525,6 +535,11 @@ internal static class GoalReports
                 Iso(made.Through), made.Needs, Iso(made.From), made.Sources, made.Model,
                 Iso(On(months)), Iso(On(line.ReachMonths)), Iso(On(line.ReadyInMonths)),
                 line.Steps?.Select(s => new StepDto(s.Label, s.Expression, s.Value, s.CitationId)).ToArray());
+            if (ranges && line.Probability is not null && line.Projected is { } center
+                && Range(requirement, months, frame.Context, center) is { } range)
+            {
+                forecast = forecast with { Low = range.Low, High = range.High };
+            }
         }
 
         return (new GoalRowDto(
@@ -550,12 +565,62 @@ internal static class GoalReports
             GoalFormula: GoalCell(workbookRow).Formula), (pointsNow, pointsGoal));
     }
 
+    /// <summary>The share of outcomes a filed range holds: the middle 80%.</summary>
+    internal const double RangeCoverage = 0.80;
+
+    /// <summary>
+    /// The middle 80% of a forecast at its date. A run reads the trajectory's
+    /// band. A lift or a body goal reads its model's chance of each value:
+    /// the value it gives a 10% chance of reaching or beating, and the value
+    /// it gives a 90% chance, each found by bisection since the chance moves
+    /// one way as the value gets harder. Null when no value within a factor
+    /// of 2.5 of the projection gives the chance.
+    /// </summary>
+    internal static (double Low, double High)? Range(Requirement requirement, double months, OutlookContext context, double center)
+    {
+        if (center <= 0) return null;
+
+        // A run is a function of VDOT, so its range is the trajectory's own
+        // band at the date, each end turned into the row's unit.
+        if (GateOutlook.TargetVdot(requirement, context) is not null)
+        {
+            var band = Forecast.At(context.P, context.Fit, context.Schedule, months, RangeCoverage);
+            if (GateOutlook.ProjectedValue(requirement, band.Low, context) is not { } atLow
+                || GateOutlook.ProjectedValue(requirement, band.High, context) is not { } atHigh) return null;
+            return (Math.Min(atLow, atHigh), Math.Max(atLow, atHigh));
+        }
+
+        double Chance(double value) =>
+            GateOutlook.Line(requirement with { Target = value }, months, context).Probability ?? double.NaN;
+
+        double? Bound(double chance)
+        {
+            double low = center / 2.5, high = center * 2.5;
+            var atLow = Chance(low) - chance;
+            var atHigh = Chance(high) - chance;
+            if (double.IsNaN(atLow) || double.IsNaN(atHigh) || Math.Sign(atLow) == Math.Sign(atHigh)) return null;
+            for (var i = 0; i < 40 && high - low > center * 1e-5; i++)
+            {
+                var middle = (low + high) / 2;
+                var atMiddle = Chance(middle) - chance;
+                if (Math.Sign(atMiddle) == Math.Sign(atLow)) { low = middle; atLow = atMiddle; }
+                else high = middle;
+            }
+
+            return (low + high) / 2;
+        }
+
+        var tail = (1 - RangeCoverage) / 2;
+        if (Bound(tail) is not { } hard || Bound(1 - tail) is not { } easy) return null;
+        return (Math.Min(hard, easy), Math.Max(hard, easy));
+    }
+
     /// <summary>The cell a row's goal is read from: column F, or the Ideal column when F is empty.</summary>
     internal static WorkbookCell GoalCell(WorkbookRow row) =>
         row.Goal.Number is null && row.Ideal.Number is not null ? row.Ideal : row.Goal;
 
     /// <summary>The distance of each run the sheet sets a time for.</summary>
-    private static double? RunMeters(string metric) => metric switch
+    internal static double? RunMeters(string metric) => metric switch
     {
         SelectionReadiness.Metrics.Run3200m => Vdot.Meters3200,
         SelectionReadiness.Metrics.RunTwoMile => 2 * Vdot.MileMeters,
