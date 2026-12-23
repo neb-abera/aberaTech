@@ -385,10 +385,19 @@ describe("GoalsPanel", () => {
       ...(base.forecast as NonNullable<typeof base.forecast>),
       probability: 0.02,
       reachOn: null,
+      plateau: 627,
+      hoursToReach: 12.25,
     };
     expect(goalTag(lifetime)).toBe("lifetime");
+    // Neb, 2026-12-22: "peaks short" did not say whether 9:30 is out of
+    // reach. The line names where this week levels off and what reaches it.
     expect(reachLine({ ...lifetime, met: false }, forecast)).toBe(
-      "A lifetime goal, with no due date. At this week the trajectory peaks short of 9:30.",
+      "A lifetime goal, with no due date. At this week it levels off at 10:27. 12.3 h a week reaches 9:30 within 5 years.",
+    );
+    expect(
+      reachLine({ ...lifetime, met: false }, { ...forecast, hoursToReach: null }),
+    ).toBe(
+      "A lifetime goal, with no due date. At this week it levels off at 10:27. No week the model allows reaches 9:30 within 5 years.",
     );
     expect(
       reachLine(

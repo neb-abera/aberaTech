@@ -133,7 +133,7 @@ export interface ForecastInputs {
   raceMassLb: number | null;
 }
 
-interface WorkbenchState {
+export interface WorkbenchState {
   distanceMeters: number;
   months: number;
   weeklyHours: number;
@@ -666,7 +666,7 @@ export default function Workbench({
   );
 }
 
-function Answer({
+export function Answer({
   result,
   state,
   unknown,
@@ -682,6 +682,14 @@ function Answer({
   locked: boolean;
 }) {
   const predicted = result.predicted;
+  // Solving for the date leaves no month to quote a time at. The page once
+  // quoted the time at a hidden 24 months beside the date, and the date read
+  // as certain when most model runs never reach the target (Neb, 2026-12-22).
+  const byDate = unknown === "Months" && result.solved !== null;
+  const reached = result.solved
+    ? 1 - result.solved.impossible - result.solved.alreadyMet
+    : 0;
+  const target = `${formatDistance(state.distanceMeters)} in ${formatSeconds(state.targetSeconds)}`;
 
   return (
     <Card variant="outlined">
@@ -706,11 +714,13 @@ function Answer({
                   }`
             }
           />
-          <Chip
-            variant="outlined"
-            label={`80% range ${formatSeconds(predicted.low)} to ${formatSeconds(predicted.high)}`}
-          />
-          {result.probability !== null && (
+          {!byDate && (
+            <Chip
+              variant="outlined"
+              label={`80% range ${formatSeconds(predicted.low)} to ${formatSeconds(predicted.high)}`}
+            />
+          )}
+          {!byDate && result.probability !== null && (
             <Chip
               variant="outlined"
               color={result.probability >= 0.5 ? "success" : "warning"}
@@ -721,7 +731,7 @@ function Answer({
             <Chip
               variant="outlined"
               color="warning"
-              label={`No answer in ${formatChance(result.solved.impossible)} of draws`}
+              label={`${formatChance(reached)} of model runs reach it`}
             />
           )}
           {result.solved && result.solved.alreadyMet > 0 && (
@@ -731,6 +741,35 @@ function Answer({
             />
           )}
         </Stack>
+        {byDate && result.solved ? (
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            {state.raceMassLb !== null &&
+              currentMassLb !== null &&
+              state.raceMassLb !== currentMassLb && (
+                <>
+                  <strong>
+                    Quoted at a race weight of {state.raceMassLb} lb, not
+                    today&apos;s {currentMassLb} lb.
+                  </strong>{" "}
+                </>
+              )}
+            At {state.weeklyHours.toFixed(1)} h/week of running and{" "}
+            {state.strengthHours.toFixed(1)} h of strength,{" "}
+            <strong>{formatChance(reached)}</strong> of the model&apos;s{" "}
+            {result.model.draws} runs ever reach {target}.
+            {reached > 0 && !Number.isNaN(result.solved.median) && (
+              <>
+                {" "}
+                In those runs the middle date is{" "}
+                <strong>{monthsFromNow(result.solved.median)}</strong>, and 80%
+                fall between {monthsFromNow(result.solved.low)} and{" "}
+                {monthsFromNow(result.solved.high)}.
+              </>
+            )}
+            {result.solved.impossible > 0 &&
+              " The rest level off short of it at this week."}
+          </Typography>
+        ) : (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {state.raceMassLb !== null &&
             currentMassLb !== null &&
@@ -749,6 +788,7 @@ function Answer({
           {state.months.toFixed(0)} months, and is 80% sure it lands between{" "}
           {formatSeconds(predicted.low)} and {formatSeconds(predicted.high)}.
         </Typography>
+        )}
         <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
           <Button
             size="small"

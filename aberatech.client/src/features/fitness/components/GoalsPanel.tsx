@@ -180,7 +180,15 @@ export function reachLine(row: GoalRow, forecast: GoalForecast): string | null {
     const goal = formatGoalValue(row.unit, row.goal);
     if (row.met) return `You hold ${goal} today.`;
     if (!forecast.reachOn) {
-      return `A lifetime goal, with no due date. At this week the trajectory peaks short of ${goal}.`;
+      const best =
+        forecast.plateau != null
+          ? ` At this week it levels off at ${formatGoalValue(row.unit, forecast.plateau)}.`
+          : " At this week it levels off short of it.";
+      const hours =
+        forecast.hoursToReach != null
+          ? ` ${forecast.hoursToReach.toFixed(1)} h a week reaches ${goal} within ${LIFETIME_YEARS} years.`
+          : ` No week the model allows reaches ${goal} within ${LIFETIME_YEARS} years.`;
+      return `A lifetime goal, with no due date.${best}${hours}`;
     }
     const ready =
       forecast.readyOn && forecast.readyOn !== forecast.reachOn
@@ -803,15 +811,19 @@ function ForecastLines({
     ? "Now"
     : forecast.reachOn
       ? formatDay(forecast.reachOn)
-      : forecast.probability !== null || row.lifetime
-        ? "Not projected"
-        : null;
+      : row.lifetime && forecast.hoursToReach != null
+        ? `At ${forecast.hoursToReach.toFixed(1)} h/week`
+        : forecast.probability !== null || row.lifetime
+          ? "Not projected"
+          : null;
   const reachSub =
     forecast.readyOn && forecast.readyOn !== forecast.reachOn
       ? `80% by ${formatDay(forecast.readyOn)}`
       : !row.met && !forecast.reachOn && reachValue
         ? row.lifetime
-          ? "the trajectory peaks short"
+          ? forecast.plateau != null
+            ? `this week levels off at ${formatGoalValue(row.unit, forecast.plateau)}`
+            : "this week levels off short"
           : "not within 10 years"
         : undefined;
   return (

@@ -253,4 +253,16 @@ public sealed class ModelFactorSwitchTests
         Assert.Equal(target, Trajectory.VdotAt(p, DoseSchedule.Constant(week), 60), precision: 2);
         Assert.NotEqual(Trajectory.HoursToReach(p, target, 60)!.Value, hours.Value, precision: 2);
     }
+
+    [Theory]
+    [InlineData(3200, "3200 m")]
+    [InlineData(1609.344, "1-mile")]
+    [InlineData(2 * 1609.344, "2-mile")]
+    [InlineData(5000, "5 km")]
+    [InlineData(21097.5, "21.1 km")]
+    [InlineData(800, "800 m")]
+    public void Distances_read_in_the_units_a_runner_names_them(double meters, string text)
+    {
+        Assert.Equal(text, Format.Distance(meters));
+    }
 }

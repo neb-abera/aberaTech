@@ -1307,6 +1307,8 @@ export interface GoalForecast {
   /** The middle 80% of the forecast at its date: low and high in the row's unit. */
   low?: number | null;
   high?: number | null;
+  /** A lifetime goal's best: the value the week levels off at. */
+  plateau?: number | null;
 }
 
 /** One essential workbook row, against the log. */

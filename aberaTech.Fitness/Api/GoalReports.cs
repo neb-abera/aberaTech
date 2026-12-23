@@ -48,7 +48,8 @@ public sealed record GoalForecastDto(
     string? ReadyOn = null,
     IReadOnlyList<StepDto>? Steps = null,
     double? Low = null,
-    double? High = null);
+    double? High = null,
+    double? Plateau = null);
 
 /// <summary>One essential workbook row, against the log.</summary>
 /// <param name="Row">The sheet row, for "see row 7".</param>
@@ -534,7 +535,10 @@ internal static class GoalReports
             forecast = new GoalForecastDto(line.Probability, line.Projected, line.Method, line.Evidence, line.HoursToReach,
                 Iso(made.Through), made.Needs, Iso(made.From), made.Sources, made.Model,
                 Iso(On(months)), Iso(On(line.ReachMonths)), Iso(On(line.ReadyInMonths)),
-                line.Steps?.Select(s => new StepDto(s.Label, s.Expression, s.Value, s.CitationId)).ToArray());
+                line.Steps?.Select(s => new StepDto(s.Label, s.Expression, s.Value, s.CitationId)).ToArray())
+            {
+                Plateau = line.Plateau,
+            };
             if (ranges && line.Probability is not null && line.Projected is { } center
                 && Range(requirement, months, frame.Context, center) is { } range)
             {
@@ -747,7 +751,11 @@ internal static class GoalReports
             + (hours is { } h ? Text($"{h:0.0} h/week reaches it within {LifetimeHorizonYears} years") : Text($"no sustainable week reaches it within {LifetimeHorizonYears} years") + MostSustainable(context))
             + ".";
 
-        return line with { Probability = chance, HoursToReach = hours, ReachMonths = reach, Evidence = evidence };
+        return line with
+        {
+            Probability = chance, HoursToReach = hours, ReachMonths = reach, Evidence = evidence,
+            Plateau = GateOutlook.ProjectedValue(requirement, peak, context),
+        };
     }
 
     /// <summary>The peak of the most training the recovery budget allows, for a goal no sustainable week reaches.</summary>

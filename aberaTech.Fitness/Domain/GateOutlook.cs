@@ -31,6 +31,7 @@ public static class OutlookMethod
 /// <param name="ReadyInMonths">When the chance first reaches <see cref="GateOutlook.ReadyProbability"/>; null when it never does within the horizon.</param>
 /// <param name="HoursToReach">Weekly running hours whose central trajectory clears the line by the date; trajectory lines only.</param>
 /// <param name="Target">The standard this line was asked against: its own gate's, not the first gate that shares the metric.</param>
+/// <param name="Plateau">A lifetime goal's best: the value the week levels off at, in the goal's unit.</param>
 /// <param name="ReachMonths">When the central projection first reaches the target; null when no method could say or it never does.</param>
 /// <param name="Steps">The arithmetic, line by line, for the methods that can show it.</param>
 public sealed record LineOutlook(
@@ -46,7 +47,8 @@ public sealed record LineOutlook(
     string Unit,
     Comparison Comparison,
     double? ReachMonths = null,
-    IReadOnlyList<CalculationStep>? Steps = null);
+    IReadOnlyList<CalculationStep>? Steps = null,
+    double? Plateau = null);
 
 /// <summary>Everything a forecast of a goal is made from.</summary>
 /// <param name="P">The athlete's trajectory.</param>
