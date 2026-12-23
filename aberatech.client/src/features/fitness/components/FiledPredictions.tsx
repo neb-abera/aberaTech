@@ -257,7 +257,8 @@ function PlanTable({ filing }: { filing: Filing }) {
       <Typography variant="body2" color="text.secondary">
         The plan: the mileage build from {km(plan.startMiles)} to{" "}
         {km(plan.targetMiles)} km a week, then {plan.name}. Hours rise from {plan.startHours} to{" "}
-        {plan.targetHours} a week. Weight: {plan.weightBasis}.
+        {plan.targetHours} a week. Weight: {plan.weightBasis}. Under each time,
+        its middle 80%.
       </Typography>
       {/* Its own scroller: inside the goals table's cell, a wide table
           otherwise slid the whole goal panel sideways on an iPhone. */}
@@ -270,8 +271,9 @@ function PlanTable({ filing }: { filing: Filing }) {
           <TableHead>
             <TableRow>
               <TableCell>When</TableCell>
-              <TableCell align="right">3200 m</TableCell>
-              <TableCell align="right">Middle 80%</TableCell>
+              <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                3200 m
+              </TableCell>
               <TableCell align="right">VDOT</TableCell>
               {checked ? <TableCell>Result</TableCell> : null}
             </TableRow>
@@ -295,9 +297,14 @@ function PlanTable({ filing }: { filing: Filing }) {
                   </TableCell>
                   <TableCell align="right">
                     {formatSeconds(c.seconds3200)}
-                  </TableCell>
-                  <TableCell align="right">
-                    {formatSeconds(c.fast3200)} to {formatSeconds(c.slow3200)}
+                    <Typography
+                      variant="caption"
+                      component="div"
+                      color="text.secondary"
+                      sx={{ whiteSpace: "nowrap" }}
+                    >
+                      {formatSeconds(c.fast3200)} to {formatSeconds(c.slow3200)}
+                    </Typography>
                   </TableCell>
                   <TableCell align="right">{c.vdot.toFixed(1)}</TableCell>
                   {checked ? (
