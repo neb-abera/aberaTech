@@ -13,7 +13,7 @@
  * input, and a run in CI takes seconds.
  */
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   exportBookmarks,
