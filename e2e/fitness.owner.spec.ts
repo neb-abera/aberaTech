@@ -320,6 +320,55 @@ test("the lifetime 3200 m goal opens on its page with a five year forecast", asy
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+// A filing keeps what every model said today, read only, and shows it under
+// each goal's live Forecast. Filings are never deleted, so a second run on
+// the same database files again over the first.
+test("a filing keeps today's forecasts, read only, under each goal", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/fitness?tab=goals");
+  const line = page.getByTestId("filing-line");
+  await expect(line).toBeVisible({ timeout: 15_000 });
+
+  const filed = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/fitness/predictions/filings") &&
+      r.request().method() === "POST",
+  );
+  await line.getByRole("button", { name: /^File (predictions|again)$/ }).click();
+  expect((await filed).status()).toBe(200);
+  await expect(line).toContainText("Filed predictions");
+  await expect(line.getByRole("button", { name: "File again" })).toBeVisible();
+
+  const lifetime = page.getByRole("region", { name: "Lifetime goal" });
+  await lifetime
+    .getByRole("button", { name: /^3200 m/ })
+    .first()
+    .click();
+  const block = page.getByRole("region", {
+    name: "Filed prediction",
+    exact: true,
+  });
+  await expect(block).toBeVisible({ timeout: 15_000 });
+  await expect(block.getByTestId("filed-block")).toContainText("read only");
+
+  // No route changes or removes a filing.
+  const [first] = (await (
+    await request.get("/api/fitness/predictions/filings")
+  ).json()) as { id: string }[];
+  const removed = await request.delete(
+    `/api/fitness/predictions/filings/${first.id}`,
+  );
+  expect([404, 405]).toContain(removed.status());
+
+  await page.setViewportSize({ width: 402, height: 874 });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
 // The weight plan is an input on the bodyweight goal page. The Bodyweight
 // forecast reads it with the weigh-ins since it began, and shows its
 // arithmetic. The test logs its own weigh-ins and clears the plan and the
