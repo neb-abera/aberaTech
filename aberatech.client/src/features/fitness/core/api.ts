@@ -990,7 +990,22 @@ export function solve(
     "/api/fitness/solve",
     { scenario, solveFor, targetSeconds },
     signal,
-  );
+  ).then((result) => ({
+    ...result,
+    predicted: finiteSpread(result.predicted),
+    solved: result.solved ? finiteSpread(result.solved) : null,
+  }));
+}
+
+/** The server sends null where no draw has an answer. The page reads that as NaN. */
+function finiteSpread(spread: SpreadValue): SpreadValue {
+  const read = (value: number | null) => (value === null ? Number.NaN : value);
+  return {
+    ...spread,
+    median: read(spread.median as number | null),
+    low: read(spread.low as number | null),
+    high: read(spread.high as number | null),
+  };
 }
 
 export function fetchSurface(
