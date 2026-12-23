@@ -230,12 +230,8 @@ export function FiledBlock({
             (result.error !== null ? `, ${changeText(row.unit, result.error, format)} than filed` : "") +
             (result.inside === null ? "." : result.inside ? ", inside the range." : ", outside the range.")
           : result?.status === "unscored"
-            ? "No named test within 14 days of the date, so it stays unscored."
-            : result?.status === "awaiting"
-              ? "Waiting for a named test within 14 days after the date."
-              : due
-                ? `A named test within 14 days of ${due} scores it.`
-                : "No date to score it on."}
+            ? "No race or test near this date, so it was never checked."
+            : ""}
         {shift !== null && live?.projected != null
           ? ` The live forecast is now ${value(live.projected)}, ${changeText(row.unit, shift, format)}.`
           : ""}
@@ -251,6 +247,11 @@ export function FiledBlock({
 function PlanTable({ filing }: { filing: Filing }) {
   const plan = filing.filing.plan;
   if (!plan) return null;
+  // A result column only once a race near a checkpoint has checked one.
+  const checked = plan.checkpoints.some((c) => {
+    const status = resultFor(filing, `plan:${c.on}`)?.status;
+    return status === "scored" || status === "unscored";
+  });
   return (
     <Stack spacing={0.5}>
       <Typography variant="body2" color="text.secondary">
@@ -272,7 +273,7 @@ function PlanTable({ filing }: { filing: Filing }) {
               <TableCell align="right">3200 m</TableCell>
               <TableCell align="right">Middle 80%</TableCell>
               <TableCell align="right">VDOT</TableCell>
-              <TableCell>Scored</TableCell>
+              {checked ? <TableCell>Result</TableCell> : null}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -299,13 +300,15 @@ function PlanTable({ filing }: { filing: Filing }) {
                     {formatSeconds(c.fast3200)} to {formatSeconds(c.slow3200)}
                   </TableCell>
                   <TableCell align="right">{c.vdot.toFixed(1)}</TableCell>
-                  <TableCell>
-                    {result?.status === "scored" && result.actual !== null
-                      ? `VDOT ${result.actual.toFixed(1)}${result.inside ? ", inside" : ", outside"}`
-                      : result?.status === "unscored"
-                        ? "No race in the window"
-                        : "Pending"}
-                  </TableCell>
+                  {checked ? (
+                    <TableCell>
+                      {result?.status === "scored" && result.actual !== null
+                        ? `VDOT ${result.actual.toFixed(1)}${result.inside ? ", inside" : ", outside"}`
+                        : result?.status === "unscored"
+                          ? "No race near the date"
+                          : ""}
+                    </TableCell>
+                  ) : null}
                 </TableRow>
               );
             })}

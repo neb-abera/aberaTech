@@ -90,7 +90,8 @@ describe("FiledBlock", () => {
     const block = screen.getByTestId("filed-block");
     expect(block.textContent).toContain("Filed Tue, Dec 22, 2026, read only. 10:12 on Mon, Dec 22, 2031, middle 80% 9:48 to 10:40.");
     expect(block.textContent).toContain("Chance of 9:30: 2%.");
-    expect(block.textContent).toContain("A named test within 14 days of Mon, Dec 22, 2031 scores it.");
+    // Nothing about scoring until a race or test has checked it.
+    expect(block.textContent).not.toContain("test");
     expect(block.textContent).not.toContain("live forecast");
   });
 
@@ -119,6 +120,7 @@ describe("FiledBlock", () => {
     expect(table.textContent).toContain("11:56");
     expect(table.textContent).toContain("11:31 to 12:34");
     expect(table.textContent).toContain("52.2");
+    expect(table.textContent).not.toMatch(/Pending|Result/);
     // Distances in kilometers: 19 and 45 miles a week.
     expect(screen.getByTestId("filed-block").textContent).toContain(
       "the mileage build from 31 to 72 km a week",
