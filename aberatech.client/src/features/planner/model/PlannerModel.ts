@@ -42,12 +42,7 @@ export const MAX_PER_TERM = 8;
  * course. Offering the others would promise something the planner cannot do.
  */
 export type PlacementKind =
-  | "ok"
-  | "needs"
-  | "needsOff"
-  | "order"
-  | "strand"
-  | "unreachable";
+  "ok" | "needs" | "needsOff" | "order" | "strand" | "unreachable";
 
 export interface PlacementNote {
   kind: PlacementKind;
