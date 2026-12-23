@@ -13,9 +13,9 @@
       },
       "Garmin.FIT.Sdk": {
         "type": "Direct",
-        "requested": "[21.221.0, )",
-        "resolved": "21.221.0",
-        "contentHash": "aRTlFniu9YH+Db5lvAdYcMenIUE2Hfz2vQ/Q2pc3gLeFy2KjbItowy7PLChiJh4mGl6Pwii/fW8H++6J2c4NZA=="
+        "requested": "[21.223.0, )",
+        "resolved": "21.223.0",
+        "contentHash": "GZj2l9bV8KvBNQrQujLJg0ECtKnd+0dFjNMK9j3ViVWMgF+t/8RxkO9+tz8AkPICjGlKEYiD7y9VxUxotW+mgQ=="
       },
       "Microsoft.EntityFrameworkCore": {
         "type": "Direct",
