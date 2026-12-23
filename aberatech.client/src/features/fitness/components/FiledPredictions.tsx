@@ -263,8 +263,12 @@ function PlanTable({ filing }: { filing: Filing }) {
       <Typography variant="body2" color="text.secondary">
         The plan: the mileage build from {km(plan.startMiles)} to{" "}
         {km(plan.targetMiles)} km a week, then {plan.name}. Hours rise from {plan.startHours} to{" "}
-        {plan.targetHours} a week. Weight: {plan.weightBasis}. Under each time,
-        its middle 80%.
+        {plan.targetHours} a week, with the log's lifting and other cardio beside them.
+        Weight: {plan.weightBasis}.{" "}
+        {filing.filing.week
+          ? `The goals above assume ${filing.filing.week.runningHours.toFixed(1)} h from today and the race weight, so each reads faster than the plan on the same date. `
+          : ""}
+        Under each time, its middle 80%.
       </Typography>
       {/* Its own scroller: inside the goals table's cell, a wide table
           otherwise slid the whole goal panel sideways on an iPhone. */}

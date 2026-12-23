@@ -302,6 +302,32 @@ public sealed class PredictionFilingEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task The_plan_s_climb_carries_the_lifting_the_goals_carry()
+    {
+        // 2026-12-23: the plan's checkpoints counted running alone while the
+        // goal rows beside them counted the log's lifting too.
+        using var app = new FitnessApp();
+        await app.SeedAsync(FitnessSeed.AthleteAsync);
+        using var scope = app.Factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<FitnessDbContext>();
+        var cache = scope.ServiceProvider.GetRequiredService<PosteriorCache>();
+        var ct = TestContext.Current.CancellationToken;
+
+        Task<PredictionDto> At(TrainingDose? alongside) => FitnessReports.PredictionsAsync(
+            database, new TrainingDose(EasyHours: 8.1), 1.0, null, [Vdot.Meters3200], [12], 2026, cache, ct,
+            startHours: 3.1, rampPerWeek: 0.04, splitTotal: true, alongside: alongside);
+
+        var running = await At(null);
+        var lifting = await At(new TrainingDose(StrengthHours: 2.3));
+        Assert.True(lifting.Checkpoints[0].Vdot > running.Checkpoints[0].Vdot + 0.1,
+            $"{lifting.Checkpoints[0].Vdot} vs {running.Checkpoints[0].Vdot}");
+        // Only the running ramps. Lifting from the first week does not
+        // shorten the build.
+        Assert.True(running.RampMonths > 3, running.RampMonths.ToString());
+        Assert.Equal(running.RampMonths, lifting.RampMonths, precision: 6);
+    }
+
+    [Fact]
     public async Task A_running_week_past_40_hours_is_refused()
     {
         using var app = new FitnessApp();

@@ -227,7 +227,8 @@ public static class FitnessReports
         CancellationToken cancellationToken,
         double? startHours = null,
         double rampPerWeek = 0,
-        bool splitTotal = false)
+        bool splitTotal = false,
+        TrainingDose? alongside = null)
     {
         var athlete = await PosteriorSnapshotAsync(database, cache, currentYear, cancellationToken);
         var row = athlete.Row;
@@ -307,16 +308,24 @@ public static class FitnessReports
             plan = DoseResponse.Allocate(plan.RunningHours, limits).Dose with { StrengthHours = plan.StrengthHours };
         }
 
-        var effective = plan.Scale(compliance);
+        // The lifting and cardio the log shows ride along with the running,
+        // as the Goals tab's week carries them. They are trained every week
+        // from the first: only the running ramps.
+        var steady = alongside?.Scale(compliance);
+        var ramped = plan.Scale(compliance);
+        plan = plan.Plus(alongside);
+
+        var effective = ramped.Plus(steady);
 
         // The plan is projected as written unless a build-up was asked for.
         // Reading the starting week off the log answers a question nobody
         // asked when the log records years of not training.
         var schedule = rampPerWeek > 0 && startHours is { } from
             ? new DoseSchedule(
-                effective,
+                ramped,
                 DoseResponse.Allocate(from * compliance, limits).Dose,
-                rampPerWeek)
+                rampPerWeek,
+                steady)
             : DoseSchedule.Constant(effective);
         var allocation = new DoseResponse.Allocation(
             effective,

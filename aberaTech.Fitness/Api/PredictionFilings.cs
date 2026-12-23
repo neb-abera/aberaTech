@@ -400,7 +400,8 @@ public static class PredictionFilings
                 cancellationToken,
                 plan.StartHours,
                 ramp,
-                splitTotal: true);
+                splitTotal: true,
+                alongside: frame.Context.Alongside);
             var point = prediction.Checkpoints[0];
             var race = point.Races[0];
             checkpoints.Add(new FiledCheckpoint(

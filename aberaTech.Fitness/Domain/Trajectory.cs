@@ -75,7 +75,8 @@ public sealed record TrajectoryParameters(
 /// <param name="Target">The week the plan builds to.</param>
 /// <param name="Start">Where the athlete is now; null means starting at the target.</param>
 /// <param name="RampPerWeek">Fractional weekly increase in volume while building.</param>
-public sealed record DoseSchedule(TrainingDose Target, TrainingDose? Start = null, double RampPerWeek = 0.08)
+/// <param name="Steady">A dose trained in full every week from the first, outside the ramp: the lifting and cardio beside a running build.</param>
+public sealed record DoseSchedule(TrainingDose Target, TrainingDose? Start = null, double RampPerWeek = 0.08, TrainingDose? Steady = null)
 {
     /// <summary>Weeks per month, for turning a weekly ramp into a monthly one.</summary>
     public const double WeeksPerMonth = 52.0 / 12.0;
@@ -97,11 +98,14 @@ public sealed record DoseSchedule(TrainingDose Target, TrainingDose? Start = nul
     public TrainingDose At(double months)
     {
         var ratio = StartingRatio();
-        if (ratio >= 1) return Target;
+        if (ratio >= 1) return Full;
 
         var grown = ratio * Math.Pow(1 + RampPerWeek, months * WeeksPerMonth);
-        return Target.Scale(Math.Min(1, grown));
+        return Target.Scale(Math.Min(1, grown)).Plus(Steady);
     }
+
+    /// <summary>The week once the ramp is done: the ramped dose and the steady one.</summary>
+    public TrainingDose Full => Target.Plus(Steady);
 
     /// <summary>Months of ramping before the target week is being trained in full.</summary>
     public double MonthsToFullDose()
@@ -360,7 +364,7 @@ public static class Trajectory
         if (targetVdot <= p.StartVdot) return 0;
         // The curve levels off at the ceiling times the mass factor (VdotAt),
         // so a goal only racing lighter reaches is still reached.
-        if (Ceiling(p, schedule.Target) * p.MassFactor <= targetVdot) return null;
+        if (Ceiling(p, schedule.Full) * p.MassFactor <= targetVdot) return null;
 
         // With ageing the curve rises, peaks, and falls, so the bracket ends
         // at the peak, where it is still increasing up to.
