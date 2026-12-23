@@ -367,6 +367,14 @@ test("a filing keeps today's forecasts, read only, under each goal", async ({
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+  // On an iPhone the plan table scrolls inside its own box. Before, it
+  // widened the goal panel past the card, and a swipe slid every block.
+  const card = await lifetime.boundingBox();
+  const filedBox = await block.boundingBox();
+  expect(card && filedBox).toBeTruthy();
+  expect(filedBox!.x + filedBox!.width).toBeLessThanOrEqual(
+    card!.x + card!.width + 1,
+  );
 });
 
 // The weight plan is an input on the bodyweight goal page. The Bodyweight

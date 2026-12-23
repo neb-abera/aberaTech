@@ -134,6 +134,9 @@ public static class PredictionFilings
 
     public const int DocumentVersion = 1;
 
+    /// <summary>Kilometers in a mile. Neb reads distances in SI (2026-12-21).</summary>
+    private const double MileKm = 1.609344;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static IEndpointRouteBuilder MapPredictionFilings(this IEndpointRouteBuilder api)
@@ -324,7 +327,7 @@ public static class PredictionFilings
 
         var stops = new List<(LocalDate On, string Stage)>
         {
-            (buildEnds, Text($"End of the mileage build, {plan.TargetMiles} mi a week")),
+            (buildEnds, Text($"End of the mileage build, {Math.Round(plan.TargetMiles * MileKm)} km a week")),
             (planEnds, Text($"End of {plan.Name}, week 24")),
         };
         if (ParseDate(dueOn) is { } due && due > planEnds) stops.Add((due, "Secondary goals due"));

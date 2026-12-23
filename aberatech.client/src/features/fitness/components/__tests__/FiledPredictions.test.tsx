@@ -119,6 +119,10 @@ describe("FiledBlock", () => {
     expect(table.textContent).toContain("11:56");
     expect(table.textContent).toContain("11:31 to 12:34");
     expect(table.textContent).toContain("52.2");
+    // Distances in kilometers: 19 and 45 miles a week.
+    expect(screen.getByTestId("filed-block").textContent).toContain(
+      "the mileage build from 31 to 72 km a week",
+    );
     unmount();
 
     render(<FiledBlock filing={filing()} row={{ ...row, tier: "secondary" }} live={live(612)} format={formatGoalValue} />);
@@ -147,6 +151,10 @@ describe("FilingLine", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "File predictions" }));
     await vi.waitFor(() => expect(onFiled).toHaveBeenCalledWith(made));
+    // The tap answers: the line says when it filed.
+    expect(screen.getByTestId("filing-line").textContent).toMatch(
+      /Filed at \d{1,2}:\d{2} (AM|PM)\./,
+    );
     expect(spy).toHaveBeenCalledWith(
       "/api/fitness/predictions/filings",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ plan }) }),

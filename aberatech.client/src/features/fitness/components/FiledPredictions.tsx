@@ -1,4 +1,5 @@
 import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
@@ -30,6 +31,11 @@ import { formatChance, formatSeconds } from "../core/format";
 type Format = (unit: string, value: number) => string;
 
 const TIME_UNITS = new Set(["s", "s/mi"]);
+
+/** Miles to whole kilometers. Neb reads distances in SI (2026-12-21). */
+function km(miles: number): number {
+  return Math.round(miles * 1.609344);
+}
 
 function count(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
@@ -83,7 +89,11 @@ export function FilingLine({
     setStatus("Filing");
     fileFilings(plan)
       .then((made) => {
-        setStatus(null);
+        const at = new Date(made.filedAt).toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+        });
+        setStatus(`Filed at ${at}`);
         onFiled(made);
       })
       .catch((e: unknown) =>
@@ -244,45 +254,64 @@ function PlanTable({ filing }: { filing: Filing }) {
   return (
     <Stack spacing={0.5}>
       <Typography variant="body2" color="text.secondary">
-        The plan: the mileage build from {plan.startMiles} to {plan.targetMiles}{" "}
-        miles a week, then {plan.name}. Hours rise from {plan.startHours} to{" "}
+        The plan: the mileage build from {km(plan.startMiles)} to{" "}
+        {km(plan.targetMiles)} km a week, then {plan.name}. Hours rise from {plan.startHours} to{" "}
         {plan.targetHours} a week. Weight: {plan.weightBasis}.
       </Typography>
-      <Table size="small" aria-label="Filed plan checkpoints">
-        <TableHead>
-          <TableRow>
-            <TableCell>Date</TableCell>
-            <TableCell>Stage</TableCell>
-            <TableCell align="right">3200 m</TableCell>
-            <TableCell align="right">Middle 80%</TableCell>
-            <TableCell align="right">VDOT</TableCell>
-            <TableCell>Scored</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {plan.checkpoints.map((c) => {
-            const result = resultFor(filing, `plan:${c.on}`);
-            return (
-              <TableRow key={c.on}>
-                <TableCell sx={{ whiteSpace: "nowrap" }}>{longDate(c.on)}</TableCell>
-                <TableCell>{c.stage}</TableCell>
-                <TableCell align="right">{formatSeconds(c.seconds3200)}</TableCell>
-                <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                  {formatSeconds(c.fast3200)} to {formatSeconds(c.slow3200)}
-                </TableCell>
-                <TableCell align="right">{c.vdot.toFixed(1)}</TableCell>
-                <TableCell>
-                  {result?.status === "scored" && result.actual !== null
-                    ? `VDOT ${result.actual.toFixed(1)}${result.inside ? ", inside" : ", outside"}`
-                    : result?.status === "unscored"
-                      ? "No race in the window"
-                      : "Pending"}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+      {/* Its own scroller: inside the goals table's cell, a wide table
+          otherwise slid the whole goal panel sideways on an iPhone. */}
+      <Box sx={{ maxWidth: "100%", overflowX: "auto" }}>
+        <Table
+          size="small"
+          aria-label="Filed plan checkpoints"
+          sx={{ "& td, & th": { px: 0.75 } }}
+        >
+          <TableHead>
+            <TableRow>
+              <TableCell>When</TableCell>
+              <TableCell align="right">3200 m</TableCell>
+              <TableCell align="right">Middle 80%</TableCell>
+              <TableCell align="right">VDOT</TableCell>
+              <TableCell>Scored</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {plan.checkpoints.map((c) => {
+              const result = resultFor(filing, `plan:${c.on}`);
+              return (
+                <TableRow key={c.on}>
+                  <TableCell>
+                    <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                      {longDate(c.on)}
+                    </Box>
+                    <Typography
+                      variant="caption"
+                      component="div"
+                      color="text.secondary"
+                    >
+                      {c.stage}
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="right">
+                    {formatSeconds(c.seconds3200)}
+                  </TableCell>
+                  <TableCell align="right">
+                    {formatSeconds(c.fast3200)} to {formatSeconds(c.slow3200)}
+                  </TableCell>
+                  <TableCell align="right">{c.vdot.toFixed(1)}</TableCell>
+                  <TableCell>
+                    {result?.status === "scored" && result.actual !== null
+                      ? `VDOT ${result.actual.toFixed(1)}${result.inside ? ", inside" : ", outside"}`
+                      : result?.status === "unscored"
+                        ? "No race in the window"
+                        : "Pending"}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </Box>
     </Stack>
   );
 }
