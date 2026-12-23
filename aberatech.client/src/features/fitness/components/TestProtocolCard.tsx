@@ -51,9 +51,10 @@ export default function TestProtocolCard() {
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
           Warm up well, run 5 miles at an even all-out pace, and name it{" "}
-          <strong>5 mile time trial</strong>. The last 20 minutes set your LT
-          heart rate and pace. The plan runs it in the Block 2 test week (10 May
-          2027).
+          <strong>5 mile time trial</strong>. Your LT heart rate and pace are
+          the averages from where your heart rate levels off to the finish, as
+          Evoke reads it. A good warm-up levels it off a few minutes in. The
+          plan runs it in the Block 2 test week (10 May 2027).
         </Typography>
       </CardContent>
     </Card>

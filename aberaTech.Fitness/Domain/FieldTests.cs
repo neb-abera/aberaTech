@@ -72,13 +72,19 @@ public sealed record ThresholdSuggestion(int? AetHr, int? LtHr, double? LtSecPer
 /// 5% or less and the starting heart rate was at or below the AeT. More and
 /// it was above it (Johnston; Friel).
 ///
-/// <b>Lactate-threshold test.</b> Evoke's 5-mile time trial, or Friel's
-/// 30-minute time trial: an even, all-out effort of twenty to fifty minutes.
-/// The lactate-threshold heart rate is the average of the final twenty
-/// minutes, because the first ten are the climb.
+/// <b>Lactate-threshold test.</b> Evoke's 5-mile time trial: an even,
+/// all-out effort of twenty to fifty minutes after a full warm-up. Evoke
+/// reads it from the point the heart rate levels off to the end: "Drag your
+/// cursor over the graph from that point forward and see what your average
+/// heart rate is." The recording gives that point to the second, by the
+/// same settled-heart-rate rule the drift test uses. A run with laps and no
+/// recording starts at the first lap whose heart rate the next lap holds
+/// within <see cref="LapLevelBpm"/> bpm. Until 2026-12-23 this read the
+/// final 20 minutes, Friel's rule for his 30-minute test, which drops time
+/// Evoke counts.
 ///
 /// Citations: <see cref="Citations.UphillAthleteHrDrift"/>,
-/// <see cref="Citations.FrielLthr"/>, <see cref="Citations.MaffetoneMaf"/>.
+/// <see cref="Citations.EvokeFiveMileLt"/>, <see cref="Citations.MaffetoneMaf"/>.
 /// </remarks>
 public static class FieldTests
 {
@@ -101,8 +107,11 @@ public static class FieldTests
     public const double MinimumThresholdSeconds = 18 * 60;
     public const double MaximumThresholdSeconds = 50 * 60;
 
-    /// <summary>The window of a threshold test whose heart rate is the measurement.</summary>
-    public const double ThresholdTailSeconds = 20 * 60;
+    /// <summary>From laps alone, the heart rate has leveled off at the first lap the next one holds within this many bpm.</summary>
+    public const int LapLevelBpm = 2;
+
+    /// <summary>The leveled-off part of a threshold test has to last this long to be the measurement.</summary>
+    public const double MinimumLeveledSeconds = 10 * 60;
 
     /// <summary>Each half of a drift test has to be at least this long to mean anything.</summary>
     public const double MinimumHalfSeconds = 10 * 60;
@@ -220,12 +229,14 @@ public static class FieldTests
         var pace = run.Seconds / (run.DistanceMeters.Value / 1000.0);
         if (!ThresholdName.IsMatch(run.Name)) return null;
 
-        // Friel: the last twenty minutes, when the laps let us take them.
-        var tail = Tail(run.Laps, ThresholdTailSeconds);
-        var ltHr = tail?.Hr ?? hr;
-        var ltPace = tail?.SecPerKm ?? pace;
+        // Evoke: from where the heart rate leveled off to the end.
+        var leveled = FromRecording(run) ?? FromLaps(run.Laps);
+        var ltHr = leveled?.Hr ?? hr;
+        var ltPace = leveled?.SecPerKm ?? pace;
         const string how = "Named as a threshold test";
-        var window = tail is null ? "whole run (no laps to take the last 20 min from)" : "final 20 min";
+        var window = leveled is { } l
+            ? $"{l.Seconds / 60:0} min from where the heart rate leveled off, with the first {Math.Max(0, run.Seconds - l.Seconds) / 60:0} min of climb left out ({l.Source})"
+            : "whole run (the heart rate never held level for 10 min)";
 
         return new FieldTest(
             ThresholdKind, run.ActivityId, run.Date, ltPace, ltHr, null, run.Indoor == true,
@@ -283,8 +294,8 @@ public static class FieldTests
 
             if (ltHr is not null || ltPace is not null)
             {
-                basis = Citations.FrielLthr.Id;
-                reasons.Add($"The {lt.Date:yyyy-MM-dd} threshold test held {Format.Pace(lt.SecPerKm)}/km at {lt.AverageHr} bpm over its final 20 minutes.");
+                basis = Citations.EvokeFiveMileLt.Id;
+                reasons.Add($"The {lt.Date:yyyy-MM-dd} threshold test held {Format.Pace(lt.SecPerKm)}/km at {lt.AverageHr} bpm from where its heart rate leveled off.");
             }
         }
 
@@ -369,24 +380,44 @@ public static class FieldTests
         return meters / seconds / hr;
     }
 
-    private static (int Hr, double SecPerKm)? Tail(IReadOnlyList<LoggedLap> laps, double seconds)
+    /// <summary>
+    /// The recording's settled time, when the import found the heart rate
+    /// leveled off after a climb: its average heart rate and pace.
+    /// </summary>
+    private static (int Hr, double SecPerKm, double Seconds, string Source)? FromRecording(FieldTestRun run)
+    {
+        if (run.Halves is not { Seconds: { } settled } h) return null;
+        if (settled < MinimumLeveledSeconds || settled >= run.Seconds - 30) return null;
+        if (h.FirstMetersPerSecond is not > 0 || h.SecondMetersPerSecond is not > 0) return null;
+
+        // The halves split the settled time evenly, so their means are its means.
+        var hr = (h.FirstHr + h.SecondHr) / 2;
+        var speed = (h.FirstMetersPerSecond.Value + h.SecondMetersPerSecond.Value) / 2;
+        return ((int)Math.Round(hr), 1000 / speed, settled, "read from the recording");
+    }
+
+    /// <summary>
+    /// From laps alone: the laps from the first one whose heart rate the next
+    /// lap holds within <see cref="LapLevelBpm"/> bpm, to the end.
+    /// </summary>
+    private static (int Hr, double SecPerKm, double Seconds, string Source)? FromLaps(IReadOnlyList<LoggedLap> laps)
     {
         var usable = laps.Where(l => l.Seconds > 0 && l.DistanceMeters is > 0 && l.AverageHr is > 0).ToArray();
         if (usable.Length < 2) return null;
 
-        var taken = new List<LoggedLap>();
-        var covered = 0.0;
-        for (var i = usable.Length - 1; i >= 0 && covered < seconds; i--)
+        for (var i = 0; i < usable.Length - 1; i++)
         {
-            taken.Add(usable[i]);
-            covered += usable[i].Seconds;
+            if (Math.Abs(usable[i + 1].AverageHr!.Value - usable[i].AverageHr!.Value) > LapLevelBpm) continue;
+
+            var taken = usable.Skip(i).ToArray();
+            var seconds = taken.Sum(l => l.Seconds);
+            if (seconds < MinimumLeveledSeconds) return null;
+            var meters = taken.Sum(l => l.DistanceMeters!.Value);
+            var hr = taken.Sum(l => l.AverageHr!.Value * l.Seconds) / seconds;
+            return ((int)Math.Round(hr), seconds / (meters / 1000.0), seconds, "read from the laps");
         }
 
-        if (covered < seconds * 0.75 || taken.Count == usable.Length) return null;
-
-        var meters = taken.Sum(l => l.DistanceMeters!.Value);
-        var hr = taken.Sum(l => l.AverageHr!.Value * l.Seconds) / covered;
-        return ((int)Math.Round(hr), covered / (meters / 1000.0));
+        return null;
     }
 
     private static LoggedSession Session(FieldTestRun run) =>
