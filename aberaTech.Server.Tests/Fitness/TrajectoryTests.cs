@@ -247,7 +247,7 @@ public sealed class ModelFactorSwitchTests
         // hours were solved for a week with no lifting.
         var p = new TrajectoryParameters(38, MassFactor: 169.4 / 150);
         var target = 60.0;
-        var hours = Trajectory.HoursToReach(p, target, 60, strengthHours: 2.3);
+        var hours = Trajectory.HoursToReach(p, target, 60, alongside: new TrainingDose(StrengthHours: 2.3));
         Assert.NotNull(hours);
         var week = DoseResponse.Allocate(hours!.Value, p.Limits()).Dose with { StrengthHours = 2.3 };
         Assert.Equal(target, Trajectory.VdotAt(p, DoseSchedule.Constant(week), 60), precision: 2);

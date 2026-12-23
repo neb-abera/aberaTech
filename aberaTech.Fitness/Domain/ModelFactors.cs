@@ -27,6 +27,7 @@ public static class ModelFactors
     public const string PastPeak = "past-peak";
     public const string RaceWeight = "race-weight";
     public const string TrackSpikes = "track-spikes";
+    public const string CrossTraining = "cross-training";
 
     /// <summary>
     /// Advanced spikes, PEBA foam with a carbon plate, ran a 3000 m time trial
@@ -71,6 +72,15 @@ public static class ModelFactors
             "A track 3200 m is raced in advanced spikes, 2.4% faster than the VDOT tables, which predate them.",
             "The 3200 m is quoted at the VDOT tables' time, as in traditional spikes or flats.",
             Citations.SpikesTimeTrial.Id),
+        new(CrossTraining, "Cross-training",
+            "An hour on the bike or the air bike counts as half an hour of running, and an hour on the ski erg or the rower as 0.4 h, placed in its zone by heart rate. These sessions ride along with every forecast week, as your lifting does. Trials of 5 to 6 weeks found cycling transferred to running almost fully. None ran longer, and none tested the ski erg or the rower, so the discounts are this site's judgment.",
+            "Only running, rucking, and lifting count toward a run forecast.",
+            Citations.MuttonCycleRun.Id,
+            [
+                new("Moderately fit runners who alternated cycling and running for 5 weeks gained as much VO2max and 5,000 m speed as runners who only ran.", Citations.MuttonCycleRun.Id),
+                new("Trained runners who added 3 bike sessions a week for 6 weeks improved 5 km as much as those who added runs.", Citations.FlynnCrossTraining.Id),
+                new("A review of cross-training found some VO2max transfers between modes, never more than the sport's own training gives. Specificity matters most for trained athletes.", Citations.TanakaCrossTraining.Id),
+            ]),
     ];
 
     public static bool IsKnown(string id) => All.Any(f => f.Id == id);

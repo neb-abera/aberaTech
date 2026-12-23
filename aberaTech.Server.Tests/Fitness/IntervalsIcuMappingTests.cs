@@ -144,7 +144,11 @@ public sealed class IntervalsIcuMappingTests
     [InlineData("Hike", "ruck")]
     [InlineData("Walk", "ruck")]
     [InlineData("WeightTraining", "strength")]
-    [InlineData("Ride", "other")]
+    [InlineData("Ride", "cycle")]
+    [InlineData("VirtualRide", "cycle")]
+    [InlineData("NordicSki", "ski")]
+    [InlineData("Rowing", "row")]
+    [InlineData("Swim", "other")]
     public void Sport_follows_the_type(string type, string expected)
     {
         Assert.Equal(expected, IntervalsIcuMapping.MapSport(type));

@@ -89,7 +89,8 @@ public sealed record SolverContext(
     double AltitudeMeters,
     DoseLimits Limits,
     double? PeakWeightKg = null,
-    double? AgeYears = null)
+    double? AgeYears = null,
+    TrainingDose? Cross = null)
 {
     /// <summary>
     /// Draws to solve over. Solving is a bisection per draw, so the full cloud
@@ -213,6 +214,8 @@ public static class Solver
         var effective = DoseResponse
             .Allocate(scenario.WeeklyHours * scenario.Compliance, context.Limits with { Responsiveness = draw.Responsiveness })
             .Dose with { StrengthHours = scenario.StrengthHours * scenario.Compliance };
+        // The bike and ergs ride along with the running, as the lifting does.
+        effective = effective.Plus(context.Cross?.Scale(scenario.Compliance));
 
         var vdot = Trajectory.VdotAt(
             p,

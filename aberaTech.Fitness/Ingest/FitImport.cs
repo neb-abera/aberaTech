@@ -357,6 +357,9 @@ public static class FitImport
         Sport.Walking when subSport == SubSport.CasualWalking => "other",
         Sport.Walking => "ruck",
         Sport.Training when subSport == SubSport.StrengthTraining => "strength",
+        Sport.Cycling => SessionMix.Cycle,
+        Sport.CrossCountrySkiing => SessionMix.Ski,
+        Sport.Rowing => SessionMix.Row,
         _ => "other"
     };
 }

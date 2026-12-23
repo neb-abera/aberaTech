@@ -23,7 +23,8 @@ internal sealed record AthleteSnapshot(
     double? EasyPaceSecPerKm,
     IReadOnlyList<MonthlyAerobicPoint> Trend,
     IReadOnlyList<FitObservation> Observations,
-    EvidenceWindow Evidence);
+    EvidenceWindow Evidence,
+    TrainingDose? CrossDose = null);
 
 /// <summary>Builds the analysis and prediction views out of stored data and the domain models.</summary>
 public static class FitnessReports
@@ -500,7 +501,8 @@ public static class FitnessReports
             athlete.Row.HomeAltitudeMeters,
             LimitsFor(athlete),
             athlete.Row.PastPeakWeightKg,
-            AgeOf(athlete.Row, currentYear));
+            AgeOf(athlete.Row, currentYear),
+            athlete.CrossDose);
     }
 
     /// <summary>
@@ -613,7 +615,8 @@ public static class FitnessReports
             (easyPace.FastSecPerKm + easyPace.SlowSecPerKm) / 2,
             trend,
             observations,
-            evidence);
+            evidence,
+            CrossDose(history.Activities, row, now));
     }
 
     /// <summary>The evidence rule, applied to this log.</summary>
@@ -674,7 +677,7 @@ public static class FitnessReports
                 })
                 .Select(Session)
                 .ToArray();
-            return SessionMix.WeeklyDose(sessions, weeks, row.StartVdot, bands);
+            return SessionMix.WeeklyDose(sessions, weeks, row.StartVdot, bands, CrossOn(row));
         }
 
         var observations = evidence.Tests
@@ -711,15 +714,25 @@ public static class FitnessReports
     private static (TrainingDose Dose, int Sessions, int LapSplit) MeasuredDose(
         IReadOnlyList<Activity> activities, AthleteSettings row, Instant now)
     {
-        var since = now.Minus(Duration.FromDays(RecentWeeks * 7));
-
-        var recent = activities.Where(a => a.StartedAt >= since);
-
-        var sessions = recent.Select(Session).ToArray();
+        var sessions = RecentSessions(activities, now);
         var lapSplit = sessions.Count(s => s.Sport == "run" && SessionMix.LapsDescribe(s));
 
-        return (SessionMix.WeeklyDose(sessions, RecentWeeks, row.StartVdot, Bands(row)), sessions.Length, lapSplit);
+        return (SessionMix.WeeklyDose(sessions, RecentWeeks, row.StartVdot, Bands(row), CrossOn(row)), sessions.Length, lapSplit);
     }
+
+    private static LoggedSession[] RecentSessions(IReadOnlyList<Activity> activities, Instant now)
+    {
+        var since = now.Minus(Duration.FromDays(RecentWeeks * 7));
+        return activities.Where(a => a.StartedAt >= since).Select(Session).ToArray();
+    }
+
+    private static bool CrossOn(AthleteSettings row) => ModelFactors.IsOn(row.DisabledFactors, ModelFactors.CrossTraining);
+
+    /// <summary>The bike, ski erg, and rower of the recent weeks, as running; none when the switch is off.</summary>
+    private static TrainingDose CrossDose(IReadOnlyList<Activity> activities, AthleteSettings row, Instant now) =>
+        CrossOn(row)
+            ? SessionMix.CrossDose(RecentSessions(activities, now), RecentWeeks, row.StartVdot, Bands(row))
+            : new TrainingDose();
 
     private static RealityCheckDto RealityCheck(
         AthleteSnapshot athlete, TrajectoryParameters p, DoseSchedule schedule)

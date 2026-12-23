@@ -74,14 +74,15 @@ internal static class OutlookReports
                 : 1);
         var limits = FitnessReports.LimitsFor(athlete, athlete.Fit.Responsiveness.Value);
 
-        var measured = athlete.MeasuredDose.RunningHours;
+        // The default week is the running the log shows. The bike and ergs
+        // ride along beside it, so they are not counted twice.
+        var cross = athlete.CrossDose ?? new TrainingDose();
+        var measured = Math.Max(0, athlete.MeasuredDose.RunningHours - cross.RunningHours);
         var (hours, basis) = DefaultWeek(weeklyHours, measured, row.AvailableHoursPerWeek, row.PlanMinutesPerWeek);
         // The lifting the log shows rides along with the running hours, as the
         // Forecast tab's week does, so the two tabs model one week.
-        var plan = DoseResponse.Allocate(hours, limits).Dose with
-        {
-            StrengthHours = Math.Round(athlete.MeasuredDose.StrengthHours, 2),
-        };
+        var alongside = new TrainingDose(StrengthHours: Math.Round(athlete.MeasuredDose.StrengthHours, 2)).Plus(cross);
+        var plan = DoseResponse.Allocate(hours, limits).Dose.Plus(alongside);
         var schedule = DoseSchedule.Constant(plan.Scale(compliance));
 
         var readings = ReadinessReports.Gather(history, evidence, athlete.Trend, today);
@@ -100,7 +101,8 @@ internal static class OutlookReports
             && row is { WeightPlanStartedOn: { } started, WeightPlanKgPerWeek: { } perWeek, GoalWeightKg: { } goalKg }
                 ? new WeightPlan(started, perWeek * BodyMass.PoundsPerKg, goalKg * BodyMass.PoundsPerKg)
                 : null,
-            row.DisabledFactors);
+            row.DisabledFactors,
+            alongside.Scale(compliance));
 
         return new Frame(athlete, p, measured, hours, basis, schedule, readings, context, RaceWeightNote(weight?.WeightKg, raceKg, row.GoalWeightKg, bodyFatGoalPercent));
     }

@@ -90,6 +90,13 @@ public sealed record TrainingDose(
     /// <summary>The share of running time spent easy. This is the 80/20 number.</summary>
     public double EasyShare => RunningHours > 0 ? EasyHours / RunningHours : 0;
 
+    /// <summary>Two weeks of training added zone by zone, such as a plan and the cross-training that rides along with it.</summary>
+    public TrainingDose Plus(TrainingDose? other) => other is not { } o
+        ? this
+        : new TrainingDose(
+            EasyHours + o.EasyHours, ThresholdHours + o.ThresholdHours,
+            IntervalHours + o.IntervalHours, StrengthHours + o.StrengthHours);
+
     public TrainingDose Scale(double factor)
     {
         if (factor < 0) throw new ArgumentOutOfRangeException(nameof(factor));

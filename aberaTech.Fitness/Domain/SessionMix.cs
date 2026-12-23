@@ -5,7 +5,7 @@ namespace aberaTech.Fitness.Domain;
 public sealed record LoggedLap(double? DistanceMeters, double Seconds, int? AverageHr, string? Intensity = null);
 
 /// <summary>One logged session, reduced to what classifying it needs.</summary>
-/// <param name="Sport">run, ruck, strength or other.</param>
+/// <param name="Sport">run, ruck, strength, cycle, ski, row, or other.</param>
 /// <param name="DistanceMeters">Distance, when the session had one.</param>
 /// <param name="Seconds">Duration.</param>
 /// <param name="Laps">The watch's laps, when the source carried them.</param>
@@ -96,6 +96,59 @@ public static class SessionMix
     /// </remarks>
     public const double RuckTransfer = 0.75;
 
+    /// <summary>The bike and the air bike: legs and heart, no impact.</summary>
+    public const string Cycle = "cycle";
+
+    /// <summary>The ski erg, and skiing outdoors.</summary>
+    public const string Ski = "ski";
+
+    /// <summary>The rowing erg, and rowing on water.</summary>
+    public const string Row = "row";
+
+    /// <summary>
+    /// How much of an hour on each machine counts toward the running ceiling.
+    /// </summary>
+    /// <remarks>
+    /// Each machine is its own term. Short trials found near-full transfer:
+    /// runners who alternated cycling and running for 5 weeks gained as much
+    /// VO2max and 5,000 m speed as runners who only ran (Mutton et al. 1993),
+    /// and trained runners who added 3 bike sessions a week for 6 weeks
+    /// improved 5 km as much as those who added runs (Flynn et al. 1998). A
+    /// review found some VO2max transfers between modes, never more than the
+    /// sport's own training gives, and specificity matters most for trained
+    /// runners (Tanaka 1994). No trial ran longer than 6 weeks, and none
+    /// tested the ski erg or the rower for running. So the numbers are this
+    /// site's judgment, set below the ruck's 0.75: the bike shares the
+    /// running muscles' work, so 0.5, and the ski erg and the rower put much
+    /// of the work in the arms and trunk, so 0.4. Neb chose a discounted term
+    /// for each on 2026-12-22, after the model counted them as easy running
+    /// at full credit.
+    ///
+    /// Citations: <see cref="Citations.MuttonCycleRun"/>,
+    /// <see cref="Citations.FlynnCrossTraining"/>, <see cref="Citations.TanakaCrossTraining"/>.
+    /// </remarks>
+    public static double CrossTransfer(string sport) => sport switch
+    {
+        Cycle => 0.5,
+        Ski or Row => 0.4,
+        _ => 0,
+    };
+
+    /// <summary>Whether a session was on a bike, a ski erg, or a rower.</summary>
+    public static bool IsCross(string sport) => CrossTransfer(sport) > 0;
+
+    /// <summary>
+    /// How much of a session counts toward the running ceiling. A session the
+    /// model has no term for (a walk, a class) counts for nothing: it used to
+    /// count as easy running, hour for hour.
+    /// </summary>
+    public static double Transfer(string sport, bool crossTraining = true) => sport switch
+    {
+        "run" or "strength" => 1.0,
+        "ruck" => RuckTransfer,
+        _ => crossTraining ? CrossTransfer(sport) : 0,
+    };
+
     /// <summary>Laps have to account for this much of a session before they are trusted to describe it.</summary>
     public const double LapCoverage = 0.8;
 
@@ -118,6 +171,15 @@ public static class SessionMix
     public static TrainingZone ZoneOf(LoggedSession session, double vdot, HeartRateBands? bands)
     {
         if (session.Sport == "strength") return TrainingZone.Strength;
+
+        // A machine has no pace to read. Its heart rate places it.
+        if (IsCross(session.Sport))
+        {
+            return bands is not null && session.AverageHr is { } beat && beat > 0
+                ? bands.ZoneOf(beat)
+                : TrainingZone.Easy;
+        }
+
         if (session.Sport != "run") return TrainingZone.Easy;
 
         if (session.Indoor == true && bands is not null && session.AverageHr is { } hr && hr > 0)
@@ -137,7 +199,8 @@ public static class SessionMix
         var dose = new TrainingDose();
         var hours = session.Seconds / 3600.0;
 
-        if (session.Sport != "run" || !LapsDescribe(session))
+        var cross = IsCross(session.Sport);
+        if ((session.Sport != "run" && !cross) || !LapsDescribe(session))
         {
             var zone = ZoneOf(session, vdot, bands);
             return dose.With(zone, hours);
@@ -148,7 +211,9 @@ public static class SessionMix
         foreach (var lap in laps)
         {
             if (lap.Seconds <= 0) continue;
-            var zone = LapZone(lap, session.Indoor, vdot, bands);
+            var zone = cross
+                ? bands is not null && lap.AverageHr is { } beat && beat > 0 ? bands.ZoneOf(beat) : TrainingZone.Easy
+                : LapZone(lap, session.Indoor, vdot, bands);
             dose = dose.With(zone, dose[zone] + lap.Seconds / 3600.0);
             covered += lap.Seconds;
         }
@@ -161,18 +226,21 @@ public static class SessionMix
 
     /// <summary>The average training week these sessions add up to.</summary>
     public static TrainingDose WeeklyDose(
-        IEnumerable<LoggedSession> sessions, double weeks, double vdot, HeartRateBands? bands = null)
+        IEnumerable<LoggedSession> sessions, double weeks, double vdot, HeartRateBands? bands = null,
+        bool crossTraining = true)
     {
         if (weeks <= 0) throw new ArgumentOutOfRangeException(nameof(weeks));
 
         var dose = new TrainingDose();
         foreach (var session in sessions)
         {
+            var transfer = Transfer(session.Sport, crossTraining);
+            if (transfer <= 0) continue;
             var split = Split(session, vdot, bands);
 
-            // Rucking counts towards the running ceiling at a discount, because
-            // it is the same engine through a different movement.
-            var scale = (session.Sport == "ruck" ? RuckTransfer : 1.0) / weeks;
+            // Rucking and the machines count towards the running ceiling at a
+            // discount, because each is the same engine through another movement.
+            var scale = transfer / weeks;
 
             foreach (var zone in TrainingDose.Zones)
             {
@@ -182,6 +250,14 @@ public static class SessionMix
 
         return dose;
     }
+
+    /// <summary>
+    /// The running-equivalent week the bike, ski erg, and rower add, each at
+    /// its own discount. It rides along with a forecast week as lifting does.
+    /// </summary>
+    public static TrainingDose CrossDose(
+        IEnumerable<LoggedSession> sessions, double weeks, double vdot, HeartRateBands? bands = null) =>
+        WeeklyDose(sessions.Where(s => IsCross(s.Sport)), weeks, vdot, bands);
 
     /// <summary>Whether a session's laps are complete enough to describe it.</summary>
     public static bool LapsDescribe(LoggedSession session)

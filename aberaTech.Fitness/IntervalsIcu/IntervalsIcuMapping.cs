@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using aberaTech.Fitness.Data;
+using aberaTech.Fitness.Domain;
 using aberaTech.Fitness.Ingest;
 using NodaTime;
 using NodaTime.Text;
@@ -127,6 +128,9 @@ public static class IntervalsIcuMapping
         "run" or "trailrun" or "virtualrun" or "treadmill" => "run",
         "walk" or "hike" => "ruck",
         "weighttraining" or "crossfit" or "workout" or "strength" => "strength",
+        "ride" or "virtualride" or "gravelride" or "mountainbikeride" or "velomobile" => SessionMix.Cycle,
+        "nordicski" or "backcountryski" or "rollerski" => SessionMix.Ski,
+        "rowing" or "virtualrow" => SessionMix.Row,
         _ => "other"
     };
 

@@ -398,8 +398,8 @@ public static class Trajectory
     /// The inverse: the weekly running hours whose trajectory passes through
     /// <paramref name="targetVdot"/> at <paramref name="months"/>, ramped from
     /// <paramref name="from"/> if given. Null when no sustainable week does it
-    /// in the time; zero when the target is already met. The lifting the
-    /// week holds rides along, as it does in the forecast beside it.
+    /// in the time; zero when the target is already met. The lifting and the
+    /// cross-training the week holds ride along, as it does in the forecast beside it.
     /// </summary>
     public static double? HoursToReach(
         TrajectoryParameters p,
@@ -407,7 +407,7 @@ public static class Trajectory
         double months,
         TrainingDose? from = null,
         DoseLimits? limits = null,
-        double strengthHours = 0)
+        TrainingDose? alongside = null)
     {
         if (months <= 0) throw new ArgumentOutOfRangeException(nameof(months));
         if (targetVdot <= p.StartVdot) return 0;
@@ -416,7 +416,7 @@ public static class Trajectory
         var most = bounds.MaxStrain / TrainingDose.StrainWeight(TrainingZone.Easy);
 
         double Reached(double hours) =>
-            VdotAt(p, new DoseSchedule(DoseResponse.Allocate(hours, bounds).Dose with { StrengthHours = strengthHours }, from), months);
+            VdotAt(p, new DoseSchedule(DoseResponse.Allocate(hours, bounds).Dose.Plus(alongside), from), months);
 
         if (Reached(most) < targetVdot) return null;
         if (Reached(0) >= targetVdot) return 0;

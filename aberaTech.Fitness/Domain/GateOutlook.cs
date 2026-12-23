@@ -71,7 +71,8 @@ public sealed record OutlookContext(
     IReadOnlyDictionary<string, IReadOnlyList<DatedValue>> Histories,
     LocalDate Today,
     WeightPlan? WeightPlan = null,
-    IReadOnlyCollection<string>? DisabledFactors = null);
+    IReadOnlyCollection<string>? DisabledFactors = null,
+    TrainingDose? Alongside = null);
 
 /// <summary>
 /// Turns the selection gates from a scoreboard into a forecast: for every
@@ -313,7 +314,7 @@ public static class GateOutlook
         var probability = Forecast.Probability(context.P, context.Fit, context.Schedule, targetVdot, months);
         var ready = Forecast.MonthsForProbability(context.P, context.Fit, context.Schedule, targetVdot, ReadyProbability);
         var hours = months > 0
-            ? Trajectory.HoursToReach(context.P, targetVdot, months, null, context.Limits, context.Schedule.Target.StrengthHours)
+            ? Trajectory.HoursToReach(context.P, targetVdot, months, null, context.Limits, context.Alongside)
             : null;
 
         var projectedVdot = Trajectory.VdotAt(context.P, context.Schedule, months);
