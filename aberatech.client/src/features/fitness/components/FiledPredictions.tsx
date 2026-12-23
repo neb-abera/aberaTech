@@ -35,8 +35,17 @@ function count(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
-function dayOf(iso: string): string {
-  return longDate(iso.slice(0, 10));
+/**
+ * The day a filing was made, in the viewer's own zone: his iPhone's clock.
+ * The server keeps the instant, in UTC, which is a day ahead in DC evenings.
+ */
+function filedDay(filing: Filing): string {
+  return new Date(filing.filedAt).toLocaleDateString("en-US", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 /** A change in the row's unit, said in words: "7 s faster", "3 lb higher". */
@@ -109,7 +118,7 @@ export function FilingLine({
         sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
       >
         <Typography variant="body2" color="text.secondary">
-          <strong>Filed predictions</strong> {dayOf(filing.filedOn)}:{" "}
+          <strong>Filed predictions</strong> {filedDay(filing)}:{" "}
           {count(tiers.running, "running goal")},{" "}
           {count(tiers.tertiary, "other goal")}
           {filing.filing.plan ? ", and the plan" : ""}. {scored} of {total}{" "}
@@ -176,7 +185,7 @@ export function FiledBlock({
     return (
       <Typography variant="body2" color="text.secondary">
         {filing
-          ? "The filing of " + dayOf(filing.filedOn) + " holds no forecast for this goal."
+          ? "The filing of " + filedDay(filing) + " holds no forecast for this goal."
           : "Not filed yet. File predictions above the goals to keep today's forecast."}
       </Typography>
     );
@@ -190,7 +199,7 @@ export function FiledBlock({
   return (
     <Stack spacing={0.75} data-testid="filed-block">
       <Typography variant="body2">
-        Filed {dayOf(filing.filedOn)}, read only.{" "}
+        Filed {filedDay(filing)}, read only.{" "}
         <strong>{value(row.predicted)}</strong>
         {due ? ` on ${due}` : ""}
         {row.low !== null && row.high !== null
