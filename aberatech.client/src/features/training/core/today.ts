@@ -81,11 +81,7 @@ export type Entry =
  * lesson's quiz, and a unit's mastery check, on the page or outside.
  */
 export type CheckEntry =
-  | "pretest"
-  | "placement"
-  | "quiz"
-  | "mastery"
-  | "outside-mastery";
+  "pretest" | "placement" | "quiz" | "mastery" | "outside-mastery";
 
 const sumMinutes = (questions: Question[]): number =>
   questions.reduce((sum, question) => sum + questionMinutes(question), 0);
