@@ -638,7 +638,7 @@
         "type": "Project",
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
-          "Garmin.FIT.Sdk": "[21.221.0, )",
+          "Garmin.FIT.Sdk": "[21.223.0, )",
           "Microsoft.EntityFrameworkCore": "[11.0.0, )",
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, )",
           "NodaTime": "[3.3.7, )",
@@ -713,9 +713,9 @@
       },
       "Garmin.FIT.Sdk": {
         "type": "CentralTransitive",
-        "requested": "[21.221.0, )",
-        "resolved": "21.221.0",
-        "contentHash": "aRTlFniu9YH+Db5lvAdYcMenIUE2Hfz2vQ/Q2pc3gLeFy2KjbItowy7PLChiJh4mGl6Pwii/fW8H++6J2c4NZA=="
+        "requested": "[21.223.0, )",
+        "resolved": "21.223.0",
+        "contentHash": "GZj2l9bV8KvBNQrQujLJg0ECtKnd+0dFjNMK9j3ViVWMgF+t/8RxkO9+tz8AkPICjGlKEYiD7y9VxUxotW+mgQ=="
       },
       "Ical.Net": {
         "type": "CentralTransitive",
