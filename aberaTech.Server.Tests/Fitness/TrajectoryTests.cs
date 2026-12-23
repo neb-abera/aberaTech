@@ -238,4 +238,19 @@ public sealed class ModelFactorSwitchTests
         Assert.NotNull(months);
         Assert.Equal(target, Trajectory.VdotAt(lighter, schedule, months!.Value), precision: 2);
     }
+
+    [Fact]
+    public void The_hours_to_reach_a_goal_count_the_lifting_the_forecast_counts()
+    {
+        // 2026-12-22: the lifetime 3200 m reached its goal at 13 h/week with
+        // 2.3 h of lifting, and the same line said 13.6 h was needed. The
+        // hours were solved for a week with no lifting.
+        var p = new TrajectoryParameters(38, MassFactor: 169.4 / 150);
+        var target = 60.0;
+        var hours = Trajectory.HoursToReach(p, target, 60, strengthHours: 2.3);
+        Assert.NotNull(hours);
+        var week = DoseResponse.Allocate(hours!.Value, p.Limits()).Dose with { StrengthHours = 2.3 };
+        Assert.Equal(target, Trajectory.VdotAt(p, DoseSchedule.Constant(week), 60), precision: 2);
+        Assert.NotEqual(Trajectory.HoursToReach(p, target, 60)!.Value, hours.Value, precision: 2);
+    }
 }

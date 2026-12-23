@@ -311,7 +311,7 @@ public static class GateOutlook
         var probability = Forecast.Probability(context.P, context.Fit, context.Schedule, targetVdot, months);
         var ready = Forecast.MonthsForProbability(context.P, context.Fit, context.Schedule, targetVdot, ReadyProbability);
         var hours = months > 0
-            ? Trajectory.HoursToReach(context.P, targetVdot, months, null, context.Limits)
+            ? Trajectory.HoursToReach(context.P, targetVdot, months, null, context.Limits, context.Schedule.Target.StrengthHours)
             : null;
 
         var projectedVdot = Trajectory.VdotAt(context.P, context.Schedule, months);

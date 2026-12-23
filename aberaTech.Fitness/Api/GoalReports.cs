@@ -732,7 +732,7 @@ internal static class GoalReports
         var (peak, peakMonths) = Trajectory.Peak(context.P, context.Schedule);
         var reach = Trajectory.MonthsToReach(context.P, context.Schedule, target);
         var chance = Forecast.Probability(context.P, context.Fit, context.Schedule, target, horizon);
-        var hours = Trajectory.HoursToReach(context.P, target, horizon, null, context.Limits);
+        var hours = Trajectory.HoursToReach(context.P, target, horizon, null, context.Limits, context.Schedule.Target.StrengthHours);
         var week = context.Schedule.Target.RunningHours;
         var age = context.P.AgeYears is { } a ? Text($" (age {a + peakMonths / 12:0})") : "";
 
