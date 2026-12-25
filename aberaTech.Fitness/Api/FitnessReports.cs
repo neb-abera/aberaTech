@@ -23,7 +23,9 @@ internal sealed record AthleteSnapshot(
     double? EasyPaceSecPerKm,
     IReadOnlyList<MonthlyAerobicPoint> Trend,
     IReadOnlyList<FitObservation> Observations,
-    EvidenceWindow Evidence);
+    EvidenceWindow Evidence,
+    TrainingDose? CrossDose = null,
+    IReadOnlyList<CardioWeek>? Cardio = null);
 
 /// <summary>Builds the analysis and prediction views out of stored data and the domain models.</summary>
 public static class FitnessReports
@@ -225,7 +227,8 @@ public static class FitnessReports
         CancellationToken cancellationToken,
         double? startHours = null,
         double rampPerWeek = 0,
-        bool splitTotal = false)
+        bool splitTotal = false,
+        TrainingDose? alongside = null)
     {
         var athlete = await PosteriorSnapshotAsync(database, cache, currentYear, cancellationToken);
         var row = athlete.Row;
@@ -305,16 +308,24 @@ public static class FitnessReports
             plan = DoseResponse.Allocate(plan.RunningHours, limits).Dose with { StrengthHours = plan.StrengthHours };
         }
 
-        var effective = plan.Scale(compliance);
+        // The lifting and cardio the log shows ride along with the running,
+        // as the Goals tab's week carries them. They are trained every week
+        // from the first: only the running ramps.
+        var steady = alongside?.Scale(compliance);
+        var ramped = plan.Scale(compliance);
+        plan = plan.Plus(alongside);
+
+        var effective = ramped.Plus(steady);
 
         // The plan is projected as written unless a build-up was asked for.
         // Reading the starting week off the log answers a question nobody
         // asked when the log records years of not training.
         var schedule = rampPerWeek > 0 && startHours is { } from
             ? new DoseSchedule(
-                effective,
+                ramped,
                 DoseResponse.Allocate(from * compliance, limits).Dose,
-                rampPerWeek)
+                rampPerWeek,
+                steady)
             : DoseSchedule.Constant(effective);
         var allocation = new DoseResponse.Allocation(
             effective,
@@ -394,7 +405,8 @@ public static class FitnessReports
             Dose(plan),
             Dose(athlete.MeasuredDose),
             Dose(effective),
-            Trajectory.Ceiling(p, effective),
+            // At race weight the curve levels off this much higher (VdotAt).
+            Trajectory.Ceiling(p, effective) * p.MassFactor,
             allocation.HourPrice,
             allocation.StrainPrice,
             schedule.MonthsToFullDose(),
@@ -499,7 +511,9 @@ public static class FitnessReports
             athlete.Row.HomeAltitudeMeters,
             LimitsFor(athlete),
             athlete.Row.PastPeakWeightKg,
-            AgeOf(athlete.Row, currentYear));
+            AgeOf(athlete.Row, currentYear),
+            athlete.CrossDose,
+            athlete.Cardio);
     }
 
     /// <summary>
@@ -612,7 +626,9 @@ public static class FitnessReports
             (easyPace.FastSecPerKm + easyPace.SlowSecPerKm) / 2,
             trend,
             observations,
-            evidence);
+            evidence,
+            CrossDose(history.Activities, row, now),
+            CrossOn(row) ? SessionMix.Cardio(RecentSessions(history.Activities, now), RecentWeeks) : []);
     }
 
     /// <summary>The evidence rule, applied to this log.</summary>
@@ -673,7 +689,7 @@ public static class FitnessReports
                 })
                 .Select(Session)
                 .ToArray();
-            return SessionMix.WeeklyDose(sessions, weeks, row.StartVdot, bands);
+            return SessionMix.WeeklyDose(sessions, weeks, row.StartVdot, bands, CrossOn(row));
         }
 
         var observations = evidence.Tests
@@ -710,15 +726,25 @@ public static class FitnessReports
     private static (TrainingDose Dose, int Sessions, int LapSplit) MeasuredDose(
         IReadOnlyList<Activity> activities, AthleteSettings row, Instant now)
     {
-        var since = now.Minus(Duration.FromDays(RecentWeeks * 7));
-
-        var recent = activities.Where(a => a.StartedAt >= since);
-
-        var sessions = recent.Select(Session).ToArray();
+        var sessions = RecentSessions(activities, now);
         var lapSplit = sessions.Count(s => s.Sport == "run" && SessionMix.LapsDescribe(s));
 
-        return (SessionMix.WeeklyDose(sessions, RecentWeeks, row.StartVdot, Bands(row)), sessions.Length, lapSplit);
+        return (SessionMix.WeeklyDose(sessions, RecentWeeks, row.StartVdot, Bands(row), CrossOn(row)), sessions.Length, lapSplit);
     }
+
+    private static LoggedSession[] RecentSessions(IReadOnlyList<Activity> activities, Instant now)
+    {
+        var since = now.Minus(Duration.FromDays(RecentWeeks * 7));
+        return activities.Where(a => a.StartedAt >= since).Select(Session).ToArray();
+    }
+
+    private static bool CrossOn(AthleteSettings row) => ModelFactors.IsOn(row.DisabledFactors, ModelFactors.CrossTraining);
+
+    /// <summary>The bike, ski erg, and rower of the recent weeks, as running; none when the switch is off.</summary>
+    private static TrainingDose CrossDose(IReadOnlyList<Activity> activities, AthleteSettings row, Instant now) =>
+        CrossOn(row)
+            ? SessionMix.CrossDose(RecentSessions(activities, now), RecentWeeks, row.StartVdot, Bands(row))
+            : new TrainingDose();
 
     private static RealityCheckDto RealityCheck(
         AthleteSnapshot athlete, TrajectoryParameters p, DoseSchedule schedule)

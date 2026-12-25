@@ -93,6 +93,9 @@ public sealed class GarminActivitiesCsvTests
     [InlineData("Hiking", "ruck")]
     [InlineData("Strength Training", "strength")]
     [InlineData("Pool Swimming", "other")]
+    [InlineData("Indoor Cycling", "cycle")]
+    [InlineData("Indoor Rowing", "row")]
+    [InlineData("Cross Country Classic Skiing", "ski")]
     public void Maps_activity_types(string garminType, string sport)
     {
         Assert.Equal(sport, GarminActivitiesCsv.MapSport(garminType));

@@ -32,14 +32,19 @@ internal static class Format
     /// <summary>Meters as the unit an athlete would say it in.</summary>
     public static string Distance(double meters)
     {
+        // Miles only for a mile distance (whole or half), as the page's own
+        // formatter does. The old test passed any distance within 0.005 mi of
+        // two decimals, so the 3200 m read "1.99-mile".
         var miles = meters / Vdot.MileMeters;
-        if (Math.Abs(miles - Math.Round(miles, 2)) < 0.005 && miles >= 0.5)
+        if (Math.Abs(miles * 2 - Math.Round(miles * 2)) < 0.002 && miles >= 0.5)
         {
-            return string.Create(CultureInfo.InvariantCulture, $"{Math.Round(miles, 2):0.##}-mile");
+            return string.Create(CultureInfo.InvariantCulture, $"{miles:0.#}-mile");
         }
 
-        return meters >= 1000
-            ? string.Create(CultureInfo.InvariantCulture, $"{meters / 1000:0.##} km")
+        var km = meters / 1000;
+        if (Math.Abs(km - Math.Round(km)) < 0.002) return string.Create(CultureInfo.InvariantCulture, $"{Math.Round(km):0} km");
+        return km >= 10
+            ? string.Create(CultureInfo.InvariantCulture, $"{km:0.#} km")
             : string.Create(CultureInfo.InvariantCulture, $"{meters:0} m");
     }
 }

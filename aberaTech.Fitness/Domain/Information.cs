@@ -126,6 +126,7 @@ public static class Information
                 scenario.WeeklyHours * scenario.Compliance,
                 context.Limits with { Responsiveness = draw.Responsiveness })
             .Dose with { StrengthHours = scenario.StrengthHours * scenario.Compliance };
+        effective = effective.Plus(context.Cross?.Scale(scenario.Compliance));
 
         return Trajectory.VdotAt(
             draw.ToParameters(context.ReclaimVdot, context.AnchorVdot),

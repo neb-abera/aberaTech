@@ -30,8 +30,9 @@ public sealed record SurfaceRequest(
     double? TargetSeconds = null,
     int Resolution = 28);
 
+/// <summary>An answer as a distribution. The middle and the ends are null when no draw has an answer, since JSON has no NaN.</summary>
 public sealed record SpreadDto(
-    double Median, double Low, double High, double Impossible, double AlreadyMet);
+    double? Median, double? Low, double? High, double Impossible, double AlreadyMet);
 
 public sealed record SensitivityDto(
     string Factor,
@@ -66,7 +67,8 @@ public sealed record SolveDto(
     IReadOnlyList<SensitivityDto> Sensitivities,
     IReadOnlyList<BandDto> Fan,
     ModelDto Model,
-    IReadOnlyList<StepDto> Steps);
+    IReadOnlyList<StepDto> Steps,
+    IReadOnlyList<CardioWeek>? Cardio = null);
 
 public sealed record SurfaceDto(
     string Across,
@@ -163,7 +165,8 @@ public static class SolverEndpoints
                 sensitivities.Select(Dto).ToArray(),
                 fan,
                 Model(context.Posterior),
-                steps.Select(Step).ToArray()));
+                steps.Select(Step).ToArray(),
+                context.Cardio ?? []));
         });
 
         api.MapPost("/surface", async (
@@ -261,7 +264,11 @@ public static class SolverEndpoints
             .ToArray();
 
     private static SpreadDto Dto(Spread spread) =>
-        new(spread.Median, spread.Low, spread.High, spread.Impossible, spread.AlreadyMet);
+        new(Finite(spread.Median), Finite(spread.Low), Finite(spread.High), spread.Impossible, spread.AlreadyMet);
+
+    // A solve where no draw reaches the target has no middle. It used to
+    // fail the whole response, since JSON cannot hold NaN.
+    private static double? Finite(double value) => double.IsFinite(value) ? value : null;
 
     private static SensitivityDto Dto(FactorSensitivity sensitivity) =>
         new(

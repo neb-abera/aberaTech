@@ -602,6 +602,7 @@ export default function GoalPage({
   onOpenTab,
   standing,
   forecastParts,
+  filedParts,
 }: {
   row: GoalRow;
   test: GoalSection["test"];
@@ -616,6 +617,8 @@ export default function GoalPage({
   standing: React.ReactNode;
   /** The forecast's own lines, from the Goals tab. */
   forecastParts: React.ReactNode;
+  /** What the newest filing said for this goal, read only. */
+  filedParts?: React.ReactNode;
 }) {
   const inputs = summary ? inputsFor(row, test, goals, summary, onChanged) : [];
   const links = onOpenTab ? linksFor(row) : [];
@@ -654,6 +657,10 @@ export default function GoalPage({
           </Typography>
         )}
       </Block>
+
+      {row.forecast && filedParts ? (
+        <Block title="Filed prediction">{filedParts}</Block>
+      ) : null}
 
       {inputs.length > 0 || links.length > 0 ? (
         <Block title="Inputs that feed it">

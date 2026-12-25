@@ -144,7 +144,11 @@ public sealed class IntervalsIcuMappingTests
     [InlineData("Hike", "ruck")]
     [InlineData("Walk", "ruck")]
     [InlineData("WeightTraining", "strength")]
-    [InlineData("Ride", "other")]
+    [InlineData("Ride", "cycle")]
+    [InlineData("VirtualRide", "cycle")]
+    [InlineData("NordicSki", "ski")]
+    [InlineData("Rowing", "row")]
+    [InlineData("Swim", "other")]
     public void Sport_follows_the_type(string type, string expected)
     {
         Assert.Equal(expected, IntervalsIcuMapping.MapSport(type));
@@ -160,5 +164,17 @@ public sealed class IntervalsIcuMappingTests
         Assert.Equal(9, IntervalsIcuMapping.Started(local)!.Value.InUtc().Hour);
 
         Assert.Null(IntervalsIcuMapping.Started(zoned with { StartDate = null, StartDateLocal = null }));
+    }
+
+    [Fact]
+    public void A_ride_named_for_the_assault_bike_is_the_air_bike()
+    {
+        var activity = new aberaTech.Fitness.Data.Activity { Source = "intervals-icu", Sport = "cycle", Name = "" };
+        IntervalsIcuMapping.Name(activity, "Assault bike 4x4");
+        Assert.Equal("air-bike", activity.Sport);
+
+        var bike = new aberaTech.Fitness.Data.Activity { Source = "intervals-icu", Sport = "cycle", Name = "" };
+        IntervalsIcuMapping.Name(bike, "Indoor Cycling");
+        Assert.Equal("cycle", bike.Sport);
     }
 }

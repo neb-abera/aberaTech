@@ -160,6 +160,30 @@ public static class Citations
         2010,
         null);
 
+    public static readonly Citation MuttonCycleRun = new(
+        "mutton-cycle-run",
+        "Moderately fit runners (VO2max about 55) who alternated cycling and running 4 days a week for 5 weeks improved VO2max, 1,609 m, and 5,000 m as much as runners who only ran.",
+        "Diane Mutton, Steven Loy, and colleagues at California State University, Northridge, who compared run-only and cycle-and-run training at the same intensity.",
+        "Effect of run vs combined cycle/run training on VO2max and running performance (Med Sci Sports Exerc 25(12):1393-1397)",
+        1993,
+        "https://pubmed.ncbi.nlm.nih.gov/8107548/");
+
+    public static readonly Citation FlynnCrossTraining = new(
+        "flynn-cross-training",
+        "Twenty well-trained runners added 3 sessions a week for 6 weeks, run or on a bike ergometer. Both groups improved a 5 km time trial by the same amount, and running economy did not differ.",
+        "Michael Flynn and colleagues at Purdue University, who matched the added sessions' intensity between running and cycling.",
+        "Cross training: indices of training stress and performance (Med Sci Sports Exerc 30(2):294-300)",
+        1998,
+        "https://pubmed.ncbi.nlm.nih.gov/9502360/");
+
+    public static readonly Citation TanakaCrossTraining = new(
+        "tanaka-cross-training",
+        "Some VO2max gain transfers between cycling, running, and swimming. The transfer never exceeds what the sport's own training gives, and specificity matters most for highly trained athletes.",
+        "Hirofumi Tanaka, PhD, University of Texas at Austin, an exercise physiologist who reviewed every cross-training study of the time.",
+        "Effects of cross-training: transfer of training effects on VO2max between cycling, running and swimming (Sports Med 18(5):330-339)",
+        1994,
+        "https://pubmed.ncbi.nlm.nih.gov/7871294/");
+
     public static readonly Citation RonnestadStrength = new(
         "ronnestad-strength",
         "Heavy resistance training improves running economy by a few percent in trained endurance athletes without adding bulk. That is a small but real ceiling gain per hour.",
@@ -445,7 +469,7 @@ public static class Citations
         DanielsVdot, BanisterModel, MujikaRetraining, MuscleMemory,
         WmaAgeGrading, HeritageResponse, HeritageGenomic, MonteroLundbyDose, WilliamsonResponseReview, SpikesTimeTrial, PeronnetAltitude, SeilerPolarized, SanMillanBrooks,
         UphillAthleteAet, CuretonSparling, Epley, Brzycki, CogganPmc,
-        RonnestadStrength, GabbettWorkload, NonlinearRegression,
+        RonnestadStrength, MuttonCycleRun, FlynnCrossTraining, TanakaCrossTraining, GabbettWorkload, NonlinearRegression,
         PandolfLoadCarriage, FarinaSfasPredictors, FarinaSfasBody, ArmyAft,
         SfasCompetitive,
         EvokeSfasReady, MtiGrip, NebFitnessGoals, UphillAthleteHrDrift, FrielLthr, EvokeFiveMileLt,

@@ -20,6 +20,8 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import {
+  type Filing,
+  fetchFilings,
   fetchGoals,
   type GoalForecast,
   type GoalRow,
@@ -31,7 +33,9 @@ import {
   saveAvailableHours,
   saveGoalsDue,
 } from "../core/api";
+import { filedRowFor, filingPlan } from "../core/filings";
 import { formatChance, formatSeconds } from "../core/format";
+import { FiledBlock, FilingLine } from "./FiledPredictions";
 import GoalPage, { type OpenTab } from "./GoalPage";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
@@ -176,7 +180,15 @@ export function reachLine(row: GoalRow, forecast: GoalForecast): string | null {
     const goal = formatGoalValue(row.unit, row.goal);
     if (row.met) return `You hold ${goal} today.`;
     if (!forecast.reachOn) {
-      return `A lifetime goal, with no due date. At this week the trajectory peaks short of ${goal}.`;
+      const best =
+        forecast.plateau != null
+          ? ` At this week it levels off at ${formatGoalValue(row.unit, forecast.plateau)}.`
+          : " At this week it levels off short of it.";
+      const hours =
+        forecast.hoursToReach != null
+          ? ` ${forecast.hoursToReach.toFixed(1)} h a week reaches ${goal} within ${LIFETIME_YEARS} years.`
+          : ` No week the model allows reaches ${goal} within ${LIFETIME_YEARS} years.`;
+      return `A lifetime goal, with no due date.${best}${hours}`;
     }
     const ready =
       forecast.readyOn && forecast.readyOn !== forecast.reachOn
@@ -333,6 +345,8 @@ function Points({ value }: { value: number | null }) {
 /** What a goal row needs to open its goal page. */
 interface PageContext {
   goals: Goals;
+  /** The newest filed prediction; null before the first. */
+  filing: Filing | null;
   summary: Summary | null;
   onChanged: () => void;
   onGoalSaved: (row: number, value: number | null) => void;
@@ -519,6 +533,14 @@ function GoalLine({
                     forecast ? (
                       <ForecastLines row={row} forecast={forecast} />
                     ) : null
+                  }
+                  filedParts={
+                    <FiledBlock
+                      filing={page.filing}
+                      row={filedRowFor(page.filing, row.metric)}
+                      live={forecast}
+                      format={formatGoalValue}
+                    />
                   }
                 />
               </Box>
@@ -789,15 +811,19 @@ function ForecastLines({
     ? "Now"
     : forecast.reachOn
       ? formatDay(forecast.reachOn)
-      : forecast.probability !== null || row.lifetime
-        ? "Not projected"
-        : null;
+      : row.lifetime && forecast.hoursToReach != null
+        ? `At ${forecast.hoursToReach.toFixed(1)} h/week`
+        : forecast.probability !== null || row.lifetime
+          ? "Not projected"
+          : null;
   const reachSub =
     forecast.readyOn && forecast.readyOn !== forecast.reachOn
       ? `80% by ${formatDay(forecast.readyOn)}`
       : !row.met && !forecast.reachOn && reachValue
         ? row.lifetime
-          ? "the trajectory peaks short"
+          ? forecast.plateau != null
+            ? `this week levels off at ${formatGoalValue(row.unit, forecast.plateau)}`
+            : "this week levels off short"
           : "not within 10 years"
         : undefined;
   return (
@@ -1213,6 +1239,19 @@ export default function GoalsPanel({
   const [error, setError] = React.useState<string | null>(null);
 
   const [version, setVersion] = React.useState(0);
+  const [filing, setFiling] = React.useState<Filing | null>(null);
+
+  // A filing never changes, so it is read once a visit and replaced only
+  // when a new one is filed.
+  React.useEffect(() => {
+    const controller = new AbortController();
+    fetchFilings(controller.signal)
+      .then((all) => setFiling(all[0] ?? null))
+      .catch(() => {
+        // No filing shown is the same as none filed.
+      });
+    return () => controller.abort();
+  }, []);
 
   React.useEffect(() => {
     void version;
@@ -1230,6 +1269,7 @@ export default function GoalsPanel({
   const page: PageContext | null = goals
     ? {
         goals,
+        filing,
         summary,
         onOpenTab,
         onChanged: () => {
@@ -1272,6 +1312,12 @@ export default function GoalsPanel({
   return (
     <Stack spacing={2}>
       <SourceLine goals={goals} onHoursSaved={() => setVersion((v) => v + 1)} />
+      <FilingLine
+        filing={filing}
+        live={liveForecasts(goals)}
+        plan={summary ? filingPlan(summary) : null}
+        onFiled={setFiling}
+      />
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         Open a goal to change it, see where you are and its forecast, and log
         what feeds it. The forecasts use the model factors set in the{" "}
@@ -1331,4 +1377,16 @@ export default function GoalsPanel({
       <Terms />
     </Stack>
   );
+}
+
+/** Each goal's live forecast, by metric, to tell how far a filing has moved. */
+function liveForecasts(
+  goals: Goals,
+): Map<string, GoalForecast | null | undefined> {
+  const map = new Map<string, GoalForecast | null | undefined>();
+  for (const section of goals.sections) {
+    for (const row of section.rows)
+      if (row.metric) map.set(row.metric, row.forecast);
+  }
+  return map;
 }

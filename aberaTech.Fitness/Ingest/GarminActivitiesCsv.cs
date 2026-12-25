@@ -1,5 +1,6 @@
 using System.Globalization;
 using aberaTech.Fitness.Data;
+using aberaTech.Fitness.Domain;
 using NodaTime;
 using NodaTime.Text;
 
@@ -87,6 +88,9 @@ public static class GarminActivitiesCsv
         if (t.Contains("run")) return "run";
         if (t.Contains("hik")) return "ruck";
         if (t.Contains("strength")) return "strength";
+        if (t.Contains("cycl") || t.Contains("bik") || t.Contains("ride")) return SessionMix.Cycle;
+        if (t.Contains("ski")) return SessionMix.Ski;
+        if (t.Contains("rowing")) return SessionMix.Row;
         return "other";
     }
 

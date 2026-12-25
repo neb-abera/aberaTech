@@ -914,6 +914,14 @@ export interface ModelCard {
   steps: Step[];
 }
 
+/** A machine's weekly hours from the log, and the running they count as. */
+export interface CardioWeek {
+  sport: string;
+  label: string;
+  hours: number;
+  runningHours: number;
+}
+
 export interface SolveResult {
   predicted: SpreadValue;
   solveFor: FactorName | null;
@@ -923,6 +931,8 @@ export interface SolveResult {
   fan: ProjectionPoint[];
   model: ModelCard;
   steps: Step[];
+  /** The bike, air bike, ski erg, and rower that ride along with the week. */
+  cardio?: CardioWeek[];
 }
 
 export interface SurfaceResult {
@@ -976,7 +986,22 @@ export function solve(
     "/api/fitness/solve",
     { scenario, solveFor, targetSeconds },
     signal,
-  );
+  ).then((result) => ({
+    ...result,
+    predicted: finiteSpread(result.predicted),
+    solved: result.solved ? finiteSpread(result.solved) : null,
+  }));
+}
+
+/** The server sends null where no draw has an answer. The page reads that as NaN. */
+function finiteSpread(spread: SpreadValue): SpreadValue {
+  const read = (value: number | null) => (value === null ? Number.NaN : value);
+  return {
+    ...spread,
+    median: read(spread.median as number | null),
+    low: read(spread.low as number | null),
+    high: read(spread.high as number | null),
+  };
 }
 
 export function fetchSurface(
@@ -1300,6 +1325,11 @@ export interface GoalForecast {
   readyOn?: string | null;
   /** The arithmetic, line by line. */
   steps?: Step[] | null;
+  /** The middle 80% of the forecast at its date: low and high in the row's unit. */
+  low?: number | null;
+  high?: number | null;
+  /** A lifetime goal's best: the value the week levels off at. */
+  plateau?: number | null;
 }
 
 /** One essential workbook row, against the log. */
@@ -1414,3 +1444,137 @@ export function fetchGoals(signal?: AbortSignal): Promise<Goals> {
 
 /** Where the browser goes to grant OneDrive; a full navigation, not a fetch. */
 export const oneDriveConnectUrl = "/api/fitness/onedrive/connect";
+
+/** The plan a filing forecasts, from the Training tab's mileage build. */
+export interface FilingPlanRequest {
+  name: string;
+  startHours: number;
+  targetHours: number;
+  startMiles: number;
+  targetMiles: number;
+  buildEndsOn: string;
+  planEndsOn: string;
+}
+
+/** One goal as a filing said it. */
+export interface FiledRow {
+  key: string;
+  tier: "primary" | "secondary" | "tertiary";
+  row: number;
+  label: string;
+  metric: string;
+  unit: string;
+  lowerIsBetter: boolean;
+  goal: number | null;
+  dueOn: string | null;
+  predicted: number | null;
+  low: number | null;
+  high: number | null;
+  probability: number | null;
+  reachOn: string | null;
+  method: string;
+  evidence: string;
+  model: string | null;
+  dataThrough: string | null;
+  hoursToReach: number | null;
+}
+
+export interface FiledCheckpoint {
+  on: string;
+  stage: string;
+  vdot: number;
+  vdotLow: number;
+  vdotHigh: number;
+  seconds3200: number;
+  fast3200: number;
+  slow3200: number;
+  weightLb: number | null;
+}
+
+export interface FiledPlan {
+  name: string;
+  startHours: number;
+  targetHours: number;
+  rampPerWeek: number;
+  startMiles: number;
+  targetMiles: number;
+  weightBasis: string;
+  checkpoints: FiledCheckpoint[];
+}
+
+export interface FiledPredictionDocument {
+  version: number;
+  filedAt: string;
+  filedOn: string;
+  weeklyHours: number;
+  weekBasis: string;
+  dueOn: string | null;
+  factorsOff: string[];
+  workoutsThrough: string | null;
+  raceWeightNote: string | null;
+  rows: FiledRow[];
+  plan: FiledPlan | null;
+  notFiled: string[];
+  /** Every model factor and whether it was on. Filings before version 2 lack it. */
+  factors?: FiledFactor[] | null;
+  /** The running week assumed, and the lifting and cardio beside it. */
+  week?: FiledWeek | null;
+}
+
+export interface FiledFactor {
+  id: string;
+  name: string;
+  on: boolean;
+}
+
+export interface FiledWeek {
+  runningHours: number;
+  basis: string;
+  loggedRunningHours: number;
+  liftingHours: number;
+  cardio: CardioWeek[];
+}
+
+export interface FilingResult {
+  key: string;
+  status: "pending" | "awaiting" | "scored" | "unscored";
+  actual: number | null;
+  actualOn: string | null;
+  actualSource: string | null;
+  error: number | null;
+  inside: boolean | null;
+  met: boolean | null;
+}
+
+/** A filed prediction, read only, scored by the tests since. */
+export interface Filing {
+  id: string;
+  filedAt: string;
+  filedOn: string;
+  notionUrl: string | null;
+  filing: FiledPredictionDocument;
+  results: FilingResult[];
+  score: { scored: number; total: number; held: number; brier: number | null };
+}
+
+export const fetchFilings = (signal?: AbortSignal) =>
+  get<Filing[]>("/api/fitness/predictions/filings", signal);
+
+export async function fileFilings(
+  plan: FilingPlanRequest | null,
+): Promise<Filing> {
+  // The plan's week is the running every goal is filed at (Neb, 2026-12-23).
+  const response = await send("/api/fitness/predictions/filings", "POST", {
+    plan,
+    weeklyHours: plan?.targetHours ?? null,
+  });
+  return (await response.json()) as Filing;
+}
+
+export async function linkFilingNotion(id: string, url: string): Promise<void> {
+  await send(
+    `/api/fitness/predictions/filings/${encodeURIComponent(id)}/notion`,
+    "PUT",
+    { url },
+  );
+}

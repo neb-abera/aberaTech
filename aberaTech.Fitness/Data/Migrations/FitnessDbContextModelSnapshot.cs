@@ -18,7 +18,7 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219232056_DxaScanWeight";
+    public override string LastMigrationId => "20261223002042_PredictionFilings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -464,6 +464,33 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Key");
 
                 b.ToTable("Documents");
+            });
+
+        modelBuilder.Entity("aberaTech.Fitness.Data.PredictionFiling", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Instant>("FiledAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<LocalDate>("FiledOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Json")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("NotionUrl")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FiledAt");
+
+                b.ToTable("Filings");
             });
 
         modelBuilder.Entity("aberaTech.Fitness.Data.RaceResult", b =>

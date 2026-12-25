@@ -31,6 +31,7 @@ public static class OutlookMethod
 /// <param name="ReadyInMonths">When the chance first reaches <see cref="GateOutlook.ReadyProbability"/>; null when it never does within the horizon.</param>
 /// <param name="HoursToReach">Weekly running hours whose central trajectory clears the line by the date; trajectory lines only.</param>
 /// <param name="Target">The standard this line was asked against: its own gate's, not the first gate that shares the metric.</param>
+/// <param name="Plateau">A lifetime goal's best: the value the week levels off at, in the goal's unit.</param>
 /// <param name="ReachMonths">When the central projection first reaches the target; null when no method could say or it never does.</param>
 /// <param name="Steps">The arithmetic, line by line, for the methods that can show it.</param>
 public sealed record LineOutlook(
@@ -46,7 +47,8 @@ public sealed record LineOutlook(
     string Unit,
     Comparison Comparison,
     double? ReachMonths = null,
-    IReadOnlyList<CalculationStep>? Steps = null);
+    IReadOnlyList<CalculationStep>? Steps = null,
+    double? Plateau = null);
 
 /// <summary>Everything a forecast of a goal is made from.</summary>
 /// <param name="P">The athlete's trajectory.</param>
@@ -69,7 +71,8 @@ public sealed record OutlookContext(
     IReadOnlyDictionary<string, IReadOnlyList<DatedValue>> Histories,
     LocalDate Today,
     WeightPlan? WeightPlan = null,
-    IReadOnlyCollection<string>? DisabledFactors = null);
+    IReadOnlyCollection<string>? DisabledFactors = null,
+    TrainingDose? Alongside = null);
 
 /// <summary>
 /// Turns the selection gates from a scoreboard into a forecast: for every
@@ -311,7 +314,7 @@ public static class GateOutlook
         var probability = Forecast.Probability(context.P, context.Fit, context.Schedule, targetVdot, months);
         var ready = Forecast.MonthsForProbability(context.P, context.Fit, context.Schedule, targetVdot, ReadyProbability);
         var hours = months > 0
-            ? Trajectory.HoursToReach(context.P, targetVdot, months, null, context.Limits)
+            ? Trajectory.HoursToReach(context.P, targetVdot, months, null, context.Limits, context.Alongside)
             : null;
 
         var projectedVdot = Trajectory.VdotAt(context.P, context.Schedule, months);
@@ -329,7 +332,7 @@ public static class GateOutlook
     }
 
     /// <summary>The line's own unit at a projected VDOT, for the reader who does not think in VDOT.</summary>
-    private static double? ProjectedValue(Requirement requirement, double vdot, OutlookContext context) =>
+    internal static double? ProjectedValue(Requirement requirement, double vdot, OutlookContext context) =>
         requirement.Metric switch
         {
             SelectionReadiness.Metrics.RunTwoMile => Altitude.AtAltitude(Vdot.MinutesFor(2 * Vdot.MileMeters, vdot) * 60, context.HomeAltitudeMeters),

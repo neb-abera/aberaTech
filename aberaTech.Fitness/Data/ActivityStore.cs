@@ -189,7 +189,11 @@ public static class ActivityStore
     private static void Overwrite(Activity existing, Activity activity)
     {
         existing.StartedAt = activity.StartedAt;
-        existing.Sport = activity.Sport;
+        // No source tells an air bike from a bike, so an air bike the store
+        // already knows stays one when the same ride arrives again.
+        existing.Sport = existing.Sport == Domain.SessionMix.AirBike && activity.Sport == Domain.SessionMix.Cycle
+            ? existing.Sport
+            : activity.Sport;
         existing.Name = activity.Name;
         existing.DistanceMeters = activity.DistanceMeters;
         existing.DurationSeconds = activity.DurationSeconds;

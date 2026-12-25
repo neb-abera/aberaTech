@@ -539,6 +539,36 @@ public class LockedPrediction
 }
 
 /// <summary>
+/// A filed prediction: every goal's forecast and the plan's, as the models
+/// said them on one day, kept read only so later results score them.
+/// </summary>
+/// <remarks>
+/// Neb asked on 2026-12-20 for the Athlete console to file a formal
+/// prediction. A record made before the outcome is known keeps prediction
+/// apart from hindsight (Nosek et al. 2018), so a filing is never edited or
+/// deleted. A later filing stands beside it. The one write after the insert
+/// is the link to its Notion page, set once.
+/// <see cref="FitnessDbContext"/> refuses any other change, and a Postgres
+/// trigger refuses it again below the application.
+/// </remarks>
+public class PredictionFiling
+{
+    public Guid Id { get; set; }
+
+    /// <summary>The moment it was filed.</summary>
+    public Instant FiledAt { get; set; }
+
+    /// <summary>The day it was filed, in the athlete's zone.</summary>
+    public LocalDate FiledOn { get; set; }
+
+    /// <summary>The filing itself, a <c>FiledPredictionDocument</c> as JSON.</summary>
+    public string Json { get; set; } = "{}";
+
+    /// <summary>Its Notion page, set once after the filing.</summary>
+    public string? NotionUrl { get; set; }
+}
+
+/// <summary>
 /// One JSON document the owner keeps: training ticks, drill history, a
 /// course plan. Keyed by a name from a short allowlist rather than by user,
 /// because there is one owner and the policy on the route is what decides

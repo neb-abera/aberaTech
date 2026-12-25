@@ -137,6 +137,8 @@ public sealed class GoalEndpointTests : IDisposable
         Assert.StartsWith("Needs VDOT 65.7 in advanced spikes", evidence);
         Assert.Contains("the trajectory peaks at", evidence);
         Assert.Contains("within 5 years", evidence);
+        // The best the week levels off at, in seconds, for the page to name.
+        Assert.True(forecast.GetProperty("plateau").GetDouble() > 570);
 
         // Every other row keeps its due date and its chance.
         var fiveMile = goals.GetProperty("sections")[1].GetProperty("rows")[0];

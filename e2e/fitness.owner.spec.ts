@@ -117,19 +117,21 @@ test("the console opens on the workbook's goals, in its groups and order", async
     /^Modeled [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{2}:\d{2} (AM|PM)( from workouts through [A-Z][a-z]{2} \d{1,2}, \d{4})?\.$/,
   );
 
-  // All twenty goals within 1.35 desktop screens of the tab bar. The bound
-  // was 1.2 for nineteen goals. The lifetime group adds a heading and a row,
-  // and the twenty end 1,136 px below the tab bar in Chromium and 1,177 px
-  // in WebKit, at 900 px high.
+  // All twenty goals within 1.2 desktop screens of the filing line above
+  // them, at 900 px high. The span counts from the filing line, which is
+  // one line before any filing and two after, so it holds whichever spec in
+  // the run files first. Measured from the tab bar, Firefox read 1,225 px
+  // once a filing existed. From the filing line on 2026-12-25 the twenty end
+  // 993 px below it in Chromium, 981 px in Firefox, and 1,033 px in WebKit.
   const rows = page.getByRole("rowheader");
   await expect(rows).toHaveCount(20);
-  const tabsTop = await page
-    .getByRole("tablist", { name: "Fitness sections" })
-    .evaluate((t) => t.getBoundingClientRect().top + window.scrollY);
+  const goalsTop = await page
+    .getByTestId("filing-line")
+    .evaluate((t) => t.getBoundingClientRect().bottom + window.scrollY);
   const bottoms = await rows.evaluateAll((cells) =>
     cells.map((c) => c.getBoundingClientRect().bottom + window.scrollY),
   );
-  expect(Math.max(...bottoms) - tabsTop).toBeLessThan(900 * 1.35);
+  expect(Math.max(...bottoms) - goalsTop).toBeLessThan(900 * 1.2);
 });
 
 // On 2026-12-17 the Strength table ran past the card on an iPhone 17 Pro:
@@ -318,6 +320,65 @@ test("the lifetime 3200 m goal opens on its page with a five year forecast", asy
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+// A filing keeps what every model said today, read only, and shows it under
+// each goal's live Forecast. Filings are never deleted, so a second run on
+// the same database files again over the first.
+test("a filing keeps today's forecasts, read only, under each goal", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/fitness?tab=goals");
+  const line = page.getByTestId("filing-line");
+  await expect(line).toBeVisible({ timeout: 15_000 });
+
+  const filed = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/fitness/predictions/filings") &&
+      r.request().method() === "POST",
+  );
+  await line
+    .getByRole("button", { name: /^File (predictions|again)$/ })
+    .click();
+  expect((await filed).status()).toBe(200);
+  await expect(line).toContainText("Filed predictions");
+  await expect(line.getByRole("button", { name: "File again" })).toBeVisible();
+
+  const lifetime = page.getByRole("region", { name: "Lifetime goal" });
+  await lifetime
+    .getByRole("button", { name: /^3200 m/ })
+    .first()
+    .click();
+  const block = page.getByRole("region", {
+    name: "Filed prediction",
+    exact: true,
+  });
+  await expect(block).toBeVisible({ timeout: 15_000 });
+  await expect(block.getByTestId("filed-block")).toContainText("read only");
+
+  // No route changes or removes a filing.
+  const [first] = (await (
+    await request.get("/api/fitness/predictions/filings")
+  ).json()) as { id: string }[];
+  const removed = await request.delete(
+    `/api/fitness/predictions/filings/${first.id}`,
+  );
+  expect([404, 405]).toContain(removed.status());
+
+  await page.setViewportSize({ width: 402, height: 874 });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  // On an iPhone the plan table scrolls inside its own box. Before, it
+  // widened the goal panel past the card, and a swipe slid every block.
+  const card = await lifetime.boundingBox();
+  const filedBox = await block.boundingBox();
+  expect(card && filedBox).toBeTruthy();
+  expect(filedBox!.x + filedBox!.width).toBeLessThanOrEqual(
+    card!.x + card!.width + 1,
+  );
 });
 
 // The weight plan is an input on the bodyweight goal page. The Bodyweight

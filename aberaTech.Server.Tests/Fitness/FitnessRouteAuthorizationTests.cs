@@ -87,6 +87,9 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         ["POST", "/api/fitness/predictions/locked"],
         ["POST", $"/api/fitness/predictions/locked/{FitnessSeed.Id(9, 2)}/actual"],
         ["DELETE", $"/api/fitness/predictions/locked/{FitnessSeed.Id(9, 1)}"],
+        ["GET", "/api/fitness/predictions/filings"],
+        ["POST", "/api/fitness/predictions/filings"],
+        ["PUT", $"/api/fitness/predictions/filings/{FitnessSeed.Id(9, 3)}/notion"],
         ["GET", "/api/progress/plan"],
         ["PUT", "/api/progress/plan"],
         ["GET", "/api/progress/planner"],
@@ -738,6 +741,14 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         Assert.Contains("predicted", await predicted.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.OK, solved.StatusCode);
         Assert.Contains("\"solved\":{", await solved.Content.ReadAsStringAsync());
+
+        // 2026-12-22: a date no draw ever reaches has no middle, and the
+        // response failed with a 500 trying to write NaN.
+        var never = await owner.PostAsJsonAsync("/api/fitness/solve", new { scenario, solveFor = "months", targetSeconds = 1200 });
+        Assert.Equal(HttpStatusCode.OK, never.StatusCode);
+        var spread = (await never.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("solved");
+        Assert.Equal(JsonValueKind.Null, spread.GetProperty("median").ValueKind);
+        Assert.Equal(1.0, spread.GetProperty("impossible").GetDouble(), precision: 6);
         Assert.Equal(HttpStatusCode.OK, surface.StatusCode);
         Assert.Equal(8, (await surface.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("seconds").GetArrayLength());
         Assert.Equal(HttpStatusCode.OK, measure.StatusCode);
