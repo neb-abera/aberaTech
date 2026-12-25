@@ -2,6 +2,16 @@ using NodaTime;
 
 namespace aberaTech.Scheduling.Calendar;
 
+/// <summary>Why the host's calendar is not being read.</summary>
+public enum CalendarProblem
+{
+    /// <summary>Google refused the stored connection. Only connecting again helps.</summary>
+    Refused,
+
+    /// <summary>Google did not answer, or answered with an error. It may pass.</summary>
+    Unreadable
+}
+
 /// <summary>
 /// The last free/busy answer, shared by every request, and whether Google is
 /// failing right now.
@@ -27,9 +37,11 @@ public sealed class GoogleBusyCache
         IReadOnlyList<Interval> Busy,
         Interval? Range,
         Instant Until,
-        Instant FailingUntil);
+        Instant FailingUntil,
+        Instant AskedAt,
+        CalendarProblem? Problem);
 
-    private static readonly Memory Nothing = new([], null, Instant.MinValue, Instant.MinValue);
+    private static readonly Memory Nothing = new([], null, Instant.MinValue, Instant.MinValue, Instant.MinValue, null);
 
     private volatile Memory memory = Nothing;
 
@@ -49,14 +61,31 @@ public sealed class GoogleBusyCache
         return fresh || now < held.FailingUntil ? held.Busy : null;
     }
 
-    internal void Learned(IReadOnlyList<Interval> busy, Interval range, Instant until) =>
-        memory = new Memory(busy, range, until, Instant.MinValue);
+    /// <summary>What went wrong when Google was last asked. Null when it answered.</summary>
+    internal CalendarProblem? Problem => memory.Problem;
 
-    /// <summary>Records a failure and answers with the last known busy time.</summary>
-    internal IReadOnlyList<Interval> Failed(Instant now)
+    /// <summary>
+    /// Whether <see cref="Problem"/> still holds: Google was asked since this
+    /// connection was made, and within the last 30 s.
+    /// </summary>
+    internal bool IsProblemCurrent(Instant connectedAt, Instant now)
     {
         var held = memory;
-        memory = held with { FailingUntil = now + FailurePause };
+        return held.AskedAt >= connectedAt && now < held.AskedAt + FailurePause;
+    }
+
+    internal void Learned(IReadOnlyList<Interval> busy, Interval range, Instant until, Instant now) =>
+        memory = new Memory(busy, range, until, Instant.MinValue, now, null);
+
+    /// <summary>Records that Google answers, and keeps the busy time already known.</summary>
+    internal void Answered(Instant now) =>
+        memory = memory with { FailingUntil = Instant.MinValue, AskedAt = now, Problem = null };
+
+    /// <summary>Records a failure and answers with the last known busy time.</summary>
+    internal IReadOnlyList<Interval> Failed(Instant now, CalendarProblem problem)
+    {
+        var held = memory;
+        memory = held with { FailingUntil = now + FailurePause, AskedAt = now, Problem = problem };
         return held.Busy;
     }
 

@@ -148,7 +148,7 @@ public sealed class ProbeSurfaceLimitsTests
     }
 
     [PostgresFact]
-    public async Task The_schedule_and_a_place_in_line_share_one_read_budget()
+    public async Task The_schedule_and_a_place_in_line_have_a_read_budget_each()
     {
         // The two reads a stranger can make against the database. An id
         // nobody was given is a 404, and it spends the budget like any read.
@@ -159,7 +159,8 @@ public sealed class ProbeSurfaceLimitsTests
             {
                 ["ConnectionStrings:Scheduling"] = database.ConnectionString,
                 ["ClientAddress:ForwardedHops"] = "0",
-                ["RateLimits:PublicReadPerMinute"] = "4"
+                ["RateLimits:PublicReadPerMinute"] = "2",
+                ["RateLimits:PlaceReadPerMinute"] = "3"
             },
             services => services.AddSingleton<ILoggerProvider>(logs));
         using var client = app.CreateClient();
@@ -168,10 +169,14 @@ public sealed class ProbeSurfaceLimitsTests
         for (var read = 0; read < 2; read++)
         {
             Assert.Equal(HttpStatusCode.OK, await ReadAsync(client, "203.0.113.7", "/api/scheduling/state"));
-            Assert.Equal(HttpStatusCode.NotFound, await ReadAsync(client, "203.0.113.7", $"/api/scheduling/queue/{guess}"));
         }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, await ReadAsync(client, "203.0.113.7", "/api/scheduling/state"));
+        for (var read = 0; read < 3; read++)
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await ReadAsync(client, "203.0.113.7", $"/api/scheduling/queue/{guess}"));
+        }
+
         Assert.Equal(HttpStatusCode.TooManyRequests, await ReadAsync(client, "203.0.113.7", $"/api/scheduling/queue/{guess}"));
         Assert.Equal(HttpStatusCode.OK, await ReadAsync(client, "203.0.113.8", "/api/scheduling/state"));
 

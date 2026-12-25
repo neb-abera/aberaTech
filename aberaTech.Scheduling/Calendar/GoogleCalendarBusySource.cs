@@ -46,34 +46,82 @@ public sealed class GoogleCalendarBusySource(
                 return [];
             }
 
-            try
+            var (busy, problem) = await AskAsync(credential, range, cancellationToken);
+            if (busy is null)
             {
-                var accessToken = await tokens.GetAccessTokenAsync(credential.ProtectedRefreshToken, cancellationToken);
-
-                if (accessToken is null)
-                {
-                    // Connected, and Google refused the token: the grant was
-                    // withdrawn or expired. Every slot now looks free, so it is
-                    // said, where before it was silent.
-                    logger.LogWarning("Google refused the stored calendar token. Slots may be offered that are busy on the calendar.");
-                    return cache.Failed(now);
-                }
-
-                var busy = await QueryFreeBusyAsync(accessToken, credential.CalendarId, range, cancellationToken);
-                cache.Learned(busy, range, now + Duration.FromSeconds(options.CacheSeconds));
-                return busy;
+                return cache.Failed(now, problem);
             }
-            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
-            {
-                // A timeout arrives here too, as a TaskCanceledException that
-                // no caller asked for.
-                logger.LogWarning(exception, "Google free/busy could not be read. Slots may be offered that are busy on the calendar.");
-                return cache.Failed(now);
-            }
+
+            cache.Learned(busy, range, now + Duration.FromSeconds(options.CacheSeconds), now);
+            return busy;
         }
         finally
         {
             cache.Gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Whether the calendar can be read, for the host's page. Asks Google
+    /// about the next hour unless it was asked in the last 30 s.
+    /// </summary>
+    /// <remarks>
+    /// Asked here, so the host learns of it with nobody on the booking page.
+    /// The hour's answer is thrown away. Kept, it would replace the weeks of
+    /// busy time a failing Google is answered from.
+    /// </remarks>
+    public async Task<CalendarProblem?> ProblemAsync(HostCalendarCredential credential, CancellationToken cancellationToken)
+    {
+        if (cache.IsProblemCurrent(credential.ConnectedAt, clock.GetCurrentInstant()))
+        {
+            return cache.Problem;
+        }
+
+        await cache.Gate.WaitAsync(cancellationToken);
+        try
+        {
+            var now = clock.GetCurrentInstant();
+            if (!cache.IsProblemCurrent(credential.ConnectedAt, now))
+            {
+                var (busy, problem) = await AskAsync(credential, new Interval(now, now + Duration.FromHours(1)), cancellationToken);
+                if (busy is null) cache.Failed(now, problem);
+                else cache.Answered(now);
+            }
+
+            return cache.Problem;
+        }
+        finally
+        {
+            cache.Gate.Release();
+        }
+    }
+
+    /// <summary>One question to Google: the busy time, or null and what went wrong.</summary>
+    private async Task<(IReadOnlyList<Interval>? Busy, CalendarProblem Problem)> AskAsync(
+        HostCalendarCredential credential,
+        Interval range,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var accessToken = await tokens.GetAccessTokenAsync(credential.ProtectedRefreshToken, cancellationToken);
+
+            if (accessToken is null)
+            {
+                // Connected, and Google gave no token. Every slot now looks
+                // free, so it is said, where before it was silent.
+                logger.LogWarning("Google refused the stored calendar token. Slots may be offered that are busy on the calendar.");
+                return (null, tokens.ConnectionRefused ? CalendarProblem.Refused : CalendarProblem.Unreadable);
+            }
+
+            return (await QueryFreeBusyAsync(accessToken, credential.CalendarId, range, cancellationToken), default);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // A timeout arrives here too, as a TaskCanceledException that
+            // no caller asked for.
+            logger.LogWarning(exception, "Google free/busy could not be read. Slots may be offered that are busy on the calendar.");
+            return (null, CalendarProblem.Unreadable);
         }
     }
 

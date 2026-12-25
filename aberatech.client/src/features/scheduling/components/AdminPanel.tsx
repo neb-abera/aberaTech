@@ -18,6 +18,14 @@ import { useAdminQueue } from "../hooks/useAdminQueue";
 import AvailabilityEditor from "./AvailabilityEditor";
 import BookingLinksCard from "./BookingLinksCard";
 
+/** What a calendar that cannot be read means for the host, and what to do. */
+const calendarNotice = {
+  refused:
+    "Google no longer accepts this site's connection to your calendar, so times you are busy may be offered until you press Reconnect.",
+  unreadable:
+    "Your Google calendar cannot be read right now, so times you are busy may be offered: press Reconnect if this is still here in ten minutes.",
+};
+
 /**
  * The host's side of the queue: open it, work down the line, close it.
  *
@@ -78,6 +86,23 @@ export default function AdminPanel() {
         Signed in as {email}
       </Typography>
 
+      {calendar?.connected && calendar.problem ? (
+        <Alert
+          severity="warning"
+          action={
+            <Button
+              size="small"
+              color="inherit"
+              href="/api/scheduling/admin/calendar/connect"
+            >
+              Reconnect
+            </Button>
+          }
+        >
+          {calendarNotice[calendar.problem]}
+        </Alert>
+      ) : null}
+
       <AvailabilityEditor enabled={signedIn} />
 
       <BookingLinksCard enabled={signedIn} />
@@ -92,8 +117,9 @@ export default function AdminPanel() {
             {calendar?.connected ? (
               <>
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                  Reading free/busy from {calendar.email}. Times you are busy
-                  there are not offered here.
+                  {calendar.problem
+                    ? `Connected to ${calendar.email}, and not reading it now.`
+                    : `Reading free/busy from ${calendar.email}. Times you are busy there are not offered here.`}
                 </Typography>
                 <Box>
                   <Button

@@ -61,6 +61,12 @@ Node installed to run these tests.
 - **Nothing forges a receipt.** Twilio signatures are verified with HMAC-SHA1
   against the _configured_ callback URL (a URL rebuilt from request headers is
   one the caller controls) and compared in fixed time.
+- **A room can share one Wi-Fi address.** In a minute an address gets 60
+  writes, 300 reads of the schedule, and 600 reads of a place in line. One
+  browser gets 5 writes, and one phone number gets 5. A script can claim to be
+  many browsers, and the 60 stops it (`Api/PublicWriteLimits.cs`).
+- **The host learns that Google stopped answering.** /schedule/admin says so
+  within 30 s, with a Reconnect button.
 - **The dispatcher scales past one replica.** Claiming uses
   `SELECT … FOR UPDATE SKIP LOCKED`.
 

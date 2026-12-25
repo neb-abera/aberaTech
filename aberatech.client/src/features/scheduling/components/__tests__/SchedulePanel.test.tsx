@@ -72,6 +72,8 @@ let server: {
   book: Answer;
 };
 let requests: string[];
+/** The browser id on each write. */
+let writers: (string | null)[];
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -79,6 +81,7 @@ beforeEach(() => {
   sessionStorage.clear();
   Element.prototype.scrollIntoView = () => {};
   requests = [];
+  writers = [];
   server = {
     state: { body: queue },
     place: { status: 404 },
@@ -89,6 +92,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     requests.push(`${method} ${url}`);
+    if (method !== "GET")
+      writers.push(new Headers(init?.headers).get("X-Schedule-Browser"));
     const answer = url.includes("/state")
       ? server.state
       : url.endsWith("/book")
@@ -330,5 +335,34 @@ describe("a schedule that cannot be read", () => {
     server.state = { body: queue };
     await poll();
     expect(screen.queryByText(/Could not refresh the schedule/)).toBeNull();
+  });
+});
+
+describe("the browser's own write limit", () => {
+  it("sends one id on every write, and another browser sends another", async () => {
+    await show();
+    const join = async () => {
+      fireEvent.change(screen.getByLabelText(/Your name/), {
+        target: { value: "Ada" },
+      });
+      server.place = { body: waiting };
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Join the queue" }));
+      });
+    };
+    await join();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Leave the queue" }));
+    });
+    expect(writers).toHaveLength(2);
+    expect(writers[0]).toMatch(/^[0-9a-f]{32}$/);
+    expect(writers[1]).toBe(writers[0]);
+
+    cleanup();
+    localStorage.clear();
+    await show();
+    await join();
+    expect(writers[2]).toMatch(/^[0-9a-f]{32}$/);
+    expect(writers[2]).not.toBe(writers[0]);
   });
 });

@@ -330,6 +330,59 @@ public sealed class SchedulePipelineTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, fine.StatusCode);
     }
 
+    [PostgresFact]
+    public async Task A_room_behind_one_address_joins_inside_a_minute_and_keeps_reading_its_place()
+    {
+        using var host = Host();
+        await OpenQueueAsync(host);
+
+        // Thirty phones on one Wi-Fi network. Each opens the page, joins, and
+        // reads the schedule and its place again after joining and on four polls.
+        await Task.WhenAll(Enumerable.Range(1, 30).Select(async person =>
+        {
+            using var phone = Browser($"phone-{person}");
+            using (var opened = await phone.GetAsync("/api/scheduling/state")) Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+
+            using var joined = await phone.PostAsJsonAsync(
+                "/api/scheduling/queue",
+                new { name = $"Person {person}", phone = $"+120255502{person:D2}", zoneId = "Etc/UTC", smsConsent = person % 2 == 0 });
+            Assert.True(joined.IsSuccessStatusCode, $"Person {person} got {(int)joined.StatusCode} on joining.");
+            var id = (await joined.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+            for (var poll = 0; poll < 5; poll++)
+            {
+                using var state = await phone.GetAsync("/api/scheduling/state");
+                using var place = await phone.GetAsync($"/api/scheduling/queue/{id}");
+                Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (state.StatusCode, place.StatusCode));
+            }
+        }));
+    }
+
+    [PostgresFact]
+    public async Task One_browser_writes_five_times_a_minute_and_the_one_beside_it_still_can()
+    {
+        using var stuck = Browser("stuck");
+        Assert.Equal(5, await WritesBeforeRefusalAsync(_ => stuck));
+
+        using var beside = Browser("beside");
+        using var fine = await PostBookingAsync(beside, "2027-01-12T21:00:00Z", null, "Etc/UTC", "ada@example.com");
+        Assert.Equal(HttpStatusCode.OK, fine.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task One_number_is_written_five_times_a_minute_whatever_browser_sends_it()
+    {
+        Assert.Equal(5, await WritesBeforeRefusalAsync(attempt => Browser($"number-{attempt}"), phone: Ada));
+
+        using var other = Browser("other");
+        using var fine = await PostBookingAsync(other, "2027-01-12T21:00:00Z", Ben, "Etc/UTC", "ben@example.com", consent: true);
+        Assert.Equal(HttpStatusCode.OK, fine.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task An_address_has_a_ceiling_whatever_browsers_it_names() =>
+        Assert.Equal(60, await WritesBeforeRefusalAsync(attempt => Browser($"made-up-{attempt}")));
+
     // -------------------------------------------------------------- texts
 
     [PostgresFact]
@@ -455,6 +508,61 @@ public sealed class SchedulePipelineTests : IDisposable
         }));
 
         Assert.InRange(watch.Elapsed.TotalSeconds, 0, 4);
+    }
+
+    [PostgresFact]
+    public async Task The_host_sees_that_google_refused_the_connection_and_that_a_new_one_works()
+    {
+        // From the first request: nobody has opened the booking page.
+        _providers.TokenRevoked = true;
+        using var host = Host();
+        Assert.Equal("refused", await CalendarProblemAsync(host));
+
+        _providers.TokenRevoked = false;
+        await using (var scope = Scope(out var database))
+        {
+            (await database.HostCalendarCredentials.SingleAsync()).ConnectedAt = _clock.Now += Duration.FromSeconds(5);
+            await database.SaveChangesAsync();
+        }
+
+        Assert.Null(await CalendarProblemAsync(host));
+    }
+
+    [PostgresTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_host_sees_that_google_cannot_be_read_until_it_can(bool hangs)
+    {
+        (_providers.GoogleHangs, _providers.FreeBusyDown) = (hangs, !hangs);
+        using var host = Host();
+        Assert.Equal("unreadable", await CalendarProblemAsync(host));
+
+        // The page asks every 10 s. A failing Google is asked every 30.
+        var asked = _providers.FreeBusyCalls;
+        _clock.Now += Duration.FromSeconds(10);
+        Assert.Equal("unreadable", await CalendarProblemAsync(host));
+        Assert.Equal(asked, _providers.FreeBusyCalls);
+
+        (_providers.GoogleHangs, _providers.FreeBusyDown) = (false, false);
+        _clock.Now += Duration.FromSeconds(30);
+        Assert.Null(await CalendarProblemAsync(host));
+    }
+
+    [PostgresFact]
+    public async Task The_hosts_check_leaves_the_busy_time_already_known()
+    {
+        _providers.Busy.Add(("2027-01-14T16:00:00-05:00", "2027-01-14T16:30:00-05:00"));
+        using var visitor = Visitor();
+        await StateAsync(visitor, "Etc/UTC");
+
+        using var host = Host();
+        _clock.Now += Duration.FromMinutes(5);
+        Assert.Null(await CalendarProblemAsync(host));
+        _providers.FreeBusyDown = true;
+        _clock.Now += Duration.FromMinutes(5);
+        Assert.Equal("unreadable", await CalendarProblemAsync(host));
+
+        Assert.DoesNotContain("2027-01-14T21:00:00Z", Starts(await StateAsync(visitor, "Etc/UTC", "2027-01-14")));
     }
 
     [PostgresFact]
@@ -737,6 +845,36 @@ public sealed class SchedulePipelineTests : IDisposable
         var client = _app!.CreateClient();
         client.DefaultRequestHeaders.Add(RemoteAddressStartupFilter.Header, $"203.0.113.{Interlocked.Increment(ref _peers)}");
         return client;
+    }
+
+    /// <summary>One browser of many behind one address.</summary>
+    private HttpClient Browser(string id)
+    {
+        var client = _app!.CreateClient();
+        client.DefaultRequestHeaders.Add(RemoteAddressStartupFilter.Header, "198.51.100.7");
+        client.DefaultRequestHeaders.Add("X-Schedule-Browser", id);
+        return client;
+    }
+
+    /// <summary>How many writes are answered before the first 429. Each names a time that is not offered, so none books.</summary>
+    private static async Task<int> WritesBeforeRefusalAsync(Func<int, HttpClient> browser, string? phone = null)
+    {
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            using var response = await PostBookingAsync(
+                browser(attempt), "2027-01-12T03:00:00Z", phone, "Etc/UTC", "ada@example.com", consent: phone is not null);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests) return attempt;
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        }
+
+        return 100;
+    }
+
+    private static async Task<string?> CalendarProblemAsync(HttpClient host)
+    {
+        var status = await host.GetFromJsonAsync<JsonElement>("/api/scheduling/admin/calendar");
+        Assert.True(status.GetProperty("connected").GetBoolean());
+        return status.TryGetProperty("problem", out var problem) ? problem.GetString() : null;
     }
 
     private HttpClient Host() => _app!.CreateClient().SignedInAs(_app.Factory.Services, AdminRouteTests.Owner);

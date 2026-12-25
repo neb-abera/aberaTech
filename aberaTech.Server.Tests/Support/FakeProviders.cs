@@ -86,13 +86,16 @@ public sealed class FakeProviders
         if (uri.Host == "www.googleapis.com" && uri.AbsolutePath == "/calendar/v3/freeBusy")
         {
             Interlocked.Increment(ref _freeBusyCalls);
+            var asked = JsonDocument.Parse(body!).RootElement;
+            var (from, to) = (asked.GetProperty("timeMin").GetDateTimeOffset(), asked.GetProperty("timeMax").GetDateTimeOffset());
+            var inside = Busy.Where(period => At(period.End) > from && At(period.Start) < to);
             return FreeBusyDown
                 ? Json(HttpStatusCode.ServiceUnavailable, """{"error":{"code":503}}""")
                 : Json(HttpStatusCode.OK, JsonSerializer.Serialize(new
                 {
                     calendars = new Dictionary<string, object>
                     {
-                        ["primary"] = new { busy = Busy.Select(period => new { start = period.Start, end = period.End }) }
+                        ["primary"] = new { busy = inside.Select(period => new { start = period.Start, end = period.End }) }
                     }
                 }));
         }
@@ -155,6 +158,9 @@ public sealed class FakeProviders
             attendees = new[] { new { email = held.Email, responseStatus = held.Response } }
         }));
     }
+
+    private static DateTimeOffset At(string time) =>
+        DateTimeOffset.Parse(time, System.Globalization.CultureInfo.InvariantCulture);
 
     private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };

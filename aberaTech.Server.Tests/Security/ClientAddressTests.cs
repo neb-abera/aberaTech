@@ -21,7 +21,7 @@ public sealed class ClientAddressTests
     private const string EdgeA = "172.70.1.1";
     private const string EdgeB = "162.158.9.9";
 
-    /// <summary>The public-write budget: five a minute.</summary>
+    /// <summary>What requests that name no browser share, per address: five writes a minute.</summary>
     private const int Budget = 5;
 
     private static TestApp App(int hops = 2, string? publicWritePerMinute = null)
@@ -34,7 +34,7 @@ public sealed class ClientAddressTests
         };
         if (publicWritePerMinute is not null)
         {
-            settings["RateLimits:PublicWritePerMinute"] = publicWritePerMinute;
+            settings["RateLimits:PublicWritePerBrowserPerMinute"] = publicWritePerMinute;
         }
 
         return new(settings);
@@ -43,8 +43,8 @@ public sealed class ClientAddressTests
     [Fact]
     public async Task A_configured_public_write_budget_replaces_the_five()
     {
-        // compose.yaml raises it for `make e2e`, where five browsers book and
-        // join from the one address the suite's container has.
+        // compose.yaml raises it for `make e2e`, which also books through the
+        // API, naming no browser, from the one address its container has.
         using var app = App(publicWritePerMinute: "7");
         using var client = app.CreateClient();
 

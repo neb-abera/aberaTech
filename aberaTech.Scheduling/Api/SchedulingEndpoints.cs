@@ -86,10 +86,15 @@ public static class SchedulingEndpoints
     public const string PublicWritePolicy = "scheduling-public-write";
 
     /// <summary>
-    /// The rate limiting policy on the two anonymous reads: the schedule and
-    /// one place in line. One budget per address for both.
+    /// The rate limiting policy on the anonymous read of the schedule.
     /// </summary>
     public const string PublicReadPolicy = "scheduling-public-read";
+
+    /// <summary>
+    /// The rate limiting policy on reading one place in line. Its own budget,
+    /// so a room that pages through days never costs somebody their place.
+    /// </summary>
+    public const string PlaceReadPolicy = "scheduling-place-read";
 
     /// <summary>
     /// The state endpoint alone, for a deployment with no database configured.
@@ -123,26 +128,26 @@ public static class SchedulingEndpoints
         var group = routes.MapGroup("/api/scheduling").WithTags("Scheduling").AllowAnonymous();
 
         group.MapGet("/state", GetStateAsync).RequireRateLimiting(PublicReadPolicy);
-        group.MapGet("/queue/{entryId:guid}", GetMyPlaceAsync).RequireRateLimiting(PublicReadPolicy);
+        group.MapGet("/queue/{entryId:guid}", GetMyPlaceAsync).RequireRateLimiting(PlaceReadPolicy);
 
-        group
-            .MapPost("/queue", JoinQueueAsync)
-            .RequireRateLimiting(PublicWritePolicy);
+        var writes = group
+            .MapGroup(string.Empty)
+            .RequireRateLimiting(PublicWritePolicy)
+            .AddEndpointFilter(async (context, next) =>
+                context.HttpContext.RequestServices.GetRequiredService<PublicWriteLimits>().TakeBrowser(context.HttpContext)
+                    ? await next(context)
+                    : TooMany());
 
-        group
-            .MapPost("/book", BookSlotAsync)
-            .RequireRateLimiting(PublicWritePolicy);
-
-        group
-            .MapDelete("/book/{appointmentId:guid}", CancelBookingAsync)
-            .RequireRateLimiting(PublicWritePolicy);
-
-        group
-            .MapDelete("/queue/{entryId:guid}", LeaveQueueAsync)
-            .RequireRateLimiting(PublicWritePolicy);
+        writes.MapPost("/queue", JoinQueueAsync);
+        writes.MapPost("/book", BookSlotAsync);
+        writes.MapDelete("/book/{appointmentId:guid}", CancelBookingAsync);
+        writes.MapDelete("/queue/{entryId:guid}", LeaveQueueAsync);
 
         return routes;
     }
+
+    /// <summary>The answer the address's own limit gives, so the two read alike.</summary>
+    private static IResult TooMany() => Results.StatusCode(StatusCodes.Status429TooManyRequests);
 
     private static async Task<IResult> GetStateAsync(
         HttpRequest request,
@@ -275,6 +280,8 @@ public static class SchedulingEndpoints
 
     private static async Task<IResult> JoinQueueAsync(
         JoinRequest request,
+        HttpContext http,
+        PublicWriteLimits limits,
         SchedulingDbContext database,
         QueueNotifier notifier,
         SchedulingOptions options,
@@ -290,6 +297,11 @@ public static class SchedulingEndpoints
             // way to reach an international destination and useless to a soldier
             // who mistyped.
             return Results.BadRequest(new { error = "Enter a US mobile number, or untick text updates." });
+        }
+
+        if (phone is { } sender && !limits.TakeNumber(http, sender))
+        {
+            return TooMany();
         }
 
         var name = (request.Name ?? string.Empty).Trim();
@@ -504,6 +516,7 @@ public static class SchedulingEndpoints
     private static async Task<IResult> BookSlotAsync(
         BookRequest request,
         HttpRequest http,
+        PublicWriteLimits limits,
         SchedulingDbContext database,
         SchedulingOptions options,
         IBusySource busySource,
@@ -518,6 +531,11 @@ public static class SchedulingEndpoints
         if (request.SmsConsent && !PhoneNumber.TryParse(request.Phone, out phone))
         {
             return Results.BadRequest(new { error = "Enter a US mobile number, or untick text updates." });
+        }
+
+        if (phone is { } sender && !limits.TakeNumber(http.HttpContext, sender))
+        {
+            return TooMany();
         }
 
         // Required. Every booking gets a calendar invite, and the invite needs

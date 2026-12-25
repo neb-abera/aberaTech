@@ -65,26 +65,46 @@ public static class RateLimits
     private const string AppRoutes = "/api/app/";
 
     /// <summary>
-    /// The two anonymous schedule reads, per address a minute, as one budget.
-    /// The booking page asks for the state every 15 s, and for the visitor's
-    /// place in line with it: 8 requests a minute for one open page. 120 is
-    /// 15 open pages behind one address, or one visitor paging through 112
-    /// days in a minute.
+    /// The anonymous read of the schedule, per address a minute. The booking
+    /// page asks when it opens, every 15 s, and after a join: at most 6 for
+    /// one page in its first minute. 300 is a room of 30 people doing that,
+    /// with 4 more each to look through days.
     /// </summary>
-    public const int DefaultPublicReadPerMinute = 120;
+    public const int DefaultPublicReadPerMinute = 300;
 
-    /// <summary>The public-write, start and heartbeat budgets in production. Compose raises all three for `make e2e` (compose.yaml says why).</summary>
-    public const int DefaultPublicWritePerMinute = 5;
+    /// <summary>
+    /// Reading one place in line, per address a minute. A room of 30 spends
+    /// 150 in its first minute. 600 is 120 people waiting behind one address.
+    /// The id is 122 random bits, so 600 guesses a minute find nobody.
+    /// </summary>
+    public const int DefaultPlaceReadPerMinute = 600;
+
+    /// <summary>
+    /// Everything a stranger can write, per address a minute: a room of 30
+    /// joining at once, and one more press for each. One browser and one
+    /// number get five (<see cref="PublicWriteLimits"/>).
+    /// </summary>
+    public const int DefaultPublicWritePerMinute = 60;
+    public const int DefaultPublicWritePerBrowserPerMinute = 5;
+    public const int DefaultPublicWritePerNumberPerMinute = 5;
+
+    /// <summary>The sign-in, start and heartbeat budgets in production. Compose raises them for `make e2e` (compose.yaml says why).</summary>
     public const int DefaultSignInPerMinute = 10;
     public const int DefaultDevBoxStartPerMinute = 5;
     public const int DefaultDevBoxHeartbeatPerMinute = 10;
 
     public static IServiceCollection AddAppRateLimits(this IServiceCollection services, IConfiguration configuration) =>
-        services.AddRateLimiter(options =>
+        services
+        .AddSingleton(_ => new PublicWriteLimits(
+            configuration.GetValue("RateLimits:PublicWritePerBrowserPerMinute", DefaultPublicWritePerBrowserPerMinute),
+            configuration.GetValue("RateLimits:PublicWritePerNumberPerMinute", DefaultPublicWritePerNumberPerMinute),
+            ClientAddress.PartitionKey))
+        .AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             var publicWritePerMinute = configuration.GetValue("RateLimits:PublicWritePerMinute", DefaultPublicWritePerMinute);
             var publicReadPerMinute = configuration.GetValue("RateLimits:PublicReadPerMinute", DefaultPublicReadPerMinute);
+            var placeReadPerMinute = configuration.GetValue("RateLimits:PlaceReadPerMinute", DefaultPlaceReadPerMinute);
             var signInPerMinute = configuration.GetValue("RateLimits:SignInPerMinute", DefaultSignInPerMinute);
             var startPerMinute = configuration.GetValue("RateLimits:DevBoxStartPerMinute", DefaultDevBoxStartPerMinute);
             var heartbeatPerMinute = configuration.GetValue("RateLimits:DevBoxHeartbeatPerMinute", DefaultDevBoxHeartbeatPerMinute);
@@ -103,6 +123,7 @@ public static class RateLimits
             // make, each a database query. A page polls them. A loop that
             // walks ids or dates is refused.
             options.AddPolicy(SchedulingEndpoints.PublicReadPolicy, context => PerMinute(context, publicReadPerMinute));
+            options.AddPolicy(SchedulingEndpoints.PlaceReadPolicy, context => PerMinute(context, placeReadPerMinute));
 
             // Each sign-in attempt mints correlation state and a redirect to
             // Google. A person does it once; ten a minute is a loop.

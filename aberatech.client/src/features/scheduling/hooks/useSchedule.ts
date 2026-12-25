@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestJson } from "../../../site/earlyRequest";
 import { scheduleStateUrl } from "../../../site/firstRequests";
+import { browserHeaders } from "../core/browser";
 import { viewerZone } from "../core/format";
 import { currentLinkKey, linkHeaders } from "../core/link";
 import type {
@@ -192,7 +193,7 @@ export function useSchedule(): Schedule {
       try {
         response = await fetch("/api/scheduling/queue", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...browserHeaders() },
           body: JSON.stringify({
             name,
             phone,
@@ -235,6 +236,7 @@ export function useSchedule(): Schedule {
     try {
       const response = await fetch(`/api/scheduling/queue/${entryId.current}`, {
         method: "DELETE",
+        headers: browserHeaders(),
       });
       if (response.status === 429) {
         return "Too many attempts. Please wait a minute and try again.";
@@ -268,6 +270,7 @@ export function useSchedule(): Schedule {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            ...browserHeaders(),
             ...linkHeaders(linkKey.current ?? null),
           },
           body: JSON.stringify({
