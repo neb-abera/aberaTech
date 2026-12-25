@@ -449,8 +449,9 @@ public class AlertRoutineExceptionRecord
 }
 
 /// <summary>
-/// A step checked off for one cycle, with its note and photo. No foreign key:
-/// it outlives its routine and its step until it is 14 days old.
+/// A step checked off for one cycle, done or skipped, with its note and
+/// photo. No foreign key: it outlives its routine and its step until it is
+/// 14 days old.
 /// </summary>
 public class AlertRoutineCompletionRecord
 {
@@ -478,8 +479,11 @@ public class AlertRoutineCompletionRecord
     /// <summary>At most 2,000 characters.</summary>
     public string? Note { get; set; }
 
-    /// <summary>A JPEG of at most 2,000,000 bytes.</summary>
+    /// <summary>A JPEG of at most 2,000,000 bytes. Never on a skipped step.</summary>
     public byte[]? Photo { get; set; }
+
+    /// <summary>"done" or "skipped". Rows saved before the StepCompletionStatus migration are done.</summary>
+    public string Status { get; set; } = RoutineOutcomes.DoneStatus;
 }
 
 /// <summary>

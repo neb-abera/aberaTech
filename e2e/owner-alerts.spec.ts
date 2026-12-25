@@ -1526,7 +1526,12 @@ test.describe("/alerts", () => {
           cycle: string;
           steps: {
             stepId: string;
-            completion: { id: string; note: string; hasPhoto: boolean } | null;
+            completion: {
+              id: string;
+              note: string;
+              hasPhoto: boolean;
+              status: "done" | "skipped";
+            } | null;
           }[];
         }[];
       };
@@ -1544,6 +1549,7 @@ test.describe("/alerts", () => {
         routineId: routine.id,
         stepId: meds,
         cycle: stamp,
+        status: "done",
       }),
     );
 
@@ -1552,6 +1558,7 @@ test.describe("/alerts", () => {
     expect(step?.completion).toMatchObject({
       note: "With breakfast",
       hasPhoto: true,
+      status: "done",
     });
     const photo = await page.request.get(
       `/api/alerts/completions/${step?.completion?.id}/photo`,
@@ -1559,6 +1566,26 @@ test.describe("/alerts", () => {
     expect(photo.status()).toBe(200);
     expect(photo.headers()["content-type"]).toBe("image/jpeg");
     expect(photo.headers()["cache-control"]).toContain("no-store");
+
+    // Skipped replaces Done on the same step, keeps a note, and drops the photo.
+    const skipped = await page.request.put(
+      `/api/alerts/routines/${routine.id}/steps/${meds}/cycles/${stamp}/completion`,
+      { data: { status: "skipped", note: "Out of pills" } },
+    );
+    expect(skipped.status()).toBe(200);
+    const skippedStep = (await history()).cycles
+      .find((item) => item.cycle === stamp)
+      ?.steps.find((item) => item.stepId === meds);
+    expect(skippedStep?.completion).toMatchObject({
+      note: "Out of pills",
+      hasPhoto: false,
+      status: "skipped",
+    });
+    const refused = await page.request.put(
+      `/api/alerts/routines/${routine.id}/steps/${meds}/cycles/${stamp}/completion`,
+      { data: { status: "skipped", photo: jpeg } },
+    );
+    expect(refused.status()).toBe(400);
 
     // Undo, then clean up.
     const undo = await page.request.delete(

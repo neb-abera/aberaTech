@@ -79,7 +79,10 @@ export interface RoutineRing {
   stepId?: string | null;
 }
 
-/** A step checked off for one cycle: the stamp of the routine's ring. A checked-off step does not ring for that cycle. */
+/**
+ * A step checked off for one cycle, done or skipped: the stamp of the
+ * routine's ring. Either keeps the step from ringing for that cycle.
+ */
 export interface RoutineCompletion {
   routineId: string;
   stepId: string;
@@ -89,6 +92,8 @@ export interface RoutineCompletion {
   /** The note kept with the check-off, so a step checked off ahead shows it. */
   note: string | null;
   hasPhoto: boolean;
+  /** A skipped step never has a photo. An older server leaves the field out: done. */
+  status?: "done" | "skipped";
 }
 
 /**

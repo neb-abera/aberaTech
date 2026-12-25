@@ -775,9 +775,9 @@ public static class AlertsEndpoints
             return Results.Ok(await StateAsync(status, store, devices, sounds, clock, options, cancellationToken));
         }).RequireRateLimiting(ActionsPolicy);
 
-        // Steps of a routine alarm checked off for one cycle: that step does
-        // not ring for that cycle, here, on Pushover or on the phone. A note
-        // and a JPEG may go with it as proof. Only this route takes a body
+        // Steps of a routine alarm checked off for one cycle, done or skipped:
+        // that step does not ring for that cycle, here, on Pushover or on the
+        // phone. A note may go with it, and a JPEG as proof when it is done. Only this route takes a body
         // larger than the global ceiling, and it raises its own once the
         // caller is authorized, as the fitness importer does.
         shared.MapPut("/routines/{id:guid}/steps/{stepId:guid}/cycles/{cycle}/completion", async (
@@ -846,7 +846,7 @@ public static class AlertsEndpoints
             await store.SaveCompletionAsync(
                 new RoutineCompletion(
                     Guid.NewGuid(), id, stepId, cycle, routine.Label, step.Label, cycleAt, cycleAt + Duration.FromMinutes(minutes),
-                    valid.CompletedAt, valid.Note, valid.Photo is not null),
+                    valid.CompletedAt, valid.Note, valid.Photo is not null, valid.Status),
                 valid.Photo,
                 valid.KeepPhoto,
                 cancellationToken);
@@ -1748,7 +1748,8 @@ public static class AlertsEndpoints
                         completion.CompletedAt.ToDateTimeOffset(),
                         completion.Id,
                         completion.Note,
-                        completion.HasPhoto))
+                        completion.HasPhoto,
+                        completion.Status))
             ],
             RoutineOutcomes:
             [

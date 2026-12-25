@@ -3,10 +3,12 @@ using NodaTime;
 namespace aberaTech.Scheduling.Alerts;
 
 /// <summary>
-/// One step checked off for one cycle of its routine, with an optional note
-/// and photo as proof. The labels are snapshots, so history still reads
-/// after the routine or the step is deleted. CycleAt is the routine's ring
-/// for that cycle and StepAt the step's, both as planned when it was saved.
+/// One step checked off for one cycle of its routine, Done or Skipped, with
+/// an optional note and, when Done, a photo as proof. Either keeps the step
+/// from ringing for that cycle. The labels are snapshots, so history still
+/// reads after the routine or the step is deleted. CycleAt is the routine's
+/// ring for that cycle and StepAt the step's, both as planned when it was
+/// saved. Status is "done" or "skipped" (<see cref="RoutineOutcomes"/>).
 /// </summary>
 public sealed record RoutineCompletion(
     Guid Id,
@@ -19,10 +21,13 @@ public sealed record RoutineCompletion(
     Instant StepAt,
     Instant CompletedAt,
     string? Note,
-    bool HasPhoto)
+    bool HasPhoto,
+    string Status = RoutineOutcomes.DoneStatus)
 {
     /// <summary>The key of the step ring this completion keeps from ringing.</summary>
     public string StepKey => RoutineRings.StepKey(RoutineId, Cycle, StepId);
+
+    public bool Skipped => Status == RoutineOutcomes.SkippedStatus;
 }
 
 /// <summary>
@@ -240,7 +245,7 @@ public static class RoutineCompletions
             Label,
             At.ToDateTimeOffset(),
             AcknowledgedAt?.ToDateTimeOffset(),
-            Completion is { } done ? new HistoryCompletionView(done.Id, done.CompletedAt.ToDateTimeOffset(), done.Note, done.HasPhoto) : null);
+            Completion is { } done ? new HistoryCompletionView(done.Id, done.CompletedAt.ToDateTimeOffset(), done.Note, done.HasPhoto, done.Status) : null);
     }
 }
 
@@ -263,7 +268,10 @@ public sealed record HistoryCycleView(
     IReadOnlyList<HistoryStepView> Steps,
     HistoryOutcomeView? Outcome);
 
-/// <summary>One step of a cycle. Completion null means it was not checked off: missed, unless the cycle is still going.</summary>
+/// <summary>
+/// One step of a cycle. Completion null means it was neither checked off nor
+/// skipped: missed, unless the cycle is still going.
+/// </summary>
 public sealed record HistoryStepView(
     Guid StepId,
     string Label,
@@ -271,22 +279,31 @@ public sealed record HistoryStepView(
     DateTimeOffset? AcknowledgedAt,
     HistoryCompletionView? Completion);
 
-/// <summary>A completion as history shows it. The photo is at /api/alerts/completions/{id}/photo when HasPhoto.</summary>
-public sealed record HistoryCompletionView(Guid Id, DateTimeOffset CompletedAt, string? Note, bool HasPhoto);
+/// <summary>
+/// A completion as history shows it. The photo is at
+/// /api/alerts/completions/{id}/photo when HasPhoto. Status "done" or
+/// "skipped". A skipped step never has a photo.
+/// </summary>
+public sealed record HistoryCompletionView(Guid Id, DateTimeOffset CompletedAt, string? Note, bool HasPhoto, string Status);
 
-/// <summary>A completion as the status lists it for the phone: which step of which cycle, and when. Never a note or a photo.</summary>
+/// <summary>
+/// A completion as the status lists it for the phone: which step of which
+/// cycle, when, its note, whether it has a photo, and whether it was done or
+/// skipped. Never the photo itself.
+/// </summary>
 public sealed record RoutineCompletionView(
-    Guid RoutineId, Guid StepId, string Cycle, DateTimeOffset CompletedAt, Guid Id, string? Note, bool HasPhoto);
+    Guid RoutineId, Guid StepId, string Cycle, DateTimeOffset CompletedAt, Guid Id, string? Note, bool HasPhoto, string Status);
 
 /// <summary>
 /// The body of a completion. Note null clears it. Photo null keeps the
 /// stored photo, "" removes it, and anything else is a JPEG in base64.
-/// CompletedAt null is now.
+/// CompletedAt null is now. Status "done" or "skipped", and null is done.
 /// </summary>
-public sealed record CompletionRequest(string? Note, string? Photo, string? CompletedAt);
+public sealed record CompletionRequest(string? Note, string? Photo, string? CompletedAt, string? Status = null);
 
-/// <summary>A completion's body once checked: the time, the note, and what to do with the photo.</summary>
-public sealed record ValidCompletion(Instant CompletedAt, string? Note, byte[]? Photo, bool KeepPhoto);
+/// <summary>A completion's body once checked: the time, the note, what to do with the photo, and the status.</summary>
+public sealed record ValidCompletion(
+    Instant CompletedAt, string? Note, byte[]? Photo, bool KeepPhoto, string Status = RoutineOutcomes.DoneStatus);
 
 /// <summary>The checks on a completion's body, each naming its field as the body spells it.</summary>
 public static class CompletionFields
@@ -296,6 +313,14 @@ public static class CompletionFields
         var errors = new Dictionary<string, string[]>();
         request ??= new CompletionRequest(null, null, null);
 
+        // Absent is done, so a phone that sends no status keeps working.
+        var status = request.Status ?? RoutineOutcomes.DoneStatus;
+        var skipped = status == RoutineOutcomes.SkippedStatus;
+        if (status is not (RoutineOutcomes.DoneStatus or RoutineOutcomes.SkippedStatus))
+        {
+            errors["status"] = ["\"done\" or \"skipped\"."];
+        }
+
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         if (note is not null && note.Length > RoutineCompletions.MaxNoteLength)
         {
@@ -303,8 +328,13 @@ public static class CompletionFields
         }
 
         byte[]? photo = null;
-        var keep = request.Photo is null;
-        if (request.Photo is { Length: > 0 } text)
+        // A skipped step has no photo: one stored while it was done goes.
+        var keep = request.Photo is null && !skipped;
+        if (skipped && request.Photo is { Length: > 0 })
+        {
+            errors["photo"] = ["A skipped step takes no photo."];
+        }
+        else if (request.Photo is { Length: > 0 } text)
         {
             // Four base64 characters carry three bytes: a longer text cannot fit.
             if (text.Length > (RoutineCompletions.MaxPhotoBytes + 2) / 3 * 4)
@@ -349,6 +379,6 @@ public static class CompletionFields
             }
         }
 
-        return errors.Count > 0 ? (errors, null) : (errors, new ValidCompletion(completedAt, note, photo, keep));
+        return errors.Count > 0 ? (errors, null) : (errors, new ValidCompletion(completedAt, note, photo, keep, status));
     }
 }

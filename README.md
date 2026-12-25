@@ -485,22 +485,27 @@ scheduled local time, the cycle. `routineRings` lists step rings with
 `stepId` set and the step's label. The step rings its total offset after
 the routine's ring, counted in elapsed minutes across a clock change.
 
-Checking a step off means it does not ring for that cycle, anywhere. The
-next cycle sets it again. A completion can carry a note and a JPEG.
+Checking a step off, done or skipped, means it does not ring for that
+cycle, anywhere. The next cycle sets it again. A completion can carry a
+note, and a JPEG when it is done.
 
-| Route                                                                    | Request                         | Answer                                                |
-| ------------------------------------------------------------------------ | ------------------------------- | ----------------------------------------------------- |
-| `PUT /api/alerts/routines/{id}/steps/{stepId}/cycles/{cycle}/completion` | `{note?, photo?, completedAt?}` | 200 and the state. 400 by field or cycle. 404 unknown |
-| `DELETE` on the same path                                                | none                            | 200 and the state. The step rings again               |
-| `GET /api/alerts/history`                                                | none                            | `{days, cycles}`, newest first                        |
-| `GET /api/alerts/completions/{id}/photo`                                 | none                            | the JPEG with `no-store`. 404 when there is none      |
+| Route                                                                    | Request                                  | Answer                                                |
+| ------------------------------------------------------------------------ | ---------------------------------------- | ----------------------------------------------------- |
+| `PUT /api/alerts/routines/{id}/steps/{stepId}/cycles/{cycle}/completion` | `{status?, note?, photo?, completedAt?}` | 200 and the state. 400 by field or cycle. 404 unknown |
+| `DELETE` on the same path                                                | none                                     | 200 and the state. The step rings again               |
+| `GET /api/alerts/history`                                                | none                                     | `{days, cycles}`, newest first                        |
+| `GET /api/alerts/completions/{id}/photo`                                 | none                                     | the JPEG with `no-store`. 404 when there is none      |
 
-`cycle` is a ring of the routine from 14 days ago to 2 days ahead. `photo`
-is base64. Null keeps the stored photo and `""` removes it. `completedAt`
-is now when left out. The status lists `routineCompletions` from two days
-back, so the phone can skip a completed step. History lists every cycle
-of the last 14 days for each routine with steps. A step with no completion
-was missed. A completion whose routine or step was deleted is still
+`cycle` is a ring of the routine from 14 days ago to 2 days ahead.
+`status` is `done` or `skipped`, lowercase, and `done` when left out.
+`photo` is base64. Null keeps the stored photo and `""` removes it. A
+skipped step takes no photo: one sent is a 400 under `photo`, and a photo
+stored while it was done is removed. A PUT on a stored completion replaces
+its status. `completedAt` is now when left out. The status lists
+`routineCompletions` from two days back, each with its `status`, so the
+phone can skip a completed step. History lists every cycle of the last 14
+days for each routine with steps. A step whose completion has `status`
+`skipped` was skipped. A step with no completion was missed. A completion whose routine or step was deleted is still
 listed, by the labels it kept. Completions and photos are deleted 14 days
 after their cycle (`RoutineCompletions.cs`, table
 `AlertRoutineCompletions`).
