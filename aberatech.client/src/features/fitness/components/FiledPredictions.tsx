@@ -303,6 +303,7 @@ function PlanTable({ filing }: { filing: Filing }) {
                       color="text.secondary"
                     >
                       {c.stage}
+                      {c.weightLb ? `, at ${Math.round(c.weightLb)} lb` : ""}
                     </Typography>
                   </TableCell>
                   <TableCell align="right">

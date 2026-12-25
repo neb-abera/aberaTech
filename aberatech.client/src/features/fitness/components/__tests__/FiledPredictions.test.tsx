@@ -120,6 +120,8 @@ describe("FiledBlock", () => {
     expect(table.textContent).toContain("11:56");
     expect(table.textContent).toContain("11:31 to 12:34");
     expect(table.textContent).toContain("52.2");
+    // Each date names its weight, so two readings of one date are told apart.
+    expect(table.textContent).toContain("45 mi a week, at 158 lb");
     expect(table.textContent).not.toMatch(/Pending|Result/);
     // Distances in kilometers: 19 and 45 miles a week.
     expect(screen.getByTestId("filed-block").textContent).toContain(
