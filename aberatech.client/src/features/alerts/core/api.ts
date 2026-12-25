@@ -121,16 +121,6 @@ export interface RoutineDelay {
   at: string;
 }
 
-/**
- * When a ring of a routine or one of its steps was stopped, and where. The
- * phone says "Heard at 06:51" from it after the ring leaves routineRings.
- */
-export interface RoutineStop {
-  key: string;
-  at: string;
-  via: string;
-}
-
 /** An alarm uses the alarm settings. A notification sounds once. None sends nothing. */
 export type AlertType = "none" | "notification" | "alarm";
 
@@ -253,11 +243,6 @@ export interface AlertsState {
    * leaves the field out.
    */
   routineDelays?: RoutineDelay[];
-  /**
-   * Stops of routine and step rings from two days ago on. An older server
-   * leaves the field out.
-   */
-  routineStops?: RoutineStop[];
   /**
    * Countdowns, by target and label. /dates and the paired phone show the
    * time left. An older server leaves the field out.
