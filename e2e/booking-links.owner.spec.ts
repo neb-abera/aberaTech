@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { openAsOwner } from "./owner-session";
+import { holdSchedule } from "./schedule-lock";
+
+holdSchedule();
 
 // Booking links from both sides. The owner makes a link on /schedule/admin
 // with a first day a few days out and copies it. A visitor who opens it is
