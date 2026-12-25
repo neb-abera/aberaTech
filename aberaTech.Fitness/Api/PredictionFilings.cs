@@ -304,7 +304,8 @@ public static class PredictionFilings
             : goals.WeekBasis;
         var week = frame is null ? null : WeekOf(frame, goals.WeeklyHours, basis);
         var filedPlan = plan is not null && frame is not null
-            ? await PlanAsync(database, cache, now, plan, frame, goals.DueOn, cancellationToken)
+            ? await PlanAsync(database, cache, now, plan, frame, goals.DueOn, cancellationToken,
+                rows.FirstOrDefault(r => r.Tier == "primary")?.DueOn)
             : null;
 
         return new FiledPredictionDocument(
@@ -359,7 +360,8 @@ public static class PredictionFilings
         FilingPlanRequest plan,
         OutlookReports.Frame frame,
         string? dueOn,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? lifetimeDueOn = null)
     {
         var today = now.InUtc().Date;
         var buildEnds = ParseDate(plan.BuildEndsOn)!.Value;
@@ -380,6 +382,13 @@ public static class PredictionFilings
             (planEnds, Text($"End of {plan.Name}, week 24")),
         };
         if (ParseDate(dueOn) is { } due && due > planEnds) stops.Add((due, "Secondary goals due"));
+        // Neb, 2026-12-25: he is losing weight and training more each month,
+        // so the lifetime goal is read on that path too, beside the goal row's
+        // steady week at race weight.
+        if (ParseDate(lifetimeDueOn) is { } lifetime && lifetime > stops[^1].On)
+        {
+            stops.Add((lifetime, "Lifetime goal read, on the plan's path"));
+        }
 
         var context = frame.Context;
         var weighIns = context.Histories.GetValueOrDefault(SelectionReadiness.Metrics.BodyweightLb) ?? [];

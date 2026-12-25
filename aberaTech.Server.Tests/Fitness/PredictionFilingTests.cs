@@ -267,6 +267,8 @@ public sealed class PredictionFilingEndpointTests : IDisposable
 
         var checkpoints = filing.Filing.Plan!.Checkpoints;
         Assert.Equal(["2026-12-14", "2027-05-30"], checkpoints.Take(2).Select(c => c.On));
+        // The plan's path runs on to the lifetime goal's date.
+        Assert.Equal(rows[0].DueOn, checkpoints[^1].On);
         Assert.All(checkpoints, c => Assert.True(c.Fast3200 <= c.Seconds3200 && c.Seconds3200 <= c.Slow3200));
 
         var listed = await client.GetFromJsonAsync<FilingDto[]>("/api/fitness/predictions/filings", TestContext.Current.CancellationToken);
