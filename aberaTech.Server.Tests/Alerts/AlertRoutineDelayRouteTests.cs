@@ -361,6 +361,34 @@ public sealed class AlertRoutineDelayRouteTests : IDisposable
         Assert.Equal(At(65), rings[Key(id, "2026-10-28T12:00", Meds)]);
     }
 
+    /// <summary>
+    /// Neb's order on 24 Dec 2026: his night routine delayed 2 h, all its
+    /// steps but one checked off, then Done ahead. Nothing rings or goes to
+    /// Pushover at the delayed times, the open step included.
+    /// </summary>
+    [Fact]
+    public async Task A_delay_then_Done_ahead_with_a_step_open_sends_nothing_to_Pushover()
+    {
+        using var phone = await PhoneAsync();
+        _clock.Now = Noon - Duration.FromMinutes(30);
+        var id = await CreateAsync(phone);
+        await Send(phone, "PUT", DelayPath(id, "2026-10-28T12:00"), "{\"minutes\":120}");
+        using var checkedOff = await Send(phone, "PUT", CompletionPath(id, Meds, "2026-10-28T12:00"), "{}");
+        // Before Done the open step rings at the delayed time.
+        Assert.Equal(At(125), RingTimes(await StateOf(checkedOff))[Key(id, "2026-10-28T12:00", Beauty)]);
+
+        using var response = await Send(phone, "PUT", OutcomePath(id, "2026-10-28T12:00"), "{\"status\":\"done\"}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotContain(Keys(await StateOf(response)), key => key!.StartsWith(Key(id, "2026-10-28T12:00"), StringComparison.Ordinal));
+        foreach (var minutes in new[] { 0, 5, 120, 125, 126, 160 })
+        {
+            _clock.Now = Noon + Duration.FromMinutes(minutes);
+            await Worker.TickAsync(CancellationToken.None);
+        }
+        Assert.Empty(Messages);
+    }
+
     [Fact]
     public async Task A_step_checked_off_stays_off_when_its_cycle_is_delayed()
     {
