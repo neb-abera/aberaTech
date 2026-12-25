@@ -336,7 +336,9 @@ test("a filing keeps today's forecasts, read only, under each goal", async ({
       r.url().endsWith("/api/fitness/predictions/filings") &&
       r.request().method() === "POST",
   );
-  await line.getByRole("button", { name: /^File (predictions|again)$/ }).click();
+  await line
+    .getByRole("button", { name: /^File (predictions|again)$/ })
+    .click();
   expect((await filed).status()).toBe(200);
   await expect(line).toContainText("Filed predictions");
   await expect(line.getByRole("button", { name: "File again" })).toBeVisible();

@@ -33,8 +33,8 @@ import {
   saveAvailableHours,
   saveGoalsDue,
 } from "../core/api";
-import { formatChance, formatSeconds } from "../core/format";
 import { filedRowFor, filingPlan } from "../core/filings";
+import { formatChance, formatSeconds } from "../core/format";
 import { FiledBlock, FilingLine } from "./FiledPredictions";
 import GoalPage, { type OpenTab } from "./GoalPage";
 import MathPanel from "./MathPanel";
@@ -1380,10 +1380,13 @@ export default function GoalsPanel({
 }
 
 /** Each goal's live forecast, by metric, to tell how far a filing has moved. */
-function liveForecasts(goals: Goals): Map<string, GoalForecast | null | undefined> {
+function liveForecasts(
+  goals: Goals,
+): Map<string, GoalForecast | null | undefined> {
   const map = new Map<string, GoalForecast | null | undefined>();
   for (const section of goals.sections) {
-    for (const row of section.rows) if (row.metric) map.set(row.metric, row.forecast);
+    for (const row of section.rows)
+      if (row.metric) map.set(row.metric, row.forecast);
   }
   return map;
 }

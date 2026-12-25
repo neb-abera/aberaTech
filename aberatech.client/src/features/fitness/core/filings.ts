@@ -1,14 +1,14 @@
-import { weekText } from "./format";
 import type {
   FiledPredictionDocument,
-  Filing,
   FiledRow,
+  Filing,
   FilingPlanRequest,
   FilingResult,
   GoalForecast,
   Summary,
 } from "./api";
 import { ladder, MILE_METERS, nextMonday, PLAN_LEVELS } from "./buildWeek";
+import { weekText } from "./format";
 
 /** The plan the build opens. Neb, 2026-12-17: the build first, Daniels next. */
 export const PLAN_NAME = "Daniels' 45-mile 1,500 m to 2-mile plan";
@@ -95,9 +95,8 @@ export function movedCount(
   filing: Filing,
   live: Map<string, GoalForecast | null | undefined>,
 ): number {
-  return filing.filing.rows.filter(
-    (r) => moved(r, live.get(r.metric)) !== null,
-  ).length;
+  return filing.filing.rows.filter((r) => moved(r, live.get(r.metric)) !== null)
+    .length;
 }
 
 /** Tier counts for the summary line. */
@@ -116,7 +115,9 @@ export function tierCounts(filing: Filing): {
  * What a filing assumed, so a score is read against the inputs that made it:
  * the running week, what rode along beside it, and every model factor.
  */
-export function assumptionsText(document: FiledPredictionDocument): string | null {
+export function assumptionsText(
+  document: FiledPredictionDocument,
+): string | null {
   const { week, factors } = document;
   if (!week || !factors) return null;
   const names = (on: boolean) =>

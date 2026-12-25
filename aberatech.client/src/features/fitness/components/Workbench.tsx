@@ -159,7 +159,6 @@ function toRequest(state: WorkbenchState): ScenarioRequest {
   };
 }
 
-
 /** A solved factor, in the units the input for it uses. */
 function show(factor: FactorName, spread: SpreadValue): string {
   const unit = (value: number) => {
@@ -755,8 +754,7 @@ export function Answer({
                   </strong>{" "}
                 </>
               )}
-            {weekText(state.weeklyHours, state.strengthHours, result.cardio)}
-            ,{" "}
+            {weekText(state.weeklyHours, state.strengthHours, result.cardio)},{" "}
             <strong>{formatChance(reached)}</strong> of the model&apos;s{" "}
             {result.model.draws} runs ever reach {target}.
             {reached > 0 && !Number.isNaN(result.solved.median) && (
@@ -772,24 +770,23 @@ export function Answer({
               " The rest level off short of it at this week."}
           </Typography>
         ) : (
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {state.raceMassLb !== null &&
-            currentMassLb !== null &&
-            state.raceMassLb !== currentMassLb && (
-              <>
-                <strong>
-                  Quoted at a race weight of {state.raceMassLb} lb, not
-                  today&apos;s {currentMassLb} lb.
-                </strong>{" "}
-              </>
-            )}
-          {weekText(state.weeklyHours, state.strengthHours, result.cardio)},
-          the model puts your{" "}
-          {formatDistance(state.distanceMeters)} at{" "}
-          <strong>{formatSeconds(predicted.median)}</strong> in{" "}
-          {state.months.toFixed(0)} months, and is 80% sure it lands between{" "}
-          {formatSeconds(predicted.low)} and {formatSeconds(predicted.high)}.
-        </Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            {state.raceMassLb !== null &&
+              currentMassLb !== null &&
+              state.raceMassLb !== currentMassLb && (
+                <>
+                  <strong>
+                    Quoted at a race weight of {state.raceMassLb} lb, not
+                    today&apos;s {currentMassLb} lb.
+                  </strong>{" "}
+                </>
+              )}
+            {weekText(state.weeklyHours, state.strengthHours, result.cardio)},
+            the model puts your {formatDistance(state.distanceMeters)} at{" "}
+            <strong>{formatSeconds(predicted.median)}</strong> in{" "}
+            {state.months.toFixed(0)} months, and is 80% sure it lands between{" "}
+            {formatSeconds(predicted.low)} and {formatSeconds(predicted.high)}.
+          </Typography>
         )}
         <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
           <Button

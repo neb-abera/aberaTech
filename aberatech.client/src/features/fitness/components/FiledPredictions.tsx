@@ -12,8 +12,8 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import {
-  type Filing,
   type FiledRow,
+  type Filing,
   type FilingPlanRequest,
   fileFilings,
   type GoalForecast,
@@ -56,7 +56,11 @@ function filedDay(filing: Filing): string {
 }
 
 /** A change in the row's unit, said in words: "7 s faster", "3 lb higher". */
-export function changeText(unit: string, change: number, format: Format): string {
+export function changeText(
+  unit: string,
+  change: number,
+  format: Format,
+): string {
   const size = Math.abs(change);
   if (TIME_UNITS.has(unit)) {
     const amount = size < 60 ? `${Math.round(size)} s` : formatSeconds(size);
@@ -103,7 +107,12 @@ export function FilingLine({
   };
 
   const button = (
-    <Button size="small" variant="outlined" onClick={file} disabled={status === "Filing"}>
+    <Button
+      size="small"
+      variant="outlined"
+      onClick={file}
+      disabled={status === "Filing"}
+    >
       {filing ? "File again" : "File predictions"}
     </Button>
   );
@@ -142,7 +151,11 @@ export function FilingLine({
               Notion page
             </Link>
           ) : (
-            <Link component="button" variant="body2" onClick={() => setLinking(!linking)}>
+            <Link
+              component="button"
+              variant="body2"
+              onClick={() => setLinking(!linking)}
+            >
               Link its Notion page
             </Link>
           )}
@@ -151,7 +164,11 @@ export function FilingLine({
         {button}
       </Stack>
       {assumptionsText(filing.filing) ? (
-        <Typography variant="body2" color="text.secondary" data-testid="filing-assumptions">
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          data-testid="filing-assumptions"
+        >
           {assumptionsText(filing.filing)}
         </Typography>
       ) : null}
@@ -201,7 +218,9 @@ export function FiledBlock({
     return (
       <Typography variant="body2" color="text.secondary">
         {filing
-          ? "The filing of " + filedDay(filing) + " holds no forecast for this goal."
+          ? "The filing of " +
+            filedDay(filing) +
+            " holds no forecast for this goal."
           : "Not filed yet. File predictions above the goals to keep today's forecast."}
       </Typography>
     );
@@ -211,7 +230,10 @@ export function FiledBlock({
   const value = (v: number | null) =>
     v === null
       ? "no value"
-      : format(row.unit, TIME_UNITS.has(row.unit) && v >= 120 ? Math.round(v) : v);
+      : format(
+          row.unit,
+          TIME_UNITS.has(row.unit) && v >= 120 ? Math.round(v) : v,
+        );
   const result = resultFor(filing, row.key);
   const shift = moved(row, live);
   const due = row.dueOn ? longDate(row.dueOn) : null;
@@ -233,8 +255,14 @@ export function FiledBlock({
       <Typography variant="body2" color="text.secondary">
         {result?.status === "scored" && result.actual !== null
           ? `Scored by ${result.actualSource ?? "a test"} on ${longDate(result.actualOn ?? "")}: ${value(result.actual)}` +
-            (result.error !== null ? `, ${changeText(row.unit, result.error, format)} than filed` : "") +
-            (result.inside === null ? "." : result.inside ? ", inside the range." : ", outside the range.")
+            (result.error !== null
+              ? `, ${changeText(row.unit, result.error, format)} than filed`
+              : "") +
+            (result.inside === null
+              ? "."
+              : result.inside
+                ? ", inside the range."
+                : ", outside the range.")
           : result?.status === "unscored"
             ? "No race or test near this date, so it was never checked."
             : ""}
@@ -262,9 +290,9 @@ function PlanTable({ filing }: { filing: Filing }) {
     <Stack spacing={0.5}>
       <Typography variant="body2" color="text.secondary">
         The plan: the mileage build from {km(plan.startMiles)} to{" "}
-        {km(plan.targetMiles)} km a week, then {plan.name}. Hours rise from {plan.startHours} to{" "}
-        {plan.targetHours} a week, with the log's lifting and other cardio beside them.
-        Weight: {plan.weightBasis}.{" "}
+        {km(plan.targetMiles)} km a week, then {plan.name}. Hours rise from{" "}
+        {plan.startHours} to {plan.targetHours} a week, with the log's lifting
+        and other cardio beside them. Weight: {plan.weightBasis}.{" "}
         {filing.filing.week
           ? `The goals above assume ${filing.filing.week.runningHours.toFixed(1)} h from today and the race weight, so each reads faster than the plan on the same date. `
           : ""}

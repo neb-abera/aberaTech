@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { FiledPredictionDocument, Filing, FiledRow, GoalForecast, Summary } from "../api";
+import type {
+  FiledPredictionDocument,
+  FiledRow,
+  Filing,
+  GoalForecast,
+  Summary,
+} from "../api";
 import { MILE_METERS, nextMonday } from "../buildWeek";
-import { assumptionsText, filedRowFor, filingPlan, moved, movedCount, tierCounts } from "../filings";
+import {
+  assumptionsText,
+  filedRowFor,
+  filingPlan,
+  moved,
+  movedCount,
+  tierCounts,
+} from "../filings";
 
 // Easy at 10:00 to 11:00 a mile, the band the Training tab reads.
 const easyBand = {
@@ -88,7 +101,17 @@ describe("moved", () => {
   it("counts the moved goals for the summary line", () => {
     const filing = {
       filing: {
-        rows: [filed({}), filed({ key: "b", metric: "b", tier: "tertiary", predicted: 300, unit: "lb", lowerIsBetter: false })],
+        rows: [
+          filed({}),
+          filed({
+            key: "b",
+            metric: "b",
+            tier: "tertiary",
+            predicted: 300,
+            unit: "lb",
+            lowerIsBetter: false,
+          }),
+        ],
       },
     } as unknown as Filing;
     const map = new Map([
@@ -111,7 +134,9 @@ describe("assumptionsText", () => {
         basis: "the week of Daniels' plan, 45 miles at Easy pace",
         loggedRunningHours: 3.09,
         liftingHours: 2.29,
-        cardio: [{ sport: "cycle", label: "bike", hours: 0.26, runningHours: 0.13 }],
+        cardio: [
+          { sport: "cycle", label: "bike", hours: 0.26, runningHours: 0.13 },
+        ],
       },
       factors: [
         { id: "race-weight", name: "Race weight", on: true },
@@ -125,6 +150,11 @@ describe("assumptionsText", () => {
   });
 
   it("says nothing for a filing made before it recorded them", () => {
-    expect(assumptionsText({ week: null, factors: null } as unknown as FiledPredictionDocument)).toBeNull();
+    expect(
+      assumptionsText({
+        week: null,
+        factors: null,
+      } as unknown as FiledPredictionDocument),
+    ).toBeNull();
   });
 });

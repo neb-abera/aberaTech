@@ -395,7 +395,10 @@ describe("GoalsPanel", () => {
       "A lifetime goal, with no due date. At this week it levels off at 10:27. 12.3 h a week reaches 9:30 within 5 years.",
     );
     expect(
-      reachLine({ ...lifetime, met: false }, { ...forecast, hoursToReach: null }),
+      reachLine(
+        { ...lifetime, met: false },
+        { ...forecast, hoursToReach: null },
+      ),
     ).toBe(
       "A lifetime goal, with no due date. At this week it levels off at 10:27. No week the model allows reaches 9:30 within 5 years.",
     );

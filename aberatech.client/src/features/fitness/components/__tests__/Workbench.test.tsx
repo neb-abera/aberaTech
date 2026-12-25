@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NumberInput } from "../NumberInput";
 import type { SolveResult } from "../../core/api";
 import { weekText } from "../../core/format";
+import { NumberInput } from "../NumberInput";
 import { Answer, plotAxes, type WorkbenchState } from "../Workbench";
 
 afterEach(() => {
@@ -74,9 +74,21 @@ describe("Answer", () => {
     rampPercent: 0,
   };
   const result = {
-    predicted: { median: 642, low: 594, high: 699, impossible: 0, alreadyMet: 0 },
+    predicted: {
+      median: 642,
+      low: 594,
+      high: 699,
+      impossible: 0,
+      alreadyMet: 0,
+    },
     solveFor: "Months",
-    solved: { median: 40.5, low: 21, high: 87.2, impossible: 0.84, alreadyMet: 0 },
+    solved: {
+      median: 40.5,
+      low: 21,
+      high: 87.2,
+      impossible: 0.84,
+      alreadyMet: 0,
+    },
     probability: 0.03,
     sensitivities: [],
     fan: [],
@@ -99,7 +111,9 @@ describe("Answer", () => {
     );
     const text = document.body.textContent ?? "";
     expect(text).toContain("16% of model runs reach it");
-    expect(text).toContain("At 12.0 h/week of running and 2.3 h of lifting, 16% of the model's 240 runs");
+    expect(text).toContain(
+      "At 12.0 h/week of running and 2.3 h of lifting, 16% of the model's 240 runs",
+    );
     expect(text).toContain("of the model's 240 runs ever reach 3200 m in 9:30");
     expect(text).toContain("In those runs the middle date is");
     expect(text).not.toContain("10:42");
@@ -122,7 +136,9 @@ describe("Answer", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("10:42");
     expect(text).toContain("80% range 9:54 to 11:39");
-    expect(text).toContain("2.3 h of lifting, the model puts your 3200 m at 10:42");
+    expect(text).toContain(
+      "2.3 h of lifting, the model puts your 3200 m at 10:42",
+    );
   });
 });
 
