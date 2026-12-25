@@ -550,7 +550,12 @@ and a ring ringing now stops until then.
 
 `minutes` is 1 to 720. `cycle` is checked as for a completion. The
 status lists `routineDelays`, `{routineId, cycle, minutes, at}`, from two
-days back. Delays are deleted 14 days after their cycle
+days back. It lists `routineStops`, `{key, at, via}`, the stops of
+routine and step rings from two days back, so the phone can say "Heard at
+06:51" after a ring leaves `routineRings`. `POST /api/alerts/ack` takes an
+optional `at`, when a routine ring was stopped, in ISO 8601 with its
+offset. It counts only between the ring and now. A stop made offline then
+stands at its own time. Delays are deleted 14 days after their cycle
 (`RoutineDelays.cs`, table `AlertRoutineDelays`).
 
 ### Playbook: connecting Notion

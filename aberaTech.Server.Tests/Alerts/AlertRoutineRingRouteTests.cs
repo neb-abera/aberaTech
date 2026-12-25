@@ -348,6 +348,100 @@ public sealed class AlertRoutineRingRouteTests : IDisposable
         Assert.Equal(version + 1, await _devices.PlanVersionAsync(CancellationToken.None));
     }
 
+    // ------------------------------------------------------------------ stops: "Heard at"
+
+    private static async Task<JsonElement[]> StopsIn(HttpClient client) =>
+        [.. (await client.GetFromJsonAsync<JsonElement>("/api/alerts/status")).GetProperty("routineStops").EnumerateArray()];
+
+    /// <summary>
+    /// The status lists each stop of the last two days, after its ring has
+    /// left routineRings, so the phone can say "Heard at 12:07" all morning
+    /// (Neb's pick A, 2026-12-22).
+    /// </summary>
+    [Fact]
+    public async Task A_stop_is_listed_in_routineStops_for_two_days_in_the_contract_shape()
+    {
+        using var phone = await PhoneAsync("UTC");
+        _clock.Now = Noon - Duration.FromHours(1);
+        var id = await CreateAsync(phone, "Wake up", 12, 0);
+        var key = $"routine:{id:D}:2026-10-28T12:00";
+        _clock.Now = Noon + Duration.FromMinutes(7);
+        using var response = await phone.PostAsJsonAsync("/api/alerts/ack", new { key, via = "phone" });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var stop = Assert.Single(await StopsIn(phone));
+        Assert.Equal(["key", "at", "via"], stop.EnumerateObject().Select(field => field.Name));
+        Assert.Equal(key, stop.GetProperty("key").GetString());
+        Assert.Equal((Noon + Duration.FromMinutes(7)).ToDateTimeOffset(), stop.GetProperty("at").GetDateTimeOffset());
+        Assert.Equal("phone", stop.GetProperty("via").GetString());
+
+        // Past the stop window the ring is gone from routineRings, and the stop is still listed.
+        _clock.Now = Noon + Duration.FromHours(4);
+        Assert.DoesNotContain(await RingsIn(phone), ring => ring.GetProperty("key").GetString() == key);
+        Assert.Single(await StopsIn(phone));
+        _clock.Now = Noon + Duration.FromDays(2) + Duration.FromMinutes(8);
+        Assert.Empty(await StopsIn(phone));
+    }
+
+    /// <summary>
+    /// A stop made offline reaches abera.tech late, after its ring has left
+    /// the status. With its own time it still stands, at that time.
+    /// </summary>
+    [Fact]
+    public async Task A_stop_sent_late_with_its_time_counts_at_that_time()
+    {
+        using var phone = await PhoneAsync("UTC");
+        _clock.Now = Noon - Duration.FromHours(1);
+        var id = await CreateAsync(phone, "Wake up", 12, 0);
+        var key = $"routine:{id:D}:2026-10-28T12:00";
+        var stopped = Noon + Duration.FromMinutes(7);
+        _clock.Now = Noon + Duration.FromHours(5);
+
+        using var late = await phone.PostAsJsonAsync("/api/alerts/ack", new { key, via = "phone" });
+        Assert.Equal(HttpStatusCode.NotFound, late.StatusCode);
+
+        using var response = await phone.PostAsJsonAsync(
+            "/api/alerts/ack", new { key, via = "phone", at = "2026-10-28T12:07:00+00:00" });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var stop = Assert.Single(await StopsIn(phone));
+        Assert.Equal(stopped.ToDateTimeOffset(), stop.GetProperty("at").GetDateTimeOffset());
+    }
+
+    [Theory]
+    [InlineData("2026-10-28T11:59:00+00:00")]
+    [InlineData("2026-10-28T12:30:00+00:00")]
+    public async Task A_stop_time_before_the_ring_or_after_now_is_ignored_for_now(string at)
+    {
+        using var phone = await PhoneAsync("UTC");
+        _clock.Now = Noon - Duration.FromHours(1);
+        var id = await CreateAsync(phone, "Wake up", 12, 0);
+        var key = $"routine:{id:D}:2026-10-28T12:00";
+        _clock.Now = Noon + Duration.FromMinutes(10);
+
+        using var response = await phone.PostAsJsonAsync("/api/alerts/ack", new { key, via = "phone", at });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            (Noon + Duration.FromMinutes(10)).ToDateTimeOffset(),
+            Assert.Single(await StopsIn(phone)).GetProperty("at").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public async Task A_stop_time_that_is_not_a_time_is_400_by_field()
+    {
+        using var phone = await PhoneAsync("UTC");
+        _clock.Now = Noon - Duration.FromHours(1);
+        var id = await CreateAsync(phone, "Wake up", 12, 0);
+        _clock.Now = Noon + Duration.FromMinutes(5);
+
+        using var response = await phone.PostAsJsonAsync(
+            "/api/alerts/ack", new { key = $"routine:{id:D}:2026-10-28T12:00", via = "phone", at = "07:00" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty("at", out _));
+        Assert.Empty(await StopsIn(phone));
+    }
+
     [Fact]
     public async Task A_one_time_alarm_deletes_itself_once_its_ring_is_stopped_and_a_repeating_one_stays()
     {
