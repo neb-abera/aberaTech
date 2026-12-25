@@ -44,7 +44,9 @@ export default function PageShell({
             // width the same font reads as a different treatment entirely.
             width: { xs: "100%", sm: "70%" },
             mx: "auto",
-            pt: { xs: 14, sm: 20 },
+            // 112 and 160 px, in rem because the bar above grows with the text.
+            // At twice the size it covered the top of the heading.
+            pt: { xs: "7rem", sm: "10rem" },
             pb: { xs: 5, sm: 7 },
           }}
         >

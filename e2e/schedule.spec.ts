@@ -208,3 +208,120 @@ test("a visitor books a time with texts and the time is taken", async ({
   expect(ics).toMatch(/UID:[0-9a-f]{32}@google\.com/);
   expect(ics).toMatch(/DTSTART:\d{8}T\d{6}Z/);
 });
+
+test("a time taken under an open form says so, and offline says so, with the form kept", async ({
+  page,
+  request,
+  context,
+}, info) => {
+  const lane = Math.max(0, lanes.indexOf(info.project.name));
+  const slots = await openDay(page);
+  // The last times of the day, one to a lane, clear of the tests above.
+  await slots.nth((await slots.count()) - 1 - lane).click();
+  const dialog = page.getByRole("dialog");
+  const email = dialog.getByRole("textbox", { name: "Email" });
+  await dialog.getByLabel("Your name").fill("E2E Late");
+  await email.fill("e2e-late@example.com");
+
+  // Offline first: nothing is booked and nothing typed is lost.
+  await context.setOffline(true);
+  await dialog.getByRole("button", { name: "Book it" }).click();
+  await expect(dialog.getByText(/Could not reach the site/)).toBeVisible();
+  await expect(email).toHaveValue("e2e-late@example.com");
+  await context.setOffline(false);
+
+  // Somebody else takes it. The page still shows it until its next poll.
+  let startsAt = "";
+  await page.route("**/api/scheduling/book", async (route) => {
+    const body = route.request().postDataJSON();
+    startsAt = body.startsAt;
+    const other = await request.post("/api/scheduling/book", {
+      data: { ...body, name: "E2E Other", email: "e2e-other@example.com" },
+    });
+    expect(other.status()).toBe(200);
+    await route.continue();
+  });
+  const answered = page.waitForResponse("**/api/scheduling/book");
+  await dialog.getByRole("button", { name: "Book it" }).click();
+  expect((await answered).status(), startsAt).toBe(409);
+  await expect(
+    dialog.getByText(/no longer available|just taken/),
+  ).toBeVisible();
+});
+
+test("the page says so when nothing is free", async ({ page }) => {
+  await page.route("**/api/scheduling/state**", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        slots: [],
+        availableDates: [],
+        selectedDate: null,
+      },
+    });
+  });
+  await page.goto("/schedule");
+  await expect(
+    page.getByText(/There is nothing open at the moment/),
+  ).toBeVisible({ timeout: 15_000 });
+  // Nothing to pick, so the page does not say to pick one.
+  await expect(page.getByText("Pick a time from my calendar.")).toHaveCount(0);
+});
+
+test("at twice the text size the page fits and the bar clears the heading", async ({
+  page,
+}) => {
+  await page.goto("/schedule");
+  await expect(page.getByRole("button", { name: time }).first()).toBeVisible({
+    timeout: 15_000,
+  });
+  // Through the DOM: the page's policy refuses an added style element.
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+
+  const sideways = () =>
+    page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+  await expect.poll(sideways).toBeLessThanOrEqual(0);
+  const bar = await page.getByRole("banner").boundingBox();
+  const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
+  expect(heading?.y ?? 0).toBeGreaterThanOrEqual(
+    (bar?.y ?? 0) + (bar?.height ?? 0),
+  );
+});
+
+test("in light mode a day with free times stands out from one without", async ({
+  page,
+}) => {
+  await page.goto("/schedule");
+  await page.evaluate(() => localStorage.setItem("mui-mode", "light"));
+  await page.reload();
+  await expect(page.getByRole("button", { name: time }).first()).toBeVisible({
+    timeout: 15_000,
+  });
+  // On the last days of a month the free ones are all on the next page.
+  const next = page.getByRole("button", { name: "Next month" });
+  if (await next.isEnabled()) await next.click();
+  const colors = await page.evaluate(() => {
+    const days = [...document.querySelectorAll("main button")].filter(
+      (button) => /^\d{1,2}$/.test(button.textContent ?? ""),
+    ) as HTMLButtonElement[];
+    const color = (element: Element) => getComputedStyle(element).color;
+    return {
+      free: days
+        .filter((day) => !day.disabled && !/contained/.test(day.className))
+        .map(color),
+      heading: color(document.querySelector("h1") as Element),
+    };
+  });
+  // Free days take the color of the heading, the strongest text there is.
+  // They were a gray one step from the gray of the days without.
+  expect(colors.free.length).toBeGreaterThan(0);
+  for (const free of colors.free) expect(free).toBe(colors.heading);
+});

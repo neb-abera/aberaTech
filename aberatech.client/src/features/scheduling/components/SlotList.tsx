@@ -12,7 +12,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
-import { formatTime } from "../core/format";
+import { dayKey, formatTime } from "../core/format";
 import {
   addMonths,
   longDayLabel,
@@ -155,7 +155,10 @@ export default function SlotList({
           <Box
             sx={{
               display: "grid",
-              gridTemplateColumns: "repeat(7, 1fr)",
+              // A seventh of the width and no wider. The theme gives a button a
+              // height that grows with the text, and a circle that tall pushed
+              // the last column off a phone at twice the text size.
+              gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
               gap: 0.5,
             }}
           >
@@ -187,7 +190,17 @@ export default function SlotList({
                   variant={day === anchor ? "contained" : "text"}
                   onClick={() => onSelectDate(day)}
                   sx={{
+                    // A free day in the heading's color. The light theme's
+                    // text button is a gray one step from its disabled gray.
+                    ...(open.has(day) && day !== anchor
+                      ? { color: "text.primary", fontWeight: 600 }
+                      : {}),
                     minWidth: 0,
+                    minHeight: 0,
+                    height: "auto",
+                    width: "100%",
+                    maxWidth: "2.25rem",
+                    justifySelf: "center",
                     px: 0,
                     aspectRatio: "1 / 1",
                     borderRadius: "50%",
@@ -225,8 +238,10 @@ export default function SlotList({
 
       <Dialog open={chosen !== null} onClose={close} fullWidth maxWidth="xs">
         <DialogTitle>
-          {chosen && anchor
-            ? `${longDayLabel(anchor)} at ${formatTime(chosen.startsAt)}`
+          {/* The day of the time itself. The day shown behind the dialog moves
+              when a poll finds an earlier one free, or this one full. */}
+          {chosen
+            ? `${longDayLabel(dayKey(chosen.startsAt))} at ${formatTime(chosen.startsAt)}`
             : ""}
         </DialogTitle>
         <Box component="form" onSubmit={submit}>

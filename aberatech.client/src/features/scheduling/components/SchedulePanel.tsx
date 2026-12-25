@@ -32,6 +32,8 @@ export default function SchedulePanel({
   const {
     state,
     place,
+    joined,
+    closedOnMe,
     error,
     stale,
     loading,
@@ -60,9 +62,12 @@ export default function SchedulePanel({
       : state.mode === "queue" && state.queue
         ? "queue"
         : "slots";
+  // With no day free there is nothing to pick from, and the page's intro says
+  // to pick one. It is told the same as when booking is not set up.
+  const nothingFree = mode === "slots" && !state?.availableDates?.length;
   React.useEffect(() => {
-    if (mode) onModeChange?.(mode);
-  }, [mode, onModeChange]);
+    if (mode) onModeChange?.(nothingFree ? "unavailable" : mode);
+  }, [mode, nothingFree, onModeChange]);
 
   // A screen of room while the schedule loads. With the spinner alone the
   // footer drew 215 px from the top of a phone, and the slots then pushed it
@@ -92,6 +97,39 @@ export default function SchedulePanel({
           trying again.
         </Alert>
       ) : null}
+      {/* Above whichever of the two is showing. The host may open a queue the
+          moment after somebody books, and the confirmation stays. */}
+      {booking ? (
+        <Alert
+          ref={confirmation}
+          severity="success"
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() =>
+                downloadIcs(buildIcs({ ...booking, hostName: state.hostName }))
+              }
+            >
+              Add to calendar
+            </Button>
+          }
+        >
+          Booked for {formatDay(booking.startsAt)} at{" "}
+          {formatTime(booking.startsAt)}. A calendar invite is on its way to{" "}
+          {booking.email}. To cancel, decline the invite. To change the time,
+          propose a new one from the invite.
+          {booking.texted
+            ? " A text confirmation is on its way to your phone."
+            : null}
+        </Alert>
+      ) : null}
+      {closedOnMe && mode === "slots" ? (
+        <Alert severity="info">
+          The queue closed before I reached you.
+          {state.availableDates?.length ? " Pick a time below instead." : null}
+        </Alert>
+      ) : null}
       {state.mode === "unavailable" ? (
         <Alert severity="info">
           Online booking is still being set up. Email me and we will find a time
@@ -101,48 +139,20 @@ export default function SchedulePanel({
         <QueuePanel
           queue={state.queue}
           place={place}
+          joined={joined}
           onJoin={join}
           onLeave={leave}
           consentDisclosure={state.consentDisclosure}
         />
       ) : (
-        <>
-          {booking ? (
-            <Alert
-              ref={confirmation}
-              severity="success"
-              action={
-                <Button
-                  color="inherit"
-                  size="small"
-                  onClick={() =>
-                    downloadIcs(
-                      buildIcs({ ...booking, hostName: state.hostName }),
-                    )
-                  }
-                >
-                  Add to calendar
-                </Button>
-              }
-            >
-              Booked for {formatDay(booking.startsAt)} at{" "}
-              {formatTime(booking.startsAt)}. A calendar invite is on its way to{" "}
-              {booking.email}. To cancel, decline the invite. To change the
-              time, propose a new one from the invite.
-              {booking.texted
-                ? " A text confirmation is on its way to your phone."
-                : null}
-            </Alert>
-          ) : null}
-          <SlotList
-            availableDates={state.availableDates ?? []}
-            selectedDate={state.selectedDate}
-            slots={state.slots}
-            onSelectDate={selectDate}
-            onBook={book}
-            consentDisclosure={state.consentDisclosure}
-          />
-        </>
+        <SlotList
+          availableDates={state.availableDates ?? []}
+          selectedDate={state.selectedDate}
+          slots={state.slots}
+          onSelectDate={selectDate}
+          onBook={book}
+          consentDisclosure={state.consentDisclosure}
+        />
       )}
 
       {/* Only where there are times to qualify. Promising a time zone on a
