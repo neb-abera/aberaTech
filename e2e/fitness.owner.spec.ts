@@ -117,19 +117,21 @@ test("the console opens on the workbook's goals, in its groups and order", async
     /^Modeled [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{2}:\d{2} (AM|PM)( from workouts through [A-Z][a-z]{2} \d{1,2}, \d{4})?\.$/,
   );
 
-  // All twenty goals within 1.35 desktop screens of the tab bar. The bound
-  // was 1.2 for nineteen goals. The lifetime group adds a heading and a row,
-  // and the twenty end 1,136 px below the tab bar in Chromium and 1,177 px
-  // in WebKit, at 900 px high.
+  // All twenty goals within 1.2 desktop screens of the filing line above
+  // them, at 900 px high. The span counts from the filing line, which is
+  // one line before any filing and two after, so it holds whichever spec in
+  // the run files first. Measured from the tab bar, Firefox read 1,225 px
+  // once a filing existed. From the filing line on 2026-12-25 the twenty end
+  // 993 px below it in Chromium, 981 px in Firefox, and 1,033 px in WebKit.
   const rows = page.getByRole("rowheader");
   await expect(rows).toHaveCount(20);
-  const tabsTop = await page
-    .getByRole("tablist", { name: "Fitness sections" })
-    .evaluate((t) => t.getBoundingClientRect().top + window.scrollY);
+  const goalsTop = await page
+    .getByTestId("filing-line")
+    .evaluate((t) => t.getBoundingClientRect().bottom + window.scrollY);
   const bottoms = await rows.evaluateAll((cells) =>
     cells.map((c) => c.getBoundingClientRect().bottom + window.scrollY),
   );
-  expect(Math.max(...bottoms) - tabsTop).toBeLessThan(900 * 1.35);
+  expect(Math.max(...bottoms) - goalsTop).toBeLessThan(900 * 1.2);
 });
 
 // On 2026-12-17 the Strength table ran past the card on an iPhone 17 Pro:
