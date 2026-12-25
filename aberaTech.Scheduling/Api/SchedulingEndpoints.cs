@@ -278,7 +278,6 @@ public static class SchedulingEndpoints
         SchedulingDbContext database,
         QueueNotifier notifier,
         SchedulingOptions options,
-        IBusySource busySource,
         IClock clock,
         CancellationToken cancellationToken)
     {
@@ -299,13 +298,14 @@ public static class SchedulingEndpoints
             return Results.BadRequest(new { error = "Enter your name." });
         }
 
-        var now = clock.GetCurrentInstant();
-
         if (phone is { } wanted && await IsSuppressedAsync(database, wanted.E164, cancellationToken))
         {
             phone = null;
             request = request with { SmsConsent = false };
         }
+
+        await using var change = await notifier.BeginChangeAsync(cancellationToken);
+        var now = clock.GetCurrentInstant();
 
         var session = await database.QueueSessions
             .Include(candidate => candidate.Entries)
@@ -364,10 +364,10 @@ public static class SchedulingEndpoints
         // Refuse rather than take somebody's number and never call it. Checked
         // against the same projection the page showed, so the answer they were
         // given and the answer they get are the same one.
-        var busy = await busySource.GetBusyAsync(FromNowUntil(now, session.ClosesAt), cancellationToken);
-        var projection = QueueProjection.Project(session.Entries.Select(record => record.ToDomain()), now, busy, session.ClosesAt);
+        var projection = QueueProjection.Project(
+            session.Entries.Select(record => record.ToDomain()), now, change.Busy, session.ClosesAt);
 
-        if (ProjectedStartForNewcomer(session, projection, busy, now) >= session.ClosesAt)
+        if (ProjectedStartForNewcomer(session, projection, change.Busy, now) >= session.ClosesAt)
         {
             return Results.Conflict(new
             {
@@ -381,8 +381,9 @@ public static class SchedulingEndpoints
         // The notification rows and the queue entry land in one commit. Either
         // this person is in the queue and we have undertaken to text them, or
         // neither happened.
-        await notifier.ReconcileAsync(session, cancellationToken);
+        notifier.Reconcile(session, change);
         await database.SaveChangesAsync(cancellationToken);
+        await change.CommitAsync(cancellationToken);
 
         return Results.Ok(new { id = entry.Id });
     }
@@ -431,9 +432,12 @@ public static class SchedulingEndpoints
 
         var ahead = projection.Count(item => item.Position < mine.Position);
 
+        // Counted from the people still here. The stored position is the order
+        // of arrival, so by the afternoon the page said "Position 11" beside
+        // "You are next".
         return Results.Ok(new MyPlace(
             entry.Id,
-            mine.Position,
+            ahead + 1,
             ahead,
             entry.State.ToString(),
             Format(mine.ProjectedStart),
@@ -451,6 +455,8 @@ public static class SchedulingEndpoints
         QueueNotifier notifier,
         CancellationToken cancellationToken)
     {
+        await using var change = await notifier.BeginChangeAsync(cancellationToken);
+
         var entry = await database.QueueEntries
             .Include(record => record.Session)
             .ThenInclude(session => session!.Entries)
@@ -476,10 +482,11 @@ public static class SchedulingEndpoints
         // well want to hear about.
         if (entry.Session is not null)
         {
-            await notifier.ReconcileAsync(entry.Session, cancellationToken);
+            notifier.Reconcile(entry.Session, change);
         }
 
         await database.SaveChangesAsync(cancellationToken);
+        await change.CommitAsync(cancellationToken);
 
         return Results.NoContent();
     }

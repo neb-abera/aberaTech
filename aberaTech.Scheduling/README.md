@@ -175,11 +175,21 @@ booking keeps its old time, and the log says why.
 | Joins a queue                     | Place and estimate, with the opt-out                                                   |               |
 | Estimate moves past the tolerance | New estimate                                                                           |               |
 | Nearly their turn, and their turn | One each                                                                               |               |
+| Queue closes, by hand or by time  | Told, if still waiting                                                                 |               |
 
 Reminders are ordinary outbox rows with a due time in the future, so they
 inherit the same retries, receipts and dead lettering as everything else and
 need no scheduler. Canceling deletes the ones that have not gone yet: a
 reminder for an appointment that is not happening is worse than no reminder.
+
+`MessageRelevance` checks each text again just before it goes. A text that
+waited out an outage or a missing receipt is dropped if the booking was
+canceled or moved, or if the person left the line. The Messages card shows it
+as not sent, with the reason. `QueueClock` runs every 30 s. It sends "up soon"
+when the time comes, and closes a queue at its closing time.
+
+Every change to a queue runs through `QueueNotifier.BeginChangeAsync`, which
+takes one lock. People who join together each get a place.
 
 Only the first message in a thread carries "Reply STOP". Repeating it on every
 reminder spends characters that push a message into a second segment, which

@@ -30,8 +30,13 @@ public sealed class CompositeBusySource(IEnumerable<IBusySource> sources, ILogge
             {
                 busy.AddRange(await source.GetBusyAsync(range, cancellationToken));
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
+                // The test is whether the visitor went away, not the type of
+                // the exception. An HttpClient timeout is an
+                // OperationCanceledException as well, and letting it through
+                // answered 500 whenever Google was slow.
+                //
                 // Deliberately not rethrown. If Google is slow or down, the
                 // right behavior is to keep taking bookings against the times
                 // we do know about rather than show an error page — the worst

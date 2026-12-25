@@ -223,12 +223,14 @@ public sealed class SchedulingRouteTests : IDisposable
         {
             var database = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
             var notifier = scope.ServiceProvider.GetRequiredService<aberaTech.Scheduling.Domain.QueueNotifier>();
+            await using var change = await notifier.BeginChangeAsync(CancellationToken.None);
             var entry = await database.QueueEntries.Include(record => record.Session!).ThenInclude(session => session.Entries)
                 .SingleAsync(record => record.Id == alice);
             entry.State = aberaTech.Scheduling.Domain.QueueEntryState.Serving;
             entry.StartedAt = SystemClock.Instance.GetCurrentInstant();
-            await notifier.ReconcileAsync(entry.Session!, CancellationToken.None);
+            notifier.Reconcile(entry.Session!, change);
             await database.SaveChangesAsync();
+            await change.CommitAsync(CancellationToken.None);
         }
 
         // Bob is now first in line, and is still not told he is up while the

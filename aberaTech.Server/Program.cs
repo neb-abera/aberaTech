@@ -156,6 +156,7 @@ if (!string.IsNullOrWhiteSpace(connectionString))
         builder.Services.AddHttpClient<GoogleAccessTokens>(client =>
             client.Timeout = TimeSpan.FromSeconds(calendarOptions.TimeoutSeconds));
 
+        builder.Services.AddSingleton<GoogleBusyCache>();
         builder.Services.AddHttpClient<GoogleCalendarBusySource>(client =>
             client.Timeout = TimeSpan.FromSeconds(calendarOptions.TimeoutSeconds));
 
@@ -213,6 +214,7 @@ if (!string.IsNullOrWhiteSpace(connectionString))
     }
     builder.Services.AddHostedService<OutboxDispatcher>();
     builder.Services.AddHostedService<BookingCalendarSync>();
+    builder.Services.AddHostedService<QueueClock>();
 }
 
 // ---------------------------------------------------------------- fitness
