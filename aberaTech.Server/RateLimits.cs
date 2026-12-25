@@ -88,6 +88,9 @@ public static class RateLimits
     public const int DefaultPublicWritePerBrowserPerMinute = 5;
     public const int DefaultPublicWritePerNumberPerMinute = 5;
 
+    /// <summary>Bookings per address a minute. Each one sends an invite and may send a text.</summary>
+    public const int DefaultBookingsPerMinute = 10;
+
     /// <summary>The sign-in, start and heartbeat budgets in production. Compose raises them for `make e2e` (compose.yaml says why).</summary>
     public const int DefaultSignInPerMinute = 10;
     public const int DefaultDevBoxStartPerMinute = 5;
@@ -98,6 +101,7 @@ public static class RateLimits
         .AddSingleton(_ => new PublicWriteLimits(
             configuration.GetValue("RateLimits:PublicWritePerBrowserPerMinute", DefaultPublicWritePerBrowserPerMinute),
             configuration.GetValue("RateLimits:PublicWritePerNumberPerMinute", DefaultPublicWritePerNumberPerMinute),
+            configuration.GetValue("RateLimits:BookingsPerMinute", DefaultBookingsPerMinute),
             ClientAddress.PartitionKey))
         .AddRateLimiter(options =>
         {

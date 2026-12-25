@@ -209,7 +209,7 @@ test("a visitor books a time with texts and the time is taken", async ({
   expect(ics).toMatch(/DTSTART:\d{8}T\d{6}Z/);
 });
 
-test("a time taken under an open form says so, and offline says so, with the form kept", async ({
+test("a time taken under an open form, a refusal, and offline each say so, with the form kept", async ({
   page,
   request,
   context,
@@ -229,6 +229,18 @@ test("a time taken under an open form says so, and offline says so, with the for
   await expect(dialog.getByText(/Could not reach the site/)).toBeVisible();
   await expect(email).toHaveValue("e2e-late@example.com");
   await context.setOffline(false);
+
+  // Too many bookings from this address in the last minute.
+  await page.route("**/api/scheduling/book", (route) =>
+    route.fulfill({ status: 429 }),
+  );
+  await dialog.getByRole("button", { name: "Book it" }).click();
+  await expect(
+    dialog.getByText("Too many attempts. Please wait a minute and try again."),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("Your name")).toHaveValue("E2E Late");
+  await expect(email).toHaveValue("e2e-late@example.com");
+  await page.unroute("**/api/scheduling/book");
 
   // Somebody else takes it. The page still shows it until its next poll.
   let startsAt = "";

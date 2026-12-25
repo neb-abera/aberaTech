@@ -4,7 +4,8 @@ using aberaTech.Scheduling.Domain;
 namespace aberaTech.Scheduling.Api;
 
 /// <summary>
-/// How often one browser, and one phone number, may write in a minute.
+/// How often one browser and one phone number may write in a minute, and how
+/// often one address may book.
 /// </summary>
 /// <remarks>
 /// The address's own ceiling is <see cref="SchedulingEndpoints.PublicWritePolicy"/>.
@@ -17,10 +18,15 @@ namespace aberaTech.Scheduling.Api;
 /// address's ceiling stops the script. A request that names no browser shares
 /// one allowance with every other such request from its address.
 ///
+/// A booking sends an invite from the host's Google account to whatever address
+/// was typed, and a billed text to whatever number. A join sends no email, and
+/// a room needs many. So bookings have a lower ceiling of their own per
+/// address, which no made-up browser gets around.
+///
 /// The number is counted within one address. Counted across all of them, a
 /// refusal would tell a stranger elsewhere that this number had just joined.
 /// </remarks>
-public sealed class PublicWriteLimits(int perBrowser, int perNumber, Func<HttpContext, string> addressOf) : IDisposable
+public sealed class PublicWriteLimits(int perBrowser, int perNumber, int bookingsPerAddress, Func<HttpContext, string> addressOf) : IDisposable
 {
     public const string BrowserHeader = "X-Schedule-Browser";
 
@@ -28,6 +34,7 @@ public sealed class PublicWriteLimits(int perBrowser, int perNumber, Func<HttpCo
 
     private readonly PartitionedRateLimiter<string> _browsers = PerMinute(perBrowser);
     private readonly PartitionedRateLimiter<string> _numbers = PerMinute(perNumber);
+    private readonly PartitionedRateLimiter<string> _bookings = PerMinute(bookingsPerAddress);
 
     /// <summary>Counts one write by this browser. False when it has had its minute's worth.</summary>
     public bool TakeBrowser(HttpContext context)
@@ -41,8 +48,12 @@ public sealed class PublicWriteLimits(int perBrowser, int perNumber, Func<HttpCo
     public bool TakeNumber(HttpContext context, PhoneNumber number) =>
         Take(_numbers, $"{addressOf(context)} {number.E164}");
 
+    /// <summary>Counts one booking by this address, whatever comes of it. False when it has had its minute's worth.</summary>
+    public bool TakeBooking(HttpContext context) => Take(_bookings, addressOf(context));
+
     public void Dispose()
     {
+        _bookings.Dispose();
         _browsers.Dispose();
         _numbers.Dispose();
     }

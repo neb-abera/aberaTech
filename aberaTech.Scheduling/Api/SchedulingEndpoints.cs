@@ -133,18 +133,22 @@ public static class SchedulingEndpoints
         var writes = group
             .MapGroup(string.Empty)
             .RequireRateLimiting(PublicWritePolicy)
-            .AddEndpointFilter(async (context, next) =>
-                context.HttpContext.RequestServices.GetRequiredService<PublicWriteLimits>().TakeBrowser(context.HttpContext)
-                    ? await next(context)
-                    : TooMany());
+            .AddEndpointFilter(Within((limits, http) => limits.TakeBrowser(http)));
 
         writes.MapPost("/queue", JoinQueueAsync);
-        writes.MapPost("/book", BookSlotAsync);
+        writes.MapPost("/book", BookSlotAsync).AddEndpointFilter(Within((limits, http) => limits.TakeBooking(http)));
         writes.MapDelete("/book/{appointmentId:guid}", CancelBookingAsync);
         writes.MapDelete("/queue/{entryId:guid}", LeaveQueueAsync);
 
         return routes;
     }
+
+    /// <summary>Refuses a request over the limit before its handler runs, so nothing is saved or sent.</summary>
+    private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> Within(
+        Func<PublicWriteLimits, HttpContext, bool> take) => async (context, next) =>
+        take(context.HttpContext.RequestServices.GetRequiredService<PublicWriteLimits>(), context.HttpContext)
+            ? await next(context)
+            : TooMany();
 
     /// <summary>The answer the address's own limit gives, so the two read alike.</summary>
     private static IResult TooMany() => Results.StatusCode(StatusCodes.Status429TooManyRequests);

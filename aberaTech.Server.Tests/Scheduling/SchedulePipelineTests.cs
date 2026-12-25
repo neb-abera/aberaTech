@@ -380,8 +380,53 @@ public sealed class SchedulePipelineTests : IDisposable
     }
 
     [PostgresFact]
-    public async Task An_address_has_a_ceiling_whatever_browsers_it_names() =>
-        Assert.Equal(60, await WritesBeforeRefusalAsync(attempt => Browser($"made-up-{attempt}")));
+    public async Task An_address_has_a_ceiling_whatever_browsers_it_names()
+    {
+        for (var write = 1; write <= 61; write++)
+        {
+            using var browser = Browser($"made-up-{write}");
+            using var left = await browser.DeleteAsync($"/api/scheduling/queue/{Guid.NewGuid()}");
+            Assert.True(
+                write > 60 == (left.StatusCode == HttpStatusCode.TooManyRequests), $"Write {write} got {(int)left.StatusCode}.");
+        }
+    }
+
+    [PostgresFact]
+    public async Task An_address_books_ten_times_a_minute_and_a_room_there_can_still_join()
+    {
+        using var visitor = Browser("reader");
+        var free = Starts(await StateAsync(visitor, "Etc/UTC", "2027-01-14")).Take(11).ToList();
+        Assert.Equal(11, free.Count);
+
+        for (var booking = 0; booking < 10; booking++)
+        {
+            using var browser = Browser($"books-{booking}");
+            using var booked = await PostBookingAsync(
+                browser, free[booking], $"+120255503{booking:D2}", "Etc/UTC", $"visitor{booking}@example.com", consent: true);
+            Assert.Equal(HttpStatusCode.OK, booked.StatusCode);
+        }
+
+        var before = (await MessagesAsync()).Count;
+        using var eleventh = Browser("books-10");
+        using var refused = await PostBookingAsync(
+            eleventh, free[10], "+12025550310", "Etc/UTC", "visitor10@example.com", consent: true);
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        Assert.Equal(before, (await MessagesAsync()).Count);
+        await using (Scope(out var database))
+        {
+            Assert.Equal(10, await database.Appointments.CountAsync());
+        }
+
+        using var host = Host();
+        await OpenQueueAsync(host);
+        for (var person = 0; person < 30; person++)
+        {
+            using var phone = Browser($"joins-{person}");
+            using var joined = await phone.PostAsJsonAsync(
+                "/api/scheduling/queue", new { name = $"Person {person}", zoneId = "Etc/UTC", smsConsent = false });
+            Assert.True(joined.IsSuccessStatusCode, $"Person {person} got {(int)joined.StatusCode} on joining.");
+        }
+    }
 
     // -------------------------------------------------------------- texts
 

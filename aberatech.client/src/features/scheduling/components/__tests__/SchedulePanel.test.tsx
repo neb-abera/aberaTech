@@ -274,7 +274,7 @@ describe("booking a time", () => {
 
   it.each([
     ["offline" as const, /Could not reach the site/],
-    [{ status: 429 }, /Too many attempts/],
+    [{ status: 429 }, "Too many attempts. Please wait a minute and try again."],
     [
       { status: 409, body: { error: "That time was just taken." } },
       /That time was just taken/,
@@ -287,6 +287,9 @@ describe("booking a time", () => {
     expect(screen.getByText(says)).toBeTruthy();
     expect((screen.getByLabelText(/Your name/) as HTMLInputElement).value).toBe(
       "Ada",
+    );
+    expect((screen.getByLabelText(/Email/) as HTMLInputElement).value).toBe(
+      "ada@example.com",
     );
   });
 
