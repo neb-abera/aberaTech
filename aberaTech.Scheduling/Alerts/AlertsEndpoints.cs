@@ -333,16 +333,39 @@ public static class AlertsEndpoints
             var errors = new Dictionary<string, string[]>();
             if (!ValidNotification(request.Key)) errors["key"] = [$"Required, at most {AlertNotifications.MaxKeyLength} characters."];
             if (!AlertAcknowledgementVia.FromClient(request.Via)) errors["via"] = ["\"phone\" or \"browser\"."];
+            Instant? at = null;
+            if (request.At is { } atText)
+            {
+                if (NodaTime.Text.OffsetDateTimePattern.ExtendedIso.Parse(atText.Trim()) is { Success: true } parsedAt)
+                    at = parsedAt.Value.ToInstant();
+                else
+                    errors["at"] = ["An ISO 8601 time with its offset."];
+            }
             if (errors.Count > 0) return Results.ValidationProblem(errors);
 
             // A routine ring the status lists, a listed event, or anything that was sent.
             Instant? startsAt;
+            Instant? stoppedAt = null;
             IReadOnlyList<string> notified = [];
             if (RoutineRings.IsKey(request.Key))
             {
+                // The phone sends when it was stopped. A stop made offline
+                // arrives late, after its ring has left the status, and it
+                // still stands at its own time: "Heard at 06:51" (Neb's pick
+                // A, 2026-12-22). A time before the ring or after now is
+                // ignored, and the ring is looked up as of now.
                 var settings = await AlertSettings.CurrentAsync(store, options, cancellationToken);
-                var rings = await RoutineRings.ListedAsync(store, devices, settings, clock.GetCurrentInstant(), cancellationToken);
-                startsAt = rings.FirstOrDefault(ring => ring.Key == request.Key)?.StartsAt;
+                var current = clock.GetCurrentInstant();
+                RoutineRing? ring = null;
+                if (at is { } stopped && stopped <= current)
+                {
+                    ring = (await RoutineRings.ListedAsync(store, devices, settings, stopped, cancellationToken))
+                        .FirstOrDefault(listed => listed.Key == request.Key && listed.AlertAt <= stopped);
+                    if (ring is not null) stoppedAt = stopped;
+                }
+                ring ??= (await RoutineRings.ListedAsync(store, devices, settings, current, cancellationToken))
+                    .FirstOrDefault(listed => listed.Key == request.Key);
+                startsAt = ring?.StartsAt;
             }
             else
             {
@@ -358,7 +381,7 @@ public static class AlertsEndpoints
             if (startsAt is null) return Results.NotFound();
 
             var now = clock.GetCurrentInstant();
-            if (await store.AcknowledgeAsync(request.Key!, startsAt.Value, request.Via!, now, cancellationToken))
+            if (await store.AcknowledgeAsync(request.Key!, startsAt.Value, request.Via!, stoppedAt ?? now, cancellationToken))
             {
                 await OneTimeAlarms.ForgetAcknowledgedAsync(
                     store, devices, await AlertSettings.CurrentAsync(store, options, cancellationToken), now, cancellationToken);
@@ -1759,6 +1782,14 @@ public static class AlertsEndpoints
                     .Select(outcome => new RoutineOutcomeView(
                         outcome.RoutineId, outcome.Cycle, outcome.Status, outcome.At.ToDateTimeOffset(), outcome.Note))
             ],
+            RoutineStops:
+            [
+                .. acknowledged
+                    .Where(stop => RoutineRings.IsKey(stop.Key) && stop.Value.At >= now - RoutineStopView.ListedFor)
+                    .OrderBy(stop => stop.Value.At)
+                    .ThenBy(stop => stop.Key, StringComparer.Ordinal)
+                    .Select(stop => new RoutineStopView(stop.Key, stop.Value.At.ToDateTimeOffset(), stop.Value.Via))
+            ],
             RoutineDelays:
             [
                 .. delays
@@ -1771,8 +1802,12 @@ public static class AlertsEndpoints
 
     public sealed record SkipRequest(string? Key);
 
-    /// <summary>A listed or sent alert's key, or a listed routine ring's, and "phone" or "browser".</summary>
-    public sealed record AckRequest(string? Key, string? Via);
+    /// <summary>
+    /// A listed or sent alert's key, or a listed routine ring's, and "phone"
+    /// or "browser". At, optional, is when a routine ring was stopped, in ISO
+    /// 8601 with its offset. It counts only between the ring and now.
+    /// </summary>
+    public sealed record AckRequest(string? Key, string? Via, string? At = null);
 
     public sealed record DeviceRequest(string? Name);
 
@@ -1919,6 +1954,7 @@ public static class AlertsEndpoints
         IReadOnlyList<RoutineCompletionView> RoutineCompletions,
         IReadOnlyList<RoutineOutcomeView> RoutineOutcomes,
         IReadOnlyList<RoutineDelayView> RoutineDelays,
+        IReadOnlyList<RoutineStopView> RoutineStops,
         string? CalendarWrite = null);
 
     /// <summary>
