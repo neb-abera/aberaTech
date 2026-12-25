@@ -26,12 +26,7 @@ export interface Countdown {
 
 /** Never, or every N hours, days, weeks, months or years. */
 export type CountdownRepeat =
-  | "none"
-  | "hourly"
-  | "daily"
-  | "weekly"
-  | "monthly"
-  | "yearly";
+  "none" | "hourly" | "daily" | "weekly" | "monthly" | "yearly";
 
 /** The units, in the order the form lists them, singular and plural. */
 export const countdownRepeats: readonly {

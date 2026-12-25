@@ -599,8 +599,7 @@ export async function revokeDevice(id: string): Promise<{
 
 /** A stored item's create, update or delete: the state, or why not. */
 export type StateChangeResult =
-  | ActionResult
-  | { ok: false; reason: "full" | "missing"; detail?: string };
+  ActionResult | { ok: false; reason: "full" | "missing"; detail?: string };
 
 /**
  * Creates, replaces or deletes one stored item (a routine alarm, a

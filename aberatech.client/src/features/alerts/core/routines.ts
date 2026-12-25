@@ -110,12 +110,7 @@ export function stepSummary(step: RoutineStep): string {
 export type RoutineRepeat = "weekdays" | "interval";
 
 export type RoutineUnit =
-  | "minutes"
-  | "hours"
-  | "days"
-  | "weeks"
-  | "months"
-  | "years";
+  "minutes" | "hours" | "days" | "weeks" | "months" | "years";
 
 /** How a routine repeats, with every field present. */
 export interface RepeatFields {

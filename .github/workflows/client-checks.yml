@@ -581,7 +581,10 @@ jobs:
   e2e:
     name: End-to-end, in the container
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    # Three engines, the owner project, and the second pass on the kept
+    # database took 18 to 27 minutes on 2026-12-22. A loaded runner pushed
+    # one to 30 and the limit canceled it with every test passed.
+    timeout-minutes: 45
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0

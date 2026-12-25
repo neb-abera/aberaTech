@@ -34,9 +34,7 @@ const functions: Record<string, (x: number) => number> = {
 };
 
 type Token =
-  | { t: "num"; v: number }
-  | { t: "id"; name: string }
-  | { t: "op"; op: string };
+  { t: "num"; v: number } | { t: "id"; name: string } | { t: "op"; op: string };
 
 function tokenize(text: string): Token[] {
   const tokens: Token[] = [];

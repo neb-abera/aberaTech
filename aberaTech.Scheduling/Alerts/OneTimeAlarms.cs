@@ -90,7 +90,7 @@ public static class OneTimeAlarms
     /// <summary>
     /// The single ring has rung or has an outcome, and each step ring of its
     /// cycle has stopped ringing, was acknowledged after the last save, or
-    /// was checked off. Skipped settles every step.
+    /// was checked off. Done and Skipped settle every step.
     /// </summary>
     private static bool StepsDone(
         AlertRoutine routine,
@@ -103,11 +103,11 @@ public static class OneTimeAlarms
         Instant now)
     {
         if (RoutineRings.Once(routine, zone) is not { } once) return false;
-        if (outcome is { Skipped: true }) return true;
+        if (outcome is not null) return true;
         var (scheduled, planned) = once;
         var cycle = RoutineRings.Stamp(scheduled);
         var at = planned + RoutineDelays.Shift(delays, routine.Id, cycle);
-        if (outcome is null && at > now) return false;
+        if (at > now) return false;
         return AlertRoutines.Offsets(routine, scheduled).All(pair =>
         {
             var key = RoutineRings.StepKey(routine.Id, cycle, pair.Step.Id);

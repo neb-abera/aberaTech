@@ -155,8 +155,7 @@ export function coerce(value: unknown): NetworkDocument {
 }
 
 export type Parsed =
-  | { ok: true; document: NetworkDocument }
-  | { ok: false; problems: string[] };
+  { ok: true; document: NetworkDocument } | { ok: false; problems: string[] };
 
 /**
  * The editor's check. Every problem is named, so one Apply shows all of

@@ -855,11 +855,7 @@ export async function saveBodyMetric(
 
 /** The five levers a what-if can hold or solve for. */
 export type FactorName =
-  | "WeeklyHours"
-  | "Compliance"
-  | "RaceMassKg"
-  | "StrengthHours"
-  | "Months";
+  "WeeklyHours" | "Compliance" | "RaceMassKg" | "StrengthHours" | "Months";
 
 export interface ScenarioRequest {
   distanceMeters: number;

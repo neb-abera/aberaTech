@@ -2,7 +2,7 @@
  * Which alarm rings: an alarm whose time has come and that is still due, and nothing that is skipped, muted or acknowledged anywhere.
  */
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { AlertItem, RoutineRing } from "../api";
 import { dueAlarm, dueRinging } from "../ring";

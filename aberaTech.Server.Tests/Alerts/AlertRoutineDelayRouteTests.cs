@@ -341,7 +341,7 @@ public sealed class AlertRoutineDelayRouteTests : IDisposable
     }
 
     [Fact]
-    public async Task Done_still_silences_the_routines_own_ring_and_the_delay_moves_its_steps()
+    public async Task Done_still_silences_the_routines_own_ring_and_its_steps_and_Undo_brings_them_back_delayed()
     {
         using var phone = await PhoneAsync();
         _clock.Now = Noon - Duration.FromMinutes(30);
@@ -350,12 +350,15 @@ public sealed class AlertRoutineDelayRouteTests : IDisposable
 
         using var response = await Send(phone, "PUT", DelayPath(id, "2026-10-28T12:00"), "{\"minutes\":60}");
 
-        var rings = RingTimes(await StateOf(response));
-        Assert.DoesNotContain(Key(id, "2026-10-28T12:00"), rings.Keys);
-        Assert.Equal(At(65), rings[Key(id, "2026-10-28T12:00", Meds)]);
+        // Done is done as it stands: neither the ring nor an open step rings
+        // after a delay (Neb, 2026-12-23).
+        Assert.DoesNotContain(RingTimes(await StateOf(response)).Keys, key => key.StartsWith(Key(id, "2026-10-28T12:00"), StringComparison.Ordinal));
 
-        await Send(phone, "PUT", OutcomePath(id, "2026-10-28T12:00"), "{\"status\":\"skipped\"}");
-        Assert.DoesNotContain(await RingsIn(phone), ring => ring.GetProperty("key").GetString()!.StartsWith(Key(id, "2026-10-28T12:00"), StringComparison.Ordinal));
+        // Undo brings them back, moved by the delay.
+        using var undone = await Send(phone, "DELETE", OutcomePath(id, "2026-10-28T12:00"), null);
+        var rings = RingTimes(await StateOf(undone));
+        Assert.Equal(At(60), rings[Key(id, "2026-10-28T12:00")]);
+        Assert.Equal(At(65), rings[Key(id, "2026-10-28T12:00", Meds)]);
     }
 
     [Fact]

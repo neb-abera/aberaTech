@@ -59,17 +59,17 @@ public static class RoutineOutcomes
 
     /// <summary>
     /// Whether an outcome keeps a ring from ringing: the routine's own ring
-    /// for either status, a step ring for Skipped.
+    /// and every step ring of its cycle, for Done and Skipped alike. Neb,
+    /// 2026-12-23: "If I mark a task overall as done then I am done with it
+    /// as is (subtasks status as is)". A step checked off stays checked off.
     /// </summary>
     public static bool Silences(
-        IReadOnlyDictionary<(Guid RoutineId, string Cycle), RoutineOutcome>? outcomes, Guid routineId, string cycle, Guid? stepId) =>
-        outcomes is not null
-        && outcomes.TryGetValue((routineId, cycle), out var outcome)
-        && (stepId is null || outcome.Skipped);
+        IReadOnlyDictionary<(Guid RoutineId, string Cycle), RoutineOutcome>? outcomes, Guid routineId, string cycle) =>
+        outcomes is not null && outcomes.ContainsKey((routineId, cycle));
 
     /// <summary>Whether an outcome keeps the ring with this key from ringing. False for a key that is not a routine ring's.</summary>
     public static bool Silences(IReadOnlyDictionary<(Guid RoutineId, string Cycle), RoutineOutcome>? outcomes, string key) =>
-        RoutineRings.ParseKey(key) is { } parsed && Silences(outcomes, parsed.RoutineId, parsed.Cycle, parsed.StepId);
+        RoutineRings.ParseKey(key) is { } parsed && Silences(outcomes, parsed.RoutineId, parsed.Cycle);
 }
 
 /// <summary>

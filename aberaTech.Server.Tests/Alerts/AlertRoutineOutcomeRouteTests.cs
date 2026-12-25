@@ -166,7 +166,7 @@ public sealed class AlertRoutineOutcomeRouteTests : IDisposable
     // ------------------------------------------------------------------ Done
 
     [Fact]
-    public async Task Done_ahead_drops_the_routines_ring_keeps_its_steps_and_is_in_routineOutcomes_in_the_contract_shape()
+    public async Task Done_ahead_drops_the_routines_ring_and_its_steps_and_is_in_routineOutcomes_in_the_contract_shape()
     {
         using var phone = await PhoneAsync();
         _clock.Now = Noon - Duration.FromMinutes(30);
@@ -178,9 +178,10 @@ public sealed class AlertRoutineOutcomeRouteTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var state = await StateOf(response);
         var keys = Keys(state);
+        // Done is done as it stands: no step of that ring rings (Neb, 2026-12-23).
         Assert.DoesNotContain(Key(id, "2026-10-28T12:00"), keys);
-        Assert.Contains(Key(id, "2026-10-28T12:00", Meds), keys);
-        Assert.Contains(Key(id, "2026-10-28T12:00", Beauty), keys);
+        Assert.DoesNotContain(Key(id, "2026-10-28T12:00", Meds), keys);
+        Assert.DoesNotContain(Key(id, "2026-10-28T12:00", Beauty), keys);
         var outcome = Assert.Single(state.GetProperty("routineOutcomes").EnumerateArray());
         Assert.Equal(["routineId", "cycle", "status", "at", "note"], outcome.EnumerateObject().Select(field => field.Name));
         Assert.Equal(id, outcome.GetProperty("routineId").GetGuid());
@@ -192,11 +193,11 @@ public sealed class AlertRoutineOutcomeRouteTests : IDisposable
 
         _clock.Now = Noon + Duration.FromMinutes(11);
         await Worker.TickAsync(CancellationToken.None);
-        Assert.Equal(["Take medication", "Beauty care routine"], Messages.Select(sent => sent.Form["title"]));
+        Assert.Empty(Messages);
     }
 
     [Fact]
-    public async Task Done_on_a_ring_ringing_now_cancels_its_Pushover_repeats_and_not_its_steps()
+    public async Task Done_on_a_ring_ringing_now_cancels_the_repeats_of_the_ring_and_its_ringing_step()
     {
         using var phone = await PhoneAsync();
         var id = await CreateAsync(phone);
@@ -207,10 +208,8 @@ public sealed class AlertRoutineOutcomeRouteTests : IDisposable
         using var response = await Send(phone, "PUT", OutcomePath(id, "2026-10-28T12:00"), "{\"status\":\"done\"}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Single(Cancels);
-        var keys = await KeysIn(response);
-        Assert.DoesNotContain(Key(id, "2026-10-28T12:00"), keys);
-        Assert.Contains(Key(id, "2026-10-28T12:00", Meds), keys);
+        Assert.Equal(2, Cancels.Count);
+        Assert.DoesNotContain(await KeysIn(response), key => key!.StartsWith(Key(id, "2026-10-28T12:00"), StringComparison.Ordinal));
     }
 
     // ------------------------------------------------------------------ Skipped
@@ -461,21 +460,17 @@ public sealed class AlertRoutineOutcomeRouteTests : IDisposable
     // ------------------------------------------------------------------ one-time routines
 
     [Fact]
-    public async Task A_one_time_routine_marked_Done_ahead_goes_once_its_steps_are_checked_off()
+    public async Task A_one_time_routine_marked_Done_ahead_goes_at_once_with_its_steps_open()
     {
         using var phone = await PhoneAsync();
         _clock.Now = Noon - Duration.FromHours(2);
         var id = await CreateAsync(phone, days: "[]");
 
-        await Send(phone, "PUT", OutcomePath(id, "2026-10-28T12:00"), "{\"status\":\"done\"}");
-        Assert.Single(await _store.RoutinesAsync(CancellationToken.None));
-        await Send(phone, "PUT", CompletionPath(id, Meds, "2026-10-28T12:00"), "{}");
-        Assert.Single(await _store.RoutinesAsync(CancellationToken.None));
-        using var last = await Send(phone, "PUT", CompletionPath(id, Beauty, "2026-10-28T12:00"), "{}");
+        using var response = await Send(phone, "PUT", OutcomePath(id, "2026-10-28T12:00"), "{\"status\":\"done\"}");
 
-        Assert.Equal(HttpStatusCode.OK, last.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Empty(await _store.RoutinesAsync(CancellationToken.None));
-        Assert.Empty((await StateOf(last)).GetProperty("routineRings").EnumerateArray());
+        Assert.Empty((await StateOf(response)).GetProperty("routineRings").EnumerateArray());
     }
 
     [Fact]
