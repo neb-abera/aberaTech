@@ -454,3 +454,15 @@ public static class RoutineRings
         IAlertStore store, IAlertDeviceStore? devices, AlertSettings settings, Instant now, CancellationToken cancellationToken) =>
         [.. (await ListedAsync(store, devices, settings, now, cancellationToken)).Where(ring => ring.AlertAt <= now && ring.StartsAt > now)];
 }
+
+/// <summary>
+/// When a ring of a routine or one of its steps was stopped, and where:
+/// "phone", "browser" or "pushover". The status lists the stops of the
+/// last two days, so the phone can say "Heard at 06:51" on a ring after it
+/// leaves routineRings, and "Rang unheard" on one that has none (Neb's
+/// pick A, 2026-12-22).
+/// </summary>
+public sealed record RoutineStopView(string Key, DateTimeOffset At, string Via)
+{
+    public static readonly Duration ListedFor = Duration.FromDays(2);
+}
