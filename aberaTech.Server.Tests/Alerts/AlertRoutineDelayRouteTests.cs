@@ -375,13 +375,13 @@ public sealed class AlertRoutineDelayRouteTests : IDisposable
         await Send(phone, "PUT", DelayPath(id, "2026-10-28T12:00"), "{\"minutes\":120}");
         using var checkedOff = await Send(phone, "PUT", CompletionPath(id, Meds, "2026-10-28T12:00"), "{}");
         // Before Done the open step rings at the delayed time.
-        Assert.Equal(At(125), RingTimes(await StateOf(checkedOff))[Key(id, "2026-10-28T12:00", Beauty)]);
+        Assert.Equal(At(130), RingTimes(await StateOf(checkedOff))[Key(id, "2026-10-28T12:00", Beauty)]);
 
         using var response = await Send(phone, "PUT", OutcomePath(id, "2026-10-28T12:00"), "{\"status\":\"done\"}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.DoesNotContain(Keys(await StateOf(response)), key => key!.StartsWith(Key(id, "2026-10-28T12:00"), StringComparison.Ordinal));
-        foreach (var minutes in new[] { 0, 5, 120, 125, 126, 160 })
+        foreach (var minutes in new[] { 0, 5, 120, 125, 130, 131, 160 })
         {
             _clock.Now = Noon + Duration.FromMinutes(minutes);
             await Worker.TickAsync(CancellationToken.None);
