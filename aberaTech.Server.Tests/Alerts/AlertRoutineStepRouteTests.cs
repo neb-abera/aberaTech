@@ -487,7 +487,7 @@ public sealed class AlertRoutineStepRouteTests : IDisposable
         Assert.Contains(Key(id, "2026-10-28T12:00", Beauty), keys);
         var completion = Assert.Single(state.GetProperty("routineCompletions").EnumerateArray());
         Assert.Equal(
-            ["routineId", "stepId", "cycle", "completedAt", "id", "note", "hasPhoto"],
+            ["routineId", "stepId", "cycle", "completedAt", "id", "note", "hasPhoto", "status"],
             completion.EnumerateObject().Select(field => field.Name));
         // The phone shows the note of a step checked off ahead, before its cycle reaches the history.
         Assert.Equal("Took them", completion.GetProperty("note").GetString());
@@ -525,6 +525,113 @@ public sealed class AlertRoutineStepRouteTests : IDisposable
         _clock.Now = Noon + Duration.FromMinutes(6);
         await Worker.TickAsync(CancellationToken.None);
         Assert.Contains("Take medication", Messages.Select(sent => sent.Form["title"]));
+    }
+
+    // ------------------------------------------------------------------ skipped
+
+    [Fact]
+    public async Task A_skipped_step_does_not_ring_and_is_listed_as_skipped_with_its_note()
+    {
+        using var phone = await PhoneAsync();
+        var id = await CreateAsync(phone);
+
+        using var response = await Send(phone, "PUT", CompletionPath(id, Meds, "2026-10-28T12:00"),
+            "{\"status\":\"skipped\",\"note\":\"Out of pills\"}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var state = await StateOf(response);
+        var keys = state.GetProperty("routineRings").EnumerateArray().Select(ring => ring.GetProperty("key").GetString()).ToList();
+        Assert.DoesNotContain(Key(id, "2026-10-28T12:00", Meds), keys);
+        Assert.Contains(Key(id, "2026-10-28T12:00", Beauty), keys);
+        var completion = Assert.Single(state.GetProperty("routineCompletions").EnumerateArray());
+        Assert.Equal("skipped", completion.GetProperty("status").GetString());
+        Assert.Equal("Out of pills", completion.GetProperty("note").GetString());
+        Assert.False(completion.GetProperty("hasPhoto").GetBoolean());
+
+        _clock.Now = Noon + Duration.FromMinutes(11);
+        await Worker.TickAsync(CancellationToken.None);
+        Assert.Equal(["Wake up", "Beauty care routine"], Messages.Select(sent => sent.Form["title"]));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"status\":null}")]
+    [InlineData("{\"status\":\"done\"}")]
+    public async Task A_completion_with_no_status_or_done_is_done(string body)
+    {
+        using var phone = await PhoneAsync();
+        var id = await CreateAsync(phone);
+
+        using var response = await Send(phone, "PUT", CompletionPath(id, Meds, "2026-10-28T12:00"), body);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var completion = Assert.Single((await StateOf(response)).GetProperty("routineCompletions").EnumerateArray());
+        Assert.Equal("done", completion.GetProperty("status").GetString());
+        Assert.Equal("done", (await _store.CompletionsAsync(Instant.MinValue, CancellationToken.None)).Single().Status);
+    }
+
+    [Fact]
+    public async Task A_PUT_replaces_the_status_and_skipping_a_done_step_drops_its_photo()
+    {
+        using var phone = await PhoneAsync();
+        var id = await CreateAsync(phone);
+        var path = CompletionPath(id, Meds, "2026-10-28T12:00");
+        await Send(phone, "PUT", path, $"{{\"note\":\"Done\",\"photo\":\"{Convert.ToBase64String(Jpeg)}\"}}");
+        var done = (await _store.CompletionsAsync(Instant.MinValue, CancellationToken.None)).Single();
+        Assert.True(done.HasPhoto);
+
+        using var skipped = await Send(phone, "PUT", path, "{\"status\":\"skipped\"}");
+
+        Assert.Equal(HttpStatusCode.OK, skipped.StatusCode);
+        var stored = (await _store.CompletionsAsync(Instant.MinValue, CancellationToken.None)).Single();
+        Assert.Equal(done.Id, stored.Id);
+        Assert.Equal("skipped", stored.Status);
+        Assert.False(stored.HasPhoto);
+        using var gone = await phone.GetAsync($"/api/alerts/completions/{done.Id}/photo");
+        Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+
+        using var again = await Send(phone, "PUT", path, "{\"status\":\"done\"}");
+        Assert.Equal("done", (await _store.CompletionsAsync(Instant.MinValue, CancellationToken.None)).Single().Status);
+    }
+
+    [Fact]
+    public async Task Undo_of_a_skipped_step_plans_it_again()
+    {
+        using var phone = await PhoneAsync();
+        var id = await CreateAsync(phone);
+        var path = CompletionPath(id, Meds, "2026-10-28T12:00");
+        await Send(phone, "PUT", path, "{\"status\":\"skipped\"}");
+
+        using var response = await Send(phone, "DELETE", path, null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var state = await StateOf(response);
+        Assert.Contains(state.GetProperty("routineRings").EnumerateArray(),
+            ring => ring.GetProperty("key").GetString() == Key(id, "2026-10-28T12:00", Meds));
+        Assert.Empty(state.GetProperty("routineCompletions").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task History_lists_a_skipped_step_apart_from_done_and_missed()
+    {
+        using var phone = await PhoneAsync();
+        _clock.Now = Noon - Duration.FromDays(2);
+        var id = await CreateAsync(phone);
+        _clock.Now = Noon - Duration.FromDays(1) + Duration.FromMinutes(7);
+        await Send(phone, "PUT", CompletionPath(id, Meds, "2026-10-27T12:00"), "{\"status\":\"skipped\",\"note\":\"Out of pills\"}");
+        await Send(phone, "PUT", CompletionPath(id, Beauty, "2026-10-26T12:00"), "{}");
+        _clock.Now = Noon + Duration.FromMinutes(1);
+
+        var cycles = (await phone.GetFromJsonAsync<JsonElement>("/api/alerts/history")).GetProperty("cycles").EnumerateArray()
+            .ToDictionary(cycle => cycle.GetProperty("cycle").GetString()!);
+
+        var yesterday = cycles["2026-10-27T12:00"].GetProperty("steps").EnumerateArray().ToList();
+        Assert.Equal("skipped", yesterday[0].GetProperty("completion").GetProperty("status").GetString());
+        Assert.Equal("Out of pills", yesterday[0].GetProperty("completion").GetProperty("note").GetString());
+        Assert.Equal(JsonValueKind.Null, yesterday[1].GetProperty("completion").ValueKind);
+        var before = cycles["2026-10-26T12:00"].GetProperty("steps").EnumerateArray().ToList();
+        Assert.Equal(JsonValueKind.Null, before[0].GetProperty("completion").ValueKind);
+        Assert.Equal("done", before[1].GetProperty("completion").GetProperty("status").GetString());
     }
 
     [Fact]
@@ -612,6 +719,12 @@ public sealed class AlertRoutineStepRouteTests : IDisposable
         ["{\"completedAt\":\"2026-10-28T12:06:00Z\"}", "completedAt"],
         ["{\"completedAt\":\"2026-10-14T11:59:00Z\"}", "completedAt"],
         ["{\"completedAt\":\"yesterday\"}", "completedAt"],
+        // Lowercase only, and nothing but the two.
+        ["{\"status\":\"Skipped\"}", "status"],
+        ["{\"status\":\"missed\"}", "status"],
+        ["{\"status\":\"\"}", "status"],
+        // A skipped step never carries a photo.
+        ["{\"status\":\"skipped\",\"photo\":\"" + Convert.ToBase64String(Jpeg) + "\"}", "photo"],
     ];
 
     [Theory]
@@ -722,7 +835,8 @@ public sealed class AlertRoutineStepRouteTests : IDisposable
         Assert.Equal([Meds, Beauty], steps.Select(step => step.GetProperty("stepId").GetGuid()));
         Assert.Equal((Noon - Duration.FromDays(1) + Duration.FromMinutes(10)).ToDateTimeOffset(), steps[1].GetProperty("at").GetDateTimeOffset());
         var completion = steps[0].GetProperty("completion");
-        Assert.Equal(["id", "completedAt", "note", "hasPhoto"], completion.EnumerateObject().Select(field => field.Name));
+        Assert.Equal(["id", "completedAt", "note", "hasPhoto", "status"], completion.EnumerateObject().Select(field => field.Name));
+        Assert.Equal("done", completion.GetProperty("status").GetString());
         Assert.Equal("With breakfast", completion.GetProperty("note").GetString());
         Assert.True(completion.GetProperty("hasPhoto").GetBoolean());
         // Beauty care was missed.

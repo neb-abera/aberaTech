@@ -419,6 +419,10 @@ public class SchedulingDbContext(DbContextOptions<SchedulingDbContext> options)
             entity.Property(completion => completion.RoutineLabel).HasMaxLength(Alerts.AlertRoutines.MaxLabelLength).IsRequired();
             entity.Property(completion => completion.StepLabel).HasMaxLength(Alerts.AlertRoutines.MaxLabelLength).IsRequired();
             entity.Property(completion => completion.Note).HasMaxLength(RoutineCompletions.MaxNoteLength);
+            entity.Property(completion => completion.Status)
+                .HasMaxLength(RoutineOutcomes.MaxStatusLength)
+                .IsRequired()
+                .HasDefaultValue(RoutineOutcomes.DoneStatus);
             entity.HasIndex(completion => new { completion.RoutineId, completion.StepId, completion.Cycle }).IsUnique();
             entity.HasIndex(completion => completion.CycleAt);
         });

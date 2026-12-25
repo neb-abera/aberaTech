@@ -1029,7 +1029,8 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                 row.StepAt,
                 row.CompletedAt,
                 row.Note,
-                row.Photo != null))
+                row.Photo != null,
+                row.Status))
             .ToListAsync(cancellationToken);
 
     public async Task SaveCompletionAsync(
@@ -1040,9 +1041,10 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
         await database.Database.ExecuteSqlAsync(
             $"""
              INSERT INTO "AlertRoutineCompletions" ("Id", "RoutineId", "StepId", "Cycle", "RoutineLabel", "StepLabel",
-                 "CycleAt", "StepAt", "CompletedAt", "Note", "Photo")
+                 "CycleAt", "StepAt", "CompletedAt", "Note", "Photo", "Status")
              VALUES ({completion.Id}, {completion.RoutineId}, {completion.StepId}, {completion.Cycle}, {completion.RoutineLabel},
-                 {completion.StepLabel}, {completion.CycleAt}, {completion.StepAt}, {completion.CompletedAt}, {completion.Note}, {photo})
+                 {completion.StepLabel}, {completion.CycleAt}, {completion.StepAt}, {completion.CompletedAt}, {completion.Note}, {photo},
+                 {completion.Status})
              ON CONFLICT ("RoutineId", "StepId", "Cycle") DO UPDATE SET
                  "RoutineLabel" = EXCLUDED."RoutineLabel",
                  "StepLabel" = EXCLUDED."StepLabel",
@@ -1050,7 +1052,8 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
                  "StepAt" = EXCLUDED."StepAt",
                  "CompletedAt" = EXCLUDED."CompletedAt",
                  "Note" = EXCLUDED."Note",
-                 "Photo" = CASE WHEN {keepPhoto} THEN "AlertRoutineCompletions"."Photo" ELSE EXCLUDED."Photo" END
+                 "Photo" = CASE WHEN {keepPhoto} THEN "AlertRoutineCompletions"."Photo" ELSE EXCLUDED."Photo" END,
+                 "Status" = EXCLUDED."Status"
              """,
             cancellationToken);
     }

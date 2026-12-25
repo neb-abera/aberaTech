@@ -17,7 +17,7 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221152558_CountdownSoftDelete";
+    public override string LastMigrationId => "20261225153539_StepCompletionStatus";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -502,6 +502,13 @@ partial class SchedulingDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(60)
                     .HasColumnType("character varying(60)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasDefaultValue("done");
 
                 b.Property<Instant>("StepAt")
                     .HasColumnType("timestamp with time zone");
