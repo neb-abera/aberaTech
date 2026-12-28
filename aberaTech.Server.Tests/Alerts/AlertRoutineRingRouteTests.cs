@@ -407,6 +407,29 @@ public sealed class AlertRoutineRingRouteTests : IDisposable
         Assert.Equal(stopped.ToDateTimeOffset(), stop.GetProperty("at").GetDateTimeOffset());
     }
 
+    /// <summary>
+    /// When the alarm moves, its stops move with their rings, so the phone
+    /// still says "Heard at": on 24 Dec a stop stayed keyed 06:00 after the
+    /// wake up moved to 08:00.
+    /// </summary>
+    [Fact]
+    public async Task A_stop_follows_its_ring_when_the_alarm_moves()
+    {
+        using var phone = await PhoneAsync("UTC");
+        _clock.Now = Noon - Duration.FromHours(1);
+        var id = await CreateAsync(phone, "Wake up", 12, 0);
+        _clock.Now = Noon + Duration.FromMinutes(7);
+        using var stopped = await phone.PostAsJsonAsync("/api/alerts/ack", new { key = $"routine:{id:D}:2026-10-28T12:00", via = "phone" });
+        Assert.Equal(HttpStatusCode.OK, stopped.StatusCode);
+
+        using var moved = await Send(phone, "PUT", $"/api/alerts/routines/{id}", Body("Wake up", 11, 0));
+
+        Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
+        var stop = Assert.Single(await StopsIn(phone));
+        Assert.Equal($"routine:{id:D}:2026-10-28T11:00", stop.GetProperty("key").GetString());
+        Assert.Equal((Noon + Duration.FromMinutes(7)).ToDateTimeOffset(), stop.GetProperty("at").GetDateTimeOffset());
+    }
+
     [Theory]
     [InlineData("2026-10-28T11:59:00+00:00")]
     [InlineData("2026-10-28T12:30:00+00:00")]

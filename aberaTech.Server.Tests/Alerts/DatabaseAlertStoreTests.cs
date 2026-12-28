@@ -463,6 +463,45 @@ public sealed class DatabaseAlertStoreTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A stop keeps up with its ring when the alarm moves, so "Heard at" finds
+    /// it: Neb's 24 Dec stop stayed keyed 06:00 after his wake up moved to
+    /// 08:00. The first stop of a ring stands, and one under the current time
+    /// stays.
+    /// </summary>
+    [PostgresFact]
+    public async Task Moving_a_routines_time_renames_its_stops_and_a_ring_keeps_one_stop()
+    {
+        var id = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var step = Guid.NewGuid();
+        await using var context = Context();
+        var store = new DatabaseAlertStore(context);
+        Assert.True(await store.AddRoutineAsync(Routine("Wake up", 7, 0, [1, 2, 3, 4, 5, 6, 7], id), CancellationToken.None));
+        Assert.True(await store.AddRoutineAsync(Routine("Gym", 7, 0, [1, 2, 3, 4, 5, 6, 7], other), CancellationToken.None));
+        string Key(Guid routine, string cycle) => $"routine:{routine:D}:{cycle}";
+        Assert.True(await store.AcknowledgeAsync(Key(id, "2026-10-27T07:00"), Now, "phone", Now, CancellationToken.None));
+        Assert.True(await store.AcknowledgeAsync(
+            Key(id, "2026-10-27T07:00") + $":step:{step:D}", Now, "phone", Now + Duration.FromMinutes(5), CancellationToken.None));
+        Assert.True(await store.AcknowledgeAsync(Key(id, "2026-10-28T07:00"), Now, "phone", Now, CancellationToken.None));
+        Assert.True(await store.AcknowledgeAsync(Key(id, "2026-10-28T06:45"), Now, "browser", Now, CancellationToken.None));
+        Assert.True(await store.AcknowledgeAsync(Key(other, "2026-10-27T07:00"), Now, "phone", Now, CancellationToken.None));
+
+        Assert.True(await store.UpdateRoutineAsync(Routine("Wake up", 6, 45, [1, 2, 3, 4, 5, 6, 7], id), CancellationToken.None));
+
+        var stops = await store.AcknowledgementsAsync(CancellationToken.None);
+        Assert.Equal(
+            [
+                Key(id, "2026-10-27T06:45"),
+                Key(id, "2026-10-27T06:45") + $":step:{step:D}",
+                Key(id, "2026-10-28T06:45"),
+                Key(other, "2026-10-27T07:00")
+            ],
+            stops.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("browser", stops[Key(id, "2026-10-28T06:45")].Via);
+        Assert.Equal(Now + Duration.FromMinutes(5), stops[Key(id, "2026-10-27T06:45") + $":step:{step:D}"].At);
+    }
+
     [PostgresFact]
     public async Task A_deleted_routines_delay_stays_out_of_reads_and_comes_back_with_Undo()
     {

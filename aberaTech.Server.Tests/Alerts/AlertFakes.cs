@@ -524,6 +524,25 @@ internal sealed class InMemoryAlertStore : IAlertStore
             var cycle = RoutineRings.Canonical(routine, key.Item2);
             if (!stayingdelay.Contains((key.Item1, cycle))) _delays[(key.Item1, cycle)] = delay with { Cycle = cycle };
         }
+
+        // Stops of its rings and step rings: one under the current time stays,
+        // else the first stop of the date.
+        var movedstop = _acknowledgements
+            .Select(pair => (pair.Key, pair.Value, Parsed: RoutineRings.ParseKey(pair.Key)))
+            .Where(row => row.Parsed is { } parsed && parsed.RoutineId == routine.Id
+                          && RoutineRings.Canonical(routine, parsed.Cycle) != parsed.Cycle)
+            .OrderBy(row => row.Value.At)
+            .ToList();
+        foreach (var row in movedstop) _acknowledgements.Remove(row.Key);
+        foreach (var row in movedstop)
+        {
+            var (id, cycle, step) = row.Parsed!.Value;
+            var canonical = RoutineRings.Canonical(routine, cycle);
+            var key = step is { } stepId
+                ? RoutineRings.StepKey(id, canonical, stepId)
+                : $"{RoutineRings.KeyPrefix}{id:D}:{canonical}";
+            _acknowledgements.TryAdd(key, row.Value);
+        }
     }
 
     private readonly Dictionary<Guid, (AlertRoutine Routine, Instant At)> _deletedRoutines = [];

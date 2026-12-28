@@ -828,7 +828,7 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
     }
 
     /// <summary>
-    /// Renames the cycles of the routine's check-offs, outcomes and delays to
+    /// Renames the cycles of the routine's check-offs, outcomes, delays and stops to
     /// its current hour:minute, when it keeps clock time. Such a routine has
     /// one cycle a date, so a record saved under the old time belongs to the
     /// cycle of its date. Where both names hold a record for one date, the one
@@ -894,6 +894,31 @@ public sealed class DatabaseAlertStore(SchedulingDbContext database) : IAlertSto
             $"""
              UPDATE "AlertRoutineDelays" SET "Cycle" = left("Cycle", 11) || {time}
              WHERE "RoutineId" = {routine.Id} AND right("Cycle", 5) <> {time}
+             """,
+            cancellationToken);
+        // A stop of a ring or a step ring of this routine, keyed
+        // "routine:{id}:{yyyy-MM-ddTHH:mm}[:step:{id}]": the time is
+        // characters 57 to 61. A stop kept its old time and missed its
+        // cycle after the alarm moved, so the phone could not say "Heard at"
+        // (Neb's iPhone, 24 Dec 2026). The first stop of a ring stands.
+        var stops = $"{RoutineRings.KeyPrefix}{routine.Id:D}:%";
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             DELETE FROM "AlertAcknowledgements" AS old
+             WHERE old."OccurrenceKey" LIKE {stops} AND substring(old."OccurrenceKey" from 57 for 5) <> {time}
+               AND EXISTS (SELECT 1 FROM "AlertAcknowledgements" AS other
+                           WHERE other."OccurrenceKey" LIKE {stops} AND other."OccurrenceKey" <> old."OccurrenceKey"
+                             AND substring(other."OccurrenceKey" from 46 for 10) = substring(old."OccurrenceKey" from 46 for 10)
+                             AND substring(other."OccurrenceKey" from 62) = substring(old."OccurrenceKey" from 62)
+                             AND (substring(other."OccurrenceKey" from 57 for 5) = {time}
+                                  OR (other."AcknowledgedAt", other."OccurrenceKey") < (old."AcknowledgedAt", old."OccurrenceKey")))
+             """,
+            cancellationToken);
+        await database.Database.ExecuteSqlAsync(
+            $"""
+             UPDATE "AlertAcknowledgements"
+             SET "OccurrenceKey" = left("OccurrenceKey", 56) || {time} || substring("OccurrenceKey" from 62)
+             WHERE "OccurrenceKey" LIKE {stops} AND substring("OccurrenceKey" from 57 for 5) <> {time}
              """,
             cancellationToken);
     }
