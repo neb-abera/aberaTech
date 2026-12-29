@@ -83,12 +83,7 @@ function Findings({
   if (findings.length === 0) return null;
   return (
     <Box sx={{ mt: 2 }}>
-      <Typography
-        id={id}
-        variant="subtitle2"
-        component="h3"
-        sx={{ mb: 0.5 }}
-      >
+      <Typography id={id} variant="subtitle2" component="h3" sx={{ mb: 0.5 }}>
         {title}
       </Typography>
       <Box
