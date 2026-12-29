@@ -153,6 +153,37 @@ public sealed class DigestTests
         Assert.Null(SyncSchedule.PhoneQuiet([state], now));
         Assert.Null(SyncSchedule.PhoneQuiet([], now));
     }
+
+    /// <summary>A read that keeps failing hides weigh-ins, so the page may not say there were none.</summary>
+    [Fact]
+    public void A_scale_the_box_cannot_read_is_flagged_and_a_parked_box_is_not()
+    {
+        var read = Instant.FromUtc(2026, 12, 21, 15, 6);
+        var now = Instant.FromUtc(2026, 12, 29, 18, 0);
+        var state = new aberaTech.Fitness.Data.SyncState
+        {
+            Source = aberaTech.Fitness.Sync.WithingsScaleImport.SyncSource,
+            LastSuccessAt = read,
+            LastRunAt = now - Duration.FromHours(1),
+            LastOutcome = "The box could not read Withings: the read did not run",
+        };
+
+        var finding = SyncSchedule.ScaleUnread([state], now);
+        Assert.Equal("scale-unread", finding!.Kind);
+        Assert.False(finding.Positive);
+        Assert.Equal("The Withings scale has not been read for 8 days", finding.Headline);
+        Assert.Equal(
+            "The last good read was on Mon 2026-12-21. A weigh-in since then is not on this page. Last report: The box could not read Withings: the read did not run",
+            finding.Evidence);
+
+        // Two days of failures is a finding, less is one bad read.
+        Assert.Null(SyncSchedule.ScaleUnread([state], read + Duration.FromHours(48)));
+
+        // A parked box has not tried. The site starts it inside the week.
+        state.LastRunAt = read;
+        Assert.Null(SyncSchedule.ScaleUnread([state], now));
+        Assert.Null(SyncSchedule.ScaleUnread([], now));
+    }
 }
 
 public sealed class DailyVolumeTests

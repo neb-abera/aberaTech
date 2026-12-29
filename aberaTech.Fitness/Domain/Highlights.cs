@@ -166,7 +166,7 @@ public static class Highlights
             if (window.Length == 0) continue;
 
             var best = window.MaxBy(p => p.E1Rm)!;
-            var evidence = Text($"{latest.E1Rm:0.#} kg on {latest.Date:yyyy-MM-dd}. The best of the {StrengthWindowDays / 7} weeks before was {best.E1Rm:0.#} kg on {best.Date:yyyy-MM-dd}.");
+            var evidence = Text($"{latest.E1Rm:0.0} kg on {latest.Date:yyyy-MM-dd}. The best of the {StrengthWindowDays / 7} weeks before was {best.E1Rm:0.0} kg on {best.Date:yyyy-MM-dd}.");
 
             // Under one percent is rounding in the estimate.
             if (latest.E1Rm >= best.E1Rm * 1.01)

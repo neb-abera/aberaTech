@@ -103,6 +103,40 @@ public sealed class SummaryEndpointTests : IDisposable
     }
 
     /// <summary>
+    /// With the scale unread since 7 June, an old last weigh-in is the read's
+    /// fault as far as the site can tell, so it asks for the read alone.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "No weigh-in for", "has not been read")]
+    [InlineData(true, "has not been read", "No weigh-in for")]
+    public async Task An_unread_scale_takes_the_place_of_a_missing_weigh_in(bool unread, string said, string unsaid)
+    {
+        await _app.SeedAsync(FitnessSeed.AthleteAsync);
+        await _app.SeedAsync(async database =>
+        {
+            var settings = database.Settings.Single();
+            settings.WeightPlanStartedOn = new NodaTime.LocalDate(2026, 4, 1);
+            settings.WeightPlanKgPerWeek = 0.5;
+            settings.GoalWeightKg = 70;
+            database.BodyMetrics.RemoveRange(database.BodyMetrics.Where(m => m.Date > new NodaTime.LocalDate(2026, 6, 2)));
+            database.SyncStates.Add(new aberaTech.Fitness.Data.SyncState
+            {
+                Source = aberaTech.Fitness.Sync.WithingsScaleImport.SyncSource,
+                LastRunAt = FitnessApp.Now,
+                LastSuccessAt = unread ? FitnessApp.Now - NodaTime.Duration.FromDays(8) : FitnessApp.Now,
+                LastOutcome = "The box could not read Withings: the read did not run"
+            });
+            await database.SaveChangesAsync();
+        });
+        using var client = _app.Factory.CreateClient();
+
+        var body = await client.GetStringAsync("/api/fitness/digest");
+
+        Assert.Contains(said, body);
+        Assert.DoesNotContain(unsaid, body);
+    }
+
+    /// <summary>
     /// Bottom line up front. The takeaways used to be the last block of the
     /// digest, under a table of goals, so the reader met them last.
     /// </summary>

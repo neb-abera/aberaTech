@@ -107,11 +107,13 @@ public static class FitnessReports
         findings.AddRange(SyncSchedule.StaleFindings(syncs ?? [], now));
         var phoneQuiet = SyncSchedule.PhoneQuiet(syncs ?? [], now);
         if (phoneQuiet is not null) findings.Add(phoneQuiet);
+        var scaleUnread = SyncSchedule.ScaleUnread(syncs ?? [], now);
+        if (scaleUnread is not null) findings.Add(scaleUnread);
         findings.AddRange(WeightCheck.Findings(
             WeightPlanOf(row),
             evidence.BodyMetrics.Select(m => new DatedValue(m.Date, m.WeightKg * BodyMass.PoundsPerKg)).ToArray(),
             today,
-            phoneQuiet is not null));
+            phoneQuiet is not null || scaleUnread is not null));
         if (Highlights.Anchor(row.VdotMeasuredOn, today) is { } anchor) findings.Add(anchor);
         if (suggestion is not null) findings.Add(Suggested(suggestion));
         findings.AddRange(Durability.Highlights(durability));

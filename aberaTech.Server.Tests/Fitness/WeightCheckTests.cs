@@ -76,6 +76,22 @@ public sealed class WeightCheckTests
         Assert.Contains(findings, f => f.Kind == "weight-behind");
     }
 
+    /// <summary>A rate needs weigh-ins 14 days apart, so a young plan names the first day that can give one.</summary>
+    [Fact]
+    public void A_plan_under_two_weeks_old_says_when_its_rate_can_be_read()
+    {
+        var young = Plan with { StartedOn = new LocalDate(2026, 12, 16) };
+
+        var stale = Assert.Single(WeightCheck.Findings(young, WeighIns(0), Newest.PlusDays(8)));
+
+        Assert.Equal("weight-stale", stale.Kind);
+        Assert.Contains("The plan began on Wed 2026-12-16", stale.Evidence);
+        // The first weigh-in of this plan is on 17 December.
+        Assert.Contains("a weigh-in on or after Thu 2026-12-31", stale.Evidence);
+        Assert.DoesNotContain("2026-12-31", Assert.Single(
+            WeightCheck.Findings(Plan, WeighIns(0), Newest.PlusDays(8)), f => f.Kind == "weight-stale").Evidence);
+    }
+
     [Fact]
     public void After_two_weeks_the_rate_is_old_news_and_only_the_gap_is_left() =>
         Assert.Equal("weight-stale", Assert.Single(WeightCheck.Findings(Plan, WeighIns(0), Newest.PlusDays(15))).Kind);

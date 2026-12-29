@@ -84,13 +84,13 @@ internal static class DigestReports
         var lifts = summary.StrengthTrend.GroupBy(e => e.Exercise)
             .Select(g => g.MaxBy(e => e.Date, StringComparer.Ordinal)!)
             .OrderByDescending(e => e.Date, StringComparer.Ordinal).ThenBy(e => e.Exercise, StringComparer.Ordinal)
-            .Select(e => Text($"{e.Exercise} {e.E1RmKg:0.#} kg ({e.Date})"))
+            .Select(e => Text($"{e.Exercise} {e.E1RmKg:0.0} kg ({e.Date})"))
             .ToArray();
         if (lifts.Length > 0) yield return $"Estimated one-rep max: {string.Join(", ", lifts)}.";
 
         if (summary.Readiness.Body.Points.LastOrDefault() is { } body)
         {
-            var fat = body.BodyFatPercent is { } percent ? Text($", body fat {percent:0.#}%") : "";
+            var fat = body.BodyFatPercent is { } percent ? Text($", body fat {percent:0.0}%") : "";
             yield return Text($"Weight: {body.WeightKg:0.0} kg{fat} on {body.Date}.");
         }
     }

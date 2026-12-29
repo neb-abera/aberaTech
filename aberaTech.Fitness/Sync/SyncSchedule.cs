@@ -96,6 +96,26 @@ public static class SyncSchedule
             Positive: false);
     }
 
+    /// <summary>A scale read that has failed for two days is broken. The box tries again every 4 hours.</summary>
+    public static readonly Duration ScaleUnreadAfter = Duration.FromHours(48);
+
+    /// <summary>
+    /// The finding for a scale the box tries to read and cannot, or null. A
+    /// parked box has not tried since its last good read, and
+    /// <c>BoxReadStarter</c> starts it inside the week.
+    /// </summary>
+    public static Highlight? ScaleUnread(IEnumerable<SyncState> states, Instant now)
+    {
+        var scale = states.SingleOrDefault(s => s.Source == WithingsScaleImport.SyncSource);
+        if (scale?.LastSuccessAt is not { } read || scale.LastRunAt is not { } tried) return null;
+        if (tried <= read || now - read <= ScaleUnreadAfter) return null;
+
+        return new Highlight("scale-unread",
+            string.Create(CultureInfo.InvariantCulture, $"The Withings scale has not been read for {(int)(now - read).TotalDays} days"),
+            string.Create(CultureInfo.InvariantCulture, $"The last good read was on {read.InUtc().Date:ddd yyyy-MM-dd}. A weigh-in since then is not on this page. Last report: {scale.LastOutcome}"),
+            Positive: false);
+    }
+
     /// <summary>
     /// The instant an intervals.icu listing should start from: a little before the
     /// last activity seen, so a late-arriving upload that started earlier than

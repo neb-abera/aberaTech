@@ -21,7 +21,7 @@ public static class WeightCheck
     public const int RateStaleAfterDays = 14;
 
     /// <param name="weighIns">In pounds, the unit the plan is in.</param>
-    /// <param name="sourceQuiet">The app that sends weigh-ins has stopped, which is a finding of its own.</param>
+    /// <param name="sourceQuiet">The phone or the scale that sends weigh-ins has stopped, which is a finding of its own.</param>
     public static IReadOnlyList<Highlight> Findings(
         WeightPlan? plan, IReadOnlyList<DatedValue> weighIns, LocalDate today, bool sourceQuiet = false)
     {
@@ -35,9 +35,15 @@ public static class WeightCheck
 
         if (age > StaleAfterDays && !sourceQuiet)
         {
+            // Two weigh-ins this far apart are the least a rate is read from.
+            var first = weighIns.Where(w => w.Date >= plan.StartedOn).Select(w => w.Date).DefaultIfEmpty(today).Min();
+            var ready = first.PlusDays(WeightForecast.MinimumSpanDays);
+            var next = ready > newest.Date
+                ? Text($"The plan began on {plan.StartedOn:ddd yyyy-MM-dd}, and its rate needs a weigh-in on or after {ready:ddd yyyy-MM-dd}.")
+                : Text($"The rate of loss needs one at least every {StaleAfterDays} days.");
             findings.Add(new Highlight("weight-stale",
                 Text($"No weigh-in for {age} days"),
-                Text($"The last was {Kg(newest.Value)} kg on {newest.Date:ddd yyyy-MM-dd}. The rate of loss needs one at least every {StaleAfterDays} days."),
+                Text($"The last was {Kg(newest.Value)} kg on {newest.Date:ddd yyyy-MM-dd}. ") + next,
                 Positive: false));
         }
 

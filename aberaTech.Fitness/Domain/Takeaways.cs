@@ -19,6 +19,7 @@ public static class Takeaways
     [
         ("sync-stale", "a stopped sync"),
         ("phone-quiet", "missing weigh-ins"),
+        ("scale-unread", "the scale's sync"),
         ("durability-spike", "training load"),
         ("durability-streak", "a rest day"),
         ("durability-monotony", "an easier day"),
