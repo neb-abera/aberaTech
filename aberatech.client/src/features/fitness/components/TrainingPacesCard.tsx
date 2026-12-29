@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
@@ -32,8 +33,10 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
                 {pace.zone} · {pace.name}:
               </strong>{" "}
               {formatPace(pace.slowSecPerKm)} to {formatPace(pace.fastSecPerKm)}{" "}
-              · {speedLabel(kmhFromSecPerKm(pace.slowSecPerKm))} to{" "}
-              {speedLabel(kmhFromSecPerKm(pace.fastSecPerKm))} km/h{" "}
+              <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                · {speedLabel(kmhFromSecPerKm(pace.slowSecPerKm))} to{" "}
+                {speedLabel(kmhFromSecPerKm(pace.fastSecPerKm))} km/h
+              </Box>{" "}
               <Typography
                 component="span"
                 variant="caption"
