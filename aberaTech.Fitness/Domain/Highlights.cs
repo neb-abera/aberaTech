@@ -1,27 +1,28 @@
+using System.Globalization;
 using NodaTime;
 
 namespace aberaTech.Fitness.Domain;
 
 /// <summary>One thing the data says, with its evidence.</summary>
-/// <param name="Kind">Stable key: aerobic-gain, aerobic-loss, volume-streak, volume-gap, strength-pr, strength-slide.</param>
+/// <param name="Kind">Stable key. <see cref="Takeaways"/> holds the full list, in order of importance.</param>
 /// <param name="Headline">The claim, short enough for a card.</param>
 /// <param name="Evidence">The numbers behind it, so the claim is checkable.</param>
 /// <param name="Positive">Whether this is progress or a warning.</param>
 public sealed record Highlight(string Kind, string Headline, string Evidence, bool Positive);
 
-/// <summary>A week of training volume against the plan.</summary>
-public sealed record WeekVolume(LocalDate WeekStart, double Minutes);
+/// <summary>Endurance minutes on one day.</summary>
+public sealed record DayMinutes(LocalDate Date, double Minutes);
 
 /// <summary>A dated one-rep-max estimate for one exercise.</summary>
 public sealed record E1RmPoint(LocalDate Date, string Exercise, double E1Rm);
 
-/// <summary>
-/// Quality highlights: what moved, which way, with the numbers attached.
-/// </summary>
+/// <summary>What moved, which way, with the numbers attached.</summary>
 /// <remarks>
-/// Rules, not vibes. Each highlight fires on a measurable change and carries
-/// its evidence. Negative findings are generated on purpose: a tracker that
-/// only congratulates is a toy.
+/// Each highlight fires on a measurable change and carries its evidence.
+/// Every comparison is with his own recent training. Until 2026-12-29 volume
+/// was scored against a 160 minute default nobody had set, and a lift against
+/// its best of any date, so a squat that had gained for a month read as down
+/// from April.
 /// </remarks>
 public static class Highlights
 {
@@ -29,13 +30,31 @@ public static class Highlights
     private const double AerobicNoiseFloor = 0.02;
 
     /// <summary>
-    /// How recent a lift session has to be for its PR or slide to be news.
-    /// The digest is weekly, so two weeks covers the week it reports and the
-    /// one before. On 2026-11-04 the digest called April's deadlift a new PR,
-    /// because no deadlift had been logged since.
+    /// How recent a lift session has to be for its best or its slide to be news.
+    /// On 2026-11-04 the digest called April's deadlift a new PR, because no
+    /// deadlift had been logged since.
     /// </summary>
     public const int RecentDays = 14;
 
+    /// <summary>Days before the latest session a lift is compared with: 12 weeks.</summary>
+    public const int StrengthWindowDays = 84;
+
+    /// <summary>Days in each of the two blocks the volume rules compare.</summary>
+    public const int VolumeWindowDays = 28;
+
+    /// <summary>Days with no run or ruck after which the gap is the finding.</summary>
+    public const int VolumeGapDays = 14;
+
+    /// <summary>Fractional rise over the block before that counts as volume up.</summary>
+    public const double VolumeRise = 0.10;
+
+    /// <summary>Fractional fall over the block before that counts as volume down.</summary>
+    public const double VolumeFall = 0.20;
+
+    /// <summary>Training days the earlier block needs before a percentage of it means anything.</summary>
+    public const int VolumeMinimumDays = 4;
+
+    /// <param name="dailyMinutes">One entry a day, oldest first, ending today.</param>
     /// <param name="today">
     /// When given, only what happened lately is reported: a lift session or a
     /// month of runs older than that says nothing new. Tests of the rules
@@ -43,8 +62,7 @@ public static class Highlights
     /// </param>
     public static IReadOnlyList<Highlight> Build(
         IReadOnlyList<MonthlyAerobicPoint> aerobicTrend,
-        IReadOnlyList<WeekVolume> recentWeeks,
-        double planMinutesPerWeek,
+        IReadOnlyList<DayMinutes> dailyMinutes,
         IReadOnlyList<E1RmPoint> e1RmHistory,
         LocalDate? today = null)
     {
@@ -66,33 +84,13 @@ public static class Highlights
                 .Where(g => g.Max(p => p.Date) >= day.PlusDays(-RecentDays))
                 .SelectMany(g => g)
                 .ToArray();
-
-            recentWeeks = CompletedWeeks(recentWeeks, day);
         }
 
         AddAerobic(highlights, aerobicTrend);
-        AddVolume(highlights, recentWeeks, planMinutesPerWeek);
+        AddVolume(highlights, dailyMinutes);
         AddStrength(highlights, e1RmHistory);
 
         return highlights;
-    }
-
-    /// <summary>
-    /// The weeks up to last week, with a week nothing was logged in counted
-    /// as zero. The weekly series stops at the last week with an activity,
-    /// so without this a streak or gap from months ago reads as current.
-    /// </summary>
-    private static IReadOnlyList<WeekVolume> CompletedWeeks(IReadOnlyList<WeekVolume> weeks, LocalDate today)
-    {
-        var thisWeek = today.PlusDays(-(((int)today.DayOfWeek - 1 + 7) % 7));
-        var done = weeks.Where(w => w.WeekStart < thisWeek).ToList();
-        if (done.Count == 0) return done;
-        for (var week = done[^1].WeekStart.PlusDays(7); week < thisWeek; week = week.PlusDays(7))
-        {
-            done.Add(new WeekVolume(week, 0));
-        }
-
-        return done;
     }
 
     private static void AddAerobic(List<Highlight> highlights, IReadOnlyList<MonthlyAerobicPoint> trend)
@@ -108,8 +106,8 @@ public static class Highlights
         if (Math.Abs(change) < AerobicNoiseFloor) return;
 
         var evidence =
-            $"Median HR-normalized pace {Pace(previous.MedianNormalizedSecPerKm)}/km → " +
-            $"{Pace(last.MedianNormalizedSecPerKm)}/km ({previous.RunCount} → {last.RunCount} runs).";
+            $"Easy pace at the same heart rate: {Pace(previous.MedianNormalizedSecPerKm)}/km over {previous.RunCount} runs, " +
+            $"then {Pace(last.MedianNormalizedSecPerKm)}/km over {last.RunCount}.";
 
         // A treadmill month's pace is the belt's reading; say so next to the number.
         if (last.IndoorRuns * 2 > last.RunCount)
@@ -124,38 +122,36 @@ public static class Highlights
                 $"Aerobic base down {Format.Percent(Math.Abs(change))} month over month", evidence, Positive: false));
     }
 
-    private static void AddVolume(List<Highlight> highlights, IReadOnlyList<WeekVolume> weeks, double planMinutes)
+    private static void AddVolume(List<Highlight> highlights, IReadOnlyList<DayMinutes> days)
     {
-        if (weeks.Count == 0 || planMinutes <= 0) return;
+        if (days.LastOrDefault(d => d.Minutes > 0) is not { } last) return;
 
-        var hitStreak = weeks.Reverse().TakeWhile(w => w.Minutes >= planMinutes).Count();
-        var zeroStreak = weeks.Reverse().TakeWhile(w => w.Minutes == 0).Count();
-
-        if (hitStreak >= 2)
-        {
-            highlights.Add(new Highlight("volume-streak",
-                $"{hitStreak} straight weeks at or above plan volume",
-                $"Plan {planMinutes:0} min/week; last {hitStreak} weeks all met it.",
-                Positive: true));
-        }
-        else if (zeroStreak >= 2)
+        var idle = Period.Between(last.Date, days[^1].Date, PeriodUnits.Days).Days;
+        if (idle >= VolumeGapDays)
         {
             highlights.Add(new Highlight("volume-gap",
-                $"{zeroStreak} straight weeks with no training logged",
-                $"Plan {planMinutes:0} min/week; the trajectory model assumes the dose actually happens.",
+                Text($"No run or ruck in {idle} days"),
+                Text($"The last one was on {last.Date:ddd yyyy-MM-dd}."),
                 Positive: false));
+            return;
         }
-        else
+
+        var before = days.SkipLast(VolumeWindowDays).TakeLast(VolumeWindowDays).ToArray();
+        if (before.Count(d => d.Minutes > 0) < VolumeMinimumDays) return;
+
+        var weeks = VolumeWindowDays / 7.0;
+        var recentPerWeek = days.TakeLast(VolumeWindowDays).Sum(d => d.Minutes) / weeks;
+        var beforePerWeek = before.Sum(d => d.Minutes) / weeks;
+        var change = recentPerWeek / beforePerWeek - 1;
+        var evidence = Text($"{recentPerWeek:0} min a week of runs and rucks over the last {VolumeWindowDays} days, {beforePerWeek:0} over the {VolumeWindowDays} before.");
+
+        if (change >= VolumeRise)
         {
-            var recent = weeks[^1];
-            var share = recent.Minutes / planMinutes;
-            if (share < 0.5)
-            {
-                highlights.Add(new Highlight("volume-gap",
-                    $"Last week was {Format.Percent(share)} of plan volume",
-                    $"{recent.Minutes:0} of {planMinutes:0} planned minutes in the week of {recent.WeekStart:yyyy-MM-dd}.",
-                    Positive: false));
-            }
+            highlights.Add(new Highlight("volume-up", $"Endurance volume up {Format.Percent(change)}", evidence, Positive: true));
+        }
+        else if (change <= -VolumeFall)
+        {
+            highlights.Add(new Highlight("volume-down", $"Endurance volume down {Format.Percent(-change)}", evidence, Positive: false));
         }
     }
 
@@ -163,25 +159,25 @@ public static class Highlights
     {
         foreach (var exercise in history.GroupBy(p => p.Exercise))
         {
-            var ordered = exercise.OrderBy(p => p.Date).ToArray();
-            if (ordered.Length < 2) continue;
+            var latest = exercise.MaxBy(p => p.Date)!;
+            var window = exercise
+                .Where(p => p.Date < latest.Date && p.Date >= latest.Date.PlusDays(-StrengthWindowDays))
+                .ToArray();
+            if (window.Length == 0) continue;
 
-            var latest = ordered[^1];
-            var bestBefore = ordered[..^1].Max(p => p.E1Rm);
+            var best = window.MaxBy(p => p.E1Rm)!;
+            var evidence = Text($"{latest.E1Rm:0.#} kg on {latest.Date:yyyy-MM-dd}. The best of the {StrengthWindowDays / 7} weeks before was {best.E1Rm:0.#} kg on {best.Date:yyyy-MM-dd}.");
 
-            if (latest.E1Rm > bestBefore)
+            // Under one percent is rounding in the estimate.
+            if (latest.E1Rm >= best.E1Rm * 1.01)
             {
                 highlights.Add(new Highlight("strength-pr",
-                    $"{exercise.Key}: new estimated 1RM {latest.E1Rm:0.#} kg",
-                    $"Previous best {bestBefore:0.#} kg; Epley estimate from {latest.Date:yyyy-MM-dd}.",
-                    Positive: true));
+                    $"{exercise.Key}: estimated one-rep max up {Format.Percent(latest.E1Rm / best.E1Rm - 1)}", evidence, Positive: true));
             }
-            else if (latest.E1Rm < bestBefore * 0.93)
+            else if (latest.E1Rm < best.E1Rm * 0.93)
             {
                 highlights.Add(new Highlight("strength-slide",
-                    $"{exercise.Key}: estimated 1RM down {Format.Percent(1 - latest.E1Rm / bestBefore)} from peak",
-                    $"Peak {bestBefore:0.#} kg, latest {latest.E1Rm:0.#} kg on {latest.Date:yyyy-MM-dd}. Strength holds on ~2 sessions/week.",
-                    Positive: false));
+                    $"{exercise.Key}: estimated one-rep max down {Format.Percent(1 - latest.E1Rm / best.E1Rm)}", evidence, Positive: false));
             }
         }
     }
@@ -216,6 +212,8 @@ public static class Highlights
             $"Your anchor test was on {measured:yyyy-MM-dd}. After {AnchorStaleAfterDays} days of training it no longer says where you are. Run a new race or time trial.",
             Positive: false);
     }
+
+    private static string Text(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string Pace(double secPerKm)
     {

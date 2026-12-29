@@ -227,7 +227,8 @@ public sealed record SummaryDto(
     AnchorDto? Anchor = null,
     IReadOnlyList<EffortDto>? Efforts = null,
     IReadOnlyList<SkippedTestDto>? SkippedTests = null,
-    IReadOnlyList<PlaceDto>? Places = null);
+    IReadOnlyList<PlaceDto>? Places = null,
+    DigestDto? Digest = null);
 
 /// <summary>Where the projections start, and the test that set it.</summary>
 /// <param name="Floor">True when the test was an AFT 2-mile: fitness is at least this.</param>

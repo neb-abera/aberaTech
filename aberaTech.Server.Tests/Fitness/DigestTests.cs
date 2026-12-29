@@ -1,12 +1,13 @@
 using aberaTech.Fitness;
 using aberaTech.Fitness.Api;
+using aberaTech.Fitness.Sync;
 using NodaTime;
 using Xunit;
 
 namespace aberaTech.Server.Tests.Fitness;
 
 /// <summary>
-/// The week in one page, and the one key that lets the morning brief read it.
+/// The week in one page, and the one key that reads it without a browser.
 /// </summary>
 public sealed class DigestTests
 {
@@ -30,10 +31,15 @@ public sealed class DigestTests
             [new AerobicPointDto("2026-07", 447, 2, 0), new AerobicPointDto("2026-08", 410, 11, 4)],
             [new WeekVolumeDto("2026-08-31", 210), new WeekVolumeDto("2026-09-07", 85)],
             Days(),
-            [],
             [
-                new HighlightDto("aerobic-gain", "Aerobic base up 8% month over month", "Median pace 7:27/km → 6:50/km.", true),
-                new HighlightDto("ledger-empty", "Nothing locked in the prediction ledger", "Lock the model's 2-mile.", false)
+                new E1RmDto("2026-08-01", "Squat (Barbell)", 104.0),
+                new E1RmDto("2026-09-01", "Deadlift (Barbell)", 150.0),
+                new E1RmDto("2026-09-08", "Squat (Barbell)", 110.4)
+            ],
+            [
+                new HighlightDto("threshold-suggestion", "A test suggests a new aerobic threshold 150 bpm", "The test held 150 bpm.", false),
+                new HighlightDto("ledger-empty", "Nothing locked in the prediction ledger", "Lock the model's 2-mile.", false),
+                new HighlightDto("aerobic-gain", "Aerobic base up 8% month over month", "Median pace 7:27/km → 6:50/km.", true)
             ],
             [],
             new DoseDto(3.1, 0.3, 0.1, 1.2, 3.5, 5.9, 0.886, []),
@@ -43,85 +49,60 @@ public sealed class DigestTests
             new ReadinessDto(
                 new RuckReportDto(20.41, 0.67, [], [], null, null, 0, []),
                 new CalisthenicsDto([], []),
-                new BodyReportDto([], null, null, null, null),
+                new BodyReportDto([new BodyPointDto("2026-09-07", 80.02, 20.0, null)], null, null, null, null),
                 []),
             [],
-            new ThresholdSuggestionDto(158, null, null, "The test held 158 bpm.", "uphill-athlete-hr-drift"),
+            new ThresholdSuggestionDto(150, null, null, "The test held 150 bpm.", "uphill-athlete-hr-drift"),
             new DurabilityDto(10.5, 7.9, 1.33, 1.4, 14.7, 4, 1, 60, [], []));
 
-    private static GoalsDto Goals() =>
-        new(
-            new GoalSourceDto("OneDrive", true, true, "2026-09-09T06:00:00Z", null, null, "goals"),
-            "2027-12-31",
-            7,
-            "the hours a week the profile says you can train (7.0 h)",
-            [
-                new GoalSectionDto("Army Fitness Test", "aft", 428, 500, 500, null,
-                [
-                    new GoalRowDto(11, "2 mile run", "run-2mi", "s", true, 1009, null, 735, "F",
-                        new StandingDto("run-2mi", 1009, "Measured", "AFT of 2026-04-03", "2026-04-03"),
-                        false, 83, 100, new GoalForecastDto(0.34, 760, "trajectory", "Needs VDOT 51.", 9.1), null)
-                ]),
-                new GoalSectionDto("Strength", null, null, null, null, null,
-                [
-                    new GoalRowDto(20, "Farmer carry 1.5x bw m", "farmer-carry-1.5bw-m", "m", false, 25, null, 100, "D",
-                        null, null, null, null, null, null)
-                ])
-            ]);
-
     [Fact]
-    public void The_page_covers_training_engine_goals_and_what_needs_attention()
+    public void The_page_leads_with_the_bottom_line_then_actions_then_numbers()
     {
-        var digest = DigestReports.Compose(Summary(), Goals(), Today);
+        var digest = DigestReports.Compose(Summary(), Today);
 
-        Assert.Equal("2026-09-07", digest.WeekStart);
-        var text = digest.Text;
+        Assert.Equal("Fix first: heart rate thresholds, then locking a prediction. On track: aerobic base.", digest.BottomLine);
+        Assert.Equal(
+            """
+            abera.tech/fitness: Wednesday 2026-09-09
 
-        Assert.Contains("week of 2026-09-07", text);
-        Assert.Contains("Endurance: 85 min in the last 7 days, 210 min the 7 before, 100 min/wk over 28 days; plan 160/wk.", text);
-        Assert.Contains("Calendar week so far: 85 min.", text);
-        Assert.Contains("3.5 h/wk running (89% easy), 1.2 h strength", text);
-        Assert.Contains("acute:chronic 1.33, monotony 1.4, 4 days of impact in a row, 1 rest days in 7", text);
-        Assert.Contains("AeT pace at 152 bpm: 6:50/km over 11 runs in 2026-08 (8.3% vs 2026-07), 4 on a treadmill", text);
-        Assert.Contains("VDOT anchor 35.4 from 2026-04-03", text);
-        Assert.Contains("AeT–LT spread 15% (over the 10% line: base volume)", text);
-        Assert.Contains("a test suggests AeT 158 bpm", text);
-        Assert.Contains("GOALS (due 2027-12-31)", text);
-        Assert.Contains("  Army Fitness Test: latest 428, goal 500 of 500 pts", text);
-        Assert.Contains("    2 mile run: latest 16:49 (measured 2026-04-03), goal 12:15, 34% by the due date at 7.0 h/wk.", text);
-        Assert.Contains("    Farmer carry 1.5x bw m: untested, goal 100 m.", text);
-        Assert.DoesNotContain("GATES", text);
-        Assert.DoesNotContain("selection", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("- Nothing locked in the prediction ledger.", text);
-        Assert.Contains("+ Aerobic base up 8% month over month.", text);
+            BOTTOM LINE
+              Fix first: heart rate thresholds, then locking a prediction. On track: aerobic base.
+
+            ACT ON
+              - A test suggests a new aerobic threshold 150 bpm. The test held 150 bpm.
+              - Nothing locked in the prediction ledger. Lock the model's 2-mile.
+
+            GOING WELL
+              - Aerobic base up 8% month over month. Median pace 7:27/km → 6:50/km.
+
+            NUMBERS
+              Runs and rucks: 85 min in the last 7 days, 210 the 7 before, 100 a week over 28 days.
+              8-week average: 3.5 h a week running (89% easy), 1.2 h strength.
+              Load: last 7 days 1.33× the 4-week average, monotony 1.4, days running or rucking in a row 4, rest days in the last 7 1.
+              Easy pace at 152 bpm: 6:50/km over 11 runs in 2026-08, 4 on a treadmill.
+              VDOT 35.4, measured 2026-04-03. Its 2-mile time is 16:48.
+              Easy pace to threshold pace gap: 15%, over the 10% line.
+              Estimated one-rep max: Squat (Barbell) 110.4 kg (2026-09-08), Deadlift (Barbell) 150.0 kg (2026-09-01).
+              Weight: 80.0 kg, body fat 20.0% on 2026-09-07.
+            """.ReplaceLineEndings("\n"),
+            digest.Text);
 
         // The lines and the text are the same page.
-        Assert.Equal(string.Join("\n", digest.Lines), text);
+        Assert.Equal(string.Join("\n", digest.Lines), digest.Text);
     }
 
     [Fact]
-    public void Without_a_workbook_or_a_trend_the_page_says_so_rather_than_breaking()
+    public void Without_findings_or_a_trend_the_page_says_so_and_drops_the_empty_headings()
     {
-        var summary = Summary() with
-        {
-            AerobicTrend = [],
-            DeficiencySpread = null,
-            ThresholdSuggestion = null,
-            Highlights = []
-        };
-        var goals = Goals() with
-        {
-            DueOn = null,
-            Source = Goals().Source with { Error = "OneDrive did not answer in time." },
-            Sections = []
-        };
+        var summary = Summary() with { AerobicTrend = [], DeficiencySpread = null, StrengthTrend = [], Highlights = [] };
 
-        var text = DigestReports.Compose(summary, goals, Today).Text;
+        var text = DigestReports.Compose(summary, Today).Text;
 
-        Assert.Contains("GOALS\n", text);
-        Assert.Contains("The workbook could not be read: OneDrive did not answer in time.", text);
-        Assert.Contains("Nothing flagged.", text);
-        Assert.DoesNotContain("AeT pace at", text);
+        Assert.Contains("  Nothing to report yet.", text);
+        Assert.DoesNotContain("ACT ON", text);
+        Assert.DoesNotContain("GOING WELL", text);
+        Assert.DoesNotContain("Easy pace at", text);
+        Assert.DoesNotContain("one-rep max", text);
     }
 
     [Fact]
@@ -141,10 +122,11 @@ public sealed class DigestTests
         Assert.False(new FitnessOptions { DigestKey = "short" }.HasDigestKey);
         Assert.True(new FitnessOptions { DigestKey = key }.HasDigestKey);
     }
+
     [Fact]
     public void Nothing_in_the_digest_says_now()
     {
-        var text = DigestReports.Compose(Summary(), Goals(), Today).Text;
+        var text = DigestReports.Compose(Summary(), Today).Text;
         Assert.DoesNotMatch(@"\bnow\b", text);
     }
 
@@ -159,16 +141,17 @@ public sealed class DigestTests
             LastOutcome = "1 new, 29 already here. Newest weigh-in 2026-11-21.",
         };
 
-        var line = DigestReports.PhoneQuiet(state, now);
+        var finding = SyncSchedule.PhoneQuiet([state], now);
+        Assert.Equal("phone-quiet", finding!.Kind);
+        Assert.False(finding.Positive);
+        Assert.Equal("The iPhone app has sent no weigh-ins for 17 days", finding.Headline);
         Assert.Equal(
-            "Weigh-ins: the iPhone app last reported 17 days ago (2026-11-21). Open aberaTech on the iPhone: the Apple Health section of the Me tab says what it last did. Last report: 1 new, 29 already here. Newest weigh-in 2026-11-21.",
-            line);
-        var text = DigestReports.Compose(Summary(), Goals(), Today, line).Text;
-        Assert.Contains("  - Weigh-ins: the iPhone app last reported 17 days ago", text);
+            "It last reported on 2026-11-21. Open aberaTech on the iPhone: the Apple Health section of the Me tab says what it last did. Last report: 1 new, 29 already here. Newest weigh-in 2026-11-21.",
+            finding.Evidence);
 
         state.LastRunAt = now - Duration.FromHours(47);
-        Assert.Null(DigestReports.PhoneQuiet(state, now));
-        Assert.Null(DigestReports.PhoneQuiet(null, now));
+        Assert.Null(SyncSchedule.PhoneQuiet([state], now));
+        Assert.Null(SyncSchedule.PhoneQuiet([], now));
     }
 }
 

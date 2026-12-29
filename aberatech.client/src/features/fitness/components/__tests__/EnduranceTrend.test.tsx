@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { rollingSums } from "../charts";
-import TrainingDoseCard from "../TrainingDoseCard";
+import EnduranceTrend from "../EnduranceTrend";
 
 afterEach(cleanup);
 
@@ -24,16 +24,15 @@ const days = Array.from({ length: 28 }, (_, i) => {
   };
 });
 
-describe("TrainingDoseCard", () => {
+describe("EnduranceTrend", () => {
   it("leads with rolling windows and offers calendar weeks", () => {
     render(
-      <TrainingDoseCard
+      <EnduranceTrend
         days={days}
         weeks={[
           { weekStart: "2026-08-31", minutes: 210 },
           { weekStart: "2026-09-07", minutes: 85 },
         ]}
-        planMinutes={160}
       />,
     );
 
@@ -42,15 +41,16 @@ describe("TrainingDoseCard", () => {
         .getByRole("button", { name: "Rolling" })
         .getAttribute("aria-pressed"),
     ).toBe("true");
-    const headline = screen.getByText(/Last 7 days/).textContent;
-    expect(headline).toContain("Last 7 days 85 min");
-    expect(headline).toContain("7 before 210 min");
-    expect(headline).toContain("28-day average 100 min/wk");
+    const headline = screen.getByText(/28-day average/).textContent;
+    expect(headline).toContain("last 7 days 85 min, 7 before 210 min");
+    expect(headline).toContain("28-day average 100 min a week");
+    // He set no minutes target, so none is drawn (2026-12-29).
+    expect(document.body.textContent).not.toMatch(/plan/i);
     expect(screen.getByRole("img", { name: /Rolling seven-day/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "By week" }));
     expect(screen.getByRole("img", { name: /Weekly endurance/ })).toBeTruthy();
-    expect(screen.queryByText(/Last 7 days/)).toBeNull();
+    expect(screen.queryByText(/28-day average/)).toBeNull();
   });
 
   it("sums only full windows", () => {

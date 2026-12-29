@@ -223,6 +223,16 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
   );
   // The training trends on the Training tab read the run at that incline.
   await page.goto("/fitness?tab=training&open=trends");
+  const trends = page.getByRole("region", {
+    name: "This week and your trends",
+  });
+  // The bottom line comes first, before any number.
+  await expect(trends.locator("p").first()).toHaveText(
+    /^(Fix first|Nothing needs fixing|Nothing to report yet)/,
+    { timeout: 15_000 },
+  );
+  // Each trend is a closed row that shows its number.
+  await trends.getByRole("button", { name: /^Easy pace at \d+ bpm/ }).click();
   await expect(
     page.getByText(/on an incline, read at their flat-equivalent pace/),
   ).toBeVisible({ timeout: 15_000 });

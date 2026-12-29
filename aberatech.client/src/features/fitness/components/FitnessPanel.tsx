@@ -1,15 +1,9 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
-import Grid from "@mui/material/Grid";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
 import { useSearchParams } from "react-router";
 import PaceScaleCard from "../../pace/components/PaceScaleCard";
@@ -22,13 +16,9 @@ import {
   fetchSummary,
   type Summary,
 } from "../core/api";
-import { formatKg, formatPace } from "../core/format";
 import BenchmarksCard from "./BenchmarksCard";
 import BuildWeekCard from "./BuildWeekCard";
-import { AerobicTrendChart } from "./charts";
 import DataPanel from "./DataPanel";
-import DigestCard from "./DigestCard";
-import DurabilityCard from "./DurabilityCard";
 import EffortsCard from "./EffortsCard";
 import GoalsPanel from "./GoalsPanel";
 import LessonsCard from "./LessonsCard";
@@ -43,9 +33,9 @@ import RoutesCard from "./RoutesCard";
 import SourcesPanel from "./SourcesPanel";
 import TestProtocolCard from "./TestProtocolCard";
 import ThresholdsCard from "./ThresholdsCard";
-import TrainingDoseCard from "./TrainingDoseCard";
 import TrainingPacesCard from "./TrainingPacesCard";
 import TreadmillGradeCard from "./TreadmillGradeCard";
+import WeekAndTrends from "./WeekAndTrends";
 
 /** The tabs, in order. The slug is what goes in the URL. */
 export const TAB_SLUGS: readonly string[] = [
@@ -355,7 +345,7 @@ export default function FitnessPanel() {
             title="This week and your trends"
             {...part("training", "trends")}
           >
-            <Dashboard summary={summary} />
+            <WeekAndTrends summary={summary} />
           </Part>
           <Part title="Routes on your watch" {...part("training", "routes")}>
             <RoutesCard />
@@ -477,170 +467,4 @@ export default function FitnessPanel() {
       </Section>
     </Stack>
   );
-}
-
-/** Months, and easy runs in each, before the monthly trend says anything. */
-export const TREND_MONTHS = 2;
-export const TREND_RUNS = 4;
-
-/**
- * The monthly trend, kept closed until two months hold four easy runs each:
- * a median of one or two runs is noise. It says what it is waiting for, and
- * can still be opened.
- */
-function GatedTrend({ points }: { points: Summary["aerobicTrend"] }) {
-  const [shown, setShown] = React.useState(false);
-  const enough = points.filter((p) => p.runs >= TREND_RUNS).length;
-  if (enough >= TREND_MONTHS || shown) {
-    return <AerobicTrendChart points={points} />;
-  }
-  return (
-    <Alert
-      severity="info"
-      action={
-        <Button color="inherit" size="small" onClick={() => setShown(true)}>
-          Show anyway
-        </Button>
-      }
-    >
-      Needs more data: {TREND_MONTHS} months with {TREND_RUNS} or more easy runs
-      each. {enough} so far.
-    </Alert>
-  );
-}
-
-function Dashboard({ summary }: { summary: Summary }) {
-  if (summary.activityCount === 0) {
-    return (
-      <Alert severity="info">
-        No activities yet. Upload a Garmin or Hevy export on the Data tab to
-        fill in the training charts.
-      </Alert>
-    );
-  }
-
-  return (
-    <Stack spacing={3}>
-      <DigestCard />
-
-      {summary.highlights.length > 0 && (
-        <Grid container spacing={2}>
-          {summary.highlights.map((highlight) => (
-            <Grid
-              key={highlight.kind + highlight.headline}
-              size={{ xs: 12, sm: 6 }}
-            >
-              <Card variant="outlined" sx={{ height: "100%" }}>
-                <CardContent>
-                  <Chip
-                    size="small"
-                    label={highlight.positive ? "progress" : "attention"}
-                    color={highlight.positive ? "success" : "warning"}
-                    sx={{ mb: 1 }}
-                  />
-                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                    {highlight.headline}
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                    {highlight.evidence}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
-      )}
-
-      <Card variant="outlined">
-        <CardContent>
-          <Typography variant="h6">Aerobic base</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
-            Whether your aerobic engine is growing between drift tests. Each
-            month, every steady easy run&apos;s pace is scaled to your AeT heart
-            rate ({summary.settings.referenceHr} bpm), and the median is
-            plotted. Falling is fitness. Evoke measures improvement the same
-            way: the same heart rate, more distance. It is an estimate from
-            training runs, so it never sets your thresholds.
-            {summary.deficiencySpread !== null && (
-              <>
-                {" "}
-                Aerobic-to-lactate-threshold spread:{" "}
-                <strong>{(summary.deficiencySpread * 100).toFixed(0)}%</strong>
-                {summary.deficiencySpread > 0.1
-                  ? " (over the 10% deficiency line). Base volume fixes it."
-                  : " (inside the 10% line)."}
-              </>
-            )}
-          </Typography>
-          <GatedTrend points={summary.aerobicTrend} />
-        </CardContent>
-      </Card>
-
-      <TrainingDoseCard
-        days={summary.dailyVolume}
-        weeks={summary.weeklyVolume}
-        planMinutes={summary.settings.planMinutesPerWeek}
-      />
-
-      <DurabilityCard durability={summary.durability} />
-
-      {summary.strengthTrend.length > 0 && (
-        <Card variant="outlined">
-          <CardContent>
-            <Typography variant="h6" sx={{ mb: 1 }}>
-              Strength: estimated 1RM (Epley)
-            </Typography>
-            <Stack spacing={0.5}>
-              {latestPerExercise(summary).map((point) => (
-                <Typography key={point.exercise} variant="body2">
-                  {point.exercise}: <strong>{formatKg(point.e1RmKg)}</strong>{" "}
-                  <Typography
-                    component="span"
-                    variant="caption"
-                    sx={{ color: "text.secondary" }}
-                  >
-                    (as of {point.date})
-                  </Typography>
-                </Typography>
-              ))}
-            </Stack>
-          </CardContent>
-        </Card>
-      )}
-
-      {summary.aerobicTrend.length > 0 && (
-        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          Latest month:{" "}
-          {formatPace(
-            summary.aerobicTrend[summary.aerobicTrend.length - 1]
-              .medianSecPerKm,
-          )}{" "}
-          at {summary.settings.referenceHr} bpm across{" "}
-          {summary.aerobicTrend[summary.aerobicTrend.length - 1].runs} runs
-          {summary.aerobicTrend[summary.aerobicTrend.length - 1].indoorRuns > 0
-            ? ` (${summary.aerobicTrend[summary.aerobicTrend.length - 1].indoorRuns} on a treadmill)`
-            : ""}
-          {(summary.aerobicTrend[summary.aerobicTrend.length - 1].gradedRuns ??
-            0) > 0
-            ? `, ${summary.aerobicTrend[summary.aerobicTrend.length - 1].gradedRuns} on an incline, read at their flat-equivalent pace`
-            : ""}
-          .
-        </Typography>
-      )}
-    </Stack>
-  );
-}
-
-function latestPerExercise(summary: Summary) {
-  const byExercise = new Map<
-    string,
-    { exercise: string; e1RmKg: number; date: string }
-  >();
-  for (const point of summary.strengthTrend) {
-    const existing = byExercise.get(point.exercise);
-    if (!existing || existing.date < point.date) {
-      byExercise.set(point.exercise, point);
-    }
-  }
-  return [...byExercise.values()].sort((a, b) => b.e1RmKg - a.e1RmKg);
 }

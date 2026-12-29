@@ -1,4 +1,5 @@
 using System.Globalization;
+using aberaTech.Fitness.Api;
 using aberaTech.Fitness.Data;
 using aberaTech.Fitness.Domain;
 using NodaTime;
@@ -56,7 +57,7 @@ public static class SyncSchedule
     {
         var findings = new List<Highlight>();
         // Only the two pulled sources. The phone's row records runs and no
-        // success time, and the digest checks it on its own 48 h rule.
+        // success time, and PhoneQuiet below checks it on its own 48 h rule.
         foreach (var state in states.Where(s => s.LastRunAt is not null))
         {
             (string Label, Duration Limit)? source = state.Source switch
@@ -76,6 +77,23 @@ public static class SyncSchedule
         }
 
         return findings;
+    }
+
+    /// <summary>The iPhone app reports at least once a day. Two days of silence means its sync stopped.</summary>
+    public static readonly Duration PhoneQuietAfter = Duration.FromHours(48);
+
+    /// <summary>The finding for a phone that stopped sending weigh-ins, or null.</summary>
+    public static Highlight? PhoneQuiet(IEnumerable<SyncState> states, Instant now)
+    {
+        var phone = states.SingleOrDefault(s => s.Source == HealthWeights.SyncSource);
+        if (phone?.LastRunAt is not { } last || now - last <= PhoneQuietAfter) return null;
+
+        var days = (int)(now - last).TotalDays;
+        var on = last.InUtc().Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return new Highlight("phone-quiet",
+            $"The iPhone app has sent no weigh-ins for {days} days",
+            $"It last reported on {on}. Open aberaTech on the iPhone: the Apple Health section of the Me tab says what it last did. Last report: {phone.LastOutcome}",
+            Positive: false);
     }
 
     /// <summary>
