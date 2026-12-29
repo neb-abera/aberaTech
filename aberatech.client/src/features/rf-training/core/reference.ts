@@ -8,7 +8,7 @@
  * the questions each one must answer.
  */
 
-import { zones } from "./drills";
+import { HALF_WAVE_M, zones } from "./drills";
 
 export interface Formula {
   name: string;
@@ -20,21 +20,21 @@ export const formulas: Formula[] = [
   {
     name: "Wavelength",
     formula: "λ (m) = 300 / f (MHz)",
-    note: "Feet: 984 / f.",
+    note: "Half a wavelength is 150 / f.",
   },
   {
     name: "Half-wave dipole",
-    formula: "L (ft) = 468 / f (MHz)",
-    note: "Each leg 234 / f. Cut long, trim to the analyzer.",
+    formula: "L (m) = 142.6 / f (MHz)",
+    note: "Each leg 71.3 / f. Cut long, trim to the analyzer.",
   },
   {
     name: "Off-center feed point",
-    formula: "0.14 × (468 / f)",
-    note: "From the center. Tenths of a foot × 12 = inches.",
+    formula: "0.14 × (142.6 / f)",
+    note: "From the center, in meters. The short leg is 0.36 of the wire.",
   },
   {
     name: "Quarter-wave vertical",
-    formula: "L (ft) = 234 / f (MHz)",
+    formula: "L (m) = 71.3 / f (MHz)",
     note: "Needs radials or a counterpoise.",
   },
   {
@@ -84,9 +84,9 @@ export const bandLengths = [1.9, 3.6, 7.1, 10.1, 14.2, 18.1, 21.3, 28.5].map(
   (mhz) => ({
     mhz,
     meters: 300 / mhz,
-    halfWaveFeet: 468 / mhz,
-    legFeet: 234 / mhz,
-    ocfFeet: 0.14 * (468 / mhz),
+    halfWaveMeters: HALF_WAVE_M / mhz,
+    legMeters: HALF_WAVE_M / 2 / mhz,
+    ocfMeters: 0.14 * (HALF_WAVE_M / mhz),
   }),
 );
 

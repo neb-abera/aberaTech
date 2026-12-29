@@ -93,7 +93,7 @@ describe("DxaScansCard", () => {
     ).toContain("Offset +3.3 points");
   });
 
-  it("logs the scan's total mass in kg and lists it in lb", async () => {
+  it("logs the scan's total mass in kg and lists it in kg", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(json({ scans: [], offset: null }))
@@ -119,18 +119,18 @@ describe("DxaScansCard", () => {
     fireEvent.change(screen.getByLabelText("Body fat (%)"), {
       target: { value: "26.6" },
     });
-    fireEvent.change(screen.getByLabelText("Scan weight (lb)"), {
-      target: { value: "174.0" },
+    fireEvent.change(screen.getByLabelText("Scan weight (kg)"), {
+      target: { value: "78.9" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save scan" }));
 
     expect(
-      await screen.findByText("2026-12-16: 26.6% body fat, 174.0 lb"),
+      await screen.findByText("2026-12-16: 26.6% body fat, 78.9 kg"),
     ).toBeTruthy();
     const body = JSON.parse(
       String((fetch.mock.calls[1][1] as RequestInit).body),
     );
-    expect(body.weightKg).toBeCloseTo(78.925, 3);
+    expect(body.weightKg).toBeCloseTo(78.9, 3);
   });
 
   it("refuses a body fat that is not a number before sending anything", async () => {

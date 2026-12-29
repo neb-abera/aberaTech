@@ -75,7 +75,7 @@ describe("the plan", () => {
 
   it("holds the antenna block to a measured standard", () => {
     const wire = plan.find((block) => block.id === "wire");
-    expect(wire?.gate).toContain("three inches");
+    expect(wire?.gate).toContain("eight centimeters");
     expect(wire?.gate).toContain("thirty minutes");
     expect(wire?.gate).toContain("azimuth");
     const ids = wire?.tasks.map((task) => task.id) ?? [];

@@ -72,7 +72,7 @@ beforeAll(() => {
   stubFetch();
   render(<AftEntry onSaved={() => {}} />);
   fireEvent.click(screen.getByRole("button", { name: "Save test" }));
-  screen.getByText(/Deadlift is pounds/);
+  screen.getByText(/Deadlift is a weight/);
   cleanup();
   vi.restoreAllMocks();
 }, 30_000);
@@ -83,8 +83,8 @@ describe("AftEntry", () => {
     const onSaved = vi.fn();
     render(<AftEntry onSaved={onSaved} />);
 
-    fireEvent.change(screen.getByLabelText("Deadlift 3RM (lb)"), {
-      target: { value: "300" },
+    fireEvent.change(screen.getByLabelText("Deadlift 3RM (kg)"), {
+      target: { value: "136.1" },
     });
     fireEvent.change(screen.getByLabelText("Hand-release push-ups"), {
       target: { value: "45" },
@@ -120,8 +120,8 @@ describe("AftEntry", () => {
     const calls = stubFetch();
     render(<AftEntry onSaved={() => {}} />);
 
-    fireEvent.change(screen.getByLabelText("Deadlift 3RM (lb)"), {
-      target: { value: "300" },
+    fireEvent.change(screen.getByLabelText("Deadlift 3RM (kg)"), {
+      target: { value: "136.1" },
     });
     fireEvent.change(screen.getByLabelText("Hand-release push-ups"), {
       target: { value: "45" },
@@ -150,14 +150,14 @@ describe("LoadField", () => {
     loadKg: null,
   };
 
-  it("sends a load typed in pounds as kilograms", async () => {
+  it("sends a load typed in kilograms as it stands", async () => {
     const calls = stubFetch();
     const onSaved = vi.fn();
     const onError = vi.fn();
     render(<LoadField activity={ruck} onSaved={onSaved} onError={onError} />);
 
     const field = screen.getByLabelText("Load for Morning Ruck of 2026-08-02");
-    fireEvent.change(field, { target: { value: "45" } });
+    fireEvent.change(field, { target: { value: "20.4" } });
     fireEvent.blur(field);
 
     // onSaved fires once the server has answered, so by then the request is
@@ -178,9 +178,9 @@ describe("LoadField", () => {
     const field = screen.getByLabelText(
       "Load for Morning Ruck of 2026-08-02",
     ) as HTMLInputElement;
-    fireEvent.change(field, { target: { value: "44" } });
+    fireEvent.change(field, { target: { value: "20" } });
     fireEvent.click(screen.getByRole("button", { name: "Switch load unit" }));
 
-    expect(field.value).toBe("20");
+    expect(field.value).toBe("44");
   });
 });

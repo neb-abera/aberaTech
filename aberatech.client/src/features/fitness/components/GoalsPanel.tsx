@@ -34,13 +34,23 @@ import {
   saveGoalsDue,
 } from "../core/api";
 import { filedRowFor, filingPlan } from "../core/filings";
-import { formatChance, formatSeconds } from "../core/format";
+import {
+  formatChance,
+  formatLbAsKg,
+  formatPace,
+  formatSeconds,
+  goalName,
+  milePaceToKm,
+} from "../core/format";
 import { FiledBlock, FilingLine } from "./FiledPredictions";
 import GoalPage, { type OpenTab } from "./GoalPage";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
 
-/** A goal's number in the unit the athlete wrote it in. */
+/**
+ * A goal's number in metric units. The workbook holds pounds and minutes a
+ * mile. The page shows kilograms and minutes a kilometer.
+ */
 export function formatGoalValue(unit: string, value: number): string {
   switch (unit) {
     case "s": {
@@ -53,11 +63,11 @@ export function formatGoalValue(unit: string, value: number): string {
       return formatSeconds(value);
     }
     case "s/mi":
-      return `${formatSeconds(value)}/mi`;
+      return formatPace(milePaceToKm(value));
     case "reps":
       return `${Math.round(value)} reps`;
     case "lb":
-      return `${Number(value.toFixed(1))} lb`;
+      return formatLbAsKg(value);
     case "%":
       return `${Number(value.toFixed(1))}%`;
     case "m":
@@ -294,7 +304,7 @@ function Terms() {
 const WRAP_ON_PHONE = { xs: "normal", xl: "nowrap" } as const;
 
 // A goal tag wraps inside its cell on a phone, so a long one such as
-// "Evoke SFAS-ready 250 lb ×5" never pushes the Forecast column off the card.
+// "Evoke SFAS-ready 113.4 kg ×5" never pushes the Forecast column off the card.
 // The theme caps a small chip at 20 px (dataDisplay.tsx). Below xl the cap is
 // lifted so a wrapped tag grows around its lines: on 2026-12-18 seven tags
 // spilled over their goals on a 402 px iPhone. A 10 px radius is the same
@@ -380,7 +390,7 @@ function GoalLine({
             underline="hover"
             sx={{ textAlign: "left", color: "text.primary" }}
           >
-            {row.label}
+            {goalName(row.label)}
           </Link>
         </TableCell>
         <TableCell align="right" sx={{ whiteSpace: WRAP_ON_PHONE }}>
@@ -478,7 +488,7 @@ function GoalLine({
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
               aria-controls={detailId}
-              aria-label={`Forecast for ${row.label}`}
+              aria-label={`Forecast for ${goalName(row.label)}`}
             >
               {forecast.probability !== null
                 ? formatChance(forecast.probability)
@@ -567,13 +577,15 @@ export function agoWords(days: number): string {
 export function gapText(row: GoalRow, value: number): string | null {
   if (row.goal === null) return null;
   const raw = row.lowerIsBetter ? value - row.goal : row.goal - value;
-  // The gap keeps the goal's precision: tenths only for a goal in tenths.
-  const gap = Number.isInteger(row.goal) ? Math.round(raw) : raw;
+  // The gap keeps the goal's precision: tenths only for a goal in tenths. A
+  // unit the page converts is rounded once, after the conversion.
+  const converted = row.unit === "lb" || row.unit === "s/mi";
+  const gap = Number.isInteger(row.goal) && !converted ? Math.round(raw) : raw;
   if (gap <= 0) return "goal met";
   const amount =
     row.unit === "%"
       ? `${Number(gap.toFixed(1))} percentage points`
-      : formatGoalValue(row.unit, gap).replace("/mi", " a mile");
+      : formatGoalValue(row.unit, gap).replace("/km", " a km");
   return `${amount} to go`;
 }
 

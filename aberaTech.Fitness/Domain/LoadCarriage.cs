@@ -194,8 +194,8 @@ public static class LoadCarriage
                 Citations.PandolfLoadCarriage.Id)
             .Add(
                 "Speed the two agree at",
-                Text($"{speed:0.00} m/s under {loadKg * BodyMass.PoundsPerKg:0} lb ({loadKg:0.0} kg)"),
-                Text($"{Format.Clock(1609.344 / speed)}/mile, {Format.Clock(seconds)} for {Format.Distance(distanceMeters)}"),
+                Text($"{speed:0.00} m/s under {loadKg:0.0} kg"),
+                Text($"{Format.Clock(1000 / speed)}/km, {Format.Clock(seconds)} for {Format.Distance(distanceMeters)}"),
                 Citations.SfasCompetitive.Id)
             .Steps;
     }

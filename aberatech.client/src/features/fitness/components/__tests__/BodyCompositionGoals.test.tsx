@@ -21,7 +21,7 @@ const neb: BodyComposition = {
 describe("BodyCompositionGoals", () => {
   it("says how the weight and body fat goals are tied", () => {
     expect(tiedSentence(neb)).toBe(
-      "From 26.6% at 173.4 lb, you carry 127.3 lb of lean mass. 10% body fat needs about 134 lb as most lifters cut, or 141 lb if you keep all your lean mass. 10% at your 165 lb goal needs 149 lb of lean mass, 21 lb more than today.",
+      "From 26.6% at 78.7 kg, you carry 57.7 kg of lean mass. 10% body fat needs about 60.8 kg as most lifters cut, or 64.1 kg if you keep all your lean mass. 10% at your 74.8 kg goal needs 67.4 kg of lean mass, 9.6 kg more than today.",
     );
   });
 

@@ -7,11 +7,17 @@ import type {
   GoalForecast,
   Summary,
 } from "./api";
-import { ladder, MILE_METERS, nextMonday, PLAN_LEVELS } from "./buildWeek";
+import {
+  ladder,
+  MILE_METERS,
+  nextMonday,
+  PLAN_LEVELS,
+  planKm,
+} from "./buildWeek";
 import { weekText } from "./format";
 
 /** The plan the build opens. Neb, 2026-12-17: the build first, Daniels next. */
-export const PLAN_NAME = "Daniels' 45-mile 1,500 m to 2-mile plan";
+export const PLAN_NAME = "Daniels' 72 km (45-mile) 1,500 m to 2-mile plan";
 
 /** Daniels' 1,500 m to 2-mile plan runs 24 weeks. */
 export const PLAN_WEEKS = 24;
@@ -28,8 +34,9 @@ function iso(date: Date): string {
 
 /**
  * The plan as the Training tab's mileage build states it today: the log's
- * week, raised to 45 miles by Daniels' rule, then his 24-week plan. The
- * hours are at Easy pace. Null without an Easy pace or a logged week.
+ * week, raised to 72 km (45 miles) by Daniels' rule, then his 24-week plan. The
+ * hours are at Easy pace. A filing keeps whole miles, as Daniels states the
+ * plan. Null without an Easy pace or a logged week.
  */
 export function filingPlan(
   summary: Summary,
@@ -43,7 +50,7 @@ export function filingPlan(
     (((band.fastSecPerKm + band.slowSecPerKm) / 2) * MILE_METERS) / 1000;
   const startMiles = Math.max(3, Math.round((hours * 3600) / easy));
   const target = PLAN_LEVELS[0];
-  const steps = ladder(startMiles, BUILD_RUNS, nextMonday(today));
+  const steps = ladder(planKm(startMiles), BUILD_RUNS, nextMonday(today));
   const opens = steps.find((s) => s.opens === target) ?? steps[0];
 
   const buildEnds = new Date(`${opens.starts}T00:00:00Z`);

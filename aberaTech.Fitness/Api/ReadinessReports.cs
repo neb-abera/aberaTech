@@ -284,7 +284,7 @@ internal static class ReadinessReports
                 var scaled = best.DurationSeconds * TwelveMiles / best.DistanceMeters!.Value;
                 measurements[metric] = new Measurement(
                     metric, scaled, Basis.Measured,
-                    Text($"{Format.Distance(best.DistanceMeters.Value)} at {best.LoadKg!.Value * BodyMass.PoundsPerKg:0} lb on {timed.Date:yyyy-MM-dd}"),
+                    Text($"{Format.Distance(best.DistanceMeters.Value)} at {best.LoadKg!.Value:0.#} kg on {timed.Date:yyyy-MM-dd}"),
                     timed.Date,
                     SourceName(best.Source));
             }
@@ -293,7 +293,7 @@ internal static class ReadinessReports
                 measurements[metric] = Modeled(
                     metric,
                     LoadCarriage.PredictSeconds(row.StartVdot, body, loadKg, TwelveMiles),
-                    Text($"load-carriage model from your VDOT {row.StartVdot:0.0} at {body * BodyMass.PoundsPerKg:0} lb bodyweight; no timed twelve-mile at this load in the last {MeasurementWindowDays} days"),
+                    Text($"load-carriage model from your VDOT {row.StartVdot:0.0} at {body:0.#} kg bodyweight; no timed twelve-mile at this load in the last {MeasurementWindowDays} days"),
                     row.VdotMeasuredOn,
                     Text($"{row.AnchorSource ?? (row.VdotMeasuredOn is null ? "the default VDOT" : "the VDOT in your profile")} and your latest weigh-in"),
                     Models.LoadCarriage);
@@ -386,7 +386,7 @@ internal static class ReadinessReports
 
         measurements[SelectionReadiness.Metrics.FarmersCarryMeters] = new Measurement(
             SelectionReadiness.Metrics.FarmersCarryMeters, best.DistanceMeters, Basis.Measured,
-            Text($"{best.TotalLoadKg * BodyMass.PoundsPerKg:0} lb total ({best.TotalLoadKg / 2 * BodyMass.PoundsPerKg:0} lb a hand, as logged) on {best.Date:yyyy-MM-dd}, against {w.WeightKg * Carries.StandardBodyweightMultiple * BodyMass.PoundsPerKg:0} lb needed at {w.WeightKg * BodyMass.PoundsPerKg:0} lb bodyweight"),
+            Text($"{best.TotalLoadKg:0.#} kg total ({best.TotalLoadKg / 2:0.#} kg a hand, as logged) on {best.Date:yyyy-MM-dd}, against {w.WeightKg * Carries.StandardBodyweightMultiple:0.#} kg needed at {w.WeightKg:0.#} kg bodyweight"),
             best.Date,
             Sources.Hevy);
     }
@@ -455,10 +455,10 @@ internal static class ReadinessReports
             // the single is the estimate itself. The evidence names the set, so
             // the reps it came from are on the page.
             var repMaxKg = reps == 1 ? recent.E1Rm : recent.E1Rm / (1 + reps / 30.0);
-            var set = Text($"{recent.Best.WeightKg * BodyMass.PoundsPerKg:0} lb × {recent.Best.Reps} on {recent.Date:yyyy-MM-dd}");
+            var set = Text($"{recent.Best.WeightKg:0.#} kg × {recent.Best.Reps} on {recent.Date:yyyy-MM-dd}");
             var evidence = reps == 1
-                ? Text($"{set}, an Epley one-rep max of {recent.E1Rm * BodyMass.PoundsPerKg:0} lb. Sets above {OneRepMax.MaxTrustworthyReps} reps are not counted")
-                : Text($"{repMaxKg * BodyMass.PoundsPerKg:0} lb for {reps}, from {set} (an Epley one-rep max of {recent.E1Rm * BodyMass.PoundsPerKg:0} lb). Sets above {OneRepMax.MaxTrustworthyReps} reps are not counted");
+                ? Text($"{set}, an Epley one-rep max of {recent.E1Rm:0.#} kg. Sets above {OneRepMax.MaxTrustworthyReps} reps are not counted")
+                : Text($"{repMaxKg:0.#} kg for {reps}, from {set} (an Epley one-rep max of {recent.E1Rm:0.#} kg). Sets above {OneRepMax.MaxTrustworthyReps} reps are not counted");
 
             if (poundsMetric is not null)
             {
@@ -470,7 +470,7 @@ internal static class ReadinessReports
             {
                 measurements[bodyweightMetric] = new Measurement(
                     bodyweightMetric, repMaxKg / w.WeightKg, Basis.Modeled,
-                    Text($"{evidence}, over {w.WeightKg * BodyMass.PoundsPerKg:0} lb bodyweight"), recent.Date,
+                    Text($"{evidence}, over {w.WeightKg:0.#} kg bodyweight"), recent.Date,
                     Text($"{Sources.Hevy} and your latest weigh-in"), Models.Epley(reps));
             }
         }
@@ -635,7 +635,7 @@ internal static class ReadinessReports
         if (weight is { } w)
         {
             Prefer(measurements, SelectionReadiness.Metrics.DeadliftTripleToBodyweight, latest.DeadliftKg / w.WeightKg, lowerIsBetter: false,
-                Text($"{evidence}, over {w.WeightKg * BodyMass.PoundsPerKg:0} lb bodyweight"), on, Sources.Aft);
+                Text($"{evidence}, over {w.WeightKg:0.#} kg bodyweight"), on, Sources.Aft);
         }
     }
 

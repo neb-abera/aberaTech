@@ -29,7 +29,7 @@ const body = (bodyFatPercent: number | null, weightKg = 77.1): BodyReport => ({
 });
 
 describe("youRows", () => {
-  it("matches the Notion page at 170 lb and 18% estimated", () => {
+  it("matches the Notion page at 77.1 kg and 18% estimated", () => {
     const [now, target] = youRows(body(null));
     expect(now.label).toMatch(/estimated/);
     expect(Math.round(now.leanKg * 2.20462)).toBe(139);
@@ -67,7 +67,7 @@ describe("youRows with a DXA scan", () => {
     expect(dxa.method).toBe("DXA");
     expect(dxa.bodyFat).toBe(26.6);
     expect(now.bodyFat).toBe(25.34);
-    expect(target.label).toBe("You at 160 lb, DXA lean mass held");
+    expect(target.label).toBe("You at 72.6 kg, DXA lean mass held");
     expect(target.leanKg).toBeCloseTo(dxa.leanKg, 6);
   });
 
@@ -143,9 +143,10 @@ describe("leanMassPoints", () => {
 });
 
 describe("rateLine", () => {
-  it("checks the 17 Dec plan of 1 kg a week at 174 lb against Helms", () => {
+  it("checks the 17 Dec plan of 1 kg a week at 78.9 kg against Helms", () => {
     const line = rateLine(174 / 2.20462, 1);
-    expect(line).toContain("2.2 lb a week");
+    expect(line).toContain("1.00 kg a week");
+    expect(line).not.toContain("lb");
     expect(line).toContain("1.27%");
     expect(line).toContain("above Helms' 0.5 to 1%");
   });

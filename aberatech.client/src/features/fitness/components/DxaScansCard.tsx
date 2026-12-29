@@ -14,8 +14,8 @@ import {
   fetchBodyFatCalibration,
   logDxaScan,
 } from "../core/api";
-
-const KG_PER_LB = 0.45359237;
+import { formatKg } from "../core/format";
+import UnitField from "./UnitField";
 
 const signed = (points: number) =>
   `${points >= 0 ? "+" : "−"}${Math.abs(points).toFixed(1)}`;
@@ -35,7 +35,7 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
     return local.toISOString().slice(0, 10);
   });
   const [bodyFat, setBodyFat] = React.useState("");
-  const [weightLb, setWeightLb] = React.useState("");
+  const [weightKg, setWeightKg] = React.useState<number | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   const refresh = React.useCallback(() => {
@@ -52,16 +52,15 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
       setError("Body fat must be a number of percent.");
       return;
     }
-    const pounds = weightLb.trim() === "" ? null : Number(weightLb);
-    if (pounds !== null && !Number.isFinite(pounds)) {
-      setError("The scan's weight must be a number of pounds.");
+    if (weightKg !== null && !Number.isFinite(weightKg)) {
+      setError("The scan's weight must be a number.");
       return;
     }
     try {
-      await logDxaScan(date, fat, pounds === null ? null : pounds * KG_PER_LB);
+      await logDxaScan(date, fat, weightKg);
       setError(null);
       setBodyFat("");
-      setWeightLb("");
+      setWeightKg(null);
       refresh();
       onSaved();
     } catch (failure) {
@@ -113,12 +112,13 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
             onChange={(event) => setBodyFat(event.target.value)}
             sx={{ width: 140 }}
           />
-          <TextField
-            label="Scan weight (lb)"
-            value={weightLb}
-            onChange={(event) => setWeightLb(event.target.value)}
+          <UnitField
+            label="Scan weight"
+            quantity="mass"
+            value={weightKg}
+            onChange={setWeightKg}
             helperText="Total Mass on the report"
-            sx={{ width: 160 }}
+            sx={{ width: 180 }}
           />
           <Button
             variant="contained"
@@ -162,8 +162,7 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
               >
                 <Typography variant="body2" sx={{ minWidth: 200 }}>
                   {scan.date}: {scan.bodyFatPercent.toFixed(1)}% body fat
-                  {scan.weightKg != null &&
-                    `, ${(scan.weightKg / KG_PER_LB).toFixed(1)} lb`}
+                  {scan.weightKg != null && `, ${formatKg(scan.weightKg)}`}
                 </Typography>
                 <IconButton
                   size="small"

@@ -16,13 +16,39 @@ export function formatPace(secPerKm: number): string {
   return `${formatSeconds(secPerKm)}/km`;
 }
 
-/** Kilograms to a whole-pound label, for a lifter who thinks in pounds. */
+const KM_PER_MILE = 1.609344;
+
+/** Kilograms to pounds, for a value typed or stored in pounds. */
 export function kgToLb(kg: number): number {
   return kg * 2.2046226218;
 }
 
 export function lbToKg(lb: number): number {
   return lb / 2.2046226218;
+}
+
+/** Kilograms to one decimal, trimmed: "158.8 kg", "165 kg". */
+export function formatKg(kg: number): string {
+  return `${Number(kg.toFixed(1))} kg`;
+}
+
+/** Whether two weights print as the same kilograms. */
+export function sameKg(a: number, b: number): boolean {
+  return formatKg(a) === formatKg(b);
+}
+
+/** A value stored in pounds, as kilograms. */
+export function formatLbAsKg(lb: number): string {
+  return formatKg(lbToKg(lb));
+}
+
+/** Seconds a mile, as goals are stored, to seconds a kilometer. */
+export function milePaceToKm(secPerMile: number): number {
+  return secPerMile / KM_PER_MILE;
+}
+
+export function kmPaceToMile(secPerKm: number): number {
+  return secPerKm * KM_PER_MILE;
 }
 
 /** Months-from-now to a "Mar 2027" label, anchored at the current month. */
@@ -42,8 +68,8 @@ const METRIC_LABELS: Record<string, string> = {
   "run-5mi": "5-mile run",
   "run-10mi": "10-mile run",
   "ruck-12mi": "12-mile ruck",
-  "ruck-12mi-45lb": "12-mile ruck at 45 lb",
-  "ruck-12mi-35lb": "12-mile ruck at 35 lb",
+  "ruck-12mi-45lb": "12-mile ruck at 20.4 kg (45 lb)",
+  "ruck-12mi-35lb": "12-mile ruck at 15.9 kg (35 lb)",
   "pull-ups": "Pull-ups",
   "hand-release-push-ups": "Hand-release push-ups",
   "push-ups": "Push-ups",
@@ -64,22 +90,21 @@ const METRIC_LABELS: Record<string, string> = {
 };
 
 /**
- * A readiness value in the unit its requirement is stated in. Loads and
- * lifts are shown in both pounds and kilograms: the standards are written
- * in pounds and the log keeps kilograms.
+ * A readiness value in metric units. The server keeps lifts in pounds and
+ * threshold pace in seconds a mile, and both are converted here.
  */
 export function formatRequirement(unit: string, value: number): string {
   switch (unit) {
     case "s":
       return formatSeconds(value);
     case "s/mi":
-      return `${formatSeconds(value)}/mile`;
+      return formatPace(milePaceToKm(value));
     case "reps":
       return `${Math.round(value)} reps`;
     case "xbw":
       return `${value.toFixed(2)}× bodyweight`;
     case "lb":
-      return `${Math.round(value)} lb (${Math.round(lbToKg(value))} kg)`;
+      return formatLbAsKg(value);
     case "pts":
       return `${Math.round(value)} pts`;
     case "%":
@@ -91,16 +116,11 @@ export function formatRequirement(unit: string, value: number): string {
   }
 }
 
-/** A load in both units, for a ruck that was carried in one of them. */
-export function formatLoad(loadKg: number): string {
-  return `${Math.round(kgToLb(loadKg))} lb (${Number(loadKg.toFixed(1))} kg)`;
-}
-
 export function metricLabel(metric: string): string {
   return METRIC_LABELS[metric] ?? metric;
 }
 
-const MILE_METERS = 1609.344;
+const MILE_METERS = KM_PER_MILE * 1000;
 
 /** Distance units an athlete actually types, and what one of each is in meters. */
 export const DISTANCE_UNITS = {
@@ -155,11 +175,6 @@ export function parseClock(text: string): number | null {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
-/** Seconds per kilometer expressed per mile, for a runner who thinks in miles. */
-export function perMile(secPerKm: number): number {
-  return secPerKm * (MILE_METERS / 1000);
-}
-
 /** A months-from-now count as a date, for a deadline the athlete set by date. */
 export function monthsUntil(isoDate: string, from: Date = new Date()): number {
   const target = new Date(`${isoDate}T00:00:00`);
@@ -204,4 +219,13 @@ export function weekText(
     .map((c) => `${c.hours.toFixed(1)} h ${c.label}`)
     .join(", ");
   return `At ${run}, ${lift}, and ${total.toFixed(1)} h of other cardio (${parts}, counted as ${counted.toFixed(1)} h of running)`;
+}
+
+/**
+ * A goal row's name without its pace unit. The workbook names one row
+ * "Aerobic threshold pace (flat, per mile)", and the page prints that pace
+ * per kilometer.
+ */
+export function goalName(label: string): string {
+  return label.replace(/, per mile\)/i, ")").replace(/ \(per mile\)/i, "");
 }

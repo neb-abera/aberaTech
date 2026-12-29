@@ -1308,20 +1308,20 @@
   "highlights": [
     {
       "kind": "strength-pr",
-      "headline": "Squat (Barbell): new estimated 1RM 325 lb",
-      "evidence": "Previous best 323 lb; Epley estimate from 2026-06-12.",
+      "headline": "Squat (Barbell): new estimated 1RM 147.6 kg",
+      "evidence": "Previous best 146.6 kg; Epley estimate from 2026-06-12.",
       "positive": true
     },
     {
       "kind": "strength-pr",
-      "headline": "Deadlift (Barbell): new estimated 1RM 368 lb",
-      "evidence": "Previous best 366 lb; Epley estimate from 2026-06-14.",
+      "headline": "Deadlift (Barbell): new estimated 1RM 166.9 kg",
+      "evidence": "Previous best 166 kg; Epley estimate from 2026-06-14.",
       "positive": true
     },
     {
       "kind": "strength-pr",
-      "headline": "Bench Press (Barbell): new estimated 1RM 234 lb",
-      "evidence": "Previous best 233 lb; Epley estimate from 2026-06-14.",
+      "headline": "Bench Press (Barbell): new estimated 1RM 106 kg",
+      "evidence": "Previous best 105.5 kg; Epley estimate from 2026-06-14.",
       "positive": true
     },
     {
@@ -1634,8 +1634,8 @@
         },
         {
           "label": "Speed the two agree at",
-          "expression": "1.90 m/s under 45 lb (20.4 kg)",
-          "value": "14:06/mile, 2:49:18 for 12-mile",
+          "expression": "1.90 m/s under 20.4 kg",
+          "value": "8:46/km, 2:49:18 for 12-mile",
           "citationId": "sfas-competitive"
         }
       ]
@@ -2549,7 +2549,7 @@
         "steps": [
           {
             "label": "3-rep max deadlift",
-            "expression": "309 lb on the 32-36 band, men\u0027s/combat scale",
+            "expression": "140 kg on the 32-36 band, men\u0027s/combat scale",
             "value": "91 points",
             "citationId": "army-aft-2025"
           },
@@ -2633,7 +2633,7 @@
         "steps": [
           {
             "label": "3-rep max deadlift",
-            "expression": "265 lb on the 32-36 band, men\u0027s/combat scale",
+            "expression": "120 kg on the 32-36 band, men\u0027s/combat scale",
             "value": "83 points",
             "citationId": "army-aft-2025"
           },

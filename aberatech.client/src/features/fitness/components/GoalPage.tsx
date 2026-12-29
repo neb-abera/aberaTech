@@ -15,7 +15,15 @@ import {
   saveWorkbookGoal,
   WorkbookSaveError,
 } from "../core/api";
-import { formatSeconds, parseClock } from "../core/format";
+import {
+  formatSeconds,
+  goalName,
+  kgToLb,
+  kmPaceToMile,
+  lbToKg,
+  milePaceToKm,
+  parseClock,
+} from "../core/format";
 import AftEntry from "./AftEntry";
 import WeightFatTable, { BODY_FAT, BODYWEIGHT } from "./BodyCompositionGoals";
 import BodyCompositionResearchCard from "./BodyCompositionResearchCard";
@@ -27,12 +35,13 @@ import PlacesCard from "./PlacesCard";
 import TestProtocolCard from "./TestProtocolCard";
 import ThresholdsCard from "./ThresholdsCard";
 import TreadmillGradeCard from "./TreadmillGradeCard";
+import UnitField from "./UnitField";
 import WeightPlanCard from "./WeightPlanCard";
 
 /** Opens another tab of the console, at one of its sections. */
 export type OpenTab = (tab: string, part?: string) => void;
 
-/** The goals a row can hold, as the server bounds them. */
+/** The goals a row can hold, in the row's own unit, as the server bounds them. */
 export const GOAL_BOUNDS: Readonly<Record<string, [number, number]>> = {
   s: [1, 86399],
   "s/mi": [180, 1800],
@@ -44,9 +53,46 @@ export const GOAL_BOUNDS: Readonly<Record<string, [number, number]>> = {
 
 const isTime = (unit: string) => unit === "s" || unit === "s/mi";
 
+/**
+ * The rows the workbook holds in pounds or minutes a mile. The page shows and
+ * takes them in metric, and saves them in the row's own unit.
+ */
+const CONVERTED: Readonly<
+  Record<
+    string,
+    {
+      quantity: "mass" | "pace";
+      suffix: string;
+      toMetric: (value: number) => number;
+      /** Rounded past what a screen shows, so 74.84 kg saves as 165 lb. */
+      toRow: (value: number) => number;
+    }
+  >
+> = {
+  lb: {
+    quantity: "mass",
+    suffix: " kg",
+    toMetric: lbToKg,
+    toRow: (kg) => Number(kgToLb(kg).toFixed(2)),
+  },
+  "s/mi": {
+    quantity: "pace",
+    suffix: "/km",
+    toMetric: milePaceToKm,
+    toRow: (secPerKm) => Number(kmPaceToMile(secPerKm).toFixed(1)),
+  },
+};
+
 /** The goal as it is typed: m:ss for a time, the bare number otherwise. */
 export function goalText(unit: string, value: number | null): string {
   if (value === null) return "";
+  const converted = CONVERTED[unit];
+  if (converted) {
+    const metric = converted.toMetric(value);
+    return converted.quantity === "pace"
+      ? formatSeconds(metric)
+      : String(Number(metric.toFixed(1)));
+  }
   if (!isTime(unit)) return String(Number(value.toFixed(1)));
   // A sprint is timed to the tenth.
   if (!Number.isInteger(value) && value < 600) {
@@ -76,6 +122,27 @@ export function parseGoal(
         ? `Enter a time from ${formatSeconds(min)} to ${formatSeconds(max)}.`
         : `Enter ${min} to ${max} ${unit}.`,
     };
+  }
+  return { value };
+}
+
+/** A goal typed in metric units as the row's own, or why it cannot be one. */
+export function goalFromMetric(
+  unit: string,
+  metric: number | null,
+): { value: number } | { error: string } {
+  const converted = CONVERTED[unit];
+  const pace = converted?.quantity === "pace";
+  if (!converted || metric === null || !Number.isFinite(metric)) {
+    return {
+      error: pace ? "Enter a pace, such as 4:58." : "Enter a number.",
+    };
+  }
+  const value = converted.toRow(metric);
+  const [min, max] = GOAL_BOUNDS[unit];
+  if (value < min || value > max) {
+    const [low, high] = [min, max].map((bound) => goalText(unit, bound));
+    return { error: `Enter ${low} to ${high}${converted.suffix}.` };
   }
   return { value };
 }
@@ -346,7 +413,7 @@ function InputList({
                 "&:hover": { bgcolor: "action.hover" },
               }}
             >
-              <span>{item.label}</span>
+              <span>{goalName(item.label)}</span>
               <Typography
                 component="span"
                 variant="caption"
@@ -362,7 +429,7 @@ function InputList({
             {item.panel ? (
               <Box
                 component="section"
-                aria-label={item.label}
+                aria-label={goalName(item.label)}
                 sx={{
                   p: { xs: 1, sm: 1.5 },
                   borderTop: 1,
@@ -443,9 +510,14 @@ function GoalEditor({
 }) {
   const [text, setText] = React.useState(goalText(row.unit, row.goal));
   const [status, setStatus] = React.useState<Saving>(null);
+  const converted = CONVERTED[row.unit];
+  const metricGoal =
+    converted && row.goal !== null ? converted.toMetric(row.goal) : null;
+  const [metric, setMetric] = React.useState(metricGoal);
   React.useEffect(() => {
     setText(goalText(row.unit, row.goal));
-  }, [row.unit, row.goal]);
+    setMetric(metricGoal);
+  }, [row.unit, row.goal, metricGoal]);
 
   const pinned = row.goalBasisLabel?.startsWith("pinned") ?? false;
   const setHere = row.goalBasisLabel === "set on this page";
@@ -489,7 +561,9 @@ function GoalEditor({
   }
 
   const save = async () => {
-    const parsed = parseGoal(row.unit, text);
+    const parsed = converted
+      ? goalFromMetric(row.unit, metric)
+      : parseGoal(row.unit, text);
     if ("error" in parsed) {
       setStatus({ ok: false, text: parsed.error });
       return;
@@ -525,29 +599,49 @@ function GoalEditor({
         spacing={1}
         sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
       >
-        <TextField
-          label={`Goal (${isTime(row.unit) ? (row.unit === "s/mi" ? "m:ss a mile" : "time") : row.unit})`}
-          size="small"
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setStatus(null);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") void save();
-          }}
-          slotProps={{
-            htmlInput: {
-              inputMode: isTime(row.unit) ? "text" : "decimal",
-              "aria-label": `${row.label} goal`,
-            },
-          }}
-          sx={{ width: 170 }}
-        />
+        {converted ? (
+          <UnitField
+            label="Goal"
+            quantity={converted.quantity}
+            size="small"
+            value={metric}
+            onChange={(value) => {
+              setMetric(value);
+              setStatus(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void save();
+            }}
+            slotProps={{
+              htmlInput: { "aria-label": `${goalName(row.label)} goal` },
+            }}
+            sx={{ width: 170 }}
+          />
+        ) : (
+          <TextField
+            label={`Goal (${isTime(row.unit) ? "time" : row.unit})`}
+            size="small"
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              setStatus(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void save();
+            }}
+            slotProps={{
+              htmlInput: {
+                inputMode: isTime(row.unit) ? "text" : "decimal",
+                "aria-label": `${goalName(row.label)} goal`,
+              },
+            }}
+            sx={{ width: 170 }}
+          />
+        )}
         <Button
           variant="outlined"
           onClick={() => void save()}
-          aria-label={`Save the ${row.label} goal`}
+          aria-label={`Save the ${goalName(row.label)} goal`}
         >
           Save
         </Button>
@@ -557,7 +651,7 @@ function GoalEditor({
         {row.goalColumn === "D" ? " (Ideal column)" : " (2027 column)"} of{" "}
         {where}. The page keeps no copy.
         {setHere && row.sheetGoal != null
-          ? ` Set on this page before goals were saved to the sheet. The sheet says ${goalText(row.unit, row.sheetGoal)}${row.unit === "%" ? "%" : ""}. Saving puts this goal in the sheet.`
+          ? ` Set on this page before goals were saved to the sheet. The sheet says ${goalText(row.unit, row.sheetGoal)}${converted?.suffix ?? (row.unit === "%" ? "%" : "")}. Saving puts this goal in the sheet.`
           : ""}
       </Typography>
       {status ? (

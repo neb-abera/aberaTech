@@ -598,7 +598,7 @@ public static class FitnessEndpoints
 
             if (update.WeightPlanKgPerWeek is <= 0 or > MaxWeightPlanKgPerWeek)
             {
-                return Fail("A weight plan loses more than 0 and at most 1.5 kg (3.3 lb) a week.");
+                return Fail("A weight plan loses more than 0 and at most 1.5 kg a week.");
             }
 
             if (update.WeightPlanKgPerWeek is not null && update.GoalWeightKg is null)

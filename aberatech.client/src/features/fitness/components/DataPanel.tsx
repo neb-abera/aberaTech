@@ -33,12 +33,13 @@ import {
   syncIntervalsIcu,
   uploadFile,
 } from "../core/api";
-import { formatSeconds, lbToKg } from "../core/format";
+import { formatKg, formatSeconds } from "../core/format";
 import AftEntry from "./AftEntry";
 import DxaScansCard from "./DxaScansCard";
 import FbiEntry from "./FbiEntry";
 import LoadField from "./LoadField";
 import ProfileCard from "./ProfileCard";
+import UnitField from "./UnitField";
 
 /**
  * The pipes: file uploads for the zero-cost paths, the Hevy API button when a
@@ -370,22 +371,21 @@ export function WeighIn({ onSaved }: { onSaved: () => void }) {
     const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
     return local.toISOString().slice(0, 10);
   });
-  const [pounds, setPounds] = React.useState("");
+  const [weightKg, setWeightKg] = React.useState<number | null>(null);
   const [bodyFat, setBodyFat] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState<string | null>(null);
 
   const save = async () => {
-    const lb = Number(pounds);
-    if (!Number.isFinite(lb) || lb <= 0) {
-      setError("Weight must be a number of pounds.");
+    if (weightKg === null || !(weightKg > 0)) {
+      setError("Weight must be a number above 0.");
       return;
     }
     const fat = bodyFat.trim() === "" ? null : Number(bodyFat);
     try {
-      await saveBodyMetric(date, lbToKg(lb), fat);
+      await saveBodyMetric(date, weightKg, fat);
       setError(null);
-      setSaved(`Saved: ${lb} lb on ${date}.`);
+      setSaved(`Saved: ${formatKg(weightKg)} on ${date}.`);
       onSaved();
     } catch {
       setSaved(null);
@@ -411,11 +411,12 @@ export function WeighIn({ onSaved }: { onSaved: () => void }) {
             onChange={(event) => setDate(event.target.value)}
             slotProps={{ inputLabel: { shrink: true } }}
           />
-          <TextField
-            label="Weight (lb)"
-            value={pounds}
-            onChange={(event) => setPounds(event.target.value)}
-            sx={{ width: 140 }}
+          <UnitField
+            label="Weight"
+            quantity="mass"
+            value={weightKg}
+            onChange={setWeightKg}
+            sx={{ width: 180 }}
           />
           <TextField
             label="Body fat % (optional)"

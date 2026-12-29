@@ -14,7 +14,7 @@ function axisLabel(factor: FactorName, value: number): string {
     case "Months":
       return `${value.toFixed(0)}mo`;
     case "RaceMassKg":
-      return `${(value * 2.2046226218).toFixed(0)}lb`;
+      return `${value.toFixed(0)} kg`;
     default:
       return `${value.toFixed(1)}h`;
   }
@@ -26,7 +26,7 @@ function axisLabel(factor: FactorName, value: number): string {
  *
  * This is the line worth having. A single answer says "nine hours a week";
  * this says "nine hours at your current compliance, or seven if you never miss
- * a session, or eight if you also drop four pounds". That is the trade the athlete is
+ * a session, or eight if you also drop two kilograms". That is the trade the athlete is
  * actually making, drawn rather than described.
  */
 function isoline(

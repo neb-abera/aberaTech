@@ -110,10 +110,10 @@ public static class SelectionReadiness
     public static string Describe(string unit, double value) => unit switch
     {
         Units.Seconds => Format.Clock(value),
-        Units.SecondsPerMile => Text($"{Format.Clock(value)}/mile"),
+        Units.SecondsPerMile => Format.PaceFromMile(value),
         Units.Reps => Text($"{value:0} reps"),
         Units.Bodyweights => Text($"{value:0.00}× bodyweight"),
-        Units.Pounds => Text($"{value:0} lb ({value / BodyMass.PoundsPerKg:0} kg)"),
+        Units.Pounds => Text($"{BodyMass.Kg(value):0.#} kg"),
         Units.Points => Text($"{value:0} pts"),
         Units.Percent => Text($"{value:0.#}%"),
         Units.Meters => Text($"{value:0} m"),

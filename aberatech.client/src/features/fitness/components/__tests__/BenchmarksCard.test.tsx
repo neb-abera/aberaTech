@@ -7,9 +7,9 @@ import {
   formatMark,
   LEVELS,
   ordinal,
-  paceOf,
   placeFor,
   ROAD_RACES,
+  secPerKm,
 } from "../../core/benchmarks";
 import BenchmarksCard from "../BenchmarksCard";
 
@@ -24,10 +24,8 @@ describe("benchmarks", () => {
     expect(formatMark(65.05)).toBe("1:05.05");
   });
 
-  it("turns a time over a distance into pace per km and per mile", () => {
-    const pace = paceOf(578.1, 3200);
-    expect(pace.perKm).toBeCloseTo(180.66, 2);
-    expect(pace.perMile).toBeCloseTo(290.74, 2);
+  it("turns a time over a distance into seconds per km", () => {
+    expect(secPerKm(578.1, 3200)).toBeCloseTo(180.66, 2);
   });
 
   it("gets faster at each high school level of every event", () => {
@@ -109,7 +107,7 @@ describe("BenchmarksCard", () => {
     const marathon = within(road).getByRole("rowheader", { name: "Marathon" })
       .parentElement as HTMLElement;
     within(marathon).getByText("2:56:53");
-    within(marathon).getByText("4:12/km · 6:45/mi");
+    within(marathon).getByText("4:12/km");
     screen.getByText(/29,548 men\. Top 10% is the 2,955th man/);
     screen.getByText(/4,310 men\. Top 10% is the 431st man/);
     screen.getByText(/11,012 men\. Top 10% is the 1,102nd man/);

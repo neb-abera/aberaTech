@@ -169,8 +169,8 @@ public static class LoseItPlanImport
     public static string Describe(LoseItPlan plan)
     {
         var text = plan.LbPerWeek is { } lb
-            ? Text($"Plan from {Day(plan.StartedOn)}: {lb:0.##} lb a week to {plan.GoalLb:0.#} lb, the rate {(plan.RateOn is { } on ? $"from the budget on {Day(on)}" : "on Lose It's plan")}.")
-            : Text($"Plan from {Day(plan.StartedOn)} to {plan.GoalLb:0.#} lb. No day's budget showed a plan step, so the rate was left as it was.");
+            ? Text($"Plan from {Day(plan.StartedOn)}: {BodyMass.Kg(lb):0.##} kg a week to {BodyMass.Kg(plan.GoalLb):0.#} kg, the rate {(plan.RateOn is { } on ? $"from the budget on {Day(on)}" : "on Lose It's plan")}.")
+            : Text($"Plan from {Day(plan.StartedOn)} to {BodyMass.Kg(plan.GoalLb):0.#} kg. No day's budget showed a plan step, so the rate was left as it was.");
         if (plan.Held is { } held)
         {
             text += Text($" The budget of {Day(held.Day)}, {held.Budget:0} kcal, is held above the plan's step, so it does not set the rate.");

@@ -139,7 +139,7 @@ export const plan: Block[] = [
       },
       {
         id: "licence-drills",
-        text: "Drill until automatic: decibels to power ratios, wavelength from frequency, half-wave dipole length (468 divided by the frequency in megahertz gives feet), Ohm's law and power, subnet masks from prefix lengths.",
+        text: "Drill until automatic: decibels to power ratios, wavelength from frequency, half-wave dipole length (142.6 divided by the frequency in megahertz gives meters), Ohm's law and power, subnet masks from prefix lengths.",
       },
       {
         id: "licence-objectives",
@@ -201,7 +201,7 @@ export const plan: Block[] = [
       },
       {
         id: "wire-ocf",
-        text: "Build a half-wave dipole fed 14 percent from its center through a 4:1 balun, and confirm on the analyzer that it works on its even harmonics too. Compute the feed point in feet and inches before you cut.",
+        text: "Build a half-wave dipole fed 14 percent from its center through a 4:1 balun, and confirm on the analyzer that it works on its even harmonics too. Compute the feed point in meters before you cut.",
       },
       {
         id: "wire-longwire",
@@ -217,7 +217,7 @@ export const plan: Block[] = [
       },
       {
         id: "wire-nvis",
-        text: "Build a near vertical incidence skywave (NVIS) antenna low to the ground and make contacts inside three hundred miles on 40 and 80 meters, the band that is hard to reach any other way.",
+        text: "Build a near vertical incidence skywave (NVIS) antenna low to the ground and make contacts inside five hundred kilometers on 40 and 80 meters, the band that is hard to reach any other way.",
       },
       {
         id: "wire-contacts",
@@ -232,7 +232,7 @@ export const plan: Block[] = [
         text: "Keep a propagation log: time, band, solar flux, what you could and could not hear. Learn the maximum and lowest usable frequencies from your own data before reading about them.",
       },
     ],
-    gate: "Given a frequency and an azimuth to the distant station: compute the length, cut the wire to within three inches of it, erect it broadside to that azimuth by compass, connect the radio and log a contact, all inside thirty minutes, in the dark, by headlamp. Then the same with the off-center-fed and a terminated wire.",
+    gate: "Given a frequency and an azimuth to the distant station: compute the length, cut the wire to within eight centimeters of it, erect it broadside to that azimuth by compass, connect the radio and log a contact, all inside thirty minutes, in the dark, by headlamp. Then the same with the off-center-fed and a terminated wire.",
     resources: [
       {
         title: "Near vertical incidence skywave",

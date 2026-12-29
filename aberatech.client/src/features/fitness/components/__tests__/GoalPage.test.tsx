@@ -104,8 +104,8 @@ describe("goal text", () => {
   it("types a time as the clock and a count as the number", () => {
     expect(goalText("s", 2040)).toBe("34:00");
     expect(goalText("s", 40.9)).toBe("0:40.9");
-    expect(goalText("s/mi", 480)).toBe("8:00");
-    expect(goalText("lb", 165)).toBe("165");
+    expect(goalText("s/mi", 480)).toBe("4:58");
+    expect(goalText("lb", 165)).toBe("74.8");
     expect(goalText("reps", null)).toBe("");
   });
 
@@ -167,6 +167,60 @@ describe("GoalPage", () => {
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ value: 1950 });
     await screen.findByText(
       "Saved to cell F4 of OneDrive › Documents › physical fitness › physical fitness goals.xlsx, sheet goals.",
+    );
+  });
+
+  it.each([
+    // 75 kg is 165.35 lb, and the workbook holds pounds.
+    ["Bodyweight", "bodyweight-lb", "lb", 170, "75", 165.35],
+    // 4:40 a km is 7:30.6 a mile, and the workbook holds minutes a mile.
+    ["AeT pace", "aet-pace", "s/mi", 480, "4:40", 450.6],
+  ])(
+    "saves a %s goal typed in metric in the workbook's own unit",
+    async (label, metric, unit, goal, typed, saved) => {
+      const fetch = serve(
+        goals([
+          row({ row: 9, label, metric, unit, goal, lowerIsBetter: true }),
+        ]),
+        new Response(null, { status: 204 }),
+      );
+      render(<GoalsPanel />);
+      fireEvent.click(await screen.findByRole("button", { name: label }));
+      fireEvent.change(screen.getByRole("textbox", { name: `${label} goal` }), {
+        target: { value: typed },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: `Save the ${label} goal` }),
+      );
+      const put = fetch.mock.calls.find(([, init]) => init?.method === "PUT");
+      expect(JSON.parse(String(put?.[1]?.body))).toEqual({ value: saved });
+      await screen.findByText(/^Saved to cell F9/);
+    },
+  );
+
+  it("refuses a weight goal the workbook could not hold, in kilograms", async () => {
+    const fetch = serve(
+      goals([
+        row({
+          row: 9,
+          label: "Bodyweight",
+          metric: "bodyweight-lb",
+          unit: "lb",
+          goal: 170,
+        }),
+      ]),
+    );
+    render(<GoalsPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Bodyweight" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Bodyweight goal" }), {
+      target: { value: "900" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save the Bodyweight goal" }),
+    );
+    expect(screen.getByText(/^Enter .* kg\.$/)).toBeTruthy();
+    expect(fetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(
+      false,
     );
   });
 

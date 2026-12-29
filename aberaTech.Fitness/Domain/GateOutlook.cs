@@ -154,7 +154,7 @@ public static class GateOutlook
 
     /// <summary>What a body line says when the profile names no weight plan.</summary>
     public const string NoPlan =
-        "No forecast: the profile names no weight plan. Enter its start date and pounds a week on the bodyweight goal page.";
+        "No forecast: the profile names no weight plan. Enter its start date and kilograms a week on the bodyweight goal page.";
 
     private static LineOutlook ByPlan(Requirement requirement, double months, OutlookContext context)
     {
@@ -189,9 +189,9 @@ public static class GateOutlook
             }
 
             var evidence = Text(
-                $"From {state.LevelLb:0.0} lb on {WeightForecast.Day(state.LevelOn)} at {state.RateLbPerWeek:0.00} ± {state.RateSd:0.00} lb a week: ")
+                $"From {BodyMass.Kg(state.LevelLb):0.0} kg on {WeightForecast.Day(state.LevelOn)} at {BodyMass.Kg(state.RateLbPerWeek):0.00} ± {BodyMass.Kg(state.RateSd):0.00} kg a week: ")
                 + (reach is { } on
-                    ? Text($"{goalWeight:0.#} lb on about {WeightForecast.Day(on)}, then held. ")
+                    ? Text($"{BodyMass.Kg(goalWeight):0.#} kg on about {WeightForecast.Day(on)}, then held. ")
                     : "the rate is not a loss, so the goal is not reached. ")
                 + "Holding the goal is your plan and is not forecast.";
 
@@ -223,16 +223,16 @@ public static class GateOutlook
         var leanNow = reading.WeightLb * (1 - reading.Percent / 100);
         var leanForGoal = weightGoal * (1 - requirement.Target / 100);
         var fatEvidence = Text(
-            $"{requirement.Target:0.#}% needs about {needed:0} lb, with 83% of the weight lost as fat while you lift (Heymsfield 2014), or {held:0} lb if you keep all {leanNow:0} lb of your lean mass. ")
-            + Text($"Your bodyweight goal of {weightGoal:0.#} lb gives {atWeightGoal:0.0}%. ")
+            $"{requirement.Target:0.#}% needs about {BodyMass.Kg(needed):0.#} kg, with 83% of the weight lost as fat while you lift (Heymsfield 2014), or {BodyMass.Kg(held):0.#} kg if you keep all {BodyMass.Kg(leanNow):0.#} kg of your lean mass. ")
+            + Text($"Your bodyweight goal of {BodyMass.Kg(weightGoal):0.#} kg gives {atWeightGoal:0.0}%. ")
             + (leanForGoal > leanNow
-                ? Text($"{requirement.Target:0.#}% at {weightGoal:0.#} lb needs {leanForGoal:0} lb of lean mass, {leanForGoal - leanNow:0} lb more than today. ")
+                ? Text($"{requirement.Target:0.#}% at {BodyMass.Kg(weightGoal):0.#} kg needs {BodyMass.Kg(leanForGoal):0.#} kg of lean mass, {BodyMass.Kg(leanForGoal - leanNow):0.#} kg more than today. ")
                 : "")
             + (fatReachOn is { } fatDay
-                ? Text($"At {state.RateLbPerWeek:0.00} lb a week, {needed:0} lb comes on about {WeightForecast.Day(fatDay)}. ")
-                : Text($"At {state.RateLbPerWeek:0.00} lb a week, {needed:0} lb is more than ten years away. "))
+                ? Text($"At {BodyMass.Kg(state.RateLbPerWeek):0.00} kg a week, {BodyMass.Kg(needed):0.#} kg comes on about {WeightForecast.Day(fatDay)}. ")
+                : Text($"At {BodyMass.Kg(state.RateLbPerWeek):0.00} kg a week, {BodyMass.Kg(needed):0.#} kg is more than ten years away. "))
             + (WeightForecast.DaysAt(state, needed, state.PriorLbPerWeek) is { } planDays
-                ? Text($"At your plan's rate as dieters reach it, {state.PriorLbPerWeek:0.00} lb a week, it comes on about {WeightForecast.Day(state.LevelOn.PlusDays(planDays))}.")
+                ? Text($"At your plan's rate as dieters reach it, {BodyMass.Kg(state.PriorLbPerWeek):0.00} kg a week, it comes on about {WeightForecast.Day(state.LevelOn.PlusDays(planDays))}.")
                 : "");
 
         return new LineOutlook(requirement.Metric, requirement.Label, fatChance, OutlookMethod.Plan, fatEvidence, fat.Projected, null, null,

@@ -67,7 +67,7 @@ describe("Answer", () => {
     months: 24,
     weeklyHours: 12,
     compliance: 1,
-    raceMassLb: null,
+    raceMassKg: null,
     strengthHours: 2.3,
     targetSeconds: 570,
     startHours: null,
@@ -104,7 +104,7 @@ describe("Answer", () => {
         result={result}
         state={state}
         unknown="Months"
-        currentMassLb={null}
+        currentMassKg={null}
         onLock={() => {}}
         locked={false}
       />,
@@ -128,7 +128,7 @@ describe("Answer", () => {
         result={{ ...result, solveFor: null, solved: null }}
         state={state}
         unknown="RaceTime"
-        currentMassLb={null}
+        currentMassKg={null}
         onLock={() => {}}
         locked={false}
       />,

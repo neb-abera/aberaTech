@@ -10,9 +10,7 @@ describe("PlanResearchCard", () => {
     render(<PlanResearchCard />);
     expect(screen.getByText(/The books themselves were not read/)).toBeTruthy();
     expect(
-      screen.getByText(
-        /build to 45 to 60 miles a week, then run a Daniels plan/,
-      ),
+      screen.getByText(/build to 72 to 97 km a week, then run a Daniels plan/),
     ).toBeTruthy();
   });
 

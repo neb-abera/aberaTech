@@ -164,15 +164,9 @@ export function formatMark(seconds: number): string {
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 }
 
-/** The pace a time over a distance holds, in seconds per km and per mile. */
-export function paceOf(
-  seconds: number,
-  meters: number,
-): { perKm: number; perMile: number } {
-  return {
-    perKm: (seconds / meters) * 1000,
-    perMile: (seconds / meters) * 1609.344,
-  };
+/** The pace a time over a distance holds, in seconds per km. */
+export function secPerKm(seconds: number, meters: number): number {
+  return (seconds / meters) * 1000;
 }
 
 export interface RoadRace {

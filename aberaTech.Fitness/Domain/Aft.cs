@@ -201,7 +201,7 @@ public static class Aft
     /// <summary>A raw value in the unit the test records it in.</summary>
     public static string Describe(AftEvent aftEvent, double raw) => aftEvent switch
     {
-        AftEvent.Deadlift => Text($"{raw:0} lb"),
+        AftEvent.Deadlift => Text($"{BodyMass.Kg(raw):0.#} kg"),
         AftEvent.HandReleasePushUps => Text($"{raw:0} reps"),
         _ => Format.Clock(raw)
     };

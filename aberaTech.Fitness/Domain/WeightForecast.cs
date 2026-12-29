@@ -187,46 +187,46 @@ public static class WeightForecast
         WeightPlan plan, WeightState state, double goalLb, LocalDate date, (double Projected, double Sd) at, double chance)
     {
         var trace = new CalculationTrace();
-        trace.Add("Plan", Text($"{plan.LbPerWeek:0.##} lb a week from {Day(plan.StartedOn)} to {goalLb:0.#} lb"), "your stated plan");
+        trace.Add("Plan", Text($"{BodyMass.Kg(plan.LbPerWeek):0.##} kg a week from {Day(plan.StartedOn)} to {BodyMass.Kg(goalLb):0.#} kg"), "your stated plan");
         trace.Add("Plan rate dieters reach",
-            Text($"{plan.LbPerWeek:0.##} × 20.1 ÷ 27.6"),
-            Text($"{state.PriorLbPerWeek:0.00} ± {state.PriorSd:0.00} lb a week"), Citations.ThomasWeightLoss.Id);
+            Text($"{BodyMass.Kg(plan.LbPerWeek):0.##} × 9.12 ÷ 12.52"),
+            Text($"{BodyMass.Kg(state.PriorLbPerWeek):0.00} ± {BodyMass.Kg(state.PriorSd):0.00} kg a week"), Citations.ThomasWeightLoss.Id);
 
         if (state.ObservedLbPerWeek is { } observed && state.ObservedSd is { } observedSd)
         {
             trace.Add("Your rate so far",
                 Text($"least squares through {state.WeighIns} weigh-ins, {Day(state.FirstWeighIn)} to {Day(state.LevelOn)}"),
-                Text($"{observed:0.00} ± {observedSd:0.00} lb a week"), Citations.HelanderWeighIns.Id);
+                Text($"{BodyMass.Kg(observed):0.00} ± {BodyMass.Kg(observedSd):0.00} kg a week"), Citations.HelanderWeighIns.Id);
             trace.Add("Less early water",
-                Text($"{observed:0.00} × {state.Discount:0.00}"),
-                Text($"{observed * state.Discount:0.00} ± {observedSd * state.Discount:0.00} lb a week"), Citations.ThomasWeightLoss.Id);
+                Text($"{BodyMass.Kg(observed):0.00} × {state.Discount:0.00}"),
+                Text($"{BodyMass.Kg(observed * state.Discount):0.00} ± {BodyMass.Kg(observedSd * state.Discount):0.00} kg a week"), Citations.ThomasWeightLoss.Id);
             trace.Add("Rate from here", "the two rates, weighted by 1 ÷ spread²",
-                Text($"{state.RateLbPerWeek:0.00} ± {state.RateSd:0.00} lb a week"));
+                Text($"{BodyMass.Kg(state.RateLbPerWeek):0.00} ± {BodyMass.Kg(state.RateSd):0.00} kg a week"));
         }
         else
         {
             trace.Add("Rate from here",
                 Text($"the plan's rate alone: {state.WeighIns} weigh-in{(state.WeighIns == 1 ? "" : "s")} since the plan began, and a rate needs two that are {MinimumSpanDays} days apart"),
-                Text($"{state.RateLbPerWeek:0.00} ± {state.RateSd:0.00} lb a week"));
+                Text($"{BodyMass.Kg(state.RateLbPerWeek):0.00} ± {BodyMass.Kg(state.RateSd):0.00} kg a week"));
         }
 
         trace.Add("Weight now",
             Text($"the weigh-ins since {Day(plan.StartedOn)}, read on {Day(state.LevelOn)}"),
-            Text($"{state.LevelLb:0.0} ± {state.LevelSd:0.0} lb"), Citations.HelanderWeighIns.Id);
+            Text($"{BodyMass.Kg(state.LevelLb):0.0} ± {BodyMass.Kg(state.LevelSd):0.0} kg"), Citations.HelanderWeighIns.Id);
 
         if (ReachOn(state, goalLb) is { } reach && state.LevelLb > goalLb)
         {
-            trace.Add(Text($"Reaches {goalLb:0.#} lb"),
-                Text($"({state.LevelLb:0.0} − {goalLb:0.#}) ÷ {state.RateLbPerWeek:0.00} = {(state.LevelLb - goalLb) / state.RateLbPerWeek:0.0} weeks after {Day(state.LevelOn)}"),
+            trace.Add(Text($"Reaches {BodyMass.Kg(goalLb):0.#} kg"),
+                Text($"({BodyMass.Kg(state.LevelLb):0.0} − {BodyMass.Kg(goalLb):0.#}) ÷ {BodyMass.Kg(state.RateLbPerWeek):0.00} = {(state.LevelLb - goalLb) / state.RateLbPerWeek:0.0} weeks after {Day(state.LevelOn)}"),
                 Day(reach));
         }
 
         var weeks = Weeks(state, date);
         trace.Add(Text($"On {Day(date)}"),
-            Text($"{state.LevelLb:0.0} − {state.RateLbPerWeek:0.00} × {weeks:0.0} weeks = {state.LevelLb - state.RateLbPerWeek * weeks:0.0}, held at the goal once reached"),
-            Text($"{at.Projected:0.0} lb"));
+            Text($"{BodyMass.Kg(state.LevelLb):0.0} − {BodyMass.Kg(state.RateLbPerWeek):0.00} × {weeks:0.0} weeks = {BodyMass.Kg(state.LevelLb - state.RateLbPerWeek * weeks):0.0}, held at the goal once reached"),
+            Text($"{BodyMass.Kg(at.Projected):0.0} kg"));
         trace.Add("Chance it is reached by then",
-            Text($"spread of the falling weight √({state.LevelSd:0.0}² + ({state.RateSd:0.00} × {weeks:0.0})²) = {Spread(state, weeks):0.0} lb"),
+            Text($"spread of the falling weight √({BodyMass.Kg(state.LevelSd):0.0}² + ({BodyMass.Kg(state.RateSd):0.00} × {weeks:0.0})²) = {BodyMass.Kg(Spread(state, weeks)):0.0} kg"),
             Text($"{chance:0%}"));
         return trace.Steps;
     }
@@ -312,22 +312,22 @@ public static class BodyFatForecast
         var lost = reading.WeightLb - weight.Projected;
         var trace = new CalculationTrace();
         trace.Add("Fat at the reading",
-            Text($"{reading.Percent:0.#}% × {reading.WeightLb:0.0} lb on {WeightForecast.Day(reading.Date)}"),
-            Text($"{fat:0.0} lb"));
-        trace.Add("Lean mass at the reading", Text($"{reading.WeightLb:0.0} − {fat:0.0}"), Text($"{lean:0.0} lb"));
+            Text($"{reading.Percent:0.#}% × {BodyMass.Kg(reading.WeightLb):0.0} kg on {WeightForecast.Day(reading.Date)}"),
+            Text($"{BodyMass.Kg(fat):0.0} kg"));
+        trace.Add("Lean mass at the reading", Text($"{BodyMass.Kg(reading.WeightLb):0.0} − {BodyMass.Kg(fat):0.0}"), Text($"{BodyMass.Kg(lean):0.0} kg"));
         trace.Add(Text($"Weight that gives {targetPercent:0.#}%"),
-            Text($"({1 - LeanShare:0.00} × {reading.WeightLb:0.0} − {fat:0.0}) ÷ ({1 - LeanShare:0.00} − {targetPercent / 100:0.00})"),
-            Text($"{neededLb:0.0} lb"), Citations.HeymsfieldWeightLoss.Id);
+            Text($"({1 - LeanShare:0.00} × {BodyMass.Kg(reading.WeightLb):0.0} − {BodyMass.Kg(fat):0.0}) ÷ ({1 - LeanShare:0.00} − {targetPercent / 100:0.00})"),
+            Text($"{BodyMass.Kg(neededLb):0.0} kg"), Citations.HeymsfieldWeightLoss.Id);
         trace.Add(Text($"Same, keeping all lean mass"),
-            Text($"{lean:0.0} ÷ (1 − {targetPercent / 100:0.00})"),
-            Text($"{heldLb:0.0} lb"));
+            Text($"{BodyMass.Kg(lean):0.0} ÷ (1 − {targetPercent / 100:0.00})"),
+            Text($"{BodyMass.Kg(heldLb):0.0} kg"));
         trace.Add(Text($"Weight on {WeightForecast.Day(date)}"),
-            Text($"{state.LevelLb:0.0} lb falling {state.RateLbPerWeek:0.00} lb a week, as on the Bodyweight row, stopped at {neededLb:0.0} lb"),
-            Text($"{weight.Projected:0.0} ± {weight.Sd:0.0} lb"));
+            Text($"{BodyMass.Kg(state.LevelLb):0.0} kg falling {BodyMass.Kg(state.RateLbPerWeek):0.00} kg a week, as on the Bodyweight row, stopped at {BodyMass.Kg(neededLb):0.0} kg"),
+            Text($"{BodyMass.Kg(weight.Projected):0.0} ± {BodyMass.Kg(weight.Sd):0.0} kg"));
         trace.Add("Body fat then",
-            Text($"({fat:0.0} − {1 - LeanShare:0.00} × {lost:0.0}) ÷ {weight.Projected:0.0}"),
+            Text($"({BodyMass.Kg(fat):0.0} − {1 - LeanShare:0.00} × {BodyMass.Kg(lost):0.0}) ÷ {BodyMass.Kg(weight.Projected):0.0}"),
             Text($"{at.Projected:0.0}% ± {at.Sd:0.0}"), Citations.HeymsfieldWeightLoss.Id);
-        trace.Add(Text($"Chance of {neededLb:0.0} lb, so {targetPercent:0.#}%, by then"),
+        trace.Add(Text($"Chance of {BodyMass.Kg(neededLb):0.0} kg, so {targetPercent:0.#}%, by then"),
             "the chance on the Bodyweight row's model that the weight has fallen that far",
             Text($"{chance:0%}"));
         return trace.Steps;

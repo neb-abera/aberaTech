@@ -29,6 +29,10 @@ internal static class Format
     /// <summary>Seconds per kilometer as m:ss.</summary>
     public static string Pace(double secPerKm) => Clock(secPerKm);
 
+    /// <summary>Seconds per mile, as goals are stored, printed per kilometer.</summary>
+    public static string PaceFromMile(double secPerMile) => string.Create(
+        CultureInfo.InvariantCulture, $"{Clock(secPerMile * 1000 / Vdot.MileMeters)}/km");
+
     /// <summary>Meters as the unit an athlete would say it in.</summary>
     public static string Distance(double meters)
     {

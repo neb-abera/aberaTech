@@ -27,7 +27,8 @@ export const PACE_DISTANCES: readonly { label: string; meters: number }[] = [
 ];
 
 /**
- * The columns of the pace table, in order. Every input shows all of them.
+ * The columns of the pace table, in order. Every input shows all of them,
+ * and "Per mile" only when its switch is on.
  * A cell with no value shows a dash. The test file fails if a second set
  * of headings appears.
  */

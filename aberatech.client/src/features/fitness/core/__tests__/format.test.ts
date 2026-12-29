@@ -8,6 +8,7 @@ import {
   formatSeconds,
   fromMeters,
   goalKey,
+  goalName,
   kgToLb,
   lbToKg,
   metricLabel,
@@ -108,10 +109,19 @@ describe("inputs an athlete actually types", () => {
 describe("formatRequirement", () => {
   it("reads each unit the way an athlete would say it", () => {
     expect(formatRequirement("s", 9900)).toBe("2:45:00");
-    expect(formatRequirement("s/mi", 480)).toBe("8:00/mile");
-    expect(formatRequirement("lb", 350)).toBe("350 lb (159 kg)");
+    expect(formatRequirement("s/mi", 480)).toBe("4:58/km");
+    expect(formatRequirement("lb", 350)).toBe("158.8 kg");
     expect(formatRequirement("xbw", 1.5)).toBe("1.50× bodyweight");
     expect(formatRequirement("%", 14.5)).toBe("14.5%");
     expect(formatRequirement("m", 100)).toBe("100 m");
+  });
+});
+
+describe("goalName", () => {
+  it("drops the pace unit the workbook put in a row's name", () => {
+    expect(goalName("Aerobic threshold pace (flat, per mile)")).toBe(
+      "Aerobic threshold pace (flat)",
+    );
+    expect(goalName("5 mile run")).toBe("5 mile run");
   });
 });

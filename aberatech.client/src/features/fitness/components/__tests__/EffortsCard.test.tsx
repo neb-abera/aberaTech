@@ -69,7 +69,7 @@ describe("EffortsCard", () => {
     expect(screen.getByText("How to add one")).toBeTruthy();
     expect(screen.getByText("anchor")).toBeTruthy();
     expect(screen.getByText(/at least 35.8/)).toBeTruthy();
-    expect(screen.getByText("1,186 m (3,891 ft)")).toBeTruthy();
+    expect(screen.getByText("1,186 m")).toBeTruthy();
     expect(screen.getByText(/save the warm-up as its own run/)).toBeTruthy();
     // An AFT comes from the AFT log, so only the entered race can be removed here.
     expect(screen.queryByRole("button", { name: /Remove AFT/ })).toBeNull();
@@ -91,8 +91,8 @@ describe("EffortsCard", () => {
     fireEvent.change(screen.getByLabelText("Date run"), {
       target: { value: "2026-10-04" },
     });
-    fireEvent.change(screen.getByLabelText("Altitude (ft, optional)"), {
-      target: { value: "1000" },
+    fireEvent.change(screen.getByLabelText("Altitude, optional (m)"), {
+      target: { value: "305" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Enter race" }));
 
@@ -102,7 +102,7 @@ describe("EffortsCard", () => {
     const body = JSON.parse(String(init.body));
     expect(body.seconds).toBe(6330);
     expect(body.distanceMeters).toBeCloseTo(8046.72, 2);
-    expect(body.altitudeMeters).toBeCloseTo(304.8, 1);
+    expect(body.altitudeMeters).toBe(305);
     expect(body.name).toBe("5 mile race");
   });
 
@@ -121,7 +121,7 @@ describe("EffortsCard", () => {
 });
 
 describe("PlacesCard", () => {
-  it("adds a place in feet, with the day you arrived", async () => {
+  it("adds a place in meters, with the day you arrived", async () => {
     const fetchMock = stubWrites();
     render(
       <PlacesCard
@@ -142,8 +142,8 @@ describe("PlacesCard", () => {
     fireEvent.change(screen.getByLabelText("Place"), {
       target: { value: "Fort Bliss" },
     });
-    fireEvent.change(screen.getByLabelText("Altitude (ft)"), {
-      target: { value: "3891" },
+    fireEvent.change(screen.getByLabelText("Altitude (m)"), {
+      target: { value: "1186" },
     });
     fireEvent.change(
       screen.getByLabelText("Arrived (blank for before everything)"),
@@ -158,6 +158,6 @@ describe("PlacesCard", () => {
       String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body),
     );
     expect(body).toMatchObject({ since: "2026-02-13", place: "Fort Bliss" });
-    expect(body.altitudeMeters).toBeCloseTo(1186, 0);
+    expect(body.altitudeMeters).toBe(1186);
   });
 });

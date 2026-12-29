@@ -392,7 +392,7 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
   const began = iso(21);
 
-  // A goal weight and two weigh-ins three weeks apart: 175 lb, then 172 lb.
+  // A goal weight and two weigh-ins three weeks apart: 79.4 kg, then 78.0 kg.
   const patched = await page.request.patch("/api/fitness/settings", {
     data: { goalWeightKg: 74.84 },
   });
@@ -415,13 +415,13 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   await page.getByRole("button", { name: "Weight plan", exact: true }).click();
   const card = page.getByRole("region", { name: "Weight plan" });
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await expect(card).toContainText("stops at 165 lb");
+  await expect(card).toContainText("stops at 74.8 kg");
 
-  await card.getByLabel("Loss (lb a week)").fill("1.5");
+  await card.getByLabel("Loss (kg a week)").fill("0.68");
   await card.getByLabel("Began").fill(began);
   await card.getByRole("button", { name: "Save weight plan" }).click();
   await expect(card.getByRole("alert")).toContainText(
-    `Saved. 1.5 lb a week from ${began} to 165 lb.`,
+    `Saved. 0.68 kg a week from ${began} to 74.8 kg.`,
   );
 
   // The goal page reads the goals again, and its forecast follows the plan.
@@ -429,7 +429,7 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     page.getByRole("button", { name: "Forecast for Bodyweight" }),
   ).toHaveText(/\d+%/, { timeout: 15_000 });
   await expect(page.getByTestId("forecast-reach")).toHaveText(
-    /^Projected to reach \d+ lb on [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{4}\./,
+    /^Projected to reach [\d.]+ kg on [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{4}\./,
   );
   await expect(page.getByTestId("forecast-model")).toContainText(
     "Your stated weight plan and the weigh-ins since it began",
@@ -441,7 +441,7 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     page.getByRole("cell", { name: "Less early water", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("cell", { name: /^Reaches \d+ lb$/ }),
+    page.getByRole("cell", { name: /^Reaches [\d.]+ kg$/ }),
   ).toBeVisible();
 
   // Put the profile back as it was found.
@@ -481,7 +481,7 @@ test("the pace calculator turns a race into equivalents and rep targets, with it
   await expect(table.getByRole("row", { name: /5 km/ })).toContainText("17:45");
   await expect(table.getByRole("row", { name: /400 m †/ })).toBeVisible();
 
-  // 8 × 800 m: Interval pace fits, at 6.40 km over the 8% limit of 40 miles.
+  // 8 × 800 m: Interval pace fits, at 6.40 km over the 8% limit of 64.4 km (40 miles).
   const interval = card.getByRole("group", { name: "Interval pace (I)" });
   await expect(interval).toContainText(/each rep in 2:4\d to 2:5\d/);
   await expect(interval).toContainText(/Jog 1:5\d to 2:5\d/);
@@ -513,7 +513,7 @@ test("the pace calculator turns a race into equivalents and rep targets, with it
 });
 
 // The mileage build is worked out on the page. It saves nothing.
-test("the mileage build lays out Daniels' phase I week and the climb to 45 miles", async ({
+test("the mileage build lays out Daniels' phase I week and the climb to 72 km", async ({
   page,
 }) => {
   await page.goto("/fitness?tab=training&open=build");
@@ -522,20 +522,21 @@ test("the mileage build lays out Daniels' phase I week and the climb to 45 miles
   });
   await expect(card).toBeVisible({ timeout: 15_000 });
 
-  await card.getByLabel("Miles a week now").fill("20");
+  await card.getByLabel("Distance a week now (km)").fill("32");
   await card.getByLabel("Runs a week").fill("5");
 
-  // 30% of 20 miles is the long run, and 14 miles split over 4 runs is 3.5.
+  // 30% of 32 km is the long run, and 22.4 km split over 4 runs is 5.6.
   const week = card.getByRole("table", { name: "This week" });
   await expect(week.getByRole("row")).toHaveCount(8);
-  await expect(week.getByRole("row").nth(1)).toContainText("6.0");
+  await expect(week.getByRole("row").nth(1)).toContainText("9.6");
   await expect(week.getByRole("row").nth(2)).toContainText("8 strides (ST)");
-  await expect(week.getByRole("row").nth(2)).toContainText("3.5");
+  await expect(week.getByRole("row").nth(2)).toContainText("5.6");
   await expect(card).not.toContainText("USMA");
+  await expect(card).not.toContainText("/mi");
 
   await card.getByRole("button", { name: /The climb/ }).click();
   const climb = card.getByRole("table", { name: "The climb" });
-  await expect(climb).toContainText("Ready for Daniels' 45-mile plan");
+  await expect(climb).toContainText("Ready for Daniels' 72 km (45 miles) plan");
 
   await card.getByLabel("Runs a week").fill("9");
   await expect(card.getByText("Runs a week: 3 to 7.")).toBeVisible();
@@ -674,7 +675,6 @@ test("the pace calculator compares a what-if race with now and resets", async ({
     "Split in race",
     "Race, Daniels",
     "Per km",
-    "Per mile",
     "Race, Riegel",
     "Race now",
     "Gap",
@@ -685,11 +685,11 @@ test("the pace calculator compares a what-if race with now and resets", async ({
   await expect(page.getByRole("tooltip")).toContainText("Riegel");
   await card.getByText("Paces", { exact: true }).click();
   await expect(page.getByRole("tooltip")).toHaveCount(0);
-  // Column 7 is Race now.
+  // Column 6 is Race now.
   const youNow = table
     .getByRole("row", { name: /^5 km/ })
     .getByRole("cell")
-    .nth(6);
+    .nth(5);
   await expect(youNow).toHaveText("-");
 
   await card.getByLabel("Race distance").fill("2 mi");
