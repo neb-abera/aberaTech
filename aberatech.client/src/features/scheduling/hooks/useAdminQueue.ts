@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { accountUrl } from "../../../hooks/useAccount";
 import { requestJson } from "../../../site/earlyRequest";
 import type { AdminMessages } from "../core/messages";
@@ -25,6 +25,8 @@ export interface CalendarStatus {
   connected: boolean;
   email: string | null;
   calendarId: string | null;
+  /** Why busy times are not being read, or null while they are. */
+  problem: "refused" | "unreadable" | null;
 }
 
 interface Admin {
@@ -60,6 +62,21 @@ export function useAdminQueue(): Admin {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // The status asks Google, which can take 5 s to fail. The first load waits
+  // for it. A press on a queue button does not.
+  const calendarRead = useRef(false);
+  const readCalendar = useCallback(async () => {
+    try {
+      const response = await fetch("/api/scheduling/admin/calendar");
+      if (response.ok) {
+        setCalendar((await response.json()) as CalendarStatus);
+        calendarRead.current = true;
+      }
+    } catch {
+      // The queue read beside this one says the site cannot be reached.
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     try {
       const who = await requestJson(accountUrl);
@@ -84,21 +101,17 @@ export function useAdminQueue(): Admin {
         return;
       }
 
-      const [queueResponse, calendarResponse, messagesResponse] =
-        await Promise.all([
-          fetch("/api/scheduling/admin/queue"),
-          fetch("/api/scheduling/admin/calendar"),
-          fetch("/api/scheduling/admin/messages"),
-        ]);
+      const calendarReading = readCalendar();
+      const [queueResponse, messagesResponse] = await Promise.all([
+        fetch("/api/scheduling/admin/queue"),
+        fetch("/api/scheduling/admin/messages"),
+        calendarRead.current ? null : calendarReading,
+      ]);
 
       if (!queueResponse.ok)
         throw new Error(`Could not read the queue (${queueResponse.status}).`);
 
       setQueue((await queueResponse.json()) as AdminQueue);
-
-      if (calendarResponse.ok) {
-        setCalendar((await calendarResponse.json()) as CalendarStatus);
-      }
 
       if (messagesResponse.ok) {
         setMessages((await messagesResponse.json()) as AdminMessages);
@@ -110,7 +123,7 @@ export function useAdminQueue(): Admin {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [readCalendar]);
 
   useEffect(() => {
     void refresh();
@@ -170,6 +183,7 @@ export function useAdminQueue(): Admin {
     await fetch("/api/scheduling/admin/calendar/disconnect", {
       method: "POST",
     });
+    calendarRead.current = false;
     await refresh();
   }, [refresh]);
 

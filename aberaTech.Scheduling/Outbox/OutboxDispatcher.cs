@@ -49,8 +49,7 @@ public sealed class OutboxDispatcher(
         {
             try
             {
-                await ReconcileAcceptedAsync(stoppingToken);
-                await DispatchDueAsync(stoppingToken);
+                await TickAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -76,6 +75,13 @@ public sealed class OutboxDispatcher(
         }
 
         logger.LogInformation("Outbox dispatcher stopping.");
+    }
+
+    /// <summary>One pass: overdue receipts first, then everything due. The tests call it with a clock of their own.</summary>
+    internal async Task TickAsync(CancellationToken cancellationToken)
+    {
+        await ReconcileAcceptedAsync(cancellationToken);
+        await DispatchDueAsync(cancellationToken);
     }
 
     /// <summary>
@@ -152,6 +158,20 @@ public sealed class OutboxDispatcher(
 
         foreach (var message in claimed)
         {
+            if (!message.Kind.IsCalendar()
+                && await MessageRelevance.ObsoleteBecauseAsync(database, message, options, now, cancellationToken) is { } reason)
+            {
+                message.State = DeliveryState.DeadLettered;
+                message.NextAttemptAt = null;
+                message.LastError = $"Not sent. {reason}";
+                logger.LogInformation(
+                    "Message {MessageId} of kind {Kind} is out of date and was not sent: {Reason}",
+                    message.Id,
+                    message.Kind,
+                    reason);
+                continue;
+            }
+
             message.Attempts++;
 
             Appointment? appointment = null;
@@ -312,7 +332,7 @@ public sealed class OutboxDispatcher(
     }
 
     /// <summary>Remembers that a number asked not to be messaged.</summary>
-    private static async Task RecordOptOutAsync(
+    internal static async Task RecordOptOutAsync(
         SchedulingDbContext database,
         string phoneE164,
         string? reason,

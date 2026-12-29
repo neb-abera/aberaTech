@@ -45,3 +45,6 @@ aberaTech.Server.Tests/Scheduling/BookingCalendarSyncTests.cs	\.Cancelled	stored
 aberaTech.Fitness/Domain/Citations.cs	longitudinal growth modelling approach	title of Latella 2024, as published in Sports Med
 aberaTech.Fitness/Domain/Citations.cs	VTT Technical Research Centre of Finland	name of the institute
 aberaTech.Fitness/Domain/Citations.cs	retrospective longitudinal growth modelling	title of Steele 2023, as published in Res Q Exerc Sport
+aberaTech.Scheduling/Admin/AdminEndpoints.cs	QueueEntryState\.Cancelled	stored enum value
+aberaTech.Scheduling/Outbox/MessageRelevance.cs	Cancelled	stored column Appointment.Cancelled and enum value NotificationKind.Cancelled
+aberaTech.Server.Tests/Support/FakeProviders.cs	"cancelled"	Google Calendar event status value

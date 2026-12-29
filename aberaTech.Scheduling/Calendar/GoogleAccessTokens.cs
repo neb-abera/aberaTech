@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using aberaTech.Scheduling.Admin;
 using Microsoft.AspNetCore.DataProtection;
@@ -31,6 +32,12 @@ public sealed class GoogleAccessTokens(
     private string? cachedToken;
     private Instant expiresAt = Instant.MinValue;
 
+    /// <summary>
+    /// The last null came from a connection that will never work again, and
+    /// not from Google being down.
+    /// </summary>
+    public bool ConnectionRefused { get; private set; }
+
     public string Protect(string refreshToken) =>
         protection.CreateProtector(ProtectionPurpose).Protect(refreshToken);
 
@@ -53,6 +60,7 @@ public sealed class GoogleAccessTokens(
             // Usually means the data protection keys were lost, so the stored
             // token can never be read again and the host has to reconnect.
             logger.LogError(exception, "The stored Google refresh token could not be unprotected.");
+            ConnectionRefused = true;
             return null;
         }
 
@@ -74,6 +82,7 @@ public sealed class GoogleAccessTokens(
             // The status only. The body of a token response is exactly the kind
             // of thing that should never reach a log.
             logger.LogWarning("Google refused to refresh the access token ({StatusCode}).", (int)response.StatusCode);
+            ConnectionRefused = response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized;
             return null;
         }
 

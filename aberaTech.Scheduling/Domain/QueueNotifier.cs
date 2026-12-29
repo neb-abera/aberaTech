@@ -1,8 +1,20 @@
 using aberaTech.Scheduling.Data;
 using aberaTech.Scheduling.Outbox;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using NodaTime;
 
 namespace aberaTech.Scheduling.Domain;
+
+/// <summary>One change to a queue, holding the lock, with the host's busy time as read just before.</summary>
+public sealed class QueueChange(IDbContextTransaction transaction, IReadOnlyList<Interval> busy) : IAsyncDisposable
+{
+    public IReadOnlyList<Interval> Busy { get; } = busy;
+
+    public Task CommitAsync(CancellationToken cancellationToken) => transaction.CommitAsync(cancellationToken);
+
+    public ValueTask DisposeAsync() => transaction.DisposeAsync();
+}
 
 /// <summary>
 /// Recomputes the queue and queues whatever messages that change has earned.
@@ -20,23 +32,90 @@ namespace aberaTech.Scheduling.Domain;
 /// </remarks>
 public sealed class QueueNotifier(SchedulingDbContext database, IClock clock, SchedulingOptions options, Calendar.IBusySource busySource)
 {
+    /// <summary>The advisory lock every change to a queue holds. Any fixed number no other lock uses.</summary>
+    private const long QueueLock = 7_305_001;
+
+    /// <summary>
+    /// Opens the transaction a change to a queue is made in. One change runs
+    /// at a time.
+    /// </summary>
+    /// <remarks>
+    /// Every change reads the whole line, works out who is owed a text, and
+    /// writes both. Two at once each worked from a line without the other:
+    /// they took the same position, or wrote the same text, and the unique
+    /// index answered one of them with an error. The link goes to a room of
+    /// people together, so two at once is the ordinary case.
+    ///
+    /// Read the line after this returns, never before. The caller saves, then
+    /// commits. Disposing without a commit undoes the change.
+    ///
+    /// The host's calendar is read first, outside the lock, and carried in.
+    /// Read inside, the request with the lock waited for the one asking
+    /// Google, which waited for a database connection, and the requests queued
+    /// for the lock held every connection.
+    /// </remarks>
+    public async Task<QueueChange> BeginChangeAsync(CancellationToken cancellationToken)
+    {
+        var closesAt = await database.QueueSessions
+            .Where(session => session.Open)
+            .Select(session => (Instant?)session.ClosesAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // A queue can open between here and the lock, and none runs past a day.
+        var now = clock.GetCurrentInstant();
+        var busy = await busySource.GetBusyAsync(
+            Api.SchedulingEndpoints.FromNowUntil(now, closesAt ?? now + Duration.FromHours(24)), cancellationToken);
+
+        var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({QueueLock})", cancellationToken);
+        return new QueueChange(transaction, busy);
+    }
+
+    /// <summary>
+    /// Closes a queue, and queues a text to everybody still waiting who asked
+    /// for them. The caller saves.
+    /// </summary>
+    public void Close(QueueSession session, bool tellThoseWaiting = true)
+    {
+        session.Open = false;
+
+        if (!tellThoseWaiting)
+        {
+            return;
+        }
+
+        var now = clock.GetCurrentInstant();
+        foreach (var entry in session.Entries.Where(entry =>
+                     entry.State == QueueEntryState.Waiting
+                     && entry.SmsConsent
+                     && !string.IsNullOrEmpty(entry.PhoneE164)))
+        {
+            Enqueue(entry, NotificationKind.QueueClosed, now, now);
+        }
+    }
+
     /// <summary>
     /// Brings notifications for one session up to date.
     /// </summary>
+    /// <param name="onlyUpSoon">
+    /// Leaves out a new estimate. The clock's own pass sets it: while a host
+    /// runs late every estimate slides, and a text to the whole line each ten
+    /// minutes is the chatter the policy exists to prevent. The next change to
+    /// the line sends the new estimates.
+    /// </param>
     /// <remarks>
     /// The caller is responsible for saving. Returning without saving is
     /// deliberate: the point is that these rows land in the same commit as
     /// whatever caused them.
     /// </remarks>
-    public async Task ReconcileAsync(QueueSession session, CancellationToken cancellationToken)
+    public void Reconcile(QueueSession session, QueueChange change, bool onlyUpSoon = false)
     {
         var now = clock.GetCurrentInstant();
+
         // The same busy time and closing time the page projects with, so a
         // text never names a different time from the one on the page.
-        var busy = await busySource.GetBusyAsync(
-            Api.SchedulingEndpoints.FromNowUntil(now, session.ClosesAt), cancellationToken);
         var projection = QueueProjection.Project(
-            session.Entries.Select(entry => entry.ToDomain()), now, busy, session.ClosesAt);
+            session.Entries.Select(entry => entry.ToDomain()), now, change.Busy, session.ClosesAt);
 
         // "You're up now" goes to the person the host marks Serving, and only
         // then. Sent to the front of the line instead, it reached the next
@@ -78,7 +157,7 @@ public sealed class QueueNotifier(SchedulingDbContext database, IClock clock, Sc
                 now,
                 isFront: false);
 
-            foreach (var kind in due)
+            foreach (var kind in due.Where(kind => !onlyUpSoon || kind == NotificationKind.Imminent))
             {
                 Enqueue(record, kind, projected.ProjectedStart, now);
             }
@@ -116,7 +195,7 @@ public sealed class QueueNotifier(SchedulingDbContext database, IClock clock, Sc
             // Scoped to the entry and the kind, so the same person cannot be
             // told the same kind of thing twice however many times reconcile
             // runs. The unique index on this column is what enforces it.
-            IdempotencyKey = IdempotencyKeyFor(record.Id, kind, projectedStart)
+            IdempotencyKey = IdempotencyKeyFor(record.Id, kind, now)
         });
 
         // Recording what they were told, so the next reconcile compares against
@@ -133,13 +212,14 @@ public sealed class QueueNotifier(SchedulingDbContext database, IClock clock, Sc
     /// <remarks>
     /// The milestone kinds are keyed on the entry alone: there is only ever one
     /// "you are up now" for one person, and a second is a bug however much the
-    /// queue churns. A time change is keyed on the time as well, because a
-    /// genuinely new estimate is genuinely a new thing to say.
+    /// queue churns. A time change is keyed on when it was announced. Keyed on
+    /// the estimate, a host who set a length to 30 minutes, back to 15 and to
+    /// 30 again got an error, because the estimate was one already used.
     /// </remarks>
-    internal static string IdempotencyKeyFor(Guid entryId, NotificationKind kind, Instant projectedStart) =>
+    internal static string IdempotencyKeyFor(Guid entryId, NotificationKind kind, Instant announcedAt) =>
         kind switch
         {
-            NotificationKind.TimeChanged => $"{entryId}:{kind}:{projectedStart.ToUnixTimeSeconds()}",
+            NotificationKind.TimeChanged => $"{entryId:N}:{(int)kind}:{announcedAt.ToUnixTimeMilliseconds()}",
             _ => $"{entryId}:{kind}"
         };
 }

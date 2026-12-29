@@ -67,6 +67,24 @@ public sealed class PostgresFactAttribute : FactAttribute, ITraitAttribute
         [new KeyValuePair<string, string>("Category", "Postgres")];
 }
 
+/// <summary>A theory under the rules of <see cref="PostgresFactAttribute"/>.</summary>
+public sealed class PostgresTheoryAttribute : TheoryAttribute, ITraitAttribute
+{
+    public PostgresTheoryAttribute(
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
+    {
+        if (TestPostgres.AdminConnectionString is null && !TestPostgres.Required)
+        {
+            Skip = $"Needs Postgres: set {TestPostgres.Variable} (the compose servertest service does).";
+        }
+    }
+
+    public IReadOnlyCollection<KeyValuePair<string, string>> GetTraits() =>
+        [new KeyValuePair<string, string>("Category", "Postgres")];
+}
+
 /// <summary>One throwaway database, created on the compose server and dropped afterwards.</summary>
 public sealed class TestDatabase : IDisposable
 {

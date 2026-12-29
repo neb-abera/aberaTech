@@ -61,6 +61,14 @@ Node installed to run these tests.
 - **Nothing forges a receipt.** Twilio signatures are verified with HMAC-SHA1
   against the _configured_ callback URL (a URL rebuilt from request headers is
   one the caller controls) and compared in fixed time.
+- **A room can share one Wi-Fi address.** In a minute an address gets 60
+  writes, 300 reads of the schedule, and 600 reads of a place in line. At most
+  10 of the 60 writes can be bookings, because each booking sends an invite and
+  may send a text. One browser gets 5 writes, and one phone number gets 5. A
+  script can claim to be many browsers, and the 60 and the 10 stop it
+  (`Api/PublicWriteLimits.cs`).
+- **The host learns that Google stopped answering.** /schedule/admin says so
+  within 30 s, with a Reconnect button.
 - **The dispatcher scales past one replica.** Claiming uses
   `SELECT … FOR UPDATE SKIP LOCKED`.
 
@@ -175,11 +183,21 @@ booking keeps its old time, and the log says why.
 | Joins a queue                     | Place and estimate, with the opt-out                                                   |               |
 | Estimate moves past the tolerance | New estimate                                                                           |               |
 | Nearly their turn, and their turn | One each                                                                               |               |
+| Queue closes, by hand or by time  | Told, if still waiting                                                                 |               |
 
 Reminders are ordinary outbox rows with a due time in the future, so they
 inherit the same retries, receipts and dead lettering as everything else and
 need no scheduler. Canceling deletes the ones that have not gone yet: a
 reminder for an appointment that is not happening is worse than no reminder.
+
+`MessageRelevance` checks each text again just before it goes. A text that
+waited out an outage or a missing receipt is dropped if the booking was
+canceled or moved, or if the person left the line. The Messages card shows it
+as not sent, with the reason. `QueueClock` runs every 30 s. It sends "up soon"
+when the time comes, and closes a queue at its closing time.
+
+Every change to a queue runs through `QueueNotifier.BeginChangeAsync`, which
+takes one lock. People who join together each get a place.
 
 Only the first message in a thread carries "Reply STOP". Repeating it on every
 reminder spends characters that push a message into a second segment, which
