@@ -11,7 +11,8 @@ import Typography from "@mui/material/Typography";
 import * as React from "react";
 import type { PlaceInfo } from "../core/api";
 import { addPlace, removePlace } from "../core/efforts";
-import { FEET_PER_METER, formatAltitude } from "./raceDistances";
+import { ALTITUDE_M, ALTITUDE_RANGE, formatAltitude } from "./raceDistances";
+import UnitField from "./UnitField";
 
 /**
  * Where you lived and trained, by date. Each race and test is scored at the
@@ -27,7 +28,7 @@ export default function PlacesCard({
   onChanged: () => void;
 }) {
   const [place, setPlace] = React.useState("");
-  const [altitudeFt, setAltitudeFt] = React.useState("");
+  const [altitude, setAltitude] = React.useState<number | null>(null);
   const [since, setSince] = React.useState("");
   const [status, setStatus] = React.useState<{
     ok: boolean;
@@ -36,14 +37,9 @@ export default function PlacesCard({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const feet = Number(altitudeFt);
-    if (
-      altitudeFt.trim() === "" ||
-      !Number.isFinite(feet) ||
-      feet < -1500 ||
-      feet > 16000
-    ) {
-      setStatus({ ok: false, text: "Altitude is -1,500 to 16,000 ft." });
+    const [lowest, highest] = ALTITUDE_M;
+    if (altitude === null || !(altitude >= lowest && altitude <= highest)) {
+      setStatus({ ok: false, text: `${ALTITUDE_RANGE}.` });
       return;
     }
     if (place.trim() === "") {
@@ -54,14 +50,14 @@ export default function PlacesCard({
       await addPlace({
         since: since === "" ? null : since,
         place: place.trim(),
-        altitudeMeters: feet / FEET_PER_METER,
+        altitudeMeters: altitude,
       });
       setStatus({
         ok: true,
         text: `Added ${place.trim()} ${since === "" ? "for everything before your first dated place" : `from ${since}`}.`,
       });
       setPlace("");
-      setAltitudeFt("");
+      setAltitude(null);
       setSince("");
       onChanged();
     } catch (error) {
@@ -139,12 +135,12 @@ export default function PlacesCard({
               value={place}
               onChange={(e) => setPlace(e.target.value)}
             />
-            <TextField
+            <UnitField
               size="small"
-              label="Altitude (ft)"
-              value={altitudeFt}
-              onChange={(e) => setAltitudeFt(e.target.value)}
-              slotProps={{ htmlInput: { inputMode: "numeric" } }}
+              label="Altitude"
+              quantity="altitude"
+              value={altitude}
+              onChange={setAltitude}
             />
             <TextField
               size="small"

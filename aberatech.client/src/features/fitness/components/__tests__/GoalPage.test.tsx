@@ -104,8 +104,8 @@ describe("goal text", () => {
   it("types a time as the clock and a count as the number", () => {
     expect(goalText("s", 2040)).toBe("34:00");
     expect(goalText("s", 40.9)).toBe("0:40.9");
-    expect(goalText("s/mi", 480)).toBe("8:00");
-    expect(goalText("lb", 165)).toBe("165");
+    expect(goalText("s/mi", 480)).toBe("4:58");
+    expect(goalText("lb", 165)).toBe("74.8");
     expect(goalText("reps", null)).toBe("");
   });
 

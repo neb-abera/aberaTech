@@ -7,19 +7,16 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import { type SettingsDto, saveSettings } from "../core/api";
-import { kgToLb, lbToKg } from "../core/format";
+import { formatKg } from "../core/format";
 import { useInPart } from "./Part";
+import UnitField from "./UnitField";
 
-/** The fastest plan the server accepts, in pounds a week (1.5 kg). */
-const MAX_LB_PER_WEEK = 3.3;
-
-function rateText(kgPerWeek: number | null | undefined): string {
-  return kgPerWeek == null ? "" : String(Number(kgToLb(kgPerWeek).toFixed(2)));
-}
+/** The fastest plan the server accepts, in kilograms a week. */
+const MAX_KG_PER_WEEK = 1.5;
 
 /**
  * The weight change you are making on purpose: the day it began and its
- * pounds a week. The Bodyweight and Body fat forecasts read only the
+ * kilograms a week. The Bodyweight and Body fat forecasts read only the
  * weigh-ins from that day on, and stop at the goal weight on the profile.
  */
 export default function WeightPlanCard({
@@ -30,8 +27,8 @@ export default function WeightPlanCard({
   onSaved: () => void;
 }) {
   const inPart = useInPart();
-  const [rate, setRate] = React.useState(
-    rateText(settings.weightPlanKgPerWeek),
+  const [rate, setRate] = React.useState<number | null>(
+    settings.weightPlanKgPerWeek ?? null,
   );
   const [since, setSince] = React.useState(settings.weightPlanStartedOn ?? "");
   const [status, setStatus] = React.useState<{
@@ -40,19 +37,16 @@ export default function WeightPlanCard({
   } | null>(null);
 
   React.useEffect(() => {
-    setRate(rateText(settings.weightPlanKgPerWeek));
+    setRate(settings.weightPlanKgPerWeek ?? null);
     setSince(settings.weightPlanStartedOn ?? "");
   }, [settings.weightPlanKgPerWeek, settings.weightPlanStartedOn]);
 
   const goal =
-    settings.goalWeightKg == null
-      ? null
-      : Math.round(kgToLb(settings.goalWeightKg));
+    settings.goalWeightKg == null ? null : formatKg(settings.goalWeightKg);
 
   const save = async (
     weightPlanKgPerWeek: number | null,
     weightPlanStartedOn: string | null,
-    lbPerWeek: number | null,
   ) => {
     try {
       await saveSettings({ weightPlanKgPerWeek, weightPlanStartedOn });
@@ -61,7 +55,7 @@ export default function WeightPlanCard({
         text:
           weightPlanKgPerWeek === null
             ? "Weight plan cleared. Bodyweight and body fat are not forecast without one."
-            : `Saved. ${lbPerWeek} lb a week from ${weightPlanStartedOn} to ${goal} lb.`,
+            : `Saved. ${Number(weightPlanKgPerWeek.toFixed(2))} kg a week from ${weightPlanStartedOn} to ${goal}.`,
       });
       onSaved();
     } catch (error) {
@@ -71,11 +65,10 @@ export default function WeightPlanCard({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const value = Number(rate);
-    if (rate.trim() === "" || !(value > 0 && value <= MAX_LB_PER_WEEK)) {
+    if (rate === null || !(rate > 0 && rate <= MAX_KG_PER_WEEK)) {
       setStatus({
         ok: false,
-        text: `Pounds a week is more than 0 and at most ${MAX_LB_PER_WEEK}.`,
+        text: `The loss is more than 0 and at most ${MAX_KG_PER_WEEK} kg a week.`,
       });
       return;
     }
@@ -83,7 +76,7 @@ export default function WeightPlanCard({
       setStatus({ ok: false, text: "Pick the day the plan began." });
       return;
     }
-    await save(lbToKg(value), since, value);
+    await save(rate, since);
   };
 
   return (
@@ -91,14 +84,14 @@ export default function WeightPlanCard({
       <CardContent>
         {!inPart && <Typography variant="h6">Weight plan</Typography>}
         <Typography variant="body2" sx={{ mb: 2 }}>
-          The day your cut began and its pounds a week, as Lose It holds them.
-          The dev box reads them from Lose It&apos;s export at most once a day
-          and at least once a week, and the next read replaces a change made
+          The day your cut began and its kilograms a week, as Lose It holds
+          them. The dev box reads them from Lose It&apos;s export at most once a
+          day and at least once a week, and the next read replaces a change made
           here. Two Goals tab forecasts read it, from the weigh-ins since that
           day. Bodyweight stops at{" "}
           {goal === null
             ? "the goal weight, which the profile does not have yet"
-            : `${goal} lb, the goal weight on the profile`}
+            : `${goal}, the goal weight on the profile`}
           . Body fat runs on at this rate to the weight that gives the body fat
           goal. The running forecasts do not read it.
         </Typography>
@@ -109,12 +102,12 @@ export default function WeightPlanCard({
             spacing={2}
             sx={{ alignItems: { sm: "flex-start" } }}
           >
-            <TextField
-              label="Loss (lb a week)"
+            <UnitField
+              label="Loss"
+              quantity="massRate"
               value={rate}
-              onChange={(e) => setRate(e.target.value)}
-              slotProps={{ htmlInput: { inputMode: "decimal" } }}
-              placeholder="1.5"
+              onChange={setRate}
+              placeholder="0.7"
               size="small"
             />
             <TextField
@@ -129,7 +122,7 @@ export default function WeightPlanCard({
               Save weight plan
             </Button>
             {settings.weightPlanKgPerWeek != null && (
-              <Button onClick={() => void save(null, null, null)}>Clear</Button>
+              <Button onClick={() => void save(null, null)}>Clear</Button>
             )}
           </Stack>
         </form>

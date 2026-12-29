@@ -98,10 +98,10 @@ public sealed class WeightForecastTests
         Assert.InRange(reach, new LocalDate(2026, 12, 30), new LocalDate(2027, 1, 10));
         Assert.InRange(line.ReachMonths!.Value, 1.1, 1.6);
 
-        Assert.Contains("165 lb on about", line.Evidence);
+        Assert.Contains("74.8 kg on about", line.Evidence);
         Assert.Contains("Holding the goal is your plan and is not forecast.", line.Evidence);
         Assert.Contains(line.Steps!, s => s.Label == "Less early water");
-        Assert.Contains(line.Steps!, s => s.Label == "Reaches 165 lb");
+        Assert.Contains(line.Steps!, s => s.Label == "Reaches 74.8 kg");
     }
 
     [Fact]
@@ -176,10 +176,10 @@ public sealed class WeightForecastTests
         Assert.True(line.Probability > 0.5);
         Assert.NotNull(line.ReachMonths);
 
-        Assert.Contains("10% needs about 151 lb", line.Evidence);
-        Assert.Contains("or 156 lb if you keep all 140 lb of your lean mass", line.Evidence);
-        Assert.Contains("Your bodyweight goal of 165 lb gives 16.2%.", line.Evidence);
-        Assert.Contains("10% at 165 lb needs 149 lb of lean mass, 9 lb more than today.", line.Evidence);
+        Assert.Contains("10% needs about 68.5 kg", line.Evidence);
+        Assert.Contains("or 70.6 kg if you keep all 63.5 kg of your lean mass", line.Evidence);
+        Assert.Contains("Your bodyweight goal of 74.8 kg gives 16.2%.", line.Evidence);
+        Assert.Contains("10% at 74.8 kg needs 67.4 kg of lean mass, 3.9 kg more than today.", line.Evidence);
 
         // No reading, no forecast.
         var blank = GateOutlook.Line(Fat, Months(Due), Context(Plan, fat: null));
@@ -197,7 +197,7 @@ public sealed class WeightForecastTests
             .ToArray();
         var line = GateOutlook.Line(Fat, Months(Due), Context(Plan, flat, fat: 20));
         var state = WeightForecast.Fit(Plan, flat)!;
-        Assert.Contains(Formattable($"At your plan's rate as dieters reach it, {state.PriorLbPerWeek:0.00} lb a week, it comes on about"), line.Evidence);
+        Assert.Contains(Formattable($"At your plan's rate as dieters reach it, {BodyMass.Kg(state.PriorLbPerWeek):0.00} kg a week, it comes on about"), line.Evidence);
         Assert.True(line.Probability < 0.5);
     }
 

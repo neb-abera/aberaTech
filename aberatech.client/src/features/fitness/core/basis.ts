@@ -1,5 +1,4 @@
 import type { AnchorInfo } from "./api";
-import { MILE_METERS } from "./buildWeek";
 import { formatSeconds } from "./format";
 
 /** Where the paces' fitness came from: a test, a race, or a typed value. */
@@ -40,7 +39,7 @@ export function basisOf(anchor: AnchorInfo | null | undefined): Basis {
   if (anchor.on) parts.push(`on ${longDate(anchor.on)}`);
   if (anchor.distanceMeters && anchor.seconds) {
     parts.push(
-      `${(anchor.distanceMeters / MILE_METERS).toFixed(1)} mi (${(anchor.distanceMeters / 1000).toFixed(1)} km) in ${formatSeconds(anchor.seconds)}`,
+      `${(anchor.distanceMeters / 1000).toFixed(1)} km in ${formatSeconds(anchor.seconds)}`,
     );
   }
   if (anchor.altitudeMeters)

@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 const anchor = {
   date: "2026-11-23",
-  // 4.5 mph at 2% is 4.905 mph flat: 12:14 a mile.
+  // 4.5 mph at 2% is 4.905 mph flat: 7:36 a km.
   secPerKm: 456.1,
   averageHr: 159,
   gradePercent: 2,
@@ -59,11 +59,11 @@ describe("OutlookCard", () => {
       />,
     );
     expect(screen.getByTestId("outlook-anchor").textContent).toBe(
-      "Your drift test of Mon, Nov 23, 2026: 12:14/mi on the flat at 159 bpm, run at 2% and read as the flat pace of the same cost.",
+      "Your drift test of Mon, Nov 23, 2026: 7:36/km on the flat at 159 bpm, run at 2% and read as the flat pace of the same cost.",
     );
-    expect(screen.getByText(/In 8 weeks:/).textContent).toContain("11:49/mi");
+    expect(screen.getByText(/In 8 weeks:/).textContent).toContain("7:20/km");
     expect(screen.getByText(/In 8 weeks:/).textContent).toContain(
-      "11:51/mi to 11:46/mi",
+      "7:22/km to 7:19/km",
     );
     expect(screen.queryByText(/Slower/)).toBeNull();
     expect(screen.queryByText(/straight line/)).toBeNull();

@@ -12,7 +12,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import type { BodyReport } from "../core/api";
-import { kgToLb } from "../core/format";
+import { formatKg } from "../core/format";
 import { useInPart } from "./Part";
 
 /** The same research in Notion. */
@@ -21,26 +21,29 @@ export const NOTION_PAGE =
 
 const DXA_NOTE = "https://app.notion.com/p/4343731a4cfa8184be65f12faa8d2b50";
 
-/** His height, 5 ft 8.7 in, as he gave it. */
+/** His height as he gave it. */
 export const HEIGHT_CM = 174.5;
 
 /** His own estimate of 26 Nov 2026, used until a reading is logged. */
 export const ESTIMATED_BODY_FAT = 18;
 
-/** Used when no weigh-in is logged: 170 lb on 26 Nov 2026. */
+/** Used when no weigh-in is logged: the 26 Nov 2026 weight. */
 const FALLBACK_WEIGHT_KG = 77.1;
 
-/** Male athletes as each paper measured them. Masses in lb. */
+/**
+ * Male athletes as each paper measured them, in cm and kg. Whole kilograms
+ * mark a value converted from pounds, where the paper was not read in kg.
+ */
 export interface AthleteRow {
   group: string;
   n: string;
   method: string;
-  height: string;
-  weightLb: number | null;
+  heightCm: number | null;
+  weightKg: number | null;
   weightText?: string;
   bodyFat: string;
-  fatLb: number | null;
-  leanLb: number | null;
+  fatKg: number | null;
+  leanKg: number | null;
   leanText?: string;
   ffmi: number | null;
   source: { label: string; url: string };
@@ -51,11 +54,11 @@ export const ATHLETES: AthleteRow[] = [
     group: "NCAA Division I distance runners",
     n: "42",
     method: "DXA",
-    height: "5 ft 10.2 in",
-    weightLb: 145,
+    heightCm: 178.2,
+    weightKg: 65.7,
     bodyFat: "11.4%",
-    fatLb: 17,
-    leanLb: 130,
+    fatKg: 7.5,
+    leanKg: 58.8,
     ffmi: 18.5,
     source: {
       label: "Carbuhn 2022",
@@ -66,11 +69,11 @@ export const ATHLETES: AthleteRow[] = [
     group: "Division I cross-country, over 100 km a week",
     n: "27",
     method: "DXA",
-    height: "5 ft 9.4 in",
-    weightLb: 143,
+    heightCm: 176.4,
+    weightKg: 64.8,
     bodyFat: "15.4%",
-    fatLb: 22,
-    leanLb: 121,
+    fatKg: 10,
+    leanKg: 54.8,
     ffmi: 17.6,
     source: {
       label: "McCormack 2019",
@@ -81,11 +84,11 @@ export const ATHLETES: AthleteRow[] = [
     group: "Kenyan All-Americans, 10K 28:07 to 28:24",
     n: "6",
     method: "skinfold",
-    height: "5 ft 9.7 in",
-    weightLb: 139,
+    heightCm: 177,
+    weightKg: 63,
     bodyFat: "5.3%",
-    fatLb: 7,
-    leanLb: 132,
+    fatKg: 3,
+    leanKg: 60,
     ffmi: 19.1,
     source: {
       label: "Kong 2008",
@@ -96,11 +99,11 @@ export const ATHLETES: AthleteRow[] = [
     group: "Elite Kenyan world and Olympic champions",
     n: "9",
     method: "scale (BIA)",
-    height: "5 ft 8.5 in",
-    weightLb: 123,
+    heightCm: 174,
+    weightKg: 56,
     bodyFat: "7.1%",
-    fatLb: 9,
-    leanLb: 115,
+    fatKg: 4,
+    leanKg: 52,
     ffmi: 17.2,
     source: { label: "Fudge 2006", url: "https://doi.org/10.1079/BJN20051608" },
   },
@@ -108,11 +111,11 @@ export const ATHLETES: AthleteRow[] = [
     group: "Elite Ethiopian marathoners, 2:12 to 2:16",
     n: "8",
     method: "tape and scale",
-    height: "5 ft 8.5 in",
-    weightLb: 127,
+    heightCm: 173.8,
+    weightKg: 57.6,
     bodyFat: "not measured",
-    fatLb: null,
-    leanLb: null,
+    fatKg: null,
+    leanKg: null,
     ffmi: null,
     source: {
       label: "Beis 2011",
@@ -123,11 +126,11 @@ export const ATHLETES: AthleteRow[] = [
     group: "Air Force special warfare trainees",
     n: "1,036",
     method: "scale (BIA)",
-    height: "5 ft 9.8 in",
-    weightLb: 174,
+    heightCm: 177.3,
+    weightKg: 78.8,
     bodyFat: "11.8%",
-    fatLb: 20,
-    leanLb: 153,
+    fatKg: 9.3,
+    leanKg: 69.5,
     ffmi: 22.1,
     source: {
       label: "Feeney 2023",
@@ -138,11 +141,11 @@ export const ATHLETES: AthleteRow[] = [
     group: "CrossFit, 4 years' experience",
     n: "11",
     method: "DXA",
-    height: "5 ft 9.3 in",
-    weightLb: 184,
+    heightCm: 176.1,
+    weightKg: 83.3,
     bodyFat: "17.5%",
-    fatLb: 32,
-    leanLb: 151,
+    fatKg: 14.6,
+    leanKg: 68.7,
     ffmi: 22.2,
     source: {
       label: "Carreker 2020",
@@ -153,13 +156,13 @@ export const ATHLETES: AthleteRow[] = [
     group: "College wrestlers, at weight certification",
     n: "35",
     method: "DXA",
-    height: "not reported",
-    weightLb: null,
+    heightCm: null,
+    weightKg: null,
     weightText: "not reported",
     bodyFat: "14.3%",
-    fatLb: null,
-    leanLb: null,
-    leanText: "141 (lean, DXA)",
+    fatKg: null,
+    leanKg: null,
+    leanText: "64 (lean, DXA)",
     ffmi: null,
     source: {
       label: "Mann 2024",
@@ -170,12 +173,12 @@ export const ATHLETES: AthleteRow[] = [
     group: "Brazilian jiu-jitsu (BJJ), high level",
     n: "about 40 groups",
     method: "mostly skinfold",
-    height: "not reported",
-    weightLb: null,
-    weightText: "150 to 185",
+    heightCm: null,
+    weightKg: null,
+    weightText: "68 to 84",
     bodyFat: "about 12% (5.3 to 19.9%)",
-    fatLb: null,
-    leanLb: null,
+    fatKg: null,
+    leanKg: null,
     ffmi: null,
     source: {
       label: "Andreato 2017",
@@ -183,6 +186,9 @@ export const ATHLETES: AthleteRow[] = [
     },
   },
 ];
+
+/** The weight his last row works out. */
+const TARGET_KG = 72.6;
 
 export interface YouRow {
   label: string;
@@ -236,7 +242,7 @@ function readingMethod(body: BodyReport | undefined): string {
 /**
  * His rows. The newest DXA scan is the source of truth and comes first. The
  * newest scale reading, corrected to that scan, follows as the daily
- * estimate. The last row holds the DXA lean mass at 160 lb. With no reading
+ * estimate. The last row holds the DXA lean mass at 72.6 kg. With no reading
  * at all, his 18% estimate stands in.
  */
 export function youRows(body: BodyReport | undefined): YouRow[] {
@@ -276,9 +282,9 @@ export function youRows(body: BodyReport | undefined): YouRow[] {
     );
   }
   const leanKg = rows[0].leanKg;
-  const targetKg = 160 / 2.20462;
+  const targetKg = TARGET_KG;
   rows.push({
-    label: `You at 160 lb, ${dxa ? "DXA " : ""}lean mass held`,
+    label: `You at ${formatKg(TARGET_KG)}, ${dxa ? "DXA " : ""}lean mass held`,
     method: "arithmetic",
     weightKg: targetKg,
     bodyFat: (1 - leanKg / targetKg) * 100,
@@ -327,7 +333,7 @@ export function leanMassPoints(leanKg: number): {
   };
 }
 
-const lb = (kg: number) => Math.round(kgToLb(kg));
+const mass = (kg: number) => kg.toFixed(1);
 
 /** The weekly loss of his stated weight plan against Helms' range. */
 export function rateLine(
@@ -338,15 +344,13 @@ export function rateLine(
     return "No weight plan is set on the Weight plan card, so the rate is not checked.";
   }
   const pct = (kgPerWeek / weightKg) * 100;
-  const lbWeek = Number(kgToLb(kgPerWeek).toFixed(1));
   const verdict =
     pct > 1
       ? "above Helms' 0.5 to 1%"
       : pct < 0.5
         ? "below Helms' 0.5 to 1%"
         : "inside Helms' range";
-  const slow = Number(kgToLb(weightKg * 0.007).toFixed(1));
-  return `Your weight plan of ${lbWeek} lb a week is ${pct.toFixed(2)}% of your ${lb(weightKg)} lb, ${verdict}. Garthe's slow arm, which gained lean mass, would be ${slow} lb a week.`;
+  return `Your weight plan of ${kgPerWeek.toFixed(2)} kg a week is ${pct.toFixed(2)}% of your ${formatKg(weightKg)}, ${verdict}. Garthe's slow arm, which gained lean mass, would be ${(weightKg * 0.007).toFixed(2)} kg a week.`;
 }
 
 /** TOPICS with the lines worked from his newest reading and weight plan. */
@@ -379,7 +383,7 @@ export const TOPICS: Topic[] = [
       "1% of running economy is worth about 0.7% of race time. Each 100 g added per shoe raised metabolic cost 1.11% and slowed the 3000 m by 0.78% (Hoogkamer et al. 2016, 18 men under 20 min for 5 km).",
       "VO2max per kg rises with the mass lost when absolute VO2max holds. Losing fat holds it. Losing lean mass may not. This is arithmetic, not a measured result.",
       "Within Division I cross-country men, body fat did not correlate with race time (McCormack et al. 2019). At that level the spread is small.",
-      "170 to 160 lb, all fat, is 5.8% less mass. At Hoogkamer's 0.7 ratio that is worth about 4% of race time at the same fitness. This is arithmetic, not a measured result.",
+      "77.1 to 72.6 kg, all fat, is 5.8% less mass. At Hoogkamer's 0.7 ratio that is worth about 4% of race time at the same fitness. This is arithmetic, not a measured result.",
     ],
   },
   {
@@ -453,7 +457,7 @@ export default function BodyCompositionResearchCard({
           in the paper&apos;s text, table, or abstract. Your newest DXA scan is
           the source of truth and comes first. The row under it is your newest
           scale reading, corrected by the gap between the scale and DXA on the
-          scan morning. Height is 5 ft 8.7 in.
+          scan morning. Height is 174.5 cm.
         </Typography>
         <Typography variant="body2" sx={{ mb: 2 }}>
           <Link href={NOTION_PAGE} target="_blank" rel="noopener noreferrer">
@@ -476,11 +480,11 @@ export default function BodyCompositionResearchCard({
                 <TableCell>Group</TableCell>
                 <TableCell>n</TableCell>
                 <TableCell>Method</TableCell>
-                <TableCell>Height</TableCell>
-                <TableCell align="right">Weight (lb)</TableCell>
+                <TableCell align="right">Height (cm)</TableCell>
+                <TableCell align="right">Weight (kg)</TableCell>
                 <TableCell align="right">Body fat</TableCell>
-                <TableCell align="right">Fat (lb)</TableCell>
-                <TableCell align="right">Lean mass (lb)</TableCell>
+                <TableCell align="right">Fat (kg)</TableCell>
+                <TableCell align="right">Lean mass (kg)</TableCell>
                 <TableCell align="right">FFMI (kg/m²)</TableCell>
                 <TableCell>Source</TableCell>
               </TableRow>
@@ -493,11 +497,11 @@ export default function BodyCompositionResearchCard({
                   </TableCell>
                   <TableCell>1</TableCell>
                   <TableCell>{r.method}</TableCell>
-                  <TableCell>5 ft 8.7 in</TableCell>
-                  <TableCell align="right">{lb(r.weightKg)}</TableCell>
+                  <TableCell align="right">{HEIGHT_CM}</TableCell>
+                  <TableCell align="right">{mass(r.weightKg)}</TableCell>
                   <TableCell align="right">{r.bodyFat.toFixed(1)}%</TableCell>
-                  <TableCell align="right">{lb(r.fatKg)}</TableCell>
-                  <TableCell align="right">{lb(r.leanKg)}</TableCell>
+                  <TableCell align="right">{mass(r.fatKg)}</TableCell>
+                  <TableCell align="right">{mass(r.leanKg)}</TableCell>
                   <TableCell align="right">{r.ffmi.toFixed(1)}</TableCell>
                   <TableCell>
                     {r.method === "arithmetic"
@@ -513,14 +517,16 @@ export default function BodyCompositionResearchCard({
                   <TableCell>{r.group}</TableCell>
                   <TableCell>{r.n}</TableCell>
                   <TableCell>{r.method}</TableCell>
-                  <TableCell>{r.height}</TableCell>
                   <TableCell align="right">
-                    {r.weightLb ?? r.weightText}
+                    {r.heightCm ?? "not reported"}
+                  </TableCell>
+                  <TableCell align="right">
+                    {r.weightKg ?? r.weightText}
                   </TableCell>
                   <TableCell align="right">{r.bodyFat}</TableCell>
-                  <TableCell align="right">{r.fatLb ?? ""}</TableCell>
+                  <TableCell align="right">{r.fatKg ?? ""}</TableCell>
                   <TableCell align="right">
-                    {r.leanLb ?? r.leanText ?? ""}
+                    {r.leanKg ?? r.leanText ?? ""}
                   </TableCell>
                   <TableCell align="right">{r.ffmi ?? ""}</TableCell>
                   <TableCell>

@@ -20,13 +20,15 @@ import type { EffortInfo, Summary } from "../core/api";
 import { enterRace, removeRace } from "../core/efforts";
 import { formatSeconds } from "../core/format";
 import {
+  ALTITUDE_M,
+  ALTITUDE_RANGE,
   distanceLabel,
-  FEET_PER_METER,
   formatAltitude,
   MILE,
   parseRaceTime,
   RACE_DISTANCES,
 } from "./raceDistances";
+import UnitField from "./UnitField";
 
 const KIND_LABEL: Record<EffortInfo["kind"], string> = {
   Recording: "Recording",
@@ -52,7 +54,7 @@ export default function EffortsCard({
   const [time, setTime] = React.useState("");
   const [date, setDate] = React.useState("");
   const [name, setName] = React.useState("");
-  const [altitudeFt, setAltitudeFt] = React.useState("");
+  const [altitude, setAltitude] = React.useState<number | null>(null);
   const [status, setStatus] = React.useState<{
     ok: boolean;
     text: string;
@@ -69,15 +71,9 @@ export default function EffortsCard({
       setStatus({ ok: false, text: "Give the date it was run." });
       return;
     }
-    const feet = altitudeFt.trim() === "" ? null : Number(altitudeFt);
-    if (
-      feet !== null &&
-      (!Number.isFinite(feet) || feet < -1500 || feet > 16000)
-    ) {
-      setStatus({
-        ok: false,
-        text: "Altitude is -1,500 to 16,000 ft, or blank.",
-      });
+    const [lowest, highest] = ALTITUDE_M;
+    if (altitude !== null && !(altitude >= lowest && altitude <= highest)) {
+      setStatus({ ok: false, text: `${ALTITUDE_RANGE}, or blank.` });
       return;
     }
     const label = distanceLabel(distance);
@@ -87,7 +83,7 @@ export default function EffortsCard({
         name: name.trim() === "" ? `${label} race` : name.trim(),
         distanceMeters: distance,
         seconds,
-        altitudeMeters: feet === null ? null : feet / FEET_PER_METER,
+        altitudeMeters: altitude,
       });
       setStatus({
         ok: true,
@@ -96,7 +92,7 @@ export default function EffortsCard({
       setTime("");
       setDate("");
       setName("");
-      setAltitudeFt("");
+      setAltitude(null);
       onChanged();
     } catch (error) {
       setStatus({ ok: false, text: (error as Error).message });
@@ -278,12 +274,12 @@ export default function EffortsCard({
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <TextField
+            <UnitField
               size="small"
-              label="Altitude (ft, optional)"
-              value={altitudeFt}
-              onChange={(e) => setAltitudeFt(e.target.value)}
-              slotProps={{ htmlInput: { inputMode: "numeric" } }}
+              label="Altitude, optional"
+              quantity="altitude"
+              value={altitude}
+              onChange={setAltitude}
             />
             <Button type="submit" variant="outlined">
               Enter race

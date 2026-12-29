@@ -180,24 +180,32 @@ export function wavelengthProblem(random: Random, id: string): Problem {
   };
 }
 
-// A half-wave dipole is 468 / f(MHz) feet end to end, 234 / f per leg.
+/**
+ * The end-to-end length of a half-wave wire dipole in meters, times its
+ * frequency in megahertz. Half a wavelength is 150 / f, and a real wire is 5
+ * percent shorter. American tables print the same constant as 468 for feet.
+ */
+export const HALF_WAVE_M = 142.6;
+
+// A half-wave dipole is 142.6 / f(MHz) meters end to end, 71.3 / f per leg.
 export function dipoleProblem(random: Random, id: string): Problem {
   const f = pick(
     random,
     bandsMHz.filter((band) => band < 60),
   );
   const perLeg = random() < 0.5;
-  const feet = (perLeg ? 234 : 468) / f;
+  const constant = perLeg ? HALF_WAVE_M / 2 : HALF_WAVE_M;
+  const meters = constant / f;
   return {
     id,
     kind: "dipole",
     prompt: perLeg
-      ? `Each leg of a half-wave dipole for ${f} MHz is how long, in feet?`
-      : `A half-wave dipole for ${f} MHz is how long end to end, in feet?`,
-    answer: round(feet, 1),
-    unit: "ft",
+      ? `Each leg of a half-wave dipole for ${f} MHz is how long, in meters?`
+      : `A half-wave dipole for ${f} MHz is how long end to end, in meters?`,
+    answer: round(meters, 2),
+    unit: "m",
     tolerance: 0.02,
-    explanation: `${perLeg ? 234 : 468} / ${f} = ${round(feet, 1)} ft. Cut long and trim to the analyzer.`,
+    explanation: `${constant} / ${f} = ${round(meters, 2)} m. Cut long and trim to the analyzer.`,
   };
 }
 
@@ -241,44 +249,38 @@ export function ohmProblem(random: Random, id: string): Problem {
   };
 }
 
-/** Feet with a decimal to feet and inches, the way a tape measure reads. */
-export function feetAndInches(feet: number): string {
-  const whole = Math.floor(feet);
-  const inches = Math.round((feet - whole) * 12);
-  if (inches === 12) return `${whole + 1} ft 0 in`;
-  return `${whole} ft ${inches} in`;
-}
-
 // The off-center-fed dipole: a half-wave of wire fed 14 percent from the
-// middle. The drill asks for the feed point in feet and inches, because the
-// arithmetic that fails in the field is the tenths-of-a-foot conversion.
+// middle. The drill asks for the feed point, or for the short leg, which is
+// the piece to measure first in the field.
 export function ocfProblem(random: Random, id: string): Problem {
   const f = pick(
     random,
     bandsMHz.filter((band) => band < 30),
   );
-  const length = 468 / f;
-  const offset = 0.14 * length;
+  const length = HALF_WAVE_M / f;
+  const base = `A half-wave for ${f} MHz is fed 14 percent from its center.`;
+  const wire = `${HALF_WAVE_M} / ${f} = ${round(length, 2)} m`;
   if (random() < 0.5) {
+    const offset = 0.14 * length;
     return {
       id,
       kind: "ocf",
-      prompt: `A half-wave for ${f} MHz is fed 14 percent from its center. How far from the center is the feed point, in feet?`,
-      answer: round(offset, 1),
-      unit: "ft",
+      prompt: `${base} How far from the center is the feed point, in meters?`,
+      answer: round(offset, 2),
+      unit: "m",
       tolerance: 0.02,
-      explanation: `468 / ${f} = ${round(length, 1)} ft; 0.14 × ${round(length, 1)} = ${round(offset, 1)} ft, which is ${feetAndInches(offset)}.`,
+      explanation: `${wire}; 0.14 × ${round(length, 2)} = ${round(offset, 2)} m.`,
     };
   }
-  const tenths = Math.round((offset - Math.floor(offset)) * 10) / 10;
+  const shortLeg = 0.36 * length;
   return {
     id,
     kind: "ocf",
-    prompt: `${tenths} of a foot is how many inches?`,
-    answer: round(tenths * 12, 1),
-    unit: "in",
-    tolerance: 0.05,
-    explanation: `Tenths of a foot × 12: ${tenths} × 12 = ${round(tenths * 12, 1)} in.`,
+    prompt: `${base} How long is the short leg, in meters?`,
+    answer: round(shortLeg, 2),
+    unit: "m",
+    tolerance: 0.02,
+    explanation: `${wire}; the short leg is 50 − 14 = 36 percent: 0.36 × ${round(length, 2)} = ${round(shortLeg, 2)} m.`,
   };
 }
 

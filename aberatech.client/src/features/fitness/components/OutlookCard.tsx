@@ -3,14 +3,8 @@ import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { AerobicOutlook } from "../core/api";
-import { formatSeconds } from "../core/format";
+import { formatPace } from "../core/format";
 import { useInPart } from "./Part";
-
-const MILE_KM = 1.609344;
-
-function perMile(secPerKm: number): string {
-  return `${formatSeconds(secPerKm * MILE_KM)}/mi`;
-}
 
 function day(on: string): string {
   return new Date(`${on}T00:00:00Z`).toLocaleDateString("en-US", {
@@ -49,7 +43,7 @@ export default function OutlookCard({
             data-testid="outlook-anchor"
           >
             Your drift test of {day(anchor.date)}:{" "}
-            <strong>{perMile(anchor.secPerKm)}</strong> on the flat at{" "}
+            <strong>{formatPace(anchor.secPerKm)}</strong> on the flat at{" "}
             {anchor.averageHr} bpm
             {anchor.gradePercent > 0
               ? `, run at ${anchor.gradePercent}% and read as the flat pace of the same cost`
@@ -67,14 +61,14 @@ export default function OutlookCard({
               {outlook.ahead.map((point) => (
                 <Typography key={point.weeksAhead} variant="body2">
                   In {point.weeksAhead} weeks:{" "}
-                  <strong>{perMile(point.secPerKm)}</strong>{" "}
+                  <strong>{formatPace(point.secPerKm)}</strong>{" "}
                   <Typography
                     component="span"
                     variant="caption"
                     sx={{ color: "text.secondary" }}
                   >
-                    {perMile(point.highSecPerKm)} to{" "}
-                    {perMile(point.lowSecPerKm)}
+                    {formatPace(point.highSecPerKm)} to{" "}
+                    {formatPace(point.lowSecPerKm)}
                   </Typography>
                 </Typography>
               ))}

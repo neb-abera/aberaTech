@@ -33,7 +33,7 @@ public sealed class BodyMassTests
         Assert.Equal(38.0 * 173.4 / 141.9, BodyMass.AdjustVdot(38.0, now, tenPercentFat), precision: 6);
 
         Assert.True(BodyMass.BeyondEvidence(now, tenPercentFat));
-        Assert.Contains("18.2% under today's 173.4 lb", BodyMass.Disclaimer(now, tenPercentFat));
+        Assert.Contains("18.2% under today's 78.7 kg", BodyMass.Disclaimer(now, tenPercentFat));
 
         // 7.5% is what Cureton and Sparling tested: inside it, no disclaimer.
         Assert.Null(BodyMass.Disclaimer(80, 80 * 0.93));
@@ -64,12 +64,12 @@ public sealed class BodyMassTests
         var race = BodyMass.RaceWeightKg(goal, 78.653, 26.6, 10)!.Value;
         var note = aberaTech.Fitness.Api.OutlookReports.RaceWeightNote(78.653, race, goal, 10)!;
 
-        Assert.StartsWith("Running goals are forecast at 141.4 lb, 10% body fat with today's lean mass held, lighter than your 165 lb goal weight.", note);
+        Assert.StartsWith("Running goals are forecast at 64.1 kg, 10% body fat with today's lean mass held, lighter than your 74.8 kg goal weight.", note);
         Assert.Contains("Past the research", note);
 
         // At the goal weight and within the tested change: the basis, no caveat.
         var near = aberaTech.Fitness.Api.OutlookReports.RaceWeightNote(78.653, BodyMass.PoundsToKg(165), goal, null)!;
-        Assert.Equal("Running goals are forecast at 165.0 lb, your goal weight.", near);
+        Assert.Equal("Running goals are forecast at 74.8 kg, your goal weight.", near);
     }
 
     [Fact]

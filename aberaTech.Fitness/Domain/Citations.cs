@@ -242,7 +242,7 @@ public static class Citations
 
     public static readonly Citation SfasCompetitive = new(
         "sfas-competitive",
-        "Competitive at selection means a five-mile at or under 35:00, twelve miles at 45 lb at or under 2:45, twelve or more pull-ups and a fitness test well above the floor; the minimums are the price of entry, not the target.",
+        "Competitive at selection means a five-mile at or under 35:00, twelve miles at 20.4 kg (45 lb) at or under 2:45, twelve or more pull-ups and a fitness test well above the floor; the minimums are the price of entry, not the target.",
         "Battle Bunker's SFAS calculator and Building the Elite's selection preparation guide, both maintained by former Special Forces cadre and coaches.",
         "Army SFAS Calculator; How to prepare for Special Forces Assessment and Selection",
         2026,
@@ -250,7 +250,7 @@ public static class Citations
 
     public static readonly Citation EvokeSfasReady = new(
         "evoke-sfas-ready",
-        "Ready for SFAS, per Evoke's coaches. Kuenzle: \"I would get your AeT pace at least below an 8:00 mile on the flat\", a line Johnston repeats. Kuenzle attributes the lifts to Vince Paikowski: a 350 lb deadlift triple and a 250 lb squat for five. The candidate brought the five-mile in 35:00, 15 strict pull-ups, and 80 push-ups as the standard, and the coaches trained toward it. Kuenzle: the best ruckers he ever saw never trained with a ruck and were incredible runners.",
+        "Ready for SFAS, per Evoke's coaches. Kuenzle: \"I would get your AeT pace at least below an 8:00 mile on the flat\", a line Johnston repeats. Kuenzle attributes the lifts to Vince Paikowski: a 158.8 kg (350 lb) deadlift triple and a 113.4 kg (250 lb) squat for five. The candidate brought the five-mile in 35:00, 15 strict pull-ups, and 80 push-ups as the standard, and the coaches trained toward it. Kuenzle: the best ruckers he ever saw never trained with a ruck and were incredible runners.",
         "Jack Kuenzle (ex-Navy SEAL, FKT record holder) and Scott Johnston, answering an SFAS candidate on the Evoke Endurance forum, January–June 2023; Vince Paikowski's lifting standards as Kuenzle reports them.",
         "Army Special Forces Selection (SFAS), Evoke Endurance forum thread",
         2023,
@@ -386,7 +386,7 @@ public static class Citations
 
     public static readonly Citation ThomasWeightLoss = new(
         "thomas-weight-loss",
-        "Dieters lost 20.1 ± 11.3 lb where the 3,500 kcal a pound rule predicted 27.6 lb. A kilogram lost held 4,858 kcal at week 4 and 6,569 kcal at week 24, against the rule's 7,700.",
+        "Dieters lost 9.12 ± 5.13 kg (20.1 ± 11.3 lb) where the 3,500 kcal a pound rule predicted 12.52 kg (27.6 lb). A kilogram lost held 4,858 kcal at week 4 and 6,569 kcal at week 24, against the rule's 7,700.",
         "Diana Thomas, Steven Heymsfield, and colleagues, from controlled feeding studies and the CALERIE trial.",
         "Can a weight loss of one pound a week be achieved with a 3,500 kcal deficit? Commentary on a commonly accepted rule (Int J Obes 37(12):1611-1613); Time to correctly predict the amount of weight loss with dieting (J Acad Nutr Diet 114(6):857-861)",
         2013,
@@ -434,7 +434,7 @@ public static class Citations
 
     public static readonly Citation DanielsIntensities = new(
         "daniels-intensities",
-        "Interval work bouts last 1 to 5 minutes, with active recovery equal to the bout or slightly less, and a session is at most the lesser of 8% of weekly mileage and 10 km. Repetition bouts last up to 2 minutes at about 1500 m or mile race pace, with full recovery, and a session is at most the lesser of 5% of weekly mileage and 5 miles.",
+        "Interval work bouts last 1 to 5 minutes, with active recovery equal to the bout or slightly less, and a session is at most the lesser of 8% of weekly mileage and 10 km. Repetition bouts last up to 2 minutes at about 1500 m or mile race pace, with full recovery, and a session is at most the lesser of 5% of weekly mileage and 8 km (5 miles).",
         "Jack Daniels, PhD exercise physiology, writing on the site of the V.O2 app he co-founded.",
         "Running Intensities Built Into V.O2: What And Why? (vdoto2.com, read 29 November 2026)",
         2026,

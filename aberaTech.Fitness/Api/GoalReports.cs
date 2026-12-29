@@ -72,7 +72,7 @@ public sealed record GoalForecastDto(
 /// <param name="Level">The level, such as max (10 pts).</param>
 /// <param name="Value">The standard in the row's unit.</param>
 /// <param name="Note">The table and the band it was read from.</param>
-/// <param name="Display">The standard as written when the row's unit cannot carry it, such as 250 lb x5 on a one-rep-max row.</param>
+/// <param name="Display">The standard as written when the row's unit cannot carry it, such as 113.4 kg x5 on a one-rep-max row.</param>
 public sealed record StandardDto(string Source, string Level, double Value, string Note, string? Display = null);
 
 public sealed record GoalRowDto(
@@ -357,7 +357,11 @@ internal static class GoalReports
             (held, Text($"{targetPercent:0.#}% keeping all lean mass")),
             (needed, Text($"{targetPercent:0.#}% losing lean as most lifters do")),
         };
-        for (var lb = Math.Floor(state.LevelLb / 5) * 5; lb > needed; lb -= 5) marks.Add((lb, null));
+        // A row every 2.5 kg, so the page prints round kilograms.
+        for (var kg = Math.Floor(BodyMass.Kg(state.LevelLb) / 2.5) * 2.5; kg * BodyMass.PoundsPerKg > needed; kg -= 2.5)
+        {
+            marks.Add((kg * BodyMass.PoundsPerKg, null));
+        }
 
         string? On(int? days) => days is { } d ? Iso(state.LevelOn.PlusDays(d)) : null;
         var rows = marks
@@ -427,12 +431,12 @@ internal static class GoalReports
     private static readonly Dictionary<string, StandardDto> EvokeStandards = new()
     {
         [SelectionReadiness.Metrics.AerobicThresholdPace] = new("Evoke", "SFAS-ready", 480,
-            "Jack Kuenzle, repeated by Scott Johnston (Evoke Endurance forum, 2023): at least below an 8:00 mile at aerobic threshold on the flat."),
+            "Jack Kuenzle, repeated by Scott Johnston (Evoke Endurance forum, 2023): at least below 4:58/km (an 8:00 mile) at aerobic threshold on the flat."),
         [SelectionReadiness.Metrics.DeadliftTripleLb] = new("Evoke", "SFAS-ready", 350,
-            "Vince Paikowski, through Jack Kuenzle (Evoke Endurance forum, 2023): deadlift 350 lb for 3."),
+            "Vince Paikowski, through Jack Kuenzle (Evoke Endurance forum, 2023): deadlift 158.8 kg (350 lb) for 3."),
         [SelectionReadiness.Metrics.BackSquatLb] = new("Evoke", "SFAS-ready", 250,
-            "Vince Paikowski, through Jack Kuenzle (Evoke Endurance forum, 2023): back squat 250 lb for 5, about 292 lb as a one-rep max by Epley.",
-            "250 lb ×5"),
+            "Vince Paikowski, through Jack Kuenzle (Evoke Endurance forum, 2023): back squat 113.4 kg (250 lb) for 5, about 132.3 kg as a one-rep max by Epley.",
+            "113.4 kg ×5"),
     };
 
     private static string? TestOf(string sheetGroup) =>
@@ -700,7 +704,7 @@ internal static class GoalReports
             {
                 var meters = RunMeters(definition.Metric)!.Value;
                 var seconds = Math.Round(Vdot.MinutesFor(meters, anchor.Vdot) * 60);
-                return new Pin(seconds, Text($"Pinned to {goal}. The same VDOT runs {meters / Vdot.MileMeters:0} mi in {Format.Clock(seconds)}."));
+                return new Pin(seconds, Text($"Pinned to {goal}. The same VDOT runs the {meters / Vdot.MileMeters:0} mile in {Format.Clock(seconds)}."));
             }
 
             case SelectionReadiness.Metrics.RuckTwelveMileAt45:
@@ -709,7 +713,7 @@ internal static class GoalReports
                 if (bodyKg is not { } body) return null;
                 var pounds = definition.Metric == SelectionReadiness.Metrics.RuckTwelveMileAt45 ? 45 : 35;
                 var seconds = Math.Round(LoadCarriage.PredictSeconds(anchor.Vdot, body, pounds / BodyMass.PoundsPerKg, TwelveMiles));
-                return new Pin(seconds, Text($"Pinned to {goal}. The Pandolf load-carriage model (1977) at that VDOT, {body * BodyMass.PoundsPerKg:0} lb body weight, and {pounds} lb carried gives 12 mi in {Format.Clock(seconds)}."));
+                return new Pin(seconds, Text($"Pinned to {goal}. The Pandolf load-carriage model (1977) at that VDOT, {body:0.#} kg body weight, and {BodyMass.Kg(pounds):0.#} kg ({pounds} lb) carried gives the 12 mile in {Format.Clock(seconds)}."));
             }
 
             default:
@@ -891,7 +895,7 @@ internal static class GoalReports
                         ? null
                         : metric is SelectionReadiness.Metrics.BodyweightLb or SelectionReadiness.Metrics.BodyFat
                             ? frame.Context.WeightPlan is null
-                                ? "a weight plan on the bodyweight goal page: its start date and pounds a week"
+                                ? "a weight plan on the bodyweight goal page: its start date and kilograms a week"
                                 : metric == SelectionReadiness.Metrics.BodyFat
                                     ? "a body fat reading, entered with a weigh-in on the Data tab"
                                     : "a weigh-in since the plan began"

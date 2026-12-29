@@ -1,7 +1,10 @@
 /** The distances a race or time trial can be entered at, and their names. */
 export const MILE = 1609.344;
 
-export const FEET_PER_METER = 3.28084;
+/** The altitudes a place or a race can have, in meters. */
+export const ALTITUDE_M: [number, number] = [-500, 5000];
+
+export const ALTITUDE_RANGE = "Altitude is −500 to 5,000 m";
 
 export const RACE_DISTANCES: { label: string; meters: number }[] = [
   { label: "1 mile", meters: MILE },
@@ -39,7 +42,7 @@ export function distanceLabel(meters: number | null): string {
   );
 }
 
-/** "1,186 m (3,891 ft)". */
+/** "1,186 m". */
 export function formatAltitude(meters: number): string {
-  return `${Math.round(meters).toLocaleString("en-US")} m (${Math.round(meters * FEET_PER_METER).toLocaleString("en-US")} ft)`;
+  return `${Math.round(meters).toLocaleString("en-US")} m`;
 }

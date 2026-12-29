@@ -21,23 +21,31 @@ import {
   type BuildPlan,
   buildWeek,
   HOLD_WEEKS,
-  MAX_STEP_MILES,
-  MILE_METERS,
+  KM_PER_MILE,
+  LONG_SHARE_CHANGE_KM,
+  MAX_STEP_KM,
   MIN_RUN_MINUTES,
+  MOD_FASTER_SECONDS,
   nextMonday,
+  PLAN_LEVELS,
+  planKm,
+  WEEK_KM,
+  WEEK_RANGE,
 } from "../core/buildWeek";
-import { formatSeconds } from "../core/format";
+import { formatPace } from "../core/format";
 import { useInPart } from "./Part";
-
-function pace(secPerMile: number): string {
-  return `${formatSeconds(secPerMile)}/mi`;
-}
+import UnitField from "./UnitField";
 
 function minutesLabel(minutes: number): string {
   const whole = Math.round(minutes);
   return whole >= 60
     ? `${Math.floor(whole / 60)} h ${String(whole % 60).padStart(2, "0")} min`
     : `${whole} min`;
+}
+
+/** A Daniels plan by its week: "72 km (45 miles)". */
+function planLabel(miles: number): string {
+  return `${Math.round(planKm(miles))} km (${miles} miles)`;
 }
 
 function weekLabel(iso: string): string {
@@ -59,6 +67,9 @@ const SOURCES = [
   },
 ];
 
+/** The week the card opens at when the log has no running hours. */
+const DEFAULT_WEEK_KM = 32;
+
 /**
  * The week while weekly mileage builds toward a Daniels plan: Daniels' rule
  * for raising mileage and a week shaped like phase I of his 1,500 m to
@@ -68,34 +79,30 @@ export default function BuildWeekCard({ summary }: { summary: Summary }) {
   const inPart = useInPart();
   const easyBand = summary.trainingPaces.find((p) => p.zone === "E");
   const easy: [number, number] | null = easyBand
-    ? [
-        (easyBand.fastSecPerKm * MILE_METERS) / 1000,
-        (easyBand.slowSecPerKm * MILE_METERS) / 1000,
-      ]
+    ? [easyBand.fastSecPerKm, easyBand.slowSecPerKm]
     : null;
   const loggedHours = summary.measuredDose?.runningHours ?? 0;
   const estimate =
     easy && loggedHours > 0
       ? Math.round((loggedHours * 3600) / ((easy[0] + easy[1]) / 2))
       : null;
-  const loggedMiles =
-    estimate !== null && estimate >= 3 ? String(estimate) : "20";
-  const [milesText, setMilesText] = React.useState(loggedMiles);
+  const loggedKm =
+    estimate !== null && estimate >= WEEK_KM[0] ? estimate : DEFAULT_WEEK_KM;
+  const [km, setKm] = React.useState<number | null>(loggedKm);
   const [runsText, setRunsText] = React.useState("5");
   const basis = basisOf(summary.anchor);
 
-  const miles = Number(milesText);
   const runs = Number(runsText);
   let plan: BuildPlan | null = null;
   let error: string | null = null;
   if (!easy) {
     error = "No Easy pace on file. Enter a race or a VDOT first.";
-  } else if (!Number.isFinite(miles) || miles < 3 || miles > 150) {
-    error = "Miles a week: 3 to 150.";
+  } else if (km === null || !(km >= WEEK_KM[0] && km <= WEEK_KM[1])) {
+    error = WEEK_RANGE;
   } else if (!Number.isInteger(runs) || runs < 3 || runs > 7) {
     error = "Runs a week: 3 to 7.";
   } else {
-    plan = buildWeek({ miles, runs, easy, start: nextMonday(new Date()) });
+    plan = buildWeek({ km, runs, easy, start: nextMonday(new Date()) });
   }
 
   return (
@@ -111,8 +118,8 @@ export default function BuildWeekCard({ summary }: { summary: Summary }) {
           </Typography>
         )}
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-          Build the week to 45 miles, then run Daniels' 45-mile 1,500 m to
-          2-mile plan. Paces come from your VDOT{" "}
+          Build the week to {planLabel(PLAN_LEVELS[0])}, then run Daniels' 1,500
+          m to 2-mile plan for that week. Paces come from your VDOT{" "}
           {summary.anchor?.vdot?.toFixed(1) ?? summary.settings.startVdot}.
           Fitness from: {basis.words}.
           {basis.link && (
@@ -129,17 +136,17 @@ export default function BuildWeekCard({ summary }: { summary: Summary }) {
           direction="row"
           sx={{ mb: 2, alignItems: "flex-start", flexWrap: "wrap", gap: 2 }}
         >
-          <TextField
-            label="Miles a week now"
-            value={milesText}
-            onChange={(e) => setMilesText(e.target.value)}
+          <UnitField
+            label="Distance a week now"
+            quantity="distance"
+            value={km}
+            onChange={setKm}
             size="small"
             helperText={
               estimate !== null
-                ? `About ${estimate} mi: your logged ${loggedHours.toFixed(1)} h a week at the middle of Easy pace`
-                : "Your current weekly miles"
+                ? `About ${estimate} km: your logged ${loggedHours.toFixed(1)} h a week at the middle of Easy pace`
+                : "Your current week"
             }
-            slotProps={{ htmlInput: { inputMode: "decimal" } }}
           />
           <TextField
             label="Runs a week"
@@ -152,10 +159,10 @@ export default function BuildWeekCard({ summary }: { summary: Summary }) {
           <Button
             variant="outlined"
             onClick={() => {
-              setMilesText(loggedMiles);
+              setKm(loggedKm);
               setRunsText("5");
             }}
-            disabled={milesText === loggedMiles && runsText === "5"}
+            disabled={km === loggedKm && runsText === "5"}
           >
             Reset to my logged week
           </Button>
@@ -193,7 +200,7 @@ function Sections({ plan }: { plan: BuildPlan }) {
   return (
     <>
       <Section
-        title={`This week: ${plan.miles} miles on ${plan.runs} runs`}
+        title={`This week: ${Number(plan.km.toFixed(1))} km on ${plan.runs} runs`}
         open
       >
         <Table size="small" aria-label="This week">
@@ -201,7 +208,7 @@ function Sections({ plan }: { plan: BuildPlan }) {
             <TableRow>
               <TableCell>Day</TableCell>
               <TableCell>Run</TableCell>
-              <TableCell align="right">Miles</TableCell>
+              <TableCell align="right">Km</TableCell>
               <TableCell align="right">Time</TableCell>
             </TableRow>
           </TableHead>
@@ -211,7 +218,7 @@ function Sections({ plan }: { plan: BuildPlan }) {
                 <TableCell>{d.day}</TableCell>
                 <TableCell>{d.session}</TableCell>
                 <TableCell align="right">
-                  {d.miles > 0 ? d.miles.toFixed(1) : ""}
+                  {d.km > 0 ? d.km.toFixed(1) : ""}
                 </TableCell>
                 <TableCell align="right">
                   {d.minutes > 0 ? minutesLabel(d.minutes) : ""}
@@ -221,11 +228,11 @@ function Sections({ plan }: { plan: BuildPlan }) {
           </TableBody>
         </Table>
         <Typography variant="body2" sx={{ mt: 1 }}>
-          Easy (E) pace: about {pace(plan.easySecPerMile)}. Strides (ST): 15 to
-          20 seconds light and quick, with full recovery between. In weeks 4 and
-          6 of each 6 weeks (Table 12.1), the long run becomes 40 minutes
-          moderate (Mod) at {pace(plan.modSecPerMile[0])} to{" "}
-          {pace(plan.modSecPerMile[1])}.
+          Easy (E) pace: about {formatPace(plan.easySecPerKm)}. Strides (ST): 15
+          to 20 seconds light and quick, with full recovery between. In weeks 4
+          and 6 of each 6 weeks (Table 12.1), the long run becomes 40 minutes
+          moderate (Mod) at {formatPace(plan.modSecPerKm[0])} to{" "}
+          {formatPace(plan.modSecPerKm[1])}.
         </Typography>
         {plan.longCapped && (
           <Typography variant="body2" sx={{ mt: 1 }}>
@@ -241,17 +248,19 @@ function Sections({ plan }: { plan: BuildPlan }) {
         )}
         {next && (
           <Typography variant="body2" sx={{ mt: 1 }}>
-            Next step: {next.miles} miles a week from {weekLabel(next.starts)}.
+            Next step: {next.km} km a week from {weekLabel(next.starts)}.
           </Typography>
         )}
       </Section>
-      <Section title="The climb to 45 and 60 miles">
+      <Section
+        title={`The climb to ${PLAN_LEVELS.map((p) => Math.round(planKm(p))).join(" and ")} km`}
+      >
         <Table size="small" aria-label="The climb">
           <TableHead>
             <TableRow>
               <TableCell>Week</TableCell>
               <TableCell>Starts</TableCell>
-              <TableCell align="right">Miles a week</TableCell>
+              <TableCell align="right">Km a week</TableCell>
               <TableCell>Then</TableCell>
             </TableRow>
           </TableHead>
@@ -260,26 +269,29 @@ function Sections({ plan }: { plan: BuildPlan }) {
               <TableRow key={s.week}>
                 <TableCell>{s.week}</TableCell>
                 <TableCell>{weekLabel(s.starts)}</TableCell>
-                <TableCell align="right">{s.miles}</TableCell>
+                <TableCell align="right">{s.km}</TableCell>
                 <TableCell>
-                  {s.opens ? `Ready for Daniels' ${s.opens}-mile plan` : ""}
+                  {s.opens
+                    ? `Ready for Daniels' ${planLabel(s.opens)} plan`
+                    : ""}
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
         <Typography variant="body2" sx={{ mt: 1 }}>
-          Each step adds {plan.stepMiles} miles, one for each run in the week,
-          and holds {HOLD_WEEKS} weeks before the next.
+          Each step adds {plan.stepKm.toFixed(1)} km, {KM_PER_MILE.toFixed(1)}{" "}
+          km for each run in the week, and holds {HOLD_WEEKS} weeks before the
+          next.
         </Typography>
       </Section>
       <Section title="The rules and where they come from">
         <Typography component="ul" variant="body2" sx={{ pl: 2.5, m: 0 }}>
           <li>
-            Raise the week by as many miles as runs in it, at most{" "}
-            {MAX_STEP_MILES}. Hold each level at least {HOLD_WEEKS} weeks.
-            Daniels calls the 10% a week rule one of the dumbest he has heard
-            (V.O2 video).
+            Raise the week by {KM_PER_MILE.toFixed(1)} km (1 mile) for each run
+            in it, at most {MAX_STEP_KM.toFixed(0)} km (10 miles). Hold each
+            level at least {HOLD_WEEKS} weeks. Daniels calls the 10% a week rule
+            one of the dumbest he has heard (V.O2 video).
           </li>
           <li>
             The week has three quality (Q) days. Q1 is the long run, on Sunday.
@@ -293,8 +305,9 @@ function Sections({ plan }: { plan: BuildPlan }) {
             start in phases II and III of the plan itself.
           </li>
           <li>
-            The long run is 30% of the week at 40 miles or less and 25% above,
-            never over 150 minutes (3rd ed. p. 243).
+            The long run is 30% of the week at {LONG_SHARE_CHANGE_KM} km (40
+            miles) or less and 25% above, never over 150 minutes (3rd ed. p.
+            243).
           </li>
           <li>
             Any run other than a Q day lasts at least {MIN_RUN_MINUTES} minutes
@@ -314,21 +327,23 @@ function Sections({ plan }: { plan: BuildPlan }) {
       <Section title="The arithmetic">
         <Typography component="ul" variant="body2" sx={{ pl: 2.5, m: 0 }}>
           <li>
-            Long run: {plan.miles} mi × {Math.round(plan.longShare * 100)}% ={" "}
-            {(plan.miles * plan.longShare).toFixed(1)} mi
+            Long run: {plan.km.toFixed(1)} km ×{" "}
+            {Math.round(plan.longShare * 100)}% ={" "}
+            {(plan.km * plan.longShare).toFixed(1)} km
             {plan.longCapped
-              ? `, held to 150 min at ${pace(plan.easySecPerMile)}: ${plan.longMiles.toFixed(1)} mi`
+              ? `, held to 150 min at ${formatPace(plan.easySecPerKm)}: ${plan.longKm.toFixed(1)} km`
               : ""}
             .
           </li>
           <li>
-            Other runs: ({plan.miles} − {plan.longMiles.toFixed(1)}) ÷{" "}
-            {plan.runs - 1} = {plan.otherMiles.toFixed(1)} mi each, at{" "}
-            {pace(plan.easySecPerMile)} = {minutesLabel(plan.otherMinutes)}.
+            Other runs: ({plan.km.toFixed(1)} − {plan.longKm.toFixed(1)}) ÷{" "}
+            {plan.runs - 1} = {plan.otherKm.toFixed(1)} km each, at{" "}
+            {formatPace(plan.easySecPerKm)} = {minutesLabel(plan.otherMinutes)}.
           </li>
           <li>
-            Easy pace is the middle of your E band. Mod is that pace less 20 to
-            30 seconds a mile.
+            Easy pace is the middle of your E band. Mod is that pace less{" "}
+            {MOD_FASTER_SECONDS.map((s) => Math.round(s)).join(" to ")} seconds
+            a km. Daniels writes it as 20 to 30 seconds a mile.
           </li>
         </Typography>
       </Section>

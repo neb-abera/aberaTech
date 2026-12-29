@@ -35,10 +35,10 @@ import {
   dateInMonths,
   formatChance,
   formatDistance,
+  formatKg,
   formatSeconds,
-  kgToLb,
-  lbToKg,
   monthsFromNow,
+  sameKg,
   weekText,
 } from "../core/format";
 import Background from "./Background";
@@ -113,7 +113,7 @@ export function plotAxes(
 export const FACTOR_UNITS: Partial<Record<FactorName, string>> = {
   WeeklyHours: "hours a week",
   Months: "months from now",
-  RaceMassKg: "lb",
+  RaceMassKg: "kg",
   StrengthHours: "hours a week",
 };
 
@@ -131,7 +131,7 @@ export interface ForecastInputs {
   weeklyHours: number;
   strengthHours: number;
   compliance: number;
-  raceMassLb: number | null;
+  raceMassKg: number | null;
 }
 
 export interface WorkbenchState {
@@ -139,7 +139,7 @@ export interface WorkbenchState {
   months: number;
   weeklyHours: number;
   compliance: number;
-  raceMassLb: number | null;
+  raceMassKg: number | null;
   strengthHours: number;
   targetSeconds: number;
   startHours: number | null;
@@ -152,7 +152,7 @@ function toRequest(state: WorkbenchState): ScenarioRequest {
     months: state.months,
     weeklyHours: state.weeklyHours,
     compliance: state.compliance,
-    raceMassKg: state.raceMassLb === null ? null : lbToKg(state.raceMassLb),
+    raceMassKg: state.raceMassKg,
     strengthHours: state.strengthHours,
     startHours: state.startHours,
     rampPerWeek: state.rampPercent / 100,
@@ -168,7 +168,7 @@ function show(factor: FactorName, spread: SpreadValue): string {
       case "Months":
         return `${value.toFixed(1)} months (${monthsFromNow(value)})`;
       case "RaceMassKg":
-        return `${kgToLb(value).toFixed(0)} lb`;
+        return formatKg(value);
       default:
         return `${value.toFixed(1)} h/week`;
     }
@@ -200,9 +200,7 @@ export default function Workbench({
   /** A factor picked off the field, rounded to what its input offers. */
   onFactor: (factor: FactorName, value: number) => void;
 }) {
-  const currentMassLb = summary.settings.currentWeightKg
-    ? Math.round(kgToLb(summary.settings.currentWeightKg))
-    : null;
+  const currentMassKg = summary.settings.currentWeightKg || null;
 
   const theme = useTheme();
   const unknown = inputs.unknown;
@@ -218,7 +216,7 @@ export default function Workbench({
       months: inputs.months,
       weeklyHours: inputs.weeklyHours,
       compliance: inputs.compliance,
-      raceMassLb: inputs.raceMassLb,
+      raceMassKg: inputs.raceMassKg,
       strengthHours: inputs.strengthHours,
       targetSeconds: inputs.targetSeconds,
       ...start,
@@ -259,7 +257,7 @@ export default function Workbench({
     value: WorkbenchState[K],
   ) => setStart((previous) => ({ ...previous, [key]: value }));
 
-  const axes = plotAxes(unknown, across, down, currentMassLb !== null);
+  const axes = plotAxes(unknown, across, down, currentMassKg !== null);
   const plotAcross = axes.across;
   const plotDown = axes.down;
 
@@ -343,7 +341,7 @@ export default function Workbench({
       case "Months":
         return state.months;
       case "RaceMassKg":
-        return state.raceMassLb === null ? 0 : lbToKg(state.raceMassLb);
+        return state.raceMassKg ?? 0;
       default:
         return state.strengthHours;
     }
@@ -378,7 +376,7 @@ export default function Workbench({
             result={result}
             state={state}
             unknown={unknown}
-            currentMassLb={currentMassLb}
+            currentMassKg={currentMassKg}
             locked={locked}
             onLock={async () => {
               await lockPrediction({
@@ -389,8 +387,7 @@ export default function Workbench({
                 predictedSlowSeconds: result.predicted.high,
                 weeklyHours: state.weeklyHours,
                 compliance: state.compliance,
-                raceMassKg:
-                  state.raceMassLb === null ? null : lbToKg(state.raceMassLb),
+                raceMassKg: state.raceMassKg,
                 note: null,
               });
               setLockedSignature(signature);
@@ -671,14 +668,14 @@ export function Answer({
   result,
   state,
   unknown,
-  currentMassLb,
+  currentMassKg,
   onLock,
   locked,
 }: {
   result: SolveResult;
   state: WorkbenchState;
   unknown: FactorName | "RaceTime";
-  currentMassLb: number | null;
+  currentMassKg: number | null;
   onLock: () => void;
   locked: boolean;
 }) {
@@ -744,13 +741,13 @@ export function Answer({
         </Stack>
         {byDate && result.solved ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {state.raceMassLb !== null &&
-              currentMassLb !== null &&
-              state.raceMassLb !== currentMassLb && (
+            {state.raceMassKg !== null &&
+              currentMassKg !== null &&
+              !sameKg(state.raceMassKg, currentMassKg) && (
                 <>
                   <strong>
-                    Quoted at a race weight of {state.raceMassLb} lb, not
-                    today&apos;s {currentMassLb} lb.
+                    Quoted at a race weight of {formatKg(state.raceMassKg)}, not
+                    today&apos;s {formatKg(currentMassKg)}.
                   </strong>{" "}
                 </>
               )}
@@ -771,13 +768,13 @@ export function Answer({
           </Typography>
         ) : (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {state.raceMassLb !== null &&
-              currentMassLb !== null &&
-              state.raceMassLb !== currentMassLb && (
+            {state.raceMassKg !== null &&
+              currentMassKg !== null &&
+              !sameKg(state.raceMassKg, currentMassKg) && (
                 <>
                   <strong>
-                    Quoted at a race weight of {state.raceMassLb} lb, not
-                    today&apos;s {currentMassLb} lb.
+                    Quoted at a race weight of {formatKg(state.raceMassKg)}, not
+                    today&apos;s {formatKg(currentMassKg)}.
                   </strong>{" "}
                 </>
               )}

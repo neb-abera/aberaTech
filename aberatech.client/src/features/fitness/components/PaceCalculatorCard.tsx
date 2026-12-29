@@ -25,7 +25,7 @@ import {
   type IntervalTargets,
 } from "../core/calculator";
 import { formatSeconds, parseClock } from "../core/format";
-import { buildPaceTable, MILE_METERS, type RaceInput } from "../core/paceTable";
+import { buildPaceTable, type RaceInput } from "../core/paceTable";
 import MathPanel from "./MathPanel";
 import PaceTable, { columnMeanings } from "./PaceTable";
 import { useInPart } from "./Part";
@@ -59,10 +59,6 @@ export function parseRepDistance(text: string): number | null {
     return meters > 0 ? meters : null;
   }
   return parseDistance(trimmed);
-}
-
-function pacePerMile(seconds: number, meters: number): string {
-  return formatSeconds(seconds / (meters / MILE_METERS));
 }
 
 function pacePerKm(seconds: number, meters: number): string {
@@ -190,7 +186,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
       const repMeters = noRep ? null : parseRepDistance(inputs.rep);
       const count = Number(inputs.reps);
       if (!noRep && repMeters === null) {
-        setError("Rep distance: a number of meters, or 0.5 mi, or 1 km.");
+        setError("Rep distance: a number of meters, or 1 km, or 0.5 mi.");
         return;
       }
       if (!noCount && (!Number.isInteger(count) || count < 1)) {
@@ -201,7 +197,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
       if (inputs.weekly.trim() !== "") {
         weeklyMeters = parseDistance(inputs.weekly);
         if (weeklyMeters === null) {
-          setError("Weekly distance: for example 40 mi or 65 km.");
+          setError("Weekly distance: for example 65 km or 40 mi.");
           return;
         }
       }
@@ -374,7 +370,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
               label="Race distance"
               value={distance}
               onChange={(e) => setDistance(e.target.value)}
-              helperText="e.g. 5 km, 2 mi, 3000 m"
+              helperText="a bare number is km, e.g. 5, 3000 m, or 2 mi"
             />
             <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.5 }}>
               {RACE_PRESETS.map((preset) => (
@@ -401,7 +397,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 label="Rep distance"
                 value={rep}
                 onChange={(e) => setRep(e.target.value)}
-                helperText="optional, meters, or 0.5 mi, 1 km"
+                helperText="optional, meters, or 1 km, 0.5 mi"
               />
               <TextField
                 size="small"
@@ -416,7 +412,7 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 label="Weekly distance"
                 value={weekly}
                 onChange={(e) => setWeekly(e.target.value)}
-                helperText="optional, e.g. 40 mi or 65 km"
+                helperText="optional, a bare number is km, e.g. 65 or 40 mi"
               />
             </Stack>
             <Stack
@@ -471,11 +467,9 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
               One table answers two questions. Split in race: what each piece of{" "}
               {race ? <strong>{race.label}</strong> : "a race you enter"} takes
               at one even pace
-              {race
-                ? ` (${pacePerKm(race.seconds, race.meters)}/km · ${pacePerMile(race.seconds, race.meters)}/mi)`
-                : ""}
-              . The Race columns: what a whole race at each distance takes, run
-              fresh and all out, at{" "}
+              {race ? ` (${pacePerKm(race.seconds, race.meters)}/km)` : ""}. The
+              Race columns: what a whole race at each distance takes, run fresh
+              and all out, at{" "}
               {equivalents ? (
                 <strong>VDOT {equivalents.vdot.toFixed(1)}</strong>
               ) : (

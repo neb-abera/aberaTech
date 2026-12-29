@@ -13,11 +13,17 @@ import {
   type SettingsUpdate,
   saveSettings,
 } from "../core/api";
-import { formatSeconds, kgToLb, lbToKg } from "../core/format";
+import { formatSeconds } from "../core/format";
 
 import { MILE, parseRaceTime, RACE_DISTANCES } from "./raceDistances";
+import UnitField from "./UnitField";
 
 type Status = { ok: boolean; text: string } | null;
+
+/** The body weights the server accepts, in kilograms, or none at all. */
+function weightAllowed(kg: number | null): boolean {
+  return kg === null || (kg >= 30 && kg <= 250);
+}
 
 /** One part of the profile: its own fields, its own Save, its own result. */
 function Part({
@@ -100,10 +106,8 @@ export default function ProfileCard({
   const [peakYear, setPeakYear] = React.useState(
     settings.pastPeakYear === null ? "" : String(settings.pastPeakYear),
   );
-  const [peakWeightLb, setPeakWeightLb] = React.useState(
-    settings.pastPeakWeightKg === null
-      ? ""
-      : String(Math.round(kgToLb(settings.pastPeakWeightKg))),
+  const [peakWeightKg, setPeakWeightKg] = React.useState(
+    settings.pastPeakWeightKg,
   );
   const [peakStatus, setPeakStatus] = React.useState<Status>(null);
 
@@ -114,11 +118,7 @@ export default function ProfileCard({
   const [birthYear, setBirthYear] = React.useState(
     settings.birthYear === null ? "" : String(settings.birthYear),
   );
-  const [goalWeightLb, setGoalWeightLb] = React.useState(
-    settings.goalWeightKg === null
-      ? ""
-      : String(Math.round(kgToLb(settings.goalWeightKg))),
-  );
+  const [goalWeightKg, setGoalWeightKg] = React.useState(settings.goalWeightKg);
   const [aboutStatus, setAboutStatus] = React.useState<Status>(null);
   const [weightStatus, setWeightStatus] = React.useState<Status>(null);
 
@@ -158,12 +158,8 @@ export default function ProfileCard({
       setPeakStatus({ ok: false, text: "Time must look like 12:45." });
       return;
     }
-    const pounds = Number(peakWeightLb);
-    if (
-      peakWeightLb.trim() !== "" &&
-      (!Number.isFinite(pounds) || pounds < 66 || pounds > 550)
-    ) {
-      setPeakStatus({ ok: false, text: "Weight then must be 66-550 lb." });
+    if (!weightAllowed(peakWeightKg)) {
+      setPeakStatus({ ok: false, text: "Weight then must be 30-250 kg." });
       return;
     }
     void send(
@@ -171,7 +167,7 @@ export default function ProfileCard({
         pastPeakDistanceMeters: seconds === null ? null : peakDistance,
         pastPeakSeconds: seconds,
         pastPeakYear: peakYear.trim() === "" ? null : Number(peakYear),
-        pastPeakWeightKg: peakWeightLb.trim() === "" ? null : lbToKg(pounds),
+        pastPeakWeightKg: peakWeightKg,
       },
       "Saved the lifetime best. Nothing else changed.",
       setPeakStatus,
@@ -192,19 +188,15 @@ export default function ProfileCard({
   // The goal weight saves alone. Until 2026-12-17 it shared About you's
   // Save, so setting it sent the record book and birth year again (Neb).
   const saveWeight = () => {
-    const goal = Number(goalWeightLb);
-    if (
-      goalWeightLb.trim() !== "" &&
-      (!Number.isFinite(goal) || goal < 66 || goal > 550)
-    ) {
+    if (!weightAllowed(goalWeightKg)) {
       setWeightStatus({
         ok: false,
-        text: "Goal weight must be 66-550 lb.",
+        text: "Goal weight must be 30-250 kg.",
       });
       return;
     }
     void send(
-      { goalWeightKg: goalWeightLb.trim() === "" ? null : lbToKg(goal) },
+      { goalWeightKg },
       "Saved the goal weight. Nothing else changed.",
       setWeightStatus,
     );
@@ -269,13 +261,12 @@ export default function ProfileCard({
               onChange={(event) => setPeakYear(event.target.value)}
               sx={{ width: 140 }}
             />
-            <TextField
-              label="Weight then (lb)"
-              type="number"
-              value={peakWeightLb}
-              onChange={(event) => setPeakWeightLb(event.target.value)}
-              slotProps={{ htmlInput: { min: 66, max: 550, step: 1 } }}
-              sx={{ width: 170 }}
+            <UnitField
+              label="Weight then"
+              quantity="mass"
+              value={peakWeightKg}
+              onChange={setPeakWeightKg}
+              sx={{ width: 180 }}
             />
           </Part>
 
@@ -312,12 +303,11 @@ export default function ProfileCard({
             status={weightStatus}
             onSave={saveWeight}
           >
-            <TextField
-              label="Goal weight (lb)"
-              type="number"
-              value={goalWeightLb}
-              onChange={(event) => setGoalWeightLb(event.target.value)}
-              slotProps={{ htmlInput: { min: 66, max: 550, step: 1 } }}
+            <UnitField
+              label="Goal weight"
+              quantity="mass"
+              value={goalWeightKg}
+              onChange={setGoalWeightKg}
               sx={{ width: 190 }}
             />
           </Part>

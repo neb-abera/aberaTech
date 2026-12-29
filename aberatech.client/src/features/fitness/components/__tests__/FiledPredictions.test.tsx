@@ -65,7 +65,7 @@ function filing(partial: Partial<Filing> = {}): Filing {
         checkpoints: [
           {
             on: "2027-06-14",
-            stage: "End of the mileage build, 45 mi a week",
+            stage: "End of the mileage build, 72 km a week",
             vdot: 52.2,
             vdotLow: 49.9,
             vdotHigh: 54.6,
@@ -183,7 +183,7 @@ describe("FiledBlock", () => {
     expect(table.textContent).toContain("11:31 to 12:34");
     expect(table.textContent).toContain("52.2");
     // Each date names its weight, so two readings of one date are told apart.
-    expect(table.textContent).toContain("45 mi a week, at 158 lb");
+    expect(table.textContent).toContain("72 km a week, at 71.8 kg");
     expect(table.textContent).not.toMatch(/Pending|Result/);
     // Distances in kilometers: 19 and 45 miles a week.
     expect(screen.getByTestId("filed-block").textContent).toContain(
@@ -268,6 +268,6 @@ describe("changeText", () => {
   it("says a time as faster or slower and anything else as higher or lower", () => {
     expect(changeText("s", -7, formatGoalValue)).toBe("7 s faster");
     expect(changeText("s", 75, formatGoalValue)).toBe("1:15 slower");
-    expect(changeText("lb", 3, formatGoalValue)).toBe("3 lb higher");
+    expect(changeText("lb", 3, formatGoalValue)).toBe("1.4 kg higher");
   });
 });

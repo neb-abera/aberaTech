@@ -28,11 +28,11 @@ import { type MeasuredCompliance, measureCompliance } from "../core/compliance";
 import {
   formatChance,
   formatDistance,
+  formatKg,
   formatSeconds,
-  kgToLb,
-  lbToKg,
   monthsFromNow,
   parseClock,
+  sameKg,
   toMeters,
 } from "../core/format";
 import Background from "./Background";
@@ -85,9 +85,7 @@ export default function ProjectionPanel({
   modelVersion?: number;
   onFactorsChanged?: () => void;
 }) {
-  const currentWeightLb = summary.settings.currentWeightKg
-    ? Math.round(kgToLb(summary.settings.currentWeightKg))
-    : null;
+  const currentWeightKg = summary.settings.currentWeightKg || null;
 
   // The week the Goals tab forecasts with, so both tabs model one week
   // (Neb, 2026-12-14). Athletic, his 8 h and 3 h of 2026-11-03, stays
@@ -131,11 +129,8 @@ export default function ProjectionPanel({
   }, [plan.written, measured, summary.dailyVolume]);
   // Opens on the weight the athlete is actually training towards, which they
   // have now told us, rather than on today's. It survives a reload.
-  const goalWeightLb = summary.settings.goalWeightKg
-    ? Math.round(kgToLb(summary.settings.goalWeightKg))
-    : null;
-  const [targetWeightLb, setTargetWeightLb] = React.useState<number | null>(
-    goalWeightLb ?? currentWeightLb,
+  const [targetWeightKg, setTargetWeightKg] = React.useState<number | null>(
+    summary.settings.goalWeightKg || currentWeightKg,
   );
   const [unknown, setUnknown] = React.useState<FactorName | "RaceTime">(
     "RaceTime",
@@ -154,8 +149,8 @@ export default function ProjectionPanel({
     void modelVersion;
     const handle = window.setTimeout(() => {
       const weightKg =
-        targetWeightLb !== null && targetWeightLb !== currentWeightLb
-          ? lbToKg(targetWeightLb)
+        targetWeightKg !== null && targetWeightKg !== currentWeightKg
+          ? targetWeightKg
           : null;
       fetchPrediction(
         toRequest(plan),
@@ -185,8 +180,8 @@ export default function ProjectionPanel({
   }, [
     plan,
     kept,
-    targetWeightLb,
-    currentWeightLb,
+    targetWeightKg,
+    currentWeightKg,
     distances,
     horizons,
     modelVersion,
@@ -201,7 +196,7 @@ export default function ProjectionPanel({
       weeklyHours: runningHours(plan),
       strengthHours: plan.strengthHours,
       compliance: kept,
-      raceMassLb: targetWeightLb,
+      raceMassKg: targetWeightKg,
     }),
     [
       unknown,
@@ -210,14 +205,14 @@ export default function ProjectionPanel({
       targetSeconds,
       plan,
       kept,
-      targetWeightLb,
+      targetWeightKg,
     ],
   );
 
   const onFactor = (factor: FactorName, value: number) => {
     if (factor === "Months") setMonths(value);
     else if (factor === "RaceMassKg")
-      setTargetWeightLb(Math.round(kgToLb(value)));
+      setTargetWeightKg(Math.round(value * 10) / 10);
     else if (factor === "StrengthHours")
       setPlan((p) => ({ ...p, strengthHours: value, written: false }));
     else if (factor === "WeeklyHours")
@@ -273,7 +268,7 @@ export default function ProjectionPanel({
                     key={option.key}
                     value={option.key}
                     disabled={
-                      option.key === "RaceMassKg" && currentWeightLb === null
+                      option.key === "RaceMassKg" && currentWeightKg === null
                     }
                   >
                     {option.label}
@@ -287,7 +282,7 @@ export default function ProjectionPanel({
                 size="small"
                 label="Distance"
                 defaultValue={formatDistance(distanceMeters)}
-                helperText="any distance, e.g. 3200 m or 5 mi"
+                helperText="any distance, e.g. 3200 m, 5 km, or 5 mi"
                 onBlur={(event) => {
                   const parsed = parseDistance(event.target.value);
                   if (parsed !== null) setDistanceMeters(parsed);
@@ -357,44 +352,44 @@ export default function ProjectionPanel({
       {solvedHere("WeeklyHours")}
       {solvedHere("StrengthHours")}
 
-      {currentWeightLb !== null && (
+      {currentWeightKg !== null && (
         <Card variant="outlined">
           <CardContent>
             <Typography gutterBottom variant="body2">
               Race weight:{" "}
               <strong>
-                {targetWeightLb === null ? "n/a" : `${targetWeightLb} lb`}
+                {targetWeightKg === null ? "n/a" : formatKg(targetWeightKg)}
               </strong>
             </Typography>
             <Slider
-              aria-label="Race weight in pounds"
-              min={Math.round(currentWeightLb * (1 - RACE_WEIGHT_SLIDER))}
-              max={Math.round(currentWeightLb * (1 + RACE_WEIGHT_SLIDER))}
-              step={1}
-              value={targetWeightLb ?? currentWeightLb}
-              onChange={(_, value) => setTargetWeightLb(value as number)}
+              aria-label="Race weight in kilograms"
+              min={Math.round(currentWeightKg * (1 - RACE_WEIGHT_SLIDER))}
+              max={Math.round(currentWeightKg * (1 + RACE_WEIGHT_SLIDER))}
+              step={0.5}
+              value={targetWeightKg ?? currentWeightKg}
+              onChange={(_, value) => setTargetWeightKg(value as number)}
               sx={{ maxWidth: 420 }}
             />
-            {targetWeightLb !== null &&
-              Math.abs(targetWeightLb / currentWeightLb - 1) >
+            {targetWeightKg !== null &&
+              Math.abs(targetWeightKg / currentWeightKg - 1) >
                 summary.settings.maxWeightAdjustmentFraction && (
                 <Alert
                   severity="warning"
                   sx={{ my: 1, maxWidth: 640 }}
                   data-testid="race-weight-disclaimer"
                 >
-                  Past the research: {targetWeightLb} lb is{" "}
+                  Past the research: {formatKg(targetWeightKg)} is{" "}
                   {(
-                    Math.abs(targetWeightLb / currentWeightLb - 1) * 100
+                    Math.abs(targetWeightKg / currentWeightKg - 1) * 100
                   ).toFixed(1)}
-                  % from today&apos;s {currentWeightLb} lb. Cureton and Sparling
-                  tested{" "}
+                  % from today&apos;s {formatKg(currentWeightKg)}. Cureton and
+                  Sparling tested{" "}
                   {(summary.settings.maxWeightAdjustmentFraction * 100).toFixed(
                     1,
                   )}
                   % added weight for one test. Past that, the model assumes
-                  every pound changed is fat and that absolute VO2 holds, which
-                  no study has tested. Read these times as the best case.
+                  every kilogram changed is fat and that absolute VO2 holds,
+                  which no study has tested. Read these times as the best case.
                 </Alert>
               )}
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -431,12 +426,13 @@ export default function ProjectionPanel({
             <Card variant="outlined">
               <CardContent>
                 <Typography variant="h6">Projected fitness</Typography>
-                {targetWeightLb !== null &&
-                  currentWeightLb !== null &&
-                  targetWeightLb !== currentWeightLb && (
+                {targetWeightKg !== null &&
+                  currentWeightKg !== null &&
+                  !sameKg(targetWeightKg, currentWeightKg) && (
                     <Alert severity="info" sx={{ my: 1 }}>
-                      Every number below assumes you race at {targetWeightLb}{" "}
-                      lb, not today's {currentWeightLb} lb
+                      Every number below assumes you race at{" "}
+                      {formatKg(targetWeightKg)}, not today's{" "}
+                      {formatKg(currentWeightKg)}
                       {summary.settings.pastPeakWeightKg === null
                         ? ". Only your current fitness is adjusted for it, because the weight your lifetime best was run at is not recorded."
                         : "."}
@@ -649,8 +645,12 @@ export function parseDistance(text: string): number | null {
     case "metres":
     case "meters":
       return toMeters(value, "m");
-    default:
+    case "mi":
+    case "mile":
+    case "miles":
       return toMeters(value, "mi");
+    default:
+      return toMeters(value, "km");
   }
 }
 

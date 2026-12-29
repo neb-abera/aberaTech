@@ -100,7 +100,7 @@ public sealed class ReadinessReportsTests
         Assert.Equal(155 * (1 + 10 / 30.0), bench.Value, 6);
         // The newest of the equal sets, named with its reps.
         Assert.Equal(new LocalDate(2026, 11, 11), bench.On);
-        Assert.StartsWith("155 lb × 10 on 2026-11-11, an Epley one-rep max of 207 lb", bench.Evidence);
+        Assert.StartsWith("70.3 kg × 10 on 2026-11-11, an Epley one-rep max of 93.7 kg", bench.Evidence);
         Assert.Contains("above 10 reps are not counted", bench.Evidence);
 
         // The 31 Oct day of 135 lb sets reads as the best of its four weeks,

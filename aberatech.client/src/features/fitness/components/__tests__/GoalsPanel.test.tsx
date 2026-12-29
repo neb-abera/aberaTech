@@ -448,8 +448,8 @@ describe("goal values", () => {
     expect(formatGoalValue("s", 735)).toBe("12:15");
     expect(formatGoalValue("s", 9000)).toBe("2:30:00");
     expect(formatGoalValue("s", 40.9)).toBe("0:40.9");
-    expect(formatGoalValue("s/mi", 480)).toBe("8:00/mi");
-    expect(formatGoalValue("lb", 247.5)).toBe("247.5 lb");
+    expect(formatGoalValue("s/mi", 480)).toBe("4:58/km");
+    expect(formatGoalValue("lb", 247.5)).toBe("112.3 kg");
     expect(formatGoalValue("%", 10)).toBe("10%");
     expect(formatGoalValue("m", 100)).toBe("100 m");
     expect(formatGoalValue("reps", 62)).toBe("62 reps");

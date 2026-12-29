@@ -17,12 +17,6 @@ import {
   zuluOffsets,
 } from "../core/reference";
 
-const feet = (value: number): string => {
-  const whole = Math.floor(value);
-  const inches = Math.round((value - whole) * 12);
-  return inches === 12 ? `${whole + 1}′ 0″` : `${whole}′ ${inches}″`;
-};
-
 /**
  * The cards, as compact tables. One Print button for the lot; the browser's
  * print dialog is the export, so nothing here downloads a file.
@@ -84,9 +78,9 @@ export default function ReferenceCards() {
             <TableRow>
               <TableCell>MHz</TableCell>
               <TableCell align="right">λ (m)</TableCell>
-              <TableCell align="right">Half-wave</TableCell>
-              <TableCell align="right">Each leg</TableCell>
-              <TableCell align="right">14% feed point</TableCell>
+              <TableCell align="right">Half-wave (m)</TableCell>
+              <TableCell align="right">Each leg (m)</TableCell>
+              <TableCell align="right">14% feed point (m)</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -94,9 +88,11 @@ export default function ReferenceCards() {
               <TableRow key={band.mhz}>
                 <TableCell>{band.mhz}</TableCell>
                 <TableCell align="right">{band.meters.toFixed(1)}</TableCell>
-                <TableCell align="right">{feet(band.halfWaveFeet)}</TableCell>
-                <TableCell align="right">{feet(band.legFeet)}</TableCell>
-                <TableCell align="right">{feet(band.ocfFeet)}</TableCell>
+                <TableCell align="right">
+                  {band.halfWaveMeters.toFixed(2)}
+                </TableCell>
+                <TableCell align="right">{band.legMeters.toFixed(2)}</TableCell>
+                <TableCell align="right">{band.ocfMeters.toFixed(2)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

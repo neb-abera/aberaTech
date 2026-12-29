@@ -9,7 +9,7 @@ using NodaTime;
 namespace aberaTech.Fitness.Api;
 
 /// <summary>The plan a filing forecasts, as the Training tab's mileage build states it.</summary>
-/// <param name="Name">The plan the build opens, such as Daniels' 45-mile 1,500 m to 2-mile plan.</param>
+/// <param name="Name">The plan the build opens, such as Daniels' 72 km (45-mile) 1,500 m to 2-mile plan.</param>
 /// <param name="StartHours">The running hours a week the log shows now.</param>
 /// <param name="TargetHours">The plan's week in hours, at today's easy pace.</param>
 /// <param name="StartMiles">The build's first week, in miles.</param>
@@ -242,7 +242,7 @@ public static class PredictionFilings
     {
         if (string.IsNullOrWhiteSpace(plan.Name) || plan.Name.Length > 128) return "The plan needs a name.";
         if (plan.StartHours is <= 0 or > 40 || plan.TargetHours is <= 0 or > 40) return "Plan hours are 0 to 40 a week.";
-        if (plan.StartMiles is < 0 or > 200 || plan.TargetMiles is < 0 or > 200) return "Plan miles are 0 to 200 a week.";
+        if (plan.StartMiles is < 0 or > 200 || plan.TargetMiles is < 0 or > 200) return "Plan distances are 0 to 322 km a week.";
         if (ParseDate(plan.BuildEndsOn) is not { } build || ParseDate(plan.PlanEndsOn) is not { } end) return "Plan dates look like 2027-06-14.";
         return end <= build ? "The plan ends after the build does." : null;
     }
@@ -300,7 +300,7 @@ public static class PredictionFilings
             .Select(f => new FiledFactor(f.Id, f.Name, ModelFactors.IsOn(disabled, f.Id)))
             .ToArray();
         var basis = weeklyHours is { } named && plan is not null && Math.Abs(named - plan.TargetHours) < 0.05
-            ? $"the week of {plan.Name}, {plan.TargetMiles} miles at Easy pace"
+            ? $"the week of {plan.Name}, {plan.TargetMiles * Vdot.MileMeters / 1000:0} km at Easy pace"
             : goals.WeekBasis;
         var week = frame is null ? null : WeekOf(frame, goals.WeeklyHours, basis);
         var filedPlan = plan is not null && frame is not null

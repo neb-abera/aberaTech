@@ -424,12 +424,12 @@ describe("the Withings scale", () => {
       connected: true,
       lastRunAt: new Date().toISOString(),
       lastSyncedAt: new Date().toISOString(),
-      lastOutcome: "Plan from 30 Oct 2026: 1.5 lb a week to 165 lb.",
+      lastOutcome: "Plan from 30 Oct 2026: 0.68 kg a week to 74.8 kg.",
     });
     mountWithings();
 
     expect((await screen.findByTestId("loseit-status")).textContent).toContain(
-      "1.5 lb a week to 165 lb",
+      "0.68 kg a week to 74.8 kg",
     );
     expect(screen.getByText("daily")).toBeTruthy();
   });

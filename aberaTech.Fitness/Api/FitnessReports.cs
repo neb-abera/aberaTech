@@ -269,7 +269,7 @@ public static class FitnessReports
         {
             trace.Add(
                 "Race weight, on the reclaimable peak",
-                Text($"VDOT {asRun:0.0} × {peakWeight:0.0} ÷ {racing:0.0} kg (the best was set at {peakWeight * BodyMass.PoundsPerKg:0} lb)"),
+                Text($"VDOT {asRun:0.0} × {peakWeight:0.0} ÷ {racing:0.0} kg (the best was set at {peakWeight:0.#} kg)"),
                 Text($"VDOT {reclaimed:0.0}"),
                 Citations.CuretonSparling.Id);
         }
@@ -903,7 +903,7 @@ public static class FitnessReports
         "run-2mi" => "2-mile run",
         "run-5mi" => "5-mile run",
         "run-10mi" => "10-mile run",
-        _ => Text($"{distanceMeters / Vdot.MileMeters:0.##}-mile run")
+        _ => Text($"{Format.Distance(distanceMeters)} run")
     };
 
     /// <summary>
