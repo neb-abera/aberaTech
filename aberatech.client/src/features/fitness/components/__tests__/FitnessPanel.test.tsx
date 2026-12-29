@@ -295,6 +295,8 @@ describe("FitnessPanel", () => {
     expect(paces.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(paces);
     await screen.findByText(/7:26\/km to 6:13\/km/);
+    // The same band as a treadmill speed, slow end first like the pace.
+    screen.getByText(/8\.1 to 9\.7 km\/h/);
     expect(paces.getAttribute("aria-expanded")).toBe("true");
 
     fireEvent.click(screen.getByRole("tab", { name: "Data" }));

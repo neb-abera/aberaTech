@@ -2,6 +2,7 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { kmhFromSecPerKm, speedLabel } from "../../pace/core/scale";
 import type { Summary } from "../core/api";
 import { formatPace } from "../core/format";
 import { useInPart } from "./Part";
@@ -22,7 +23,7 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
           Prescriptions, not predictions: the pace each kind of session should
           happen at, from your current VDOT{" "}
           {summary.settings.startVdot.toFixed(0)}. Bands, not laps to hit to the
-          second.
+          second. The km/h is the treadmill speed at 0% incline.
         </Typography>
         <Stack spacing={0.5}>
           {summary.trainingPaces.map((pace) => (
@@ -31,6 +32,8 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
                 {pace.zone} · {pace.name}:
               </strong>{" "}
               {formatPace(pace.slowSecPerKm)} to {formatPace(pace.fastSecPerKm)}{" "}
+              · {speedLabel(kmhFromSecPerKm(pace.slowSecPerKm))} to{" "}
+              {speedLabel(kmhFromSecPerKm(pace.fastSecPerKm))} km/h{" "}
               <Typography
                 component="span"
                 variant="caption"
