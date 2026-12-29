@@ -27,6 +27,9 @@ public static class BodyMass
     /// <summary>The share of body mass Cureton and Sparling changed: 7.5% added for one test.</summary>
     public const double TestedFraction = 0.075;
 
+    /// <summary>Pounds as kilograms, for text: the models hold pounds and every line the page prints is metric.</summary>
+    public static double Kg(double pounds) => pounds / PoundsPerKg;
+
     /// <summary>
     /// The VDOT after moving from <paramref name="currentKg"/> to
     /// <paramref name="targetKg"/>, all else equal.
@@ -53,7 +56,7 @@ public static class BodyMass
         if (!BeyondEvidence(currentKg, targetKg)) return null;
         var change = (targetKg / currentKg - 1) * 100;
         return string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"Past the research: {targetKg * PoundsPerKg:0.0} lb is {Math.Abs(change):0.0}% {(change < 0 ? "under" : "over")} today's {currentKg * PoundsPerKg:0.0} lb. Cureton and Sparling tested 7.5% added weight for one test. Past that, the model assumes every pound changed is fat and that absolute VO2 holds, which no study has tested. Read these times as the best case.");
+            $"Past the research: {targetKg:0.#} kg is {Math.Abs(change):0.0}% {(change < 0 ? "under" : "over")} today's {currentKg:0.#} kg. Cureton and Sparling tested 7.5% added weight for one test. Past that, the model assumes every kilogram changed is fat and that absolute VO2 holds, which no study has tested. Read these times as the best case.");
     }
 
     /// <summary>

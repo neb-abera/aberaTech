@@ -56,18 +56,19 @@ function filed(partial: Partial<FiledRow>): FiledRow {
 }
 
 describe("filingPlan", () => {
-  it("builds from the logged week to 45 miles, then 24 weeks of the plan", () => {
+  it("builds from the logged week to 72 km, then 24 weeks of the plan", () => {
     const today = new Date(Date.UTC(2026, 11, 22));
     const plan = filingPlan(summary(3.4), today);
-    // 3.4 h at 10:30 a mile is 19 miles. Five runs a week steps 5 miles every
-    // 4 weeks: 19, 24, 29, 34, 39, 44, 49. 49 opens the 45-mile plan in week 25.
+    // 3.4 h at 6:31 a km is 31 km (19 miles). Five runs a week steps 8 km every
+    // 4 weeks: 31, 39, 47, 55, 63, 71, 79. 79 opens the 72 km plan
+    // in week 25.
     const opens = nextMonday(today);
     opens.setUTCDate(opens.getUTCDate() + 24 * 7);
     const ends = new Date(opens);
     ends.setUTCDate(ends.getUTCDate() + 24 * 7 - 1);
 
     expect(plan).toEqual({
-      name: "Daniels' 45-mile 1,500 m to 2-mile plan",
+      name: "Daniels' 72 km (45-mile) 1,500 m to 2-mile plan",
       startHours: 3.4,
       targetHours: 7.9,
       startMiles: 19,

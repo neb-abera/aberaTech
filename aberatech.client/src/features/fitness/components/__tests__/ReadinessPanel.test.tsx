@@ -69,13 +69,12 @@ const readiness: Readiness = {
 };
 
 describe("ReadinessPanel", () => {
-  it("shows the ruck estimate in both units and flags rucks without a load", () => {
+  it("shows the ruck estimate in kilograms and flags rucks without a load", () => {
     render(<ReadinessPanel readiness={readiness} />);
 
     expect(screen.getByText("3:07:34")).toBeTruthy();
     expect(screen.getByText(/2 rucks have no load recorded/)).toBeTruthy();
-    // 15.9 kg is 35 lb; both are shown.
-    expect(screen.getByText("35 lb (15.9 kg)")).toBeTruthy();
+    expect(screen.getByText("15.9 kg")).toBeTruthy();
   });
 
   it("shows the scored fitness test and body composition without selection rates", () => {
@@ -85,6 +84,6 @@ describe("ReadinessPanel", () => {
     expect(screen.getByText("combat standard met")).toBeTruthy();
     expect(screen.queryByText(/selection rate/)).toBeNull();
     expect(screen.queryByText(/selected at/)).toBeNull();
-    expect(screen.getByText(/155 lb \(70.1 kg\)/)).toBeTruthy();
+    expect(screen.getByText(/70.1 kg/)).toBeTruthy();
   });
 });

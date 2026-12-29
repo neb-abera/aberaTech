@@ -59,7 +59,7 @@ public sealed class LoseItPlanTests
         // 16 Dec: 2039.3 - 1670 = 369 kcal, no step. The budget is held at
         // the measured resting rate, which is reported and sets nothing.
         Assert.Equal((new LocalDate(2026, 12, 16), 1670.0), plan.Held);
-        Assert.Contains("1.5 lb a week to 165 lb", LoseItPlanImport.Describe(plan));
+        Assert.Contains("0.68 kg a week to 74.8 kg", LoseItPlanImport.Describe(plan));
         Assert.Contains("held above the plan's step", LoseItPlanImport.Describe(plan));
     }
 

@@ -503,7 +503,7 @@ public sealed class GoalEndpointTests : IDisposable
         Assert.All(bare, f => Assert.Contains(f.GetProperty("needsData").GetString(), new[]
         {
             "a model for this event; none is built yet",
-            "a weight plan on the bodyweight goal page: its start date and pounds a week",
+            "a weight plan on the bodyweight goal page: its start date and kilograms a week",
         }));
     }
 

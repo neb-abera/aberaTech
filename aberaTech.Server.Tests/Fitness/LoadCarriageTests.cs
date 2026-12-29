@@ -101,6 +101,6 @@ public sealed class LoadCarriageTests
         Assert.Equal(3, steps.Count);
         Assert.Contains(steps, s => s.CitationId == Citations.PandolfLoadCarriage.Id);
         Assert.Contains(steps, s => s.CitationId == Citations.DanielsVdot.Id);
-        Assert.Contains(steps, s => s.Value.Contains("/mile"));
+        Assert.Contains(steps, s => s.Value.Contains("/km"));
     }
 }

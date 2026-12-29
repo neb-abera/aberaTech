@@ -13,9 +13,9 @@ import {
 describe("the reference cards", () => {
   it("compute the band lengths from the formulas they print", () => {
     for (const band of bandLengths) {
-      expect(band.halfWaveFeet).toBeCloseTo(468 / band.mhz, 6);
-      expect(band.legFeet).toBeCloseTo(band.halfWaveFeet / 2, 6);
-      expect(band.ocfFeet).toBeCloseTo(0.14 * band.halfWaveFeet, 6);
+      expect(band.halfWaveMeters).toBeCloseTo(142.6 / band.mhz, 6);
+      expect(band.legMeters).toBeCloseTo(band.halfWaveMeters / 2, 6);
+      expect(band.ocfMeters).toBeCloseTo(0.14 * band.halfWaveMeters, 6);
       expect(band.meters).toBeCloseTo(300 / band.mhz, 6);
     }
   });

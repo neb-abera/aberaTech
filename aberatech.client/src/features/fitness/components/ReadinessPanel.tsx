@@ -17,13 +17,7 @@ import type {
   Readiness,
   RuckReport,
 } from "../core/api";
-import {
-  formatDistance,
-  formatLoad,
-  formatSeconds,
-  kgToLb,
-  metricLabel,
-} from "../core/format";
+import { formatKg, formatSeconds, metricLabel } from "../core/format";
 import MathPanel from "./MathPanel";
 
 /**
@@ -46,15 +40,14 @@ export default function ReadinessPanel({
 }
 
 function RuckCard({ ruck }: { ruck: RuckReport }) {
-  const referenceLb = Math.round(kgToLb(ruck.referenceLoadKg));
+  const reference = formatKg(ruck.referenceLoadKg);
   return (
     <Card variant="outlined">
       <CardContent>
         <Typography variant="h6">Rucking</Typography>
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
           Road-march speed is the strongest physical predictor of selection
-          there is. Twelve miles at {referenceLb} lb (
-          {ruck.referenceLoadKg.toFixed(1)} kg), from your run engine through
+          there is. Twelve miles at {reference}, from your run engine through
           the load-carriage model:{" "}
           <strong>
             {ruck.predictedTwelveMileAt45Seconds === null
@@ -64,7 +57,7 @@ function RuckCard({ ruck }: { ruck: RuckReport }) {
           {ruck.predictedTwelveMileAt35Seconds !== null && (
             <>
               {" "}
-              (at 35 lb, {formatSeconds(ruck.predictedTwelveMileAt35Seconds)})
+              (at 15.9 kg, {formatSeconds(ruck.predictedTwelveMileAt35Seconds)})
             </>
           )}
           . A timed ruck of your own outranks this; record the load on each ruck
@@ -82,8 +75,7 @@ function RuckCard({ ruck }: { ruck: RuckReport }) {
 
         {ruck.trend.length > 0 && (
           <Typography variant="body2" sx={{ mb: 1 }}>
-            Monthly median pace at the reference heart rate and {referenceLb}{" "}
-            lb:{" "}
+            Monthly median pace at the reference heart rate and {reference}:{" "}
             {ruck.trend
               .map(
                 (p) =>
@@ -112,12 +104,12 @@ function RuckCard({ ruck }: { ruck: RuckReport }) {
                   <TableRow key={`${m.date}-${m.seconds}`}>
                     <TableCell>{m.date}</TableCell>
                     <TableCell align="right">
-                      {formatDistance(m.distanceMeters)}
+                      {(m.distanceMeters / 1000).toFixed(2)} km
                     </TableCell>
                     <TableCell align="right">
                       {formatSeconds(m.seconds)}
                     </TableCell>
-                    <TableCell align="right">{formatLoad(m.loadKg)}</TableCell>
+                    <TableCell align="right">{formatKg(m.loadKg)}</TableCell>
                     <TableCell align="right">{m.averageHr ?? "n/a"}</TableCell>
                     <TableCell align="right">
                       {m.impliedVdot === null
@@ -206,11 +198,7 @@ function BodyCard({ body }: { body: BodyReport }) {
             </Typography>
             {body.latestLeanMassKg !== null && (
               <Typography variant="body2">
-                Lean mass{" "}
-                <strong>
-                  {Math.round(kgToLb(body.latestLeanMassKg))} lb (
-                  {body.latestLeanMassKg.toFixed(1)} kg)
-                </strong>
+                Lean mass <strong>{body.latestLeanMassKg.toFixed(1)} kg</strong>
               </Typography>
             )}
             {withFat.length > 1 && (

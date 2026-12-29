@@ -15,7 +15,7 @@ function label(sensitivity: Sensitivity): string {
       : factor === "Months"
         ? `${value.toFixed(0)}mo`
         : factor === "RaceMassKg"
-          ? `${(value * 2.2046226218).toFixed(0)}lb`
+          ? `${value.toFixed(1)} kg`
           : `${value.toFixed(1)}h`;
   return `${show(lowValue)} → ${show(highValue)}`;
 }

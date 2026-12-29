@@ -198,7 +198,7 @@ public static class PaceCalculator
             IntervalWeeklyShare, IntervalCapMeters, "10 km", trace);
         var repetition = Build(
             bands.Single(b => b.Zone == "R"), "105% to 110%", vdot, repMeters, reps, weeklyMeters,
-            RepetitionWeeklyShare, RepetitionCapMeters, "5 miles", trace);
+            RepetitionWeeklyShare, RepetitionCapMeters, "8 km, Daniels' 5 miles", trace);
 
         return new IntervalTargets(vdot, [interval, repetition], trace.Steps);
     }

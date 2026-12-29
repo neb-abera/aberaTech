@@ -7,7 +7,8 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import { saveAftResult } from "../core/api";
-import { lbToKg, parseClock } from "../core/format";
+import { parseClock } from "../core/format";
+import UnitField from "./UnitField";
 
 /**
  * One Army Fitness Test, as taken. The five raw results; the scoring happens
@@ -19,7 +20,7 @@ export default function AftEntry({ onSaved }: { onSaved: () => void }) {
     const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
     return local.toISOString().slice(0, 10);
   });
-  const [deadliftLb, setDeadliftLb] = React.useState("");
+  const [deadliftKg, setDeadliftKg] = React.useState<number | null>(null);
   const [pushUps, setPushUps] = React.useState("");
   const [sprintDragCarry, setSprintDragCarry] = React.useState("");
   const [plank, setPlank] = React.useState("");
@@ -28,18 +29,17 @@ export default function AftEntry({ onSaved }: { onSaved: () => void }) {
   const [saved, setSaved] = React.useState<string | null>(null);
 
   const save = async () => {
-    const lb = Number(deadliftLb);
     const reps = Number(pushUps);
     const sdc = parseClock(sprintDragCarry);
     const held = parseClock(plank);
     const run = parseClock(twoMile);
     if (
-      !Number.isFinite(lb) ||
-      lb <= 0 ||
+      deadliftKg === null ||
+      !(deadliftKg > 0) ||
       !Number.isInteger(reps) ||
       reps < 0
     ) {
-      setError("Deadlift is pounds; push-ups are a count.");
+      setError("Deadlift is a weight, and push-ups are a count.");
       return;
     }
     if (sdc === null || held === null || run === null) {
@@ -49,7 +49,7 @@ export default function AftEntry({ onSaved }: { onSaved: () => void }) {
     try {
       const result = await saveAftResult({
         date,
-        deadliftKg: lbToKg(lb),
+        deadliftKg,
         handReleasePushUps: reps,
         sprintDragCarrySeconds: sdc,
         plankSeconds: held,
@@ -85,11 +85,12 @@ export default function AftEntry({ onSaved }: { onSaved: () => void }) {
               onChange={(event) => setDate(event.target.value)}
               slotProps={{ inputLabel: { shrink: true } }}
             />
-            <TextField
-              label="Deadlift 3RM (lb)"
-              value={deadliftLb}
-              onChange={(event) => setDeadliftLb(event.target.value)}
-              sx={{ width: 160 }}
+            <UnitField
+              label="Deadlift 3RM"
+              quantity="mass"
+              value={deadliftKg}
+              onChange={setDeadliftKg}
+              sx={{ width: 220 }}
             />
             <TextField
               label="Hand-release push-ups"

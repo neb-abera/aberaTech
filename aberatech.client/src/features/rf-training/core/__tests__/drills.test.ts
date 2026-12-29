@@ -9,7 +9,6 @@ import {
   azimuthProblem,
   dbProblem,
   dipoleProblem,
-  feetAndInches,
   isCorrect,
   kinds,
   makeSession,
@@ -104,13 +103,16 @@ describe("generators", () => {
     }
   });
 
-  it.each(seeds)("dipole problems use 468 or 234 over f (seed %i)", (seed) => {
-    const problem = dipoleProblem(seededRandom(seed), "p");
-    const f = Number(problem.prompt.match(/for ([\d.]+) MHz/)?.[1]);
-    const constant = problem.prompt.startsWith("Each leg") ? 234 : 468;
-    expect(Number(problem.answer)).toBeCloseTo(constant / f, 0);
-    expect(f).toBeLessThan(60);
-  });
+  it.each(seeds)(
+    "dipole problems use 142.6 or 71.3 over f (seed %i)",
+    (seed) => {
+      const problem = dipoleProblem(seededRandom(seed), "p");
+      const f = Number(problem.prompt.match(/for ([\d.]+) MHz/)?.[1]);
+      const constant = problem.prompt.startsWith("Each leg") ? 71.3 : 142.6;
+      expect(Number(problem.answer)).toBeCloseTo(constant / f, 1);
+      expect(f).toBeLessThan(60);
+    },
+  );
 
   it.each(seeds)("ohm problems obey V = IR and P = VI (seed %i)", (seed) => {
     const problem = ohmProblem(seededRandom(seed), "p");
@@ -153,24 +155,15 @@ describe("generators", () => {
 describe("the new generators", () => {
   const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
 
-  it("writes feet and inches the way a tape reads", () => {
-    expect(feetAndInches(16.38)).toBe("16 ft 5 in");
-    expect(feetAndInches(58.5)).toBe("58 ft 6 in");
-    expect(feetAndInches(9.99)).toBe("10 ft 0 in");
-  });
-
   it.each(seeds)(
-    "off-center feed problems use 0.14 × 468 / f (seed %i)",
+    "off-center feed problems use 0.14 or 0.36 × 142.6 / f (seed %i)",
     (seed) => {
       const problem = ocfProblem(seededRandom(seed), "p");
       const value = Number(problem.answer);
-      if (problem.unit === "ft") {
-        const f = Number(problem.prompt.match(/for ([\d.]+) MHz/)?.[1]);
-        within1pct(value, (0.14 * 468) / f);
-      } else {
-        const tenths = Number(problem.prompt.match(/^([\d.]+) of a foot/)?.[1]);
-        within1pct(value, tenths * 12);
-      }
+      const f = Number(problem.prompt.match(/for ([\d.]+) MHz/)?.[1]);
+      const share = problem.prompt.includes("short leg") ? 0.36 : 0.14;
+      expect(problem.unit).toBe("m");
+      within1pct(value, (share * 142.6) / f);
     },
   );
 

@@ -6,10 +6,7 @@ import type {
   ProjectionPoint,
   WeekVolume,
 } from "../core/api";
-import { formatPace, formatSeconds } from "../core/format";
-
-const perMile = (secPerKm: number) =>
-  `${formatSeconds(secPerKm * 1.609344)}/mi`;
+import { formatPace } from "../core/format";
 
 /**
  * Hand-rolled SVG charts, themed from the MUI palette. Deliberately not a
@@ -155,7 +152,7 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
           y: y(p.medianSecPerKm),
           lines: [
             p.month,
-            `${perMile(p.medianSecPerKm)} (${formatPace(p.medianSecPerKm)})`,
+            formatPace(p.medianSecPerKm),
             `median of ${p.runs} runs`,
           ],
         }))}

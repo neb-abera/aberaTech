@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The cards from the reader's chair: every table present, the band lengths
- * printed in feet and inches, and one button that hands the page to the
+ * printed in meters, and one button that hands the page to the
  * browser's print dialog.
  */
 
@@ -30,14 +30,15 @@ describe("the reference cards", () => {
     ).toBeTruthy();
   });
 
-  it("print the antenna lengths in feet and inches for every band", () => {
+  it("print the antenna lengths in meters for every band", () => {
     render(<ReferenceCards />);
     const table = screen.getByRole("table", { name: "Antenna lengths" });
     for (const band of bandLengths) {
       expect(table.textContent).toContain(String(band.mhz));
     }
-    // 7.1 MHz: 468 / 7.1 = 65.9 ft, which is 65 feet 11 inches.
-    expect(table.textContent).toContain("65′ 11″");
+    // 7.1 MHz: 142.6 / 7.1 = 20.08 m.
+    expect(table.textContent).toContain("20.08");
+    expect(table.textContent).not.toMatch(/[′″]/);
   });
 
   it("list all twenty six letters and every proword", () => {

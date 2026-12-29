@@ -149,8 +149,8 @@ public sealed class GateOutlookTests
         // 247.5 lb is 17.9% past his best, against 12% ± 6: a real chance,
         // where 8.8% a year gave 2%.
         Assert.InRange(line.Probability!.Value, 0.15, 0.30);
-        Assert.Contains("From today's 207 lb", line.Evidence);
-        Assert.Contains("back to your best logged 210 lb", line.Evidence);
+        Assert.Contains("From today's 93.9 kg", line.Evidence);
+        Assert.Contains("back to your best logged 95.3 kg", line.Evidence);
 
         // The central projection reaches it, on a stated month past the due date.
         Assert.NotNull(line.ReachMonths);
@@ -200,7 +200,7 @@ public sealed class GateOutlookTests
         Assert.NotNull(line.ReachMonths);
         Assert.InRange(line.ReachMonths!.Value, 16, 21);
 
-        Assert.Contains("as a beginner gains, up to the 298 lb", line.Evidence);
+        Assert.Contains("as a beginner gains, up to the 134.9 kg", line.Evidence);
         Assert.Contains(line.Steps!, s => s.Label == "Where competing lifters start");
         Assert.Contains(line.Steps!, s => s.Label == "Below it, a beginner's gain");
         Assert.Contains(line.Steps!, s => s.Label == "From it, a lifter's gain");

@@ -6,7 +6,7 @@ import { type ActivityRow, saveActivityLoad } from "../core/api";
 import { kgToLb, lbToKg } from "../core/format";
 
 /**
- * The load a ruck was carried at, typed in pounds or kilograms. No watch
+ * The load a ruck was carried at, typed in kilograms or pounds. No watch
  * records it, and without it the models read a ruck as a walk.
  */
 export default function LoadField({
@@ -18,9 +18,9 @@ export default function LoadField({
   onSaved: () => void;
   onError: (text: string) => void;
 }) {
-  const [unit, setUnit] = React.useState<"lb" | "kg">("lb");
+  const [unit, setUnit] = React.useState<"lb" | "kg">("kg");
   const [text, setText] = React.useState(() =>
-    activity.loadKg === null ? "" : String(Math.round(kgToLb(activity.loadKg))),
+    activity.loadKg === null ? "" : String(Number(activity.loadKg.toFixed(1))),
   );
 
   const shown = (loadKg: number | null) =>
@@ -46,7 +46,7 @@ export default function LoadField({
   const save = async () => {
     const value = text.trim() === "" ? null : Number(text);
     if (value !== null && (!Number.isFinite(value) || value <= 0)) {
-      onError("A load is a positive number of pounds or kilograms.");
+      onError("A load is a positive number of kilograms or pounds.");
       return;
     }
     const loadKg =

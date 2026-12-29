@@ -170,6 +170,9 @@ function stubCalculator(options: { refuse?: string; goals?: unknown[] } = {}) {
 }
 
 /** The text of one cell of the pace table, by row label and heading. */
+/** The columns drawn before the reader asks for paces per mile. */
+const SHOWN: string[] = PACE_COLUMNS.filter((c) => c !== "Per mile");
+
 function cell(label: string, column: (typeof PACE_COLUMNS)[number]): string {
   const table = screen.getByRole("table", { name: "Paces" });
   const rows = within(table).getAllByRole("row") as HTMLTableRowElement[];
@@ -177,7 +180,7 @@ function cell(label: string, column: (typeof PACE_COLUMNS)[number]): string {
     (r) => r.cells[0]?.textContent?.replace(" †", "") === label,
   );
   if (!row) throw new Error(`no row ${label}`);
-  return row.cells[PACE_COLUMNS.indexOf(column)]?.textContent ?? "";
+  return row.cells[SHOWN.indexOf(column)]?.textContent ?? "";
 }
 
 /** The pace table's headings, and how many tables the card draws. */
@@ -223,14 +226,14 @@ describe("PaceCalculatorCard", () => {
       screen.getByText(/your current fitness: the profile's starting VDOT/),
     ).toBeTruthy();
     // No race was entered: the columns stay, and their cells say so.
-    expect(shape().headings).toEqual([...PACE_COLUMNS]);
+    expect(shape().headings).toEqual([...SHOWN]);
     expect(cell("Half marathon", "Race, Daniels")).toBe("1:21:22");
     expect(cell("Half marathon", "Split in race")).toBe("-");
     expect(cell("Half marathon", "Race now")).toBe("-");
     expect(cell("Half marathon", "Gap")).toBe("-");
     expect(cell("Half marathon", "Race, Riegel")).toBe("-");
     // Every heading says what it means, one tap away.
-    for (const column of PACE_COLUMNS) {
+    for (const column of SHOWN) {
       fireEvent.click(
         screen.getByRole("button", { name: `What ${column} means` }),
       );
@@ -333,7 +336,11 @@ describe("PaceCalculatorCard", () => {
     const half = within(table).getByText("Half marathon").closest("tr");
     expect(half?.textContent).toContain("1:21:22");
     expect(half?.textContent).toContain("3:51"); // per km
-    expect(half?.textContent).toContain("6:12"); // per mile
+    expect(half?.textContent).not.toContain("6:12"); // per mile, off
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Show pace per mile too" }),
+    );
+    expect(half?.textContent).toContain("6:12");
     expect(within(table).getByText(/400 m †/)).toBeTruthy();
     expect(
       screen.getByText(/Under 1,500 m neither model applies/),
@@ -410,7 +417,7 @@ describe("PaceCalculatorCard", () => {
     stubCalculator({ goals: goalRows });
     render(<PaceCalculatorCard summary={summaryWith(41)} />);
     await screen.findByText(/VDOT 57.3/);
-    const expected = { tables: 1, headings: [...PACE_COLUMNS] };
+    const expected = { tables: 1, headings: [...SHOWN] };
     const rowsNow = () =>
       (
         within(screen.getByRole("table", { name: "Paces" })).getAllByRole(

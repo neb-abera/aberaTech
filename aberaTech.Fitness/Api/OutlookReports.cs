@@ -115,9 +115,9 @@ internal static class OutlookReports
             ? "your goal weight"
             : string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $"{bodyFatGoalPercent:0.#}% body fat with today's lean mass held")
-              + (goalWeightKg is { } heavier ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $", lighter than your {heavier * BodyMass.PoundsPerKg:0} lb goal weight") : "");
+              + (goalWeightKg is { } heavier ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $", lighter than your {heavier:0.#} kg goal weight") : "");
         var note = string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"Running goals are forecast at {race * BodyMass.PoundsPerKg:0.0} lb, {basis}.");
+            $"Running goals are forecast at {race:0.#} kg, {basis}.");
         return BodyMass.Disclaimer(now, race) is { } beyond ? note + " " + beyond : note;
     }
 

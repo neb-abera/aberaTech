@@ -22,7 +22,7 @@ import {
   fetchSummary,
   type Summary,
 } from "../core/api";
-import { formatPace, kgToLb } from "../core/format";
+import { formatKg, formatPace } from "../core/format";
 import BenchmarksCard from "./BenchmarksCard";
 import BuildWeekCard from "./BuildWeekCard";
 import { AerobicTrendChart } from "./charts";
@@ -593,8 +593,7 @@ function Dashboard({ summary }: { summary: Summary }) {
             <Stack spacing={0.5}>
               {latestPerExercise(summary).map((point) => (
                 <Typography key={point.exercise} variant="body2">
-                  {point.exercise}:{" "}
-                  <strong>{Math.round(kgToLb(point.e1RmKg))} lb</strong>{" "}
+                  {point.exercise}: <strong>{formatKg(point.e1RmKg)}</strong>{" "}
                   <Typography
                     component="span"
                     variant="caption"

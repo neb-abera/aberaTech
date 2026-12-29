@@ -15,26 +15,25 @@ import {
   formatMark,
   LEVELS,
   ordinal,
-  paceOf,
   placeFor,
   REGION_MEETS,
   REGION_RESULTS_URL,
   ROAD_RACES,
   ROAD_SHARES,
   STATE_MEET_URL,
+  secPerKm,
 } from "../core/benchmarks";
-import { formatSeconds } from "../core/format";
+import { formatPace, formatSeconds } from "../core/format";
 import { useInPart } from "./Part";
 
 function PaceLine({ seconds, meters }: { seconds: number; meters: number }) {
-  const pace = paceOf(seconds, meters);
   return (
     <Typography
       variant="caption"
       component="div"
       sx={{ color: "text.secondary", whiteSpace: "nowrap" }}
     >
-      {formatSeconds(pace.perKm)}/km · {formatSeconds(pace.perMile)}/mi
+      {formatPace(secPerKm(seconds, meters))}
     </Typography>
   );
 }
@@ -57,7 +56,7 @@ export default function BenchmarksCard() {
           spring 2026, from the region meets up to the state champion, with one
           Division I program&apos;s walk-on standard beside them. Each region
           level is the median of the four regions. Under each time is its pace
-          per km and per mile.
+          per km.
         </Typography>
         <Box
           role="region"

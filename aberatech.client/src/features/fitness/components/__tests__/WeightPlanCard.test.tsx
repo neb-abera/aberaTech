@@ -51,7 +51,7 @@ describe("WeightPlanCard", () => {
   it("names the goal weight the plan stops at", () => {
     render(<WeightPlanCard settings={settings} onSaved={() => {}} />);
     expect(
-      screen.getByText(/stops at 165 lb, the goal weight on the profile/),
+      screen.getByText(/stops at 74.8 kg, the goal weight on the profile/),
     ).toBeTruthy();
   });
 
@@ -60,8 +60,8 @@ describe("WeightPlanCard", () => {
     const onSaved = vi.fn();
     render(<WeightPlanCard settings={settings} onSaved={onSaved} />);
 
-    fireEvent.change(screen.getByLabelText("Loss (lb a week)"), {
-      target: { value: "1.5" },
+    fireEvent.change(screen.getByLabelText("Loss (kg a week)"), {
+      target: { value: "0.68" },
     });
     fireEvent.change(screen.getByLabelText("Began"), {
       target: { value: "2026-10-30" },
@@ -70,14 +70,14 @@ describe("WeightPlanCard", () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     const body = sentBody(fetchMock);
-    expect(body.weightPlanKgPerWeek).toBeCloseTo(0.6804, 4);
+    expect(body.weightPlanKgPerWeek).toBeCloseTo(0.68, 4);
     expect(body.weightPlanStartedOn).toBe("2026-10-30");
     expect(Object.keys(body).sort()).toEqual([
       "weightPlanKgPerWeek",
       "weightPlanStartedOn",
     ]);
     expect(
-      screen.getByText("Saved. 1.5 lb a week from 2026-10-30 to 165 lb."),
+      screen.getByText("Saved. 0.68 kg a week from 2026-10-30 to 74.8 kg."),
     ).toBeTruthy();
   });
 
@@ -85,8 +85,8 @@ describe("WeightPlanCard", () => {
     const fetchMock = stubPatch();
     render(<WeightPlanCard settings={settings} onSaved={() => {}} />);
 
-    fireEvent.change(screen.getByLabelText("Loss (lb a week)"), {
-      target: { value: "1.5" },
+    fireEvent.change(screen.getByLabelText("Loss (kg a week)"), {
+      target: { value: "0.68" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save weight plan" }));
 
@@ -96,7 +96,7 @@ describe("WeightPlanCard", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("shows a saved plan in pounds and clears it", async () => {
+  it("shows a saved plan in kilograms and clears it", async () => {
     const fetchMock = stubPatch();
     render(
       <WeightPlanCard
@@ -109,8 +109,8 @@ describe("WeightPlanCard", () => {
       />,
     );
     expect(
-      (screen.getByLabelText("Loss (lb a week)") as HTMLInputElement).value,
-    ).toBe("1.5");
+      (screen.getByLabelText("Loss (kg a week)") as HTMLInputElement).value,
+    ).toBe("0.68");
 
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());

@@ -27,7 +27,12 @@ import {
   resultFor,
   tierCounts,
 } from "../core/filings";
-import { formatChance, formatSeconds } from "../core/format";
+import {
+  formatChance,
+  formatLbAsKg,
+  formatSeconds,
+  milePaceToKm,
+} from "../core/format";
 
 type Format = (unit: string, value: number) => string;
 
@@ -55,16 +60,17 @@ function filedDay(filing: Filing): string {
   });
 }
 
-/** A change in the row's unit, said in words: "7 s faster", "3 lb higher". */
+/** A change in words and metric units: "7 s faster", "1.4 kg higher". */
 export function changeText(
   unit: string,
   change: number,
   format: Format,
 ): string {
-  const size = Math.abs(change);
+  const perKm = unit === "s/mi";
+  const size = perKm ? milePaceToKm(Math.abs(change)) : Math.abs(change);
   if (TIME_UNITS.has(unit)) {
     const amount = size < 60 ? `${Math.round(size)} s` : formatSeconds(size);
-    return `${amount} ${change < 0 ? "faster" : "slower"}`;
+    return `${amount}${perKm ? " a km" : ""} ${change < 0 ? "faster" : "slower"}`;
   }
   return `${format(unit, size)} ${change < 0 ? "lower" : "higher"}`;
 }
@@ -230,10 +236,7 @@ export function FiledBlock({
   const value = (v: number | null) =>
     v === null
       ? "no value"
-      : format(
-          row.unit,
-          TIME_UNITS.has(row.unit) && v >= 120 ? Math.round(v) : v,
-        );
+      : format(row.unit, row.unit === "s" && v >= 120 ? Math.round(v) : v);
   const result = resultFor(filing, row.key);
   const shift = moved(row, live);
   const due = row.dueOn ? longDate(row.dueOn) : null;
@@ -331,7 +334,7 @@ function PlanTable({ filing }: { filing: Filing }) {
                       color="text.secondary"
                     >
                       {c.stage}
-                      {c.weightLb ? `, at ${Math.round(c.weightLb)} lb` : ""}
+                      {c.weightLb ? `, at ${formatLbAsKg(c.weightLb)}` : ""}
                     </Typography>
                   </TableCell>
                   <TableCell align="right">

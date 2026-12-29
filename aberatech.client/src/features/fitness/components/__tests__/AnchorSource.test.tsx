@@ -23,7 +23,7 @@ const anchor = (over: Partial<AnchorInfo>): AnchorInfo => ({
 describe("anchorSource", () => {
   it("names the test, its distance, time, date, and altitude", () => {
     expect(anchorSource({ settings, anchor: anchor({}) })).toBe(
-      " (from your 5 mile time trial: 5 mile in 34:10 on 2026-11-20 at 15 m (49 ft))",
+      " (from your 5 mile time trial: 5 mile in 34:10 on 2026-11-20 at 15 m)",
     );
   });
 

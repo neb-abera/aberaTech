@@ -1,6 +1,8 @@
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import Box from "@mui/material/Box";
+import Checkbox from "@mui/material/Checkbox";
 import ClickAwayListener from "@mui/material/ClickAwayListener";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -191,67 +193,83 @@ export default function PaceTable({
 }) {
   /** Whether the table is scrolled sideways. */
   const [scrolled, setScrolled] = React.useState(false);
+  /** The table opens metric. Neb, 2026-12-29: miles may be an option. */
+  const [miles, setMiles] = React.useState(false);
+  const columns = PACE_COLUMNS.filter((c) => miles || c !== "Per mile");
   return (
-    <Box
-      sx={{ overflowX: "auto" }}
-      onScroll={(e) => setScrolled(e.currentTarget.scrollLeft > 0)}
-    >
-      <Table
-        size="small"
-        aria-label="Paces"
-        // A heading or a distance never wraps. A narrow screen scrolls.
-        sx={{ "& th, & td": { whiteSpace: "nowrap" } }}
+    <>
+      <Box
+        sx={{ overflowX: "auto" }}
+        onScroll={(e) => setScrolled(e.currentTarget.scrollLeft > 0)}
       >
-        <TableHead>
-          <TableRow>
-            {PACE_COLUMNS.map((column) => (
-              <TableCell
-                key={column}
-                sx={column === "Distance" ? pinned(scrolled) : undefined}
-              >
-                <Heading column={column} meaning={meanings[column]} />
-              </TableCell>
-            ))}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.label}>
-              {PACE_COLUMNS.map((column) => {
-                if (column === "Distance") {
+        <Table
+          size="small"
+          aria-label="Paces"
+          // A heading or a distance never wraps. A narrow screen scrolls.
+          sx={{ "& th, & td": { whiteSpace: "nowrap" } }}
+        >
+          <TableHead>
+            <TableRow>
+              {columns.map((column) => (
+                <TableCell
+                  key={column}
+                  sx={column === "Distance" ? pinned(scrolled) : undefined}
+                >
+                  <Heading column={column} meaning={meanings[column]} />
+                </TableCell>
+              ))}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.label}>
+                {columns.map((column) => {
+                  if (column === "Distance") {
+                    return (
+                      <TableCell key={column} sx={pinned(scrolled)}>
+                        {row.label}
+                        {row.extrapolated ? " †" : ""}
+                      </TableCell>
+                    );
+                  }
+                  const { text, empty } = CELLS[column].value(row);
                   return (
-                    <TableCell key={column} sx={pinned(scrolled)}>
-                      {row.label}
-                      {row.extrapolated ? " †" : ""}
+                    <TableCell
+                      key={column}
+                      sx={empty ? { color: "text.secondary" } : undefined}
+                      aria-label={
+                        text === EMPTY
+                          ? "no value"
+                          : text === PENDING
+                            ? "calculating"
+                            : undefined
+                      }
+                    >
+                      {CELLS[column].strong && !empty ? (
+                        <strong>{text}</strong>
+                      ) : (
+                        text
+                      )}
                     </TableCell>
                   );
-                }
-                const { text, empty } = CELLS[column].value(row);
-                return (
-                  <TableCell
-                    key={column}
-                    sx={empty ? { color: "text.secondary" } : undefined}
-                    aria-label={
-                      text === EMPTY
-                        ? "no value"
-                        : text === PENDING
-                          ? "calculating"
-                          : undefined
-                    }
-                  >
-                    {CELLS[column].strong && !empty ? (
-                      <strong>{text}</strong>
-                    ) : (
-                      text
-                    )}
-                  </TableCell>
-                );
-              })}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Box>
+                })}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Box>
+      <FormControlLabel
+        control={
+          <Checkbox
+            size="small"
+            checked={miles}
+            onChange={(event) => setMiles(event.target.checked)}
+          />
+        }
+        label="Show pace per mile too"
+        slotProps={{ typography: { variant: "body2" } }}
+      />
+    </>
   );
 }
 
