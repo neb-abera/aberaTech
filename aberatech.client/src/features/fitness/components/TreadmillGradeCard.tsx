@@ -20,6 +20,14 @@ export function flatPace(secPerKm: number, gradePercent: number): number {
   return secPerKm / (1 + (COST_RATIO * gradePercent) / 100);
 }
 
+/** The incline training runs are set to when none is saved, in percent. */
+export const DEFAULT_GRADE_PERCENT = 1;
+
+/** The pace at a grade that costs the same as a flat pace: flatPace undone. */
+export function beltPace(flatSecPerKm: number, gradePercent: number): number {
+  return flatSecPerKm * (1 + (COST_RATIO * gradePercent) / 100);
+}
+
 /**
  * The incline treadmill runs are set to. A watch cannot record it, so the
  * aerobic trend reads every treadmill run from the start date on at this

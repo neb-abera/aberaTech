@@ -1,15 +1,21 @@
+import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { kmhFromSecPerKm, speedLabel } from "../../pace/core/scale";
 import type { Summary } from "../core/api";
 import { formatPace } from "../core/format";
 import { useInPart } from "./Part";
+import { beltPace, DEFAULT_GRADE_PERCENT } from "./TreadmillGradeCard";
 
 /** The pace each kind of session should be run at: a prescription, so it lives on the Plan tab. */
 export default function TrainingPacesCard({ summary }: { summary: Summary }) {
   const inPart = useInPart();
   if (summary.trainingPaces.length === 0) return null;
+  const grade = summary.settings.treadmillGradePercent ?? DEFAULT_GRADE_PERCENT;
+  const beltSpeed = (flatSecPerKm: number) =>
+    speedLabel(kmhFromSecPerKm(beltPace(flatSecPerKm, grade)));
   return (
     <Card variant="outlined">
       <CardContent>
@@ -22,7 +28,8 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
           Prescriptions, not predictions: the pace each kind of session should
           happen at, from your current VDOT{" "}
           {summary.settings.startVdot.toFixed(0)}. Bands, not laps to hit to the
-          second.
+          second. The km/h is the treadmill speed at {grade}% incline that costs
+          the same as the flat pace.
         </Typography>
         <Stack spacing={0.5}>
           {summary.trainingPaces.map((pace) => (
@@ -31,6 +38,10 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
                 {pace.zone} · {pace.name}:
               </strong>{" "}
               {formatPace(pace.slowSecPerKm)} to {formatPace(pace.fastSecPerKm)}{" "}
+              <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                · {beltSpeed(pace.slowSecPerKm)} to{" "}
+                {beltSpeed(pace.fastSecPerKm)} km/h
+              </Box>{" "}
               <Typography
                 component="span"
                 variant="caption"

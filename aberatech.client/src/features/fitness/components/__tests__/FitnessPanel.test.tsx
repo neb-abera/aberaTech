@@ -295,6 +295,8 @@ describe("FitnessPanel", () => {
     expect(paces.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(paces);
     await screen.findByText(/7:26\/km to 6:13\/km/);
+    // No incline is saved, so the speeds are for 1%: 3600 / 446 / 1.045.
+    screen.getByText(/7\.7 to 9\.2 km\/h/);
     expect(paces.getAttribute("aria-expanded")).toBe("true");
 
     fireEvent.click(screen.getByRole("tab", { name: "Data" }));
