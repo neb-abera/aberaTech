@@ -490,14 +490,15 @@ public sealed class DatabaseAlertStoreTests : IDisposable
         Assert.True(await store.UpdateRoutineAsync(Routine("Wake up", 6, 45, [1, 2, 3, 4, 5, 6, 7], id), CancellationToken.None));
 
         var stops = await store.AcknowledgementsAsync(CancellationToken.None);
-        Assert.Equal(
-            [
-                Key(id, "2026-10-27T06:45"),
-                Key(id, "2026-10-27T06:45") + $":step:{step:D}",
-                Key(id, "2026-10-28T06:45"),
-                Key(other, "2026-10-27T07:00")
-            ],
-            stops.Keys.Order(StringComparer.Ordinal));
+        // Both sides sorted: the two routine ids are random, so either can come first.
+        string[] expected =
+        [
+            Key(id, "2026-10-27T06:45"),
+            Key(id, "2026-10-27T06:45") + $":step:{step:D}",
+            Key(id, "2026-10-28T06:45"),
+            Key(other, "2026-10-27T07:00")
+        ];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), stops.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("browser", stops[Key(id, "2026-10-28T06:45")].Via);
         Assert.Equal(Now + Duration.FromMinutes(5), stops[Key(id, "2026-10-27T06:45") + $":step:{step:D}"].At);
     }
