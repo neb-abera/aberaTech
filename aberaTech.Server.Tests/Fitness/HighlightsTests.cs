@@ -182,7 +182,7 @@ public sealed class RecentHighlightTests
 
         Assert.Equal("strength-pr", gain.Kind);
         Assert.Equal("Squat (Barbell): estimated one-rep max up 6%", gain.Headline);
-        Assert.Equal("106 kg on 2026-12-10. The best of the 12 weeks before was 100 kg on 2026-11-12.", gain.Evidence);
+        Assert.Equal("106.0 kg on 2026-12-10. The best of the 12 weeks before was 100.0 kg on 2026-11-12.", gain.Evidence);
     }
 
     [Theory]
