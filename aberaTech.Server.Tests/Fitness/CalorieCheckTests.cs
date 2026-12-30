@@ -64,6 +64,28 @@ public sealed class CalorieCheckTests
         Assert.Empty(read.Notes);
     }
 
+    [Fact]
+    public void Food_with_no_budget_ever_read_says_what_is_missing() =>
+        Assert.Equal(
+            "Food arrives from the iPhone, and no budget has been read from Lose It yet",
+            CalorieCheck.Read(Plan, [], [], null, null, Today, foodOnly: true)!.Reading);
+
+    [Theory]
+    [InlineData(150, "plus 150 kcal, what Lose It adds to them on an average day")]
+    [InlineData(0, "exercise from the recorded workouts. ")]
+    [InlineData(-40, "less 40 kcal, what Lose It takes off them on an average day")]
+    public void Estimated_days_are_counted_and_say_what_they_rest_on(double extra, string adds)
+    {
+        var estimate = new DayEstimate(Yesterday.PlusDays(-2), extra);
+        var days = Days(7).Select((d, i) => i < 2 ? d with { Estimate = estimate } : d).ToArray();
+
+        var note = Assert.Single(Read(days).Notes, n => n.Contains("Apple Health", StringComparison.Ordinal));
+        Assert.StartsWith("2 of these days are estimates: food from Apple Health, the budget of 2026-12-18, and exercise from the recorded workouts", note);
+        Assert.Contains(adds, note);
+        Assert.EndsWith("The dev box's next read of Lose It replaces them.", note);
+        Assert.DoesNotContain(Read(Days(7)).Notes, n => n.Contains("Apple Health", StringComparison.Ordinal));
+    }
+
     /// <summary>A missing day, an empty day, and a day with breakfast only are not low intakes.</summary>
     [Fact]
     public void A_day_missing_or_logged_in_part_is_left_out_and_counted()
@@ -302,7 +324,7 @@ public sealed class CalorieCheckTests
     {
         var read = Read(Days(40), WeighIns(1.1), Lean, new(new LocalDate(2026, 11, 2), 1800));
 
-        Assert.Contains("Exercise calories are Lose It's estimates. Food that is not logged makes the deficit look bigger than it is. A day logged in part, but over 800 kcal, counts as full.", read.Notes);
+        Assert.Contains("Exercise calories are estimates. Food that is not logged makes the deficit look bigger than it is. A day logged in part, but over 800 kcal, counts as full.", read.Notes);
         Assert.Contains(read.Steps, s => s.Expression == "1,800 − 600" && s.Value == "1,200 kcal a day");
         Assert.Contains(read.Steps, s => s.Expression == "1,200 ÷ 60.0" && s.Value == "20.0 kcal per kg a day" && s.CitationId == Citations.JurovEnergy.Id);
         Assert.Contains(read.Steps, s => s.Expression == "2,300 + 600 − 1,800" && s.Value == "1,100 kcal a day");

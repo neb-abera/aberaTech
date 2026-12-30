@@ -675,15 +675,26 @@ function IntegrationsCard({
                 <Chip size="small" color="success" label="from iPhone" />
               )}
             </Typography>
-            <Typography
-              variant="caption"
-              sx={{ color: "text.secondary", flex: 1 }}
-              data-testid="apple-health-status"
-            >
-              {status?.appleHealth?.lastRunAt
-                ? line(status.appleHealth)
-                : "No report from the aberaTech iPhone app yet. It sends Lose It's weigh-ins from Apple Health when one is added and at least once a day."}
-            </Typography>
+            <Stack sx={{ flex: 1 }}>
+              <Typography
+                variant="caption"
+                sx={{ color: "text.secondary" }}
+                data-testid="apple-health-status"
+              >
+                {status?.appleHealth?.lastRunAt
+                  ? `Weigh-ins. ${line(status.appleHealth)}`
+                  : "No report from the aberaTech iPhone app yet. It sends Lose It's weigh-ins and each day's food from Apple Health when one is added and at least once a day."}
+              </Typography>
+              {status?.appleHealthFood?.lastRunAt && (
+                <Typography
+                  variant="caption"
+                  sx={{ color: "text.secondary" }}
+                  data-testid="apple-health-food-status"
+                >
+                  {`Food. ${line(status.appleHealthFood)}`}
+                </Typography>
+              )}
+            </Stack>
           </Stack>
         </Stack>
 

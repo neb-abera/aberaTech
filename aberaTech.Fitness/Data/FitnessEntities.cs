@@ -46,6 +46,12 @@ public class Activity
     /// </summary>
     public bool? Indoor { get; set; }
 
+    /// <summary>The energy the watch says the session took, in kcal. Only intervals.icu's listing carries it.</summary>
+    public double? Kcal { get; set; }
+
+    /// <summary>The day it started on the athlete's own clock, which is the day its calories belong to.</summary>
+    public LocalDate? LocalDay { get; set; }
+
     public List<StrengthSet> Sets { get; set; } = [];
 
     /// <summary>The laps the watch recorded, when the source carried them.</summary>
@@ -331,9 +337,11 @@ public class DxaScan
 
 
 /// <summary>
-/// One day's totals from Lose It's export, in kcal. The food diary stays in
-/// Lose It. A day whose food was not logged is kept with its zero, so the
-/// check can count it as left out.
+/// One day's totals from Lose It, in kcal. The food diary stays in Lose It.
+/// The iPhone app sends the food alone, from Apple Health. The dev box reads
+/// all four from Lose It's export, so a day it has not read holds nulls. A
+/// day whose food was not logged is kept with its zero, so the check can
+/// count it as left out.
 /// </summary>
 public class LoseItDay
 {
@@ -342,13 +350,13 @@ public class LoseItDay
     public double FoodKcal { get; set; }
 
     /// <summary>Lose It's estimate, from the workouts it was sent.</summary>
-    public double ExerciseKcal { get; set; }
+    public double? ExerciseKcal { get; set; }
 
     /// <summary>What the plan allows before exercise: the energy spent less the planned deficit.</summary>
-    public double BudgetKcal { get; set; }
+    public double? BudgetKcal { get; set; }
 
     /// <summary>Lose It's estimate of the energy spent in a day without exercise.</summary>
-    public double EerKcal { get; set; }
+    public double? EerKcal { get; set; }
 }
 
 /// <summary>A measured resting metabolic rate. Each test is logged on its own and kept; the newest is in use.</summary>

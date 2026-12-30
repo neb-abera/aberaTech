@@ -737,6 +737,8 @@ export interface IngestStatus {
   withings?: SourceStatus;
   /** Lose It's weight plan, read by the dev box from Lose It's export. */
   loseIt?: SourceStatus | null;
+  /** Each day's food the iPhone app sends from Apple Health. */
+  appleHealthFood?: SourceStatus | null;
 }
 
 export const fetchIngestStatus = () => get<IngestStatus>("/api/fitness/ingest");

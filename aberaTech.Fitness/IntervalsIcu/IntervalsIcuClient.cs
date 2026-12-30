@@ -18,7 +18,8 @@ public sealed record IcuActivity(
     [property: JsonPropertyName("elapsed_time")] double? ElapsedTimeSeconds,
     [property: JsonPropertyName("average_heartrate")] double? AverageHeartRate,
     [property: JsonPropertyName("max_heartrate")] double? MaxHeartRate,
-    [property: JsonPropertyName("trainer")] bool? Trainer);
+    [property: JsonPropertyName("trainer")] bool? Trainer,
+    [property: JsonPropertyName("calories")] double? Calories = null);
 
 /// <summary>A calendar entry as intervals.icu lists it. Only the fields this library reads.</summary>
 public sealed record IcuEvent(
