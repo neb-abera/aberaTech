@@ -12,7 +12,7 @@ import { addDays, planWeeks, type RunPlan } from "./runPlan";
 
 const KM_PER_MILE = 1.609344;
 
-/** Daniels' 1,500 m to 2-mile plan runs 24 weeks. It follows the build. */
+/** Daniels' 1,500 m to 2-mile plan runs 24 weeks. It follows the calendar's last week. */
 export const PLAN_WEEKS = 24;
 
 /** A live forecast this far from the filed one, as a share of it, has moved. */

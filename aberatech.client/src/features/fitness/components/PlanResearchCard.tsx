@@ -33,7 +33,7 @@ const DANIELS_4TH = "https://books.google.com/books?id=lSwOEAAAQBAJ";
  */
 export const TOPICS: Topic[] = [
   {
-    title: "First: build to 72 to 97 km a week",
+    title: "Daniels: raising the weekly distance",
     how: "Heard: Daniels in a V.O2 video, transcript read in full.",
     points: [
       "Daniels adds 1 mile (1.6 km) a week for each run in the week: 5 runs, add 8 km. The most is 16 km (10 miles), even on doubles.",
@@ -153,7 +153,7 @@ export const TOPICS: Topic[] = [
       "Two or three hard days a week, with easy running between them.",
       "Threshold work in the week. The US Military Academy (USMA) sample program, which this console used until 14 Dec 2026, has none.",
       "Phases that move from easy running and strides, to repetitions, to intervals and threshold, to races. The USMA sample program is one week.",
-      "The console now runs the mileage build toward Daniels' plan in its place.",
+      "The Training tab now runs Daniels' plan in its place.",
       "Each session sized to the week. The USMA sample program's 400s and 800s pass Daniels' caps at 4 hours a week.",
       "The long run splits them: Daniels and Schumacher hold one weekly. Magness says the mile to 5K does not need one every week.",
     ],
@@ -192,8 +192,8 @@ export default function PlanResearchCard() {
           read. Each topic says how its notes were taken.
         </Typography>
         <Typography variant="body2" sx={{ mb: 2 }}>
-          <strong>Your path:</strong> build to 72 to 97 km a week, then run a
-          Daniels plan.
+          <strong>Your plan:</strong> Daniels&apos; 1,500 m to 2-mile plan, at
+          the top of this tab.
         </Typography>
         <Typography variant="body2" sx={{ mb: 2 }}>
           <Link href={NOTION_PAGE} target="_blank" rel="noopener noreferrer">

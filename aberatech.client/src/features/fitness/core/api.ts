@@ -1420,7 +1420,7 @@ export function fetchGoals(signal?: AbortSignal): Promise<Goals> {
 /** Where the browser goes to grant OneDrive; a full navigation, not a fetch. */
 export const oneDriveConnectUrl = "/api/fitness/onedrive/connect";
 
-/** The plan a filing forecasts, from the Training tab's mileage build. */
+/** The plan a filing forecasts, as the Training tab's calendar holds it. */
 export interface FilingPlanRequest {
   name: string;
   startHours: number;
