@@ -41,6 +41,56 @@ test("the open tab is in the address and survives a reload", async ({
   );
 });
 
+// Neb, 2026-12-29: sections came back open on a refresh, from the browser's
+// storage and from the address.
+const sectionsOf = (page: Page) =>
+  page.locator('[id^="part-"][aria-expanded]:visible');
+
+async function expectClosed(page: Page, count: number) {
+  await expect(sectionsOf(page)).toHaveCount(count, { timeout: 15_000 });
+  for (const section of await sectionsOf(page).all()) {
+    await expect(section).toHaveAttribute("aria-expanded", "false");
+  }
+}
+
+for (const [tab, count] of [
+  ["training", 8],
+  ["calculators", 5],
+  ["data", 5],
+] as const) {
+  test(`every ${tab} section starts closed on a first visit and a refresh`, async ({
+    page,
+  }) => {
+    await page.goto(`/fitness?tab=${tab}`);
+    await expectClosed(page, count);
+    for (const section of await sectionsOf(page).all()) await section.click();
+    for (const section of await sectionsOf(page).all()) {
+      await expect(section).toHaveAttribute("aria-expanded", "true");
+    }
+    await page.reload();
+    await expectClosed(page, count);
+  });
+}
+
+test("a link opens its section once, and a refresh or a return closes it", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators&open=scale");
+  const scale = page.getByRole("button", { name: "Pace scale" });
+  await expect(scale).toHaveAttribute("aria-expanded", "true", {
+    timeout: 15_000,
+  });
+  await expect(page).toHaveURL(/\/fitness\?tab=calculators$/);
+  await page.reload();
+  await expectClosed(page, 5);
+
+  await scale.click();
+  await expect(scale).toHaveAttribute("aria-expanded", "true");
+  await page.goto("/projects");
+  await page.goBack();
+  await expectClosed(page, 5);
+});
+
 test("a Garmin export becomes an activity, and a wrong one can be removed", async ({
   page,
 }, info) => {
@@ -690,6 +740,7 @@ test("the mileage build lays out Daniels' phase I week and the climb to 72 km", 
   await card.getByLabel("Runs a week").fill("5");
 
   // 30% of 32 km is the long run, and 22.4 km split over 4 runs is 5.6.
+  await card.getByRole("button", { name: /^This week: / }).click();
   const week = card.getByRole("table", { name: "This week" });
   await expect(week.getByRole("row")).toHaveCount(8);
   await expect(week.getByRole("row").nth(1)).toContainText("9.6");
@@ -740,7 +791,6 @@ test("the Calculators tab opens with its sections closed, and the scale shows bo
     );
   }
   await page.getByRole("button", { name: "Pace scale" }).click();
-  await expect(page).toHaveURL(/[?&]open=scale/);
   const scale = page.locator('svg[aria-label^="Running pace scale"]');
   await expect(scale).toBeVisible({ timeout: 15_000 });
   await expect(scale.getByText("Marathon · 2:00:35 Kiptum")).toBeVisible();
@@ -754,7 +804,6 @@ test("the Calculators tab opens with its sections closed, and the scale shows bo
   const calculator = page.getByRole("button", { name: "Pace calculator" });
   await expect(calculator).toHaveAttribute("aria-expanded", "false");
   await calculator.click();
-  await expect(page).toHaveURL(/[?&]open=calculator/);
   await expect(
     page
       .getByRole("region", { name: "Pace calculator" })
@@ -789,7 +838,6 @@ test("the Calculators tab's good times open from their heading and fit the scree
     timeout: 15_000,
   });
   await heading.click();
-  await expect(page).toHaveURL(/open=benchmarks/);
   const table = page.getByRole("region", { name: "Good times table" });
   await expect(table.getByText("4:15.04")).toBeVisible();
   const road = page.getByRole("region", { name: "Road times table" });
@@ -806,7 +854,6 @@ test("the Calculators tab's good times open from their heading and fit the scree
   // The road rows compare within a race. The caveat's link opens the
   // calculator, which gives one runner's equivalents, and brings it into view.
   await page.getByRole("link", { name: "Pace calculator" }).click();
-  await expect(page).toHaveURL(/[?&]open=calculator/);
   const calculator = page.getByRole("button", { name: "Pace calculator" });
   await expect(calculator).toHaveAttribute("aria-expanded", "true");
   // The heading lands below the floating app bar, not under it, and the

@@ -52,6 +52,7 @@ describe("BuildWeekCard", () => {
       (screen.getByLabelText("Distance a week now (km)") as HTMLInputElement)
         .value,
     ).toBe("32");
+    fireEvent.click(screen.getByRole("button", { name: /^This week: / }));
     const week = screen.getByRole("table", { name: "This week" });
     const rows = within(week).getAllByRole("row");
     expect(rows).toHaveLength(8);
@@ -74,13 +75,13 @@ describe("BuildWeekCard", () => {
     ).toBe("https://intervals.icu/activities/i1");
   });
 
-  it("opens this week and keeps the other sections closed", () => {
+  it("starts every section closed", () => {
     render(<BuildWeekCard summary={summary({})} />);
     const buttons = screen
       .getAllByRole("button")
       .filter((b) => b.hasAttribute("aria-expanded"));
     expect(buttons.map((b) => b.getAttribute("aria-expanded"))).toEqual([
-      "true",
+      "false",
       "false",
       "false",
       "false",

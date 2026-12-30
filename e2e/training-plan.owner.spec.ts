@@ -25,7 +25,6 @@ test("the Evoke plan starts collapsed on the Training tab, and opens from its he
   const section = page.getByRole("button", { name: "Evoke plan" });
   await expect(section).toHaveAttribute("aria-expanded", "false");
   await section.click();
-  await expect(page).toHaveURL(/[?&]open=evoke/);
   await expect(page.locator(ready)).toBeVisible();
 });
 
@@ -71,7 +70,7 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
   expect(await readFile(await intro.path(), "utf8")).toMatch(/^%PDF-1\.4/);
 
   await page.getByRole("button", { name: "Next week" }).click();
-  await expect(page).toHaveURL(/\?tab=training&open=evoke&week=2$/);
+  await expect(page).toHaveURL(/\?tab=training&week=2$/);
   const second = page.getByRole("region", { name: "Week 2" });
   await expect(second.getByText("Block 1. Block 1 Week 2 Notes")).toBeVisible();
   await second.getByText("Heart rate drift test").click();
@@ -89,7 +88,11 @@ test("the owner reads a week, moves to the next, and downloads files", async ({
   await expect(page.getByRole("region", { name: "Week 41" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next week" })).toBeDisabled();
 
+  // A refresh closes the section and keeps the week.
   await page.reload();
+  const section = page.getByRole("button", { name: "Evoke plan" });
+  await expect(section).toHaveAttribute("aria-expanded", "false");
+  await section.click();
   await expect(page.getByRole("region", { name: "Week 41" })).toBeVisible();
   await page.getByRole("button", { name: "Week 1", exact: true }).click();
   await expect(page.getByRole("region", { name: "Week 1" })).toBeVisible();
@@ -119,7 +122,7 @@ test("the owner opens a page the plan links in place", async ({ page }) => {
   await related.getByRole("button", { name: guide }).click();
   // Production's guide holds two callouts and two tables.
   await expect(related.getByRole("table")).toHaveCount(2);
-  await expect(page).toHaveURL(/\?tab=training&open=evoke$/);
+  await expect(page).toHaveURL(/\?tab=training$/);
   await expect(page.locator(ready)).toBeVisible();
 
   await related.getByRole("button", { name: analysis }).click();
