@@ -22,8 +22,9 @@ public static class WeightCheck
 
     /// <param name="weighIns">In pounds, the unit the plan is in.</param>
     /// <param name="sourceQuiet">The phone or the scale that sends weigh-ins has stopped, which is a finding of its own.</param>
+    /// <param name="caloriesRead">The page already sets the calories against the budget (<see cref="CalorieCheck"/>).</param>
     public static IReadOnlyList<Highlight> Findings(
-        WeightPlan? plan, IReadOnlyList<DatedValue> weighIns, LocalDate today, bool sourceQuiet = false)
+        WeightPlan? plan, IReadOnlyList<DatedValue> weighIns, LocalDate today, bool sourceQuiet = false, bool caloriesRead = false)
     {
         if (plan is null || weighIns.Count == 0) return [];
 
@@ -63,7 +64,7 @@ public static class WeightCheck
                 : rate > 0 ? Text($"Weight is down {Kg(rate)} kg a week") : Text($"Weight is up {Kg(-rate)} kg a week");
             findings.Add(new Highlight("weight-behind",
                 Text($"{moving}, against a plan to lose {Kg(plan.LbPerWeek)} kg a week"),
-                evidence + " Compare the calories logged in Lose It with its budget.",
+                evidence + (caloriesRead ? "" : " Compare the calories logged in Lose It with its budget."),
                 Positive: false));
         }
         else if (rate >= bar)

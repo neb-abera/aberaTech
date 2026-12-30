@@ -228,7 +228,11 @@ public sealed record SummaryDto(
     IReadOnlyList<EffortDto>? Efforts = null,
     IReadOnlyList<SkippedTestDto>? SkippedTests = null,
     IReadOnlyList<PlaceDto>? Places = null,
-    DigestDto? Digest = null);
+    DigestDto? Digest = null,
+    CaloriesDto? Calories = null);
+
+/// <summary>What Lose It says he eats against its budget, what that rests on, and the arithmetic.</summary>
+public sealed record CaloriesDto(string Reading, IReadOnlyList<string> Notes, IReadOnlyList<StepDto> Steps);
 
 /// <summary>Where the projections start, and the test that set it.</summary>
 /// <param name="Floor">True when the test was an AFT 2-mile: fitness is at least this.</param>

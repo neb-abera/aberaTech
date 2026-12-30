@@ -18,13 +18,13 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223002042_PredictionFilings";
+    public override string LastMigrationId => "20261230001020_LoseItDaysAndRestingRates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -430,6 +430,28 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Predictions");
             });
 
+        modelBuilder.Entity("aberaTech.Fitness.Data.LoseItDay", b =>
+            {
+                b.Property<LocalDate>("Date")
+                    .HasColumnType("date");
+
+                b.Property<double>("BudgetKcal")
+                    .HasColumnType("double precision");
+
+                b.Property<double>("EerKcal")
+                    .HasColumnType("double precision");
+
+                b.Property<double>("ExerciseKcal")
+                    .HasColumnType("double precision");
+
+                b.Property<double>("FoodKcal")
+                    .HasColumnType("double precision");
+
+                b.HasKey("Date");
+
+                b.ToTable("LoseItDays");
+            });
+
         modelBuilder.Entity("aberaTech.Fitness.Data.OneDriveConnection", b =>
             {
                 b.Property<int>("Id")
@@ -524,6 +546,29 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Date");
 
                 b.ToTable("RaceResults");
+            });
+
+        modelBuilder.Entity("aberaTech.Fitness.Data.RestingRate", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<LocalDate>("Date")
+                    .HasColumnType("date");
+
+                b.Property<double>("KcalPerDay")
+                    .HasColumnType("double precision");
+
+                b.Property<Instant>("RecordedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Date")
+                    .IsUnique();
+
+                b.ToTable("RestingRates");
             });
 
         modelBuilder.Entity("aberaTech.Fitness.Data.StrengthSet", b =>

@@ -227,13 +227,14 @@ public sealed class SummaryEndpointTests : IDisposable
         // them re-reading the same activities. The sync states are one more,
         // for a source that stopped syncing. The DXA scans that set the
         // scale's body fat offset are one more (since 2026-12-16). The newest
-        // filed forecast is one more (since 2026-12-29).
-        Assert.Equal(13, _app.Commands.Count);
+        // filed forecast is one more (since 2026-12-29), and so are Lose It's
+        // daily totals and the measured resting rates.
+        Assert.Equal(15, _app.Commands.Count);
     }
 
     [Theory]
-    // The digest is part of the summary, so it reads the same thirteen.
-    [InlineData("/api/fitness/digest", 13)]
+    // The digest is part of the summary, so it reads the same fifteen.
+    [InlineData("/api/fitness/digest", 15)]
     public async Task The_pages_written_from_the_same_log_read_it_once_too(string path, int commands)
     {
         await _app.SeedAsync(FitnessSeed.AthleteAsync);

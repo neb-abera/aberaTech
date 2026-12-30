@@ -47,6 +47,16 @@ public sealed class WeightCheckTests
         Assert.Equal(kind == "weight-on-plan", finding.Positive);
     }
 
+    /// <summary>With the calories check on the page, the reader is not sent to compare them by hand.</summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void The_advice_to_compare_calories_stops_once_the_page_does_it(bool caloriesRead, bool said)
+    {
+        var finding = Assert.Single(WeightCheck.Findings(Plan, WeighIns(0), Newest, caloriesRead: caloriesRead));
+        Assert.Equal(said, finding.Evidence.Contains("Compare the calories logged in Lose It"));
+    }
+
     /// <summary>Within one standard deviation of the bar the weigh-ins cannot tell, so nothing is said.</summary>
     [Fact]
     public void A_rate_too_close_to_call_stays_quiet() =>

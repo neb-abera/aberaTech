@@ -396,7 +396,7 @@ The box makes two reads for this site, each from a session only its Chrome
 holds: the Withings scale, above, and Lose It's plan, below. `BoxReads` holds
 their schedule.
 
-### Lose It's weight plan
+### Lose It's weight plan and daily totals
 
 Lose It has no API. Apple Health carries its weigh-ins and not its plan.
 The dev box reads the plan from Lose It's data export in its own Chrome,
@@ -408,6 +408,21 @@ energy estimate. A budget held above the step, as at a measured resting
 rate, is reported and does not set it. `LoseItPlanImport` writes the start
 date, the rate, and the goal weight to the profile. Weigh-ins are not
 read here, so each has one path.
+
+The same file holds each day's food, exercise, and budget. Each day since the
+plan's start date that has ended is stored in `LoseItDays`. The food diary
+stays in Lose It. `CalorieCheck` turns the last 7 days into the Calories line
+on the Training tab and runs three checks:
+
+| Check                     | It warns when                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| The scale against the log | the measured rate of loss is over 2 standard errors outside the rate the log predicts |
+| Enough food to train on   | food less exercise is 17.3 kcal per kg of fat-free mass a day or less (Jurov 2022)    |
+| The budget                | food less exercise misses it by over 27% of the planned deficit                       |
+
+A day under 800 kcal of food is left out and counted. A mean needs 3 logged
+days. The fat-free mass comes from the newest DXA scan. The resting metabolic
+rate is logged on the Data tab at `/api/fitness/resting-rates`.
 
 ### Once a day at most, once a week at least
 
