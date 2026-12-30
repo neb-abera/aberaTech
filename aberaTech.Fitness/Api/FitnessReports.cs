@@ -200,7 +200,7 @@ public static class FitnessReports
         return summary with { Digest = DigestReports.Compose(summary, today) };
     }
 
-    /// <summary>The weight plan he set in Lose It, in the pounds the weight model works in.</summary>
+    /// <summary>The weight forecast in kilograms, as the page reads it.</summary>
     private static WeightDto WeightOf(WeightTrajectoryReading read) =>
         new(read.Reading,
             read.Notes,
@@ -213,6 +213,7 @@ public static class FitnessReports
 
     private static string? Iso(LocalDate? date) => date is { } day ? IsoDate(day) : null;
 
+    /// <summary>The weight plan he set in Lose It, in the pounds the weight model works in.</summary>
     internal static WeightPlan? WeightPlanOf(AthleteSettings row) =>
         row is { WeightPlanStartedOn: { } started, WeightPlanKgPerWeek: { } perWeek, GoalWeightKg: { } goalKg }
             ? new WeightPlan(started, perWeek * BodyMass.PoundsPerKg, goalKg * BodyMass.PoundsPerKg)
