@@ -176,15 +176,13 @@ export default function BuildWeekCard({ summary }: { summary: Summary }) {
 
 function Section({
   title,
-  open,
   children,
 }: {
   title: string;
-  open?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <Accordion defaultExpanded={open} disableGutters variant="outlined">
+    <Accordion disableGutters variant="outlined">
       <AccordionSummary expandIcon={<span aria-hidden="true">▾</span>}>
         <Typography variant="subtitle2" component="h3">
           {title}
@@ -201,7 +199,6 @@ function Sections({ plan }: { plan: BuildPlan }) {
     <>
       <Section
         title={`This week: ${Number(plan.km.toFixed(1))} km on ${plan.runs} runs`}
-        open
       >
         <Table size="small" aria-label="This week">
           <TableHead>

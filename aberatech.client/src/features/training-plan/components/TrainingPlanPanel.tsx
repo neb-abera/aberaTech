@@ -34,13 +34,12 @@ import {
 
 const busy = "Notion is busy. Reload in a minute.";
 
-/** Where the plan lives: the first section of the fitness Plan tab. */
+/** Where the plan lives: the last section of the fitness Training tab. */
 export const planHome = "/fitness?tab=training&open=evoke";
 
 /**
  * The address with the week set, every other parameter kept. The plan sits
- * inside the fitness console, whose tab and open section are in the same
- * address.
+ * inside the fitness console, whose tab is in the same address.
  */
 function withWeek(params: URLSearchParams, week: number): URLSearchParams {
   const next = new URLSearchParams(params);

@@ -201,13 +201,8 @@ export default function PlanResearchCard() {
           </Link>
           , with a checklist of pages to check in your books.
         </Typography>
-        {TOPICS.map((topic, index) => (
-          <Accordion
-            key={topic.title}
-            defaultExpanded={index === 0}
-            disableGutters
-            variant="outlined"
-          >
+        {TOPICS.map((topic) => (
+          <Accordion key={topic.title} disableGutters variant="outlined">
             <AccordionSummary
               expandIcon={<span aria-hidden="true">▾</span>}
               aria-controls={`${slug(topic.title)}-content`}
