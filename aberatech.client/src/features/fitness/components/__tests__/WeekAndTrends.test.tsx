@@ -137,6 +137,7 @@ describe("WeekAndTrends", () => {
   it("sets what he eats against his budget in one more closed line", () => {
     render(
       <WeekAndTrends
+        plan={plan}
         summary={{
           ...summary,
           calories: {
