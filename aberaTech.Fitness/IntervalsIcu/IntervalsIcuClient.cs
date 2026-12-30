@@ -20,10 +20,19 @@ public sealed record IcuActivity(
     [property: JsonPropertyName("max_heartrate")] double? MaxHeartRate,
     [property: JsonPropertyName("trainer")] bool? Trainer);
 
+/// <summary>A calendar entry as intervals.icu lists it. Only the fields this library reads.</summary>
+public sealed record IcuEvent(
+    [property: JsonPropertyName("id")] long Id,
+    [property: JsonPropertyName("start_date_local")] string? StartDateLocal,
+    [property: JsonPropertyName("type")] string? Type,
+    [property: JsonPropertyName("category")] string? Category,
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("description")] string? Description);
+
 /// <summary>
-/// intervals.icu's API, as far as this library uses it: one listing and one
+/// intervals.icu's API, as far as this library uses it: two listings and one
 /// file download. Raw HTTP, for the same reason the Hevy and Google calls
-/// are: two requests do not need a client library and its dependency graph.
+/// are: three requests do not need a client library and its dependency graph.
 /// </summary>
 /// <remarks>
 /// Authentication is basic auth with the literal username API_KEY and the
@@ -48,6 +57,18 @@ public sealed class IntervalsIcuClient(HttpClient http, IntervalsIcuOptions opti
         using var response = await http.GetAsync(url, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<List<IcuActivity>>(cancellationToken) ?? [];
+    }
+
+    /// <summary>Everything on the calendar between two dates: planned workouts, notes, and races.</summary>
+    public async Task<IReadOnlyList<IcuEvent>> EventsAsync(LocalDate oldest, LocalDate newest, CancellationToken cancellationToken)
+    {
+        var url = string.Create(
+            CultureInfo.InvariantCulture,
+            $"athlete/{Uri.EscapeDataString(options.AthleteId)}/events?oldest={oldest:yyyy-MM-dd}&newest={newest:yyyy-MM-dd}");
+
+        using var response = await http.GetAsync(url, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<List<IcuEvent>>(cancellationToken) ?? [];
     }
 
     /// <summary>

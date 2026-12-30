@@ -349,7 +349,7 @@ describe("FitnessPanel", () => {
     const headings = Array.from(
       document.querySelectorAll('[id^="part-"][aria-expanded]'),
     );
-    expect(headings).toHaveLength(18);
+    expect(headings).toHaveLength(15);
     expect(
       headings
         .filter((h) => h.getAttribute("aria-expanded") !== "false")
@@ -358,8 +358,8 @@ describe("FitnessPanel", () => {
     localStorage.clear();
   });
 
-  it("puts the trends first and the routes second on the Training tab", async () => {
-    // Neb, 2026-12-22: trends, then routes on his watch, then the rest.
+  it("puts the Daniels plan first, open, then the trends and the routes", async () => {
+    // Neb, 2026-12-29: the plan, then trends, then routes on his watch.
     mockOwner();
     mount("/fitness?tab=training");
     await screen.findByRole("button", { name: "This week and your trends" });
@@ -371,16 +371,18 @@ describe("FitnessPanel", () => {
     expect(headings.map((heading) => heading.textContent)).toEqual([
       "This week and your trends",
       "Routes on your watch",
-      "Mileage build toward a Daniels plan",
       "Plan research: 2-mile and 5K",
       "Lessons learned",
-      "Next 8 weeks: AeT pace",
       "How to run a threshold test",
-      "Evoke plan",
     ]);
     for (const heading of headings) {
       expect(heading.getAttribute("aria-expanded")).toBe("false");
     }
+    const plan = screen.getByRole("region", { name: "Daniels plan" });
+    expect(
+      plan.compareDocumentPosition(headings[0]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("opens the good times on the Calculators tab", async () => {

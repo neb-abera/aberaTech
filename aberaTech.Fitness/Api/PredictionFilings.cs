@@ -8,13 +8,13 @@ using NodaTime;
 
 namespace aberaTech.Fitness.Api;
 
-/// <summary>The plan a filing forecasts, as the Training tab's mileage build states it.</summary>
-/// <param name="Name">The plan the build opens, such as Daniels' 72 km (45-mile) 1,500 m to 2-mile plan.</param>
+/// <summary>The plan a filing forecasts, as the intervals.icu calendar holds it.</summary>
+/// <param name="Name">The plan the calendar builds to, such as Daniels' 97 km (60-mile) 1,500 m to 2-mile plan.</param>
 /// <param name="StartHours">The running hours a week the log shows now.</param>
-/// <param name="TargetHours">The plan's week in hours, at today's easy pace.</param>
-/// <param name="StartMiles">The build's first week, in miles.</param>
-/// <param name="TargetMiles">The plan's week, in miles.</param>
-/// <param name="BuildEndsOn">The Monday the build is ready for the plan.</param>
+/// <param name="TargetHours">The calendar's largest week, in hours.</param>
+/// <param name="StartMiles">The running miles a week the log shows now.</param>
+/// <param name="TargetMiles">The calendar's largest week, in miles.</param>
+/// <param name="BuildEndsOn">The Sunday after the calendar's last week.</param>
 /// <param name="PlanEndsOn">The last day of the plan's 24 weeks.</param>
 public sealed record FilingPlanRequest(
     string Name,
@@ -244,7 +244,7 @@ public static class PredictionFilings
         if (plan.StartHours is <= 0 or > 40 || plan.TargetHours is <= 0 or > 40) return "Plan hours are 0 to 40 a week.";
         if (plan.StartMiles is < 0 or > 200 || plan.TargetMiles is < 0 or > 200) return "Plan distances are 0 to 322 km a week.";
         if (ParseDate(plan.BuildEndsOn) is not { } build || ParseDate(plan.PlanEndsOn) is not { } end) return "Plan dates look like 2027-06-14.";
-        return end <= build ? "The plan ends after the build does." : null;
+        return end <= build ? "The plan ends after its week stops rising." : null;
     }
 
     /// <summary>The filing: every goal the models forecast, and the plan's checkpoints.</summary>
@@ -347,9 +347,9 @@ public static class PredictionFilings
     private static int TierRank(string tier) => tier switch { "primary" => 0, "secondary" => 1, _ => 2 };
 
     /// <summary>
-    /// The plan's forecast at the end of the build, the end of the plan, and
+    /// The plan's forecast when its week stops rising, at the end of the plan, and
     /// the goals' due date, from the Forecast tab's engine. The hours rise
-    /// from the log's week to the plan's by the build's end. The weight at
+    /// from the log's week to the plan's by the first of them. The weight at
     /// each date is the weight plan's, when the race weight switch is on: a
     /// forecast follows his plan.
     /// </summary>
@@ -367,9 +367,9 @@ public static class PredictionFilings
         var buildEnds = ParseDate(plan.BuildEndsOn)!.Value;
         var planEnds = ParseDate(plan.PlanEndsOn)!.Value;
         var weeks = Math.Max(1, Period.Between(today, buildEnds, PeriodUnits.Days).Days / 7.0);
-        // The build starts from the running the log shows. The client's
+        // The rise starts from the running the log shows. The client's
         // number counts the bike and ergs as running too, and those ride
-        // along beside the build already.
+        // along beside the plan already.
         var logged = WeekOf(frame, plan.TargetHours, "").LoggedRunningHours;
         var startHours = logged > 0 ? logged : plan.StartHours;
         var ramp = plan.TargetHours > startHours
@@ -378,7 +378,7 @@ public static class PredictionFilings
 
         var stops = new List<(LocalDate On, string Stage)>
         {
-            (buildEnds, Text($"End of the mileage build, {Math.Round(plan.TargetMiles * MileKm)} km a week")),
+            (buildEnds, Text($"The week reaches {Math.Round(plan.TargetMiles * MileKm)} km")),
             (planEnds, Text($"End of {plan.Name}, week 24")),
         };
         if (ParseDate(dueOn) is { } due && due > planEnds) stops.Add((due, "Secondary goals due"));

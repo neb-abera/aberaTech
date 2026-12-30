@@ -52,6 +52,7 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
     [
         ["GET", "/api/fitness/summary"],
         ["GET", "/api/fitness/digest"],
+        ["GET", "/api/fitness/plan"],
         ["GET", "/api/fitness/citations"],
         ["GET", "/api/fitness/factors"],
         ["GET", "/api/fitness/goals"],

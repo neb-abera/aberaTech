@@ -155,29 +155,6 @@ export interface ThresholdSuggestion {
   basis: string;
 }
 
-/** The short-term AeT pace forecast, or what it still needs. */
-export interface AerobicOutlook {
-  ready: boolean;
-  referenceHr: number;
-  /** The drift test the outlook starts from, at its flat pace. */
-  anchor: {
-    date: string;
-    secPerKm: number;
-    averageHr: number;
-    gradePercent: number;
-    indoor: boolean;
-  } | null;
-  /** What the outlook is waiting for, when it is not ready. */
-  needs: string | null;
-  weeks: { weekStart: string; medianSecPerKm: number; runs: number }[];
-  ahead: {
-    weeksAhead: number;
-    secPerKm: number;
-    lowSecPerKm: number;
-    highSecPerKm: number;
-  }[];
-}
-
 export interface WeekVolume {
   weekStart: string;
   minutes: number;
@@ -308,7 +285,6 @@ export interface Summary {
   aerobicTrend: AerobicPoint[];
   weeklyVolume: WeekVolume[];
   dailyVolume: DayVolume[];
-  aerobicOutlook?: AerobicOutlook | null;
   anchor?: AnchorInfo | null;
   efforts?: EffortInfo[];
   skippedTests?: SkippedTestInfo[];
@@ -1511,7 +1487,7 @@ export function fetchGoals(signal?: AbortSignal): Promise<Goals> {
 /** Where the browser goes to grant OneDrive; a full navigation, not a fetch. */
 export const oneDriveConnectUrl = "/api/fitness/onedrive/connect";
 
-/** The plan a filing forecasts, from the Training tab's mileage build. */
+/** The plan a filing forecasts, as the Training tab's calendar holds it. */
 export interface FilingPlanRequest {
   name: string;
   startHours: number;

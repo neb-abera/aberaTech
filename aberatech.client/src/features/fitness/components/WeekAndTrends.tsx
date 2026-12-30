@@ -5,6 +5,7 @@ import Typography from "@mui/material/Typography";
 import * as React from "react";
 import type { AerobicPoint, Summary } from "../core/api";
 import { formatKg, formatPace } from "../core/format";
+import { localToday, plannedThisWeek, type RunPlan } from "../core/runPlan";
 import { AerobicTrendChart } from "./charts";
 import EnduranceTrend, { enduranceTotals } from "./EnduranceTrend";
 import LoadTrend, { loadVerdict } from "./LoadTrend";
@@ -18,7 +19,14 @@ export const TREND_MONTHS = 2;
 export const TREND_RUNS = 4;
 
 /** What to do first, then the numbers behind it, one closed row each. */
-export default function WeekAndTrends({ summary }: { summary: Summary }) {
+export default function WeekAndTrends({
+  summary,
+  plan,
+}: {
+  summary: Summary;
+  /** The running plan, for this week's planned minutes. */
+  plan: RunPlan;
+}) {
   if (summary.activityCount === 0) {
     return (
       <Alert severity="info">
@@ -31,6 +39,7 @@ export default function WeekAndTrends({ summary }: { summary: Summary }) {
   const volume = enduranceTotals(summary.dailyVolume);
   const month = summary.aerobicTrend[summary.aerobicTrend.length - 1];
   const lifts = latestPerExercise(summary);
+  const planned = plannedThisWeek(plan, localToday());
 
   return (
     <Stack spacing={2}>
@@ -52,7 +61,7 @@ export default function WeekAndTrends({ summary }: { summary: Summary }) {
         )}
         <TrendRow
           title="Endurance"
-          reading={`${Math.round(volume.last7)} min in the last 7 days, ${Math.round(volume.perWeek28)} a week over 28`}
+          reading={`${Math.round(volume.last7)} min in the last 7 days, ${Math.round(volume.perWeek28)} a week over 28${planned === null ? "" : `, ${Math.round(planned)} planned this week, Sunday to Saturday`}`}
         >
           <EnduranceTrend
             days={summary.dailyVolume}

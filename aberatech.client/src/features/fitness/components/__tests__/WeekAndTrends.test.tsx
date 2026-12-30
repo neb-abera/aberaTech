@@ -8,7 +8,9 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { easyRun } from "../../core/__tests__/plan.fixture";
 import type { Summary, WeightTrajectory } from "../../core/api";
+import { localToday, type RunPlan, weekStart } from "../../core/runPlan";
 import WeekAndTrends from "../WeekAndTrends";
 
 afterEach(() => {
@@ -119,9 +121,24 @@ const weight: WeightTrajectory = {
   ],
 };
 
+const plan: RunPlan = { status: "unconfigured" };
+
 describe("WeekAndTrends", () => {
+  it("reads the minutes the Daniels plan asks for this week", () => {
+    const runs = [easyRun(weekStart(localToday()), 50, 7)];
+    render(
+      <WeekAndTrends summary={summary} plan={{ status: "ready", runs }} />,
+    );
+
+    screen.getByRole("button", {
+      name: /29 a week over 28, 50 planned this week, Sunday to Saturday/,
+    });
+  });
+
   it("says the bottom line first, then what to act on, then what is going well", () => {
-    const { container } = render(<WeekAndTrends summary={summary} />);
+    const { container } = render(
+      <WeekAndTrends plan={plan} summary={summary} />,
+    );
 
     expect(container.querySelector("p")?.textContent).toBe(
       "Fix first: weight loss. On track: squat.",
@@ -141,7 +158,7 @@ describe("WeekAndTrends", () => {
   });
 
   it("keeps each trend closed with its number in view", () => {
-    render(<WeekAndTrends summary={summary} />);
+    render(<WeekAndTrends plan={plan} summary={summary} />);
 
     const rows = screen
       .getAllByRole("button")
@@ -165,6 +182,7 @@ describe("WeekAndTrends", () => {
   it("sets what he eats against his budget in one more closed line", () => {
     render(
       <WeekAndTrends
+        plan={plan}
         summary={{
           ...summary,
           calories: {
@@ -202,7 +220,7 @@ describe("WeekAndTrends", () => {
   });
 
   it("says when the goal weight is reached in one closed line, with the paths under it", () => {
-    render(<WeekAndTrends summary={{ ...summary, weight }} />);
+    render(<WeekAndTrends plan={plan} summary={{ ...summary, weight }} />);
 
     const rows = screen
       .getAllByRole("button")
@@ -250,6 +268,7 @@ describe("WeekAndTrends", () => {
   it("names a rate that never reaches the goal and draws no path for it", () => {
     render(
       <WeekAndTrends
+        plan={plan}
         summary={{
           ...summary,
           weight: {
@@ -273,6 +292,7 @@ describe("WeekAndTrends", () => {
   it("draws nothing before the first weigh-in", () => {
     render(
       <WeekAndTrends
+        plan={plan}
         summary={{
           ...summary,
           weight: {
@@ -297,7 +317,7 @@ describe("WeekAndTrends", () => {
   });
 
   it("shows no plan he never set and no second copy of his goals", () => {
-    render(<WeekAndTrends summary={summary} />);
+    render(<WeekAndTrends plan={plan} summary={summary} />);
     for (const row of screen.getAllByRole("button")) fireEvent.click(row);
 
     expect(document.body.textContent).not.toMatch(/Evoke|160|goals/i);
@@ -306,7 +326,7 @@ describe("WeekAndTrends", () => {
   it("copies the whole page as text", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
-    render(<WeekAndTrends summary={summary} />);
+    render(<WeekAndTrends plan={plan} summary={summary} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Copy as text" }));
 
@@ -316,7 +336,9 @@ describe("WeekAndTrends", () => {
   });
 
   it("asks for data when there is none", () => {
-    render(<WeekAndTrends summary={{ ...summary, activityCount: 0 }} />);
+    render(
+      <WeekAndTrends plan={plan} summary={{ ...summary, activityCount: 0 }} />,
+    );
     screen.getByText(/No activities yet/);
   });
 });

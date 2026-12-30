@@ -8,7 +8,6 @@ import * as React from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import PaceScaleCard from "../../pace/components/PaceScaleCard";
 import SignInToSee from "../../progress/components/SignInToSee";
-import TrainingPlanPanel from "../../training-plan/components/TrainingPlanPanel";
 import {
   ApiError,
   type FitnessMe,
@@ -16,13 +15,13 @@ import {
   fetchSummary,
   type Summary,
 } from "../core/api";
+import { fetchRunPlan, type RunPlan } from "../core/runPlan";
 import BenchmarksCard from "./BenchmarksCard";
-import BuildWeekCard from "./BuildWeekCard";
+import DanielsPlan from "./DanielsPlan";
 import DataPanel from "./DataPanel";
 import EffortsCard from "./EffortsCard";
 import GoalsPanel from "./GoalsPanel";
 import LessonsCard from "./LessonsCard";
-import OutlookCard from "./OutlookCard";
 import PaceCalculatorCard from "./PaceCalculatorCard";
 import Part from "./Part";
 import PlacesCard from "./PlacesCard";
@@ -51,19 +50,9 @@ export const TAB_SLUGS: readonly string[] = [
  * naming its slug in the address as `open`.
  */
 const PARTS: Readonly<Record<string, readonly string[]>> = {
-  // Neb, 2026-12-22: his trends lead, the routes on his watch come second,
-  // and the rest keep their order. He follows no plan yet (2026-12-17), so
-  // the mileage build comes before the research and the Evoke plan is last.
-  training: [
-    "trends",
-    "routes",
-    "build",
-    "research",
-    "lessons",
-    "outlook",
-    "tests",
-    "evoke",
-  ],
+  // The Daniels plan stands above these, always open (Neb, 2026-12-29). His
+  // trends come next, then the routes on his watch (Neb, 2026-12-22).
+  training: ["trends", "routes", "research", "lessons", "tests"],
   calculators: ["projection", "calculator", "paces", "scale", "benchmarks"],
   data: ["intake", "efforts", "places", "thresholds", "readiness"],
 };
@@ -210,6 +199,11 @@ export default function FitnessPanel() {
     setModelVersion((v) => v + 1);
     setGoalsVersion((v) => v + 1);
   };
+  const [plan, setPlan] = React.useState<RunPlan>({ status: "loading" });
+  const loadPlan = React.useCallback(() => {
+    setPlan({ status: "loading" });
+    fetchRunPlan().then(setPlan);
+  }, []);
   const reloadSummary = React.useCallback(() => {
     fetchSummary()
       .then((next) => {
@@ -252,10 +246,11 @@ export default function FitnessPanel() {
         setMe(state);
         if (state.signedIn) {
           reloadSummary();
+          loadPlan();
         }
       })
       .catch(() => setFailed(true));
-  }, [reloadSummary]);
+  }, [reloadSummary, loadPlan]);
 
   if (failed) {
     return (
@@ -317,26 +312,22 @@ export default function FitnessPanel() {
         <GoalsPanel
           refresh={goalsVersion}
           summary={summary}
+          plan={plan}
           onDataChanged={reloadSummary}
           onOpenTab={openTab}
         />
       </Section>
       <Section index={1} tab={tab} visited={visited}>
         <Stack spacing={2}>
+          <DanielsPlan plan={plan} summary={summary} onRetry={loadPlan} />
           <Part
             title="This week and your trends"
             {...part("training", "trends")}
           >
-            <WeekAndTrends summary={summary} />
+            <WeekAndTrends summary={summary} plan={plan} />
           </Part>
           <Part title="Routes on your watch" {...part("training", "routes")}>
             <RoutesCard />
-          </Part>
-          <Part
-            title="Mileage build toward a Daniels plan"
-            {...part("training", "build")}
-          >
-            <BuildWeekCard summary={summary} />
           </Part>
           <Part
             title="Plan research: 2-mile and 5K"
@@ -347,17 +338,11 @@ export default function FitnessPanel() {
           <Part title="Lessons learned" {...part("training", "lessons")}>
             <LessonsCard />
           </Part>
-          <Part title="Next 8 weeks: AeT pace" {...part("training", "outlook")}>
-            <OutlookCard outlook={summary.aerobicOutlook} />
-          </Part>
           <Part
             title="How to run a threshold test"
             {...part("training", "tests")}
           >
             <TestProtocolCard />
-          </Part>
-          <Part title="Evoke plan" {...part("training", "evoke")}>
-            <TrainingPlanPanel />
           </Part>
         </Stack>
       </Section>
@@ -369,6 +354,7 @@ export default function FitnessPanel() {
           >
             <ProjectionPanel
               summary={summary}
+              runPlan={plan}
               onGoalsChanged={reloadSummary}
               modelVersion={modelVersion}
               onFactorsChanged={onFactorsChanged}

@@ -45,10 +45,8 @@ sourced predictions out.
 - **Forecasts each goal from where he is**: a run from the VDOT
   trajectory, a lift from today's max (`StrengthProgression`: 40% ± 10 in
   the first year below the level competing lifters start at, 12% ± 6 from
-  it), bodyweight and body fat from the weight plan on
-  the Plan tab and the weigh-ins since it began (`WeightForecast`), and
-  pace at the AeT heart rate from the latest drift test at the 3.2 to 4.0%
-  in 8 weeks a training study measured (`AerobicOutlook`). No forecast is a
+  it), and bodyweight and body fat from the weight plan and the weigh-ins
+  since it began (`WeightForecast`). No forecast is a
   straight line through past readings. Until 2026-11-24 three were: they
   gave a 14% chance of 74.8 kg three weeks into a cut, −1 push-ups, and a
   13:00 mile at AeT in 8 weeks. An event with no model gets no forecast.
@@ -56,6 +54,12 @@ sourced predictions out.
   its arithmetic line by line. The Weight row on the Training tab draws the
   same weight forecast (`WeightTrajectory`): the expected path with its
   range, the plan's rate, and the scale's rate so far.
+- **Reads the running plan**: `GET /api/fitness/plan` reads the planned runs
+  on the athlete's intervals.icu calendar, which also feeds his watch. A run
+  is named "Easy 60 min (9 km)". Its description is a workout in
+  intervals.icu's text format, one step to a line, with the treadmill speed
+  in the step's name. The answer is cached for the owner. It needs
+  `IntervalsIcu:ApiKey`, and without one it answers `configured: false`.
 - **Reads the pack**: a ruck's load is parsed from the activity name
   ("Ruck 45lb", "12 mi @ 20 kg") or typed per ruck on the page, kept in
   kilograms and shown in both units. Rucks are trended as pace at the

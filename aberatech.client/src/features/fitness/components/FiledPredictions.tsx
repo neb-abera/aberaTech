@@ -280,6 +280,14 @@ export function FiledBlock({
   );
 }
 
+/** Filings before 30 Dec 2026 called the rising weeks a build before the plan. */
+function stageText(stage: string): string {
+  return stage.replace(
+    /^End of the mileage build, (\d+ km) a week$/,
+    "The week reaches $1",
+  );
+}
+
 /** The plan's filed checkpoints: the 3200 m and fitness at each stage. */
 function PlanTable({ filing }: { filing: Filing }) {
   const plan = filing.filing.plan;
@@ -292,10 +300,10 @@ function PlanTable({ filing }: { filing: Filing }) {
   return (
     <Stack spacing={0.5}>
       <Typography variant="body2" color="text.secondary">
-        The plan: the mileage build from {km(plan.startMiles)} to{" "}
-        {km(plan.targetMiles)} km a week, then {plan.name}. Hours rise from{" "}
-        {plan.startHours} to {plan.targetHours} a week, with the log's lifting
-        and other cardio beside them. Weight: {plan.weightBasis}.{" "}
+        The plan: {plan.name}. The week rises from {km(plan.startMiles)} to{" "}
+        {km(plan.targetMiles)} km, and its hours from {plan.startHours} to{" "}
+        {plan.targetHours} a week, with the log's lifting and other cardio
+        beside them. Weight: {plan.weightBasis}.{" "}
         {filing.filing.week
           ? `The goals above assume ${filing.filing.week.runningHours.toFixed(1)} h from today and the race weight, so each reads faster than the plan on the same date. `
           : ""}
@@ -333,7 +341,7 @@ function PlanTable({ filing }: { filing: Filing }) {
                       component="div"
                       color="text.secondary"
                     >
-                      {c.stage}
+                      {stageText(c.stage)}
                       {c.weightLb ? `, at ${formatLbAsKg(c.weightLb)}` : ""}
                     </Typography>
                   </TableCell>

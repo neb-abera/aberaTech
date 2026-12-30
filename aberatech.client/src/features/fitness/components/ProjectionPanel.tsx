@@ -15,7 +15,6 @@ import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
-import { fetchPlan } from "../../training-plan/core/api";
 import {
   deleteGoal,
   type FactorName,
@@ -24,7 +23,7 @@ import {
   type Summary,
   saveAvailableHours,
 } from "../core/api";
-import { type MeasuredCompliance, measureCompliance } from "../core/compliance";
+import { measureCompliance } from "../core/compliance";
 import {
   formatChance,
   formatDistance,
@@ -35,9 +34,10 @@ import {
   sameKg,
   toMeters,
 } from "../core/format";
+import { localToday, type RunPlan } from "../core/runPlan";
 import Background from "./Background";
 import { ProjectionChart } from "./charts";
-import { goalsWeek } from "./doses";
+import { danielsWeek, goalsWeek } from "./doses";
 import FitCard from "./FitCard";
 import MathPanel from "./MathPanel";
 import ModelFactorsCard from "./ModelFactorsCard";
@@ -75,11 +75,14 @@ export function runningHours(plan: PlanState): number {
  */
 export default function ProjectionPanel({
   summary,
+  runPlan,
   onGoalsChanged,
   modelVersion = 0,
   onFactorsChanged,
 }: {
   summary: Summary;
+  /** The Daniels plan, for its average week and what was run of it. */
+  runPlan: RunPlan;
   onGoalsChanged: () => void;
   /** Changes when a model factor is saved, so every forecast recomputes. */
   modelVersion?: number;
@@ -100,33 +103,22 @@ export default function ProjectionPanel({
   // Compliance applies to a written plan only. It opens on what the log
   // shows of the plan so far, and at 100% until that can be read.
   const [compliance, setCompliance] = React.useState(100);
-  const [measured, setMeasured] = React.useState<
-    MeasuredCompliance | null | "unavailable"
-  >(null);
   const kept = plan.written ? compliance / 100 : 1;
-
+  const runs = runPlan.status === "ready" ? runPlan.runs : null;
+  const daniels = React.useMemo(
+    () => (runs ? danielsWeek(runs, summary.measuredDose.strengthHours) : null),
+    [runs, summary.measuredDose.strengthHours],
+  );
+  const measured = React.useMemo(
+    () =>
+      runs ? measureCompliance(runs, summary.dailyVolume, localToday()) : null,
+    [runs, summary.dailyVolume],
+  );
+  const share = measured ? Math.round(measured.share * 100) : 100;
   React.useEffect(() => {
-    if (!plan.written || measured !== null) return;
-    let canceled = false;
-    fetchPlan()
-      .then((result) => {
-        if (canceled) return;
-        const reading =
-          result.status === "owner"
-            ? measureCompliance(
-                result.plan.workouts,
-                summary.dailyVolume,
-                new Date().toLocaleDateString("en-CA"),
-              )
-            : null;
-        setMeasured(reading ?? "unavailable");
-        if (reading) setCompliance(Math.round(reading.share * 100));
-      })
-      .catch(() => !canceled && setMeasured("unavailable"));
-    return () => {
-      canceled = true;
-    };
-  }, [plan.written, measured, summary.dailyVolume]);
+    if (plan.written) setCompliance(share);
+  }, [plan.written, share]);
+
   // Opens on the weight the athlete is actually training towards, which they
   // have now told us, rather than on today's. It survives a reload.
   const [targetWeightKg, setTargetWeightKg] = React.useState<number | null>(
@@ -339,7 +331,8 @@ export default function ProjectionPanel({
         onChange={setPlan}
         compliance={compliance}
         onComplianceChange={setCompliance}
-        measuredCompliance={measured === "unavailable" ? null : measured}
+        measuredCompliance={measured}
+        daniels={daniels}
         prediction={prediction}
         measured={summary.measuredDose}
         goals={goals}
