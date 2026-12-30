@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -128,7 +129,6 @@ function summaryWith(startVdot: number): Summary {
   } as unknown as Summary;
 }
 
-/** Answers both calculator routes and records each address asked for. */
 function goalRow(metric: string, goal: number, extra = {}) {
   return { metric, unit: "s", goal, ...extra };
 }
@@ -141,7 +141,12 @@ const goalRows = [
   { metric: "pull-ups", unit: "reps", goal: 20 },
 ];
 
-function stubCalculator(options: { refuse?: string; goals?: unknown[] } = {}) {
+const races = goalRaces(goalRows as never);
+
+/** Answers both calculator routes and records each address asked for. */
+function stubCalculator(
+  options: { refuse?: string; hold?: () => Promise<unknown> } = {},
+) {
   const asked: URL[] = [];
   const signals: (AbortSignal | undefined)[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -149,12 +154,7 @@ function stubCalculator(options: { refuse?: string; goals?: unknown[] } = {}) {
     asked.push(url);
     if (url.pathname.includes("/calculator/"))
       signals.push(init?.signal ?? undefined);
-    if (url.pathname === "/api/fitness/goals") {
-      return new Response(
-        JSON.stringify({ sections: [{ rows: options.goals ?? [] }] }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      );
-    }
+    await options.hold?.();
     if (options.refuse) {
       return new Response(options.refuse, { status: 400 });
     }
@@ -213,7 +213,7 @@ describe("parseRepDistance", () => {
 describe("PaceCalculatorCard", () => {
   it("opens on the VDOT on file and 8 × 400 m", async () => {
     const asked = stubCalculator();
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={[]} />);
 
     await screen.findByText(/VDOT 57.3/);
     const calc = asked.filter((u) => u.pathname.includes("/calculator/"));
@@ -249,7 +249,7 @@ describe("PaceCalculatorCard", () => {
 
   it("sets a what-if race beside current fitness, and resets to it", async () => {
     const asked = stubCalculator();
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={[]} />);
     await screen.findByText(/VDOT 57.3/);
     expect(cell("Half marathon", "Race now")).toBe("-");
     asked.length = 0;
@@ -283,7 +283,7 @@ describe("PaceCalculatorCard", () => {
 
   it("sends a typed race, reps, and weekly distance in base units", async () => {
     const asked = stubCalculator();
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={[]} />);
     await screen.findByText(/VDOT 57.3/);
     asked.length = 0;
 
@@ -329,7 +329,7 @@ describe("PaceCalculatorCard", () => {
 
   it("shows each output with its rest, limit, arithmetic, and sources", async () => {
     stubCalculator();
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={[]} />);
     await screen.findByText(/VDOT 57.3/);
 
     const table = screen.getByRole("table", { name: "Paces" });
@@ -379,7 +379,7 @@ describe("PaceCalculatorCard", () => {
 
   it("gives even splits for a typed race, and none for the VDOT on file", async () => {
     stubCalculator();
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={[]} />);
     await screen.findByText(/VDOT 57.3/);
     expect(cell("400 m", "Split in race")).toBe("-");
 
@@ -414,8 +414,8 @@ describe("PaceCalculatorCard", () => {
   // aberaTech #598 an empty race drew one table of 4 columns and a goal drew
   // a 3-column table above a 7-column one.
   it("draws one table with the same columns for every input", async () => {
-    stubCalculator({ goals: goalRows });
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    stubCalculator();
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={races} />);
     await screen.findByText(/VDOT 57.3/);
     const expected = { tables: 1, headings: [...SHOWN] };
     const rowsNow = () =>
@@ -490,8 +490,8 @@ describe("PaceCalculatorCard", () => {
   });
 
   it("sets his lifetime goal as the race, beside current fitness", async () => {
-    stubCalculator({ goals: goalRows });
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    stubCalculator();
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={races} />);
     await screen.findByText(/VDOT 57.3/);
 
     fireEvent.click(
@@ -509,8 +509,8 @@ describe("PaceCalculatorCard", () => {
   });
 
   it("takes a tap while a calculation runs, and shows the newest one", async () => {
-    const asked = stubCalculator({ goals: goalRows });
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    const asked = stubCalculator();
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={races} />);
     await screen.findByText(/VDOT 57.3/);
 
     const goal = await screen.findByRole("button", {
@@ -539,9 +539,97 @@ describe("PaceCalculatorCard", () => {
     );
   });
 
+  // The goals took 1.1 s live, and their buttons pushed the open card down.
+  it("shows nothing until the goals and the first answer are in", async () => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    stubCalculator({ hold: () => held });
+    const summary = summaryWith(41);
+    const { rerender } = render(
+      <PaceCalculatorCard summary={summary} goals={null} />,
+    );
+    const waiting = () => {
+      expect(screen.getByLabelText("Loading the pace calculator")).toBeTruthy();
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
+    };
+    waiting();
+    rerender(<PaceCalculatorCard summary={summary} goals={races} />);
+    waiting();
+    answer();
+    await screen.findByRole("table", { name: "Paces" });
+    expect(cell("5 km", "Race, Daniels")).not.toBe("…");
+    expect(
+      screen.getByRole("button", { name: /^Set to my goal/ }),
+    ).toBeTruthy();
+  });
+
+  it("opens after 10 s when an answer does not come", async () => {
+    vi.useFakeTimers();
+    try {
+      stubCalculator({ hold: () => new Promise(() => {}) });
+      render(<PaceCalculatorCard summary={summaryWith(41)} goals={null} />);
+      expect(screen.queryByLabelText("Race time")).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(screen.getByLabelText("Race time")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Each tap took these away and the answer brought them back, so the page
+  // below moved about 1,200 px twice on a phone.
+  it("keeps every section in place while a tap calculates", async () => {
+    let held: Promise<void> | undefined;
+    let answer = () => {};
+    stubCalculator({ hold: () => held ?? Promise.resolve() });
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={races} />);
+    await screen.findByText(/VDOT 57.3/);
+    const outline = () =>
+      [
+        "Arithmetic behind the equivalents",
+        "Targets for 8 × 400 m",
+        "Assumptions",
+        "Sources",
+      ].map((title) => screen.queryAllByText(title).length);
+    const settled = outline();
+    expect(settled).toEqual([1, 1, 1, 1]);
+
+    for (const [tap, compares] of [
+      [/^Set to my goal/, true],
+      ["Reset to my fitness", false],
+    ] as const) {
+      held = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      fireEvent.click(screen.getByRole("button", { name: tap }));
+      const parts = () => ({
+        outline: outline(),
+        whatIf: screen.queryAllByLabelText("What-if against now").length,
+        youNow: screen.queryAllByText(/^You now: /).length,
+      });
+      const calculating = parts();
+      expect(screen.getByLabelText("Calculating")).toBeTruthy();
+      expect(cell("5 km", "Race, Daniels")).toBe("…");
+      expect(calculating).toEqual({
+        outline: settled,
+        whatIf: compares ? 1 : 0,
+        youNow: compares ? 1 : 0,
+      });
+      answer();
+      await waitFor(() =>
+        expect(screen.queryByLabelText("Calculating")).toBeNull(),
+      );
+      expect(cell("5 km", "Race, Daniels")).not.toBe("…");
+      expect(parts()).toEqual(calculating);
+    }
+  });
+
   it("pins Distance, opaque only while the table is scrolled", async () => {
     stubCalculator();
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={[]} />);
     const table = await screen.findByRole("table", { name: "Paces" });
     const head = within(table).getAllByRole("columnheader")[0];
     expect(getComputedStyle(head).position).toBe("sticky");
@@ -564,7 +652,7 @@ describe("PaceCalculatorCard", () => {
 
   it("names the field that cannot be read and asks the server nothing", async () => {
     const asked = stubCalculator();
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={[]} />);
     await screen.findByText(/VDOT 57.3/);
     asked.length = 0;
 
@@ -592,7 +680,7 @@ describe("PaceCalculatorCard", () => {
 
   it("calculates a race with both rep fields empty, and no interval rows", async () => {
     const asked = stubCalculator();
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={[]} />);
     await screen.findByText(/VDOT 57.3/);
     asked.length = 0;
 
@@ -621,7 +709,7 @@ describe("PaceCalculatorCard", () => {
 
   it("names the rep field that is missing when only one is filled", async () => {
     const asked = stubCalculator();
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={[]} />);
     await screen.findByText(/VDOT 57.3/);
     asked.length = 0;
 
@@ -648,14 +736,14 @@ describe("PaceCalculatorCard", () => {
 
   it("shows the server's own sentence when it refuses the numbers", async () => {
     stubCalculator({ refuse: "Rep distance 100 m to 5 km." });
-    render(<PaceCalculatorCard summary={summaryWith(41)} />);
+    render(<PaceCalculatorCard summary={summaryWith(41)} goals={[]} />);
 
     expect(await screen.findByText("Rep distance 100 m to 5 km.")).toBeTruthy();
   });
 
   it("waits for a race when no usable VDOT is on file", async () => {
     const asked = stubCalculator();
-    render(<PaceCalculatorCard summary={summaryWith(0)} />);
+    render(<PaceCalculatorCard summary={summaryWith(0)} goals={[]} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
 

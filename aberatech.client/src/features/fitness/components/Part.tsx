@@ -4,6 +4,7 @@ import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
+import { useLocation } from "react-router";
 
 /**
  * True inside a Part. A card that a Part already titles leaves its own
@@ -37,7 +38,9 @@ export default function Part({
   }, [open]);
 
   // A link that names this section in the hash brings it into view as it
-  // opens, and again once it has opened and the layout has settled.
+  // opens, and again once it has opened and the layout has settled. Each
+  // navigation has a new key, so a link to an open section scrolls too.
+  const { key: visit } = useLocation();
   const showIfLinked = React.useCallback(() => {
     if (window.location.hash === `#${id}`) {
       document
@@ -45,9 +48,10 @@ export default function Part({
         ?.scrollIntoView({ block: "start" });
     }
   }, [id]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: visit is the trigger
   React.useEffect(() => {
     if (open) showIfLinked();
-  }, [open, showIfLinked]);
+  }, [open, visit, showIfLinked]);
 
   return (
     <Accordion
