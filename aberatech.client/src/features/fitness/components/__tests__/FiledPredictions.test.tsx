@@ -183,11 +183,14 @@ describe("FiledBlock", () => {
     expect(table.textContent).toContain("11:31 to 12:34");
     expect(table.textContent).toContain("52.2");
     // Each date names its weight, so two readings of one date are told apart.
-    expect(table.textContent).toContain("72 km a week, at 71.8 kg");
+    expect(table.textContent).toContain("The week reaches 72 km, at 71.8 kg");
     expect(table.textContent).not.toMatch(/Pending|Result/);
     // Distances in kilometers: 19 and 45 miles a week.
     expect(screen.getByTestId("filed-block").textContent).toContain(
-      "the mileage build from 31 to 72 km a week",
+      "1,500 m to 2-mile plan. The week rises from 31 to 72 km",
+    );
+    expect(screen.getByTestId("filed-block").textContent).not.toMatch(
+      /mileage build/,
     );
     unmount();
 

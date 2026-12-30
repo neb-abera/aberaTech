@@ -40,6 +40,14 @@ public static class FitnessOutputCache
 {
     public const string PolicyName = "fitness-reads";
 
+    /// <summary>
+    /// The running plan, read from intervals.icu. A run moved there is not a
+    /// write here, so nothing evicts the page and it is kept for less time.
+    /// </summary>
+    public const string PlanPolicyName = "fitness-plan-reads";
+
+    internal static readonly TimeSpan PlanLifetime = TimeSpan.FromMinutes(5);
+
     /// <summary>The tag every cached fitness page carries, and the one eviction names.</summary>
     public const string Tag = "fitness";
 
@@ -47,7 +55,11 @@ public static class FitnessOutputCache
 
     public static IServiceCollection AddFitnessOutputCache(this IServiceCollection services)
     {
-        services.AddOutputCache(options => options.AddPolicy(PolicyName, new OwnerReadPolicy()));
+        services.AddOutputCache(options =>
+        {
+            options.AddPolicy(PolicyName, new OwnerReadPolicy(Lifetime));
+            options.AddPolicy(PlanPolicyName, new OwnerReadPolicy(PlanLifetime));
+        });
 
         // The stock store, wrapped so a page begun before the latest eviction
         // is never stored. AddOutputCache registers the store once, by factory.
@@ -136,7 +148,7 @@ public static class FitnessOutputCache
         return group;
     }
 
-    private sealed class OwnerReadPolicy : IOutputCachePolicy
+    private sealed class OwnerReadPolicy(TimeSpan lifetime) : IOutputCachePolicy
     {
         public ValueTask CacheRequestAsync(OutputCacheContext context, CancellationToken cancellation)
         {
@@ -152,7 +164,7 @@ public static class FitnessOutputCache
             context.AllowCacheLookup = allowed;
             context.AllowCacheStorage = allowed;
             context.AllowLocking = true;
-            context.ResponseExpirationTimeSpan = Lifetime;
+            context.ResponseExpirationTimeSpan = lifetime;
             context.Tags.Add(Tag);
 
             var today = http.RequestServices.GetRequiredService<IClock>().GetCurrentInstant().InUtc().Date;

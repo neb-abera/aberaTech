@@ -6,7 +6,6 @@ import type {
   GoalForecast,
   Summary,
 } from "../api";
-import { MILE_METERS, nextMonday } from "../buildWeek";
 import {
   assumptionsText,
   filedRowFor,
@@ -15,6 +14,10 @@ import {
   movedCount,
   tierCounts,
 } from "../filings";
+import type { RunPlan } from "../runPlan";
+import { easyRun } from "./plan.fixture";
+
+const MILE_METERS = 1609.344;
 
 // Easy at 10:00 to 11:00 a mile, the band the Training tab reads.
 const easyBand = {
@@ -56,31 +59,35 @@ function filed(partial: Partial<FiledRow>): FiledRow {
 }
 
 describe("filingPlan", () => {
-  it("builds from the logged week to 72 km, then 24 weeks of the plan", () => {
-    const today = new Date(Date.UTC(2026, 11, 22));
-    const plan = filingPlan(summary(3.4), today);
-    // 3.4 h at 6:31 a km is 31 km (19 miles). Five runs a week steps 8 km every
-    // 4 weeks: 31, 39, 47, 55, 63, 71, 79. 79 opens the 72 km plan
-    // in week 25.
-    const opens = nextMonday(today);
-    opens.setUTCDate(opens.getUTCDate() + 24 * 7);
-    const ends = new Date(opens);
-    ends.setUTCDate(ends.getUTCDate() + 24 * 7 - 1);
+  // 80 km (50 miles) in 9 h is the largest week. The last week opens on
+  // Sunday 14 June 2026.
+  const plan: RunPlan = {
+    status: "ready",
+    runs: [
+      easyRun("2026-06-01", 300, 50),
+      easyRun("2026-06-08", 540, 80),
+      easyRun("2026-06-16", 200, 30),
+    ],
+  };
 
-    expect(plan).toEqual({
-      name: "Daniels' 72 km (45-mile) 1,500 m to 2-mile plan",
+  it("files the calendar's largest week, then Daniels' 24 weeks", () => {
+    // 3.4 h at 6:31 a km is 31 km (19 miles).
+    expect(filingPlan(summary(3.4), plan)).toEqual({
+      name: "Daniels' 80 km (50-mile) 1,500 m to 2-mile plan",
       startHours: 3.4,
-      targetHours: 7.9,
+      targetHours: 9,
       startMiles: 19,
-      targetMiles: 45,
-      buildEndsOn: opens.toISOString().slice(0, 10),
-      planEndsOn: ends.toISOString().slice(0, 10),
+      targetMiles: 50,
+      buildEndsOn: "2026-06-21",
+      planEndsOn: "2026-12-05",
     });
   });
 
-  it("files no plan without an Easy pace or a logged week", () => {
-    expect(filingPlan(summary(0))).toBeNull();
-    expect(filingPlan(summary(3.4, []))).toBeNull();
+  it("files no plan without an Easy pace, a logged week, or a calendar", () => {
+    expect(filingPlan(summary(0), plan)).toBeNull();
+    expect(filingPlan(summary(3.4, []), plan)).toBeNull();
+    expect(filingPlan(summary(3.4), { status: "failed" })).toBeNull();
+    expect(filingPlan(summary(3.4), { status: "ready", runs: [] })).toBeNull();
   });
 });
 

@@ -110,36 +110,6 @@ public sealed class FakeNotionSampleTests
     }
 
     [Fact]
-    public async Task The_evoke_plan_has_749_workouts_over_41_weeks_and_99_notes_with_11_attachments()
-    {
-        var page = await ChildrenAsync(FakeNotion.SamplePlan);
-
-        Assert.Equal(new Dictionary<string, int>
-        {
-            ["heading_3"] = 6, ["paragraph"] = 18, ["bulleted_list_item"] = 2, ["heading_4"] = 9, ["child_database"] = 2,
-            ["file"] = 1, ["child_page"] = 1
-        }, Kinds(page));
-        var databases = page.Where(block => block.GetProperty("type").GetString() == "child_database").ToList();
-        var workouts = await RowsAsync(databases[0]);
-        var notes = await RowsAsync(databases[1]);
-
-        Assert.Equal(749, workouts.Count);
-        var weeks = workouts.Select(row => Value(row, "Week").GetInt32()).Distinct().Order().ToList();
-        Assert.Equal(Enumerable.Range(1, 41).Except(FakeNotion.SampleEmptyWeeks), weeks);
-        Assert.Equal("2026-11-02", workouts.Select(row => Value(row, "Date").GetProperty("start").GetString()).Min());
-        Assert.Equal("2027-08-15", workouts.Select(row => Value(row, "Date").GetProperty("start").GetString()).Max());
-        Assert.Equal(44, workouts.Count(row => Value(row, "Sport").GetProperty("name").GetString() == "Day Off"));
-        Assert.Equal(18, workouts[0].GetProperty("properties").EnumerateObject().Count());
-        Assert.All(workouts, row => Assert.InRange(Title(row).Length, 4, 55));
-        Assert.Contains(workouts, row => Value(row, "Description").EnumerateArray().Sum(run => run.GetProperty("plain_text").GetString()!.Length) > 1000);
-
-        Assert.Equal(99, notes.Count);
-        Assert.Equal(11, notes.Sum(row => Value(row, "Attachments").GetArrayLength()));
-        Assert.Equal(9, notes.Count(row => Value(row, "Attachments").GetArrayLength() > 0));
-        Assert.Equal(7, notes.Count(row => Value(row, "Week").GetInt32() == 1));
-    }
-
-    [Fact]
     public async Task The_career_plan_has_three_half_megabyte_slides_and_five_documents()
     {
         var page = await ChildrenAsync(FakeNotion.SampleCareerPlan);

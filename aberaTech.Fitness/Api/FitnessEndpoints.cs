@@ -203,6 +203,7 @@ public static class FitnessEndpoints
         api.MapPredictionLedger();
         api.MapPredictionFilings();
         api.MapIngestEndpoints(intervalsIcu, options.HasHevyApi);
+        api.MapRunPlan(intervalsIcu);
 
         // The DXA scans that set the scale's body fat offset.
         api.MapBodyFatCalibrationEndpoints();
