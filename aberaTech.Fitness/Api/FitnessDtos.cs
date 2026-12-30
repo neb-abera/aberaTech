@@ -223,7 +223,6 @@ public sealed record SummaryDto(
     IReadOnlyList<FieldTestDto> FieldTests,
     ThresholdSuggestionDto? ThresholdSuggestion,
     DurabilityDto Durability,
-    AerobicOutlookDto? AerobicOutlook = null,
     AnchorDto? Anchor = null,
     IReadOnlyList<EffortDto>? Efforts = null,
     IReadOnlyList<SkippedTestDto>? SkippedTests = null,
@@ -412,28 +411,6 @@ public sealed record AvailableHoursUpdate(double Hours);
 
 /// <summary>The date the secondary goals are due, as yyyy-MM-dd; null returns to the sheet's column F year.</summary>
 public sealed record GoalsDueUpdate(string? DueOn);
-
-/// <summary>One week of the short-term outlook: median pace at the AeT heart rate and its run count.</summary>
-public sealed record WeekPaceDto(string WeekStart, double MedianSecPerKm, int Runs);
-
-/// <summary>A projected pace so many weeks ahead, with the paces the study's slower and faster groups give.</summary>
-public sealed record PacePointDto(int WeeksAhead, double SecPerKm, double LowSecPerKm, double HighSecPerKm);
-
-/// <summary>The drift test the outlook starts from: its date, its flat pace, and how it was run.</summary>
-public sealed record AerobicAnchorDto(string Date, double SecPerKm, int AverageHr, double GradePercent, bool Indoor);
-
-/// <summary>
-/// The short-term AeT pace outlook: the latest drift test, carried ahead at
-/// the rate a training study measured. Not ready without a recent test.
-/// </summary>
-/// <param name="Needs">What it is waiting for, when it is not ready.</param>
-public sealed record AerobicOutlookDto(
-    bool Ready,
-    int ReferenceHr,
-    AerobicAnchorDto? Anchor,
-    string? Needs,
-    IReadOnlyList<WeekPaceDto> Weeks,
-    IReadOnlyList<PacePointDto> Ahead);
 
 /// <summary>An FBI test as entered: any event may be blank, at least one is not.</summary>
 public sealed record FbiResultUpdate(string Date, int? PullUps, double? Sprint300mSeconds, int? PushUps, double? Run1_5MileSeconds);

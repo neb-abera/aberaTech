@@ -53,7 +53,7 @@ async function expectClosed(page: Page, count: number) {
 }
 
 for (const [tab, count] of [
-  ["training", 8],
+  ["training", 5],
   ["calculators", 5],
   ["data", 5],
 ] as const) {
@@ -572,35 +572,139 @@ test("the pace calculator turns a race into equivalents and rep targets, with it
   ).toBeVisible();
 });
 
-// The mileage build is worked out on the page. It saves nothing.
-test("the mileage build lays out Daniels' phase I week and the climb to 72 km", async ({
+/** The day this many days from today, as the browser's day reads. */
+function dayFromToday(days: number): string {
+  const day = new Date();
+  day.setDate(day.getDate() + days);
+  return day.toLocaleDateString("en-CA");
+}
+
+// Local compose holds no intervals.icu key, so the calendar is stubbed.
+// The runs are invented.
+function invented(date: string, minutes: number, steps = ["Easy", "Easy"]) {
+  const pace = { kmhLow: 8, kmhHigh: 9, paceFast: 400, paceSlow: 450 };
+  return {
+    date,
+    kind: "Easy",
+    minutes,
+    kilometers: 7,
+    sets: [10, minutes - 10].map((part, i) => ({
+      times: 1,
+      steps: [
+        {
+          text: steps[i],
+          seconds: part * 60,
+          meters: null,
+          intensity: null,
+          ...pace,
+        },
+      ],
+    })),
+  };
+}
+
+test("the Training tab opens on today's run and the week, with no taps", async ({
   page,
 }) => {
-  await page.goto("/fitness?tab=training&open=build");
-  const card = page.getByRole("region", {
-    name: "Mileage build toward a Daniels plan",
+  await page.route("**/api/fitness/plan", (route) =>
+    route.fulfill({
+      json: {
+        configured: true,
+        runs: [
+          invented(dayFromToday(0), 50),
+          invented(dayFromToday(7), 65),
+          invented(dayFromToday(7), 20, [
+            "Run 200 in 54 s",
+            "Run 600 in 162 s",
+          ]),
+        ],
+      },
+    }),
+  );
+  await page.goto("/fitness?tab=training");
+  const plan = page.getByRole("region", { name: "Daniels plan" });
+  const today = plan.getByRole("region", { name: "Today's run" });
+  await expect(today).toContainText("Today, ", { timeout: 15_000 });
+  await expect(today).toContainText("50 min");
+  await expect(today).toContainText("8.0 to 9.0 km/h");
+  await expect(today).toContainText("About 7 km");
+
+  const week = plan.getByRole("region", { name: "The week" });
+  await expect(week).toContainText("Week 1 of 2");
+  await expect(week.getByText("Rest")).toHaveCount(6);
+  await week.getByRole("button", { name: /50 min Easy/ }).click();
+  await expect(week.getByRole("list", { name: "Steps" })).toBeVisible();
+
+  await week.getByRole("button", { name: "Week after" }).click();
+  await expect(week).toContainText("Week 2 of 2");
+  await expect(week).toContainText("1 h 25 min");
+  await week.getByRole("button", { name: /^Back to/ }).click();
+  await expect(week).toContainText("Week 1 of 2");
+
+  await plan.getByRole("button", { name: "How the mileage climbs" }).click();
+  await expect(
+    plan.getByRole("table", { name: "How the mileage climbs" }),
+  ).toBeVisible();
+  await plan.getByRole("button", { name: "Your paces per km" }).click();
+  await expect(
+    plan.getByRole("table", { name: "Your paces per km" }),
+  ).toContainText("6:40 to 7:30");
+  await plan
+    .getByRole("button", { name: "Rules, sources, and arithmetic" })
+    .click();
+  await expect(plan.getByText(/3,600 ÷ 366/)).toBeVisible();
+
+  // A day that opens lines up with a rest day.
+  const lefts = await week
+    .getByText(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d/)
+    .evaluateAll((days) => days.map((d) => d.getBoundingClientRect().left));
+  expect(lefts).toHaveLength(7);
+  expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(0.5);
+
+  // Nothing runs past the side of the screen, at a phone's width too.
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  // Each value in the tables stays on one line there.
+  const heights = await plan
+    .getByRole("table")
+    .locator("tbody tr")
+    .evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height));
+  expect(heights.length).toBeGreaterThan(0);
+  expect(Math.max(...heights)).toBeLessThan(45);
+  // The card clips a table that is too wide, so the page's width cannot show it.
+  const spill = await plan.getByRole("table").evaluateAll((tables) =>
+    tables.map((t) => {
+      const box = t.parentElement;
+      return box === null ? 1 : t.scrollWidth - box.clientWidth;
+    }),
+  );
+  expect(Math.max(...spill)).toBeLessThanOrEqual(0);
+});
+
+test("a calendar that does not answer says so and reads again", async ({
+  page,
+}) => {
+  let asked = 0;
+  await page.route("**/api/fitness/plan", (route) => {
+    asked += 1;
+    return asked === 1
+      ? route.fulfill({ status: 502, body: "" })
+      : route.fulfill({
+          json: { configured: true, runs: [invented(dayFromToday(0), 50)] },
+        });
   });
-  await expect(card).toBeVisible({ timeout: 15_000 });
-
-  await card.getByLabel("Distance a week now (km)").fill("32");
-  await card.getByLabel("Runs a week").fill("5");
-
-  // 30% of 32 km is the long run, and 22.4 km split over 4 runs is 5.6.
-  await card.getByRole("button", { name: /^This week: / }).click();
-  const week = card.getByRole("table", { name: "This week" });
-  await expect(week.getByRole("row")).toHaveCount(8);
-  await expect(week.getByRole("row").nth(1)).toContainText("9.6");
-  await expect(week.getByRole("row").nth(2)).toContainText("8 strides (ST)");
-  await expect(week.getByRole("row").nth(2)).toContainText("5.6");
-  await expect(card).not.toContainText("USMA");
-  await expect(card).not.toContainText("/mi");
-
-  await card.getByRole("button", { name: /The climb/ }).click();
-  const climb = card.getByRole("table", { name: "The climb" });
-  await expect(climb).toContainText("Ready for Daniels' 72 km (45 miles) plan");
-
-  await card.getByLabel("Runs a week").fill("9");
-  await expect(card.getByText("Runs a week: 3 to 7.")).toBeVisible();
+  await page.goto("/fitness?tab=training");
+  const plan = page.getByRole("region", { name: "Daniels plan" });
+  await plan
+    .getByRole("button", { name: "Try again" })
+    .click({ timeout: 15_000 });
+  await expect(plan.getByRole("region", { name: "Today's run" })).toContainText(
+    "50 min",
+  );
 });
 
 // A number the server refuses comes back as its own sentence.

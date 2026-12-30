@@ -158,7 +158,6 @@ public static class FitnessReports
                 durability.DaysOfLog,
                 durability.Days.Select(d => new DailyLoadDto(d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), d.Load, d.Impact)).ToArray(),
                 Steps(durability.Steps)),
-            Outlook(AerobicOutlook.Build(SteadyRuns(history.Activities, row), settings.ReferenceHr, today, FieldTests.LatestAet(tests, today)), settings.ReferenceHr),
             AnchorOf(history),
             (history.Efforts ?? []).Select(e => new EffortDto(
                 e.Id?.ToString(),
@@ -232,18 +231,6 @@ public static class FitnessReports
             p.AltitudeMeters,
             ReferenceEquals(p, current))).ToArray();
     }
-
-    private static AerobicOutlookDto Outlook(AerobicOutlookResult result, int referenceHr) =>
-        new(
-            result.Ready,
-            referenceHr,
-            result.Anchor is { } anchor
-                ? new AerobicAnchorDto(
-                    anchor.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), anchor.SecPerKm, anchor.AverageHr, anchor.GradePercent, anchor.Indoor)
-                : null,
-            result.Needs,
-            result.Weeks.Select(w => new WeekPaceDto(w.WeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), w.MedianSecPerKm, w.Runs)).ToArray(),
-            result.Ahead.Select(a => new PacePointDto(a.WeeksAhead, a.SecPerKm, a.LowSecPerKm, a.HighSecPerKm)).ToArray());
 
     /// <summary>The athlete's age this year, for the ageing in the trajectory; null when no birth year is recorded.</summary>
     internal static double? AgeOf(AthleteSettings row, int currentYear) =>

@@ -1,36 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { PlanWorkout } from "../../../training-plan/core/api";
+import { easyRun } from "../../core/__tests__/plan.fixture";
 import { measureCompliance } from "../../core/compliance";
-
-const workout = (
-  date: string,
-  sport: string,
-  minutes: number,
-  title = "Run (MAF intensity)",
-): PlanWorkout => ({
-  id: `${date}-${sport}-${title}`,
-  title,
-  place: { date },
-  sport,
-  minutes,
-  description: "",
-  comments: "",
-  structure: "",
-  changed: false,
-});
 
 describe("measureCompliance", () => {
   const plan = [
-    workout("2026-11-02", "Run", 30),
-    workout("2026-11-04", "Run", 45),
-    workout("2026-11-04", "Swim", 30, "Optional Swim"),
-    workout("2026-11-05", "Strength", 60, "Pull One"),
-    workout("2026-11-07", "Walk", 70, "Ruck Walk"),
-    workout("2026-11-08", "Run", 40, "Optional Run"),
-    workout("2026-11-13", "Run", 50),
+    easyRun("2026-11-02", 30, 4),
+    easyRun("2026-11-04", 45, 6),
+    easyRun("2026-11-07", 70, 10, "Long run"),
+    { ...easyRun("2026-11-08", 0, 0, "Track"), minutes: null },
+    easyRun("2026-11-13", 50, 7),
   ];
 
-  it("counts the plan's running and rucking through yesterday, without optional sessions", () => {
+  it("counts the plan's minutes through yesterday", () => {
     const daily = [
       { date: "2026-11-01", minutes: 60 },
       { date: "2026-11-02", minutes: 30 },

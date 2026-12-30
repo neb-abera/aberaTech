@@ -404,8 +404,6 @@ if (adminOptions.IsConfigured)
         notionOptions,
         notionOptions.CareerPlanPageId,
         PlaybookEndpoints.CareerPlanReader));
-    // The training plan: its page and two databases, read by column.
-    builder.Services.AddScoped<TrainingPlanReader>();
     // A hung Notion must not hold the request for the framework's 100 s.
     builder.Services.AddHttpClient(NotionClient.ApiClient, client => client.Timeout = TimeSpan.FromSeconds(30));
     // A file streams for as long as it takes; only the headers are bounded.
@@ -776,14 +774,12 @@ if (adminOptions.IsConfigured)
     app.MapFitnessLessonsEndpoints(notionOptions);
     app.MapMarksmanshipEndpoints(notionOptions);
     app.MapCareerPlanEndpoints(notionOptions);
-    app.MapTrainingPlanEndpoints(notionOptions);
     app.MapTrainingEndpoints();
     app.MapTrainingPoolEndpoints();
 }
 else
 {
     app.MapPlaybookUnavailable();
-    app.MapTrainingPlanUnavailable();
     app.MapTrainingUnavailable();
 }
 

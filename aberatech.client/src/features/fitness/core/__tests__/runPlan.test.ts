@@ -1,0 +1,145 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  averageWeek,
+  dayName,
+  duration,
+  fetchRunPlan,
+  paceLabel,
+  planLevels,
+  plannedThisWeek,
+  planPaces,
+  planWeeks,
+  type RunPlan,
+  speedLabel,
+  stepLabel,
+  treadmillSpeeds,
+  weekFor,
+  weekStart,
+} from "../runPlan";
+import { easyRun, easyStep, repsRun, twoWeeks } from "./plan.fixture";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const ready = (runs = twoWeeks): RunPlan => ({ status: "ready", runs });
+
+describe("weeks", () => {
+  it("run Sunday to Saturday, with their minutes and kilometers", () => {
+    expect(weekStart("2026-06-13")).toBe("2026-06-07");
+    expect(weekStart("2026-06-14")).toBe("2026-06-14");
+    expect(
+      planWeeks(twoWeeks).map((w) => [w.start, w.end, w.minutes, w.kilometers]),
+    ).toEqual([
+      ["2026-06-07", "2026-06-13", 145, 22],
+      ["2026-06-14", "2026-06-20", 200, 30],
+    ]);
+  });
+
+  it("keep a week with no run in the count", () => {
+    const weeks = planWeeks([
+      easyRun("2026-06-07", 30, 4),
+      easyRun("2026-06-21", 30, 4),
+    ]);
+    expect(weeks.map((w) => w.runs.length)).toEqual([1, 0, 1]);
+    expect(planWeeks([])).toEqual([]);
+  });
+
+  it("show the first before the plan, its own inside, the last after", () => {
+    const weeks = planWeeks(twoWeeks);
+    expect(weekFor(weeks, "2026-05-01")?.number).toBe(1);
+    expect(weekFor(weeks, "2026-06-20")?.number).toBe(2);
+    expect(weekFor(weeks, "2026-12-01")?.number).toBe(2);
+  });
+
+  it("give planned minutes only inside the plan", () => {
+    expect(plannedThisWeek(ready(), "2026-06-13")).toBe(145);
+    expect(plannedThisWeek(ready(), "2026-06-06")).toBeNull();
+    expect(plannedThisWeek(ready(), "2026-06-21")).toBeNull();
+    expect(plannedThisWeek({ status: "failed" }, "2026-06-13")).toBeNull();
+  });
+
+  it("group into levels, and average for the forecast", () => {
+    const weeks = planWeeks([
+      easyRun("2026-06-07", 60, 20),
+      easyRun("2026-06-14", 70, 21.5),
+      easyRun("2026-06-21", 90, 30),
+    ]);
+    expect(
+      planLevels(weeks).map((l) => [l.first.number, l.last.number, l.minutes]),
+    ).toEqual([
+      [1, 2, 65],
+      [3, 3, 90],
+    ]);
+    // 345 min over 2 weeks. Each repetition day holds 6 x 200 m at 12 km/h, 0.1 h.
+    expect(averageWeek(twoWeeks)).toEqual({
+      weeks: 2,
+      hours: 2.88,
+      intervalHours: 0.1,
+    });
+    expect(averageWeek([])).toBeNull();
+  });
+});
+
+describe("labels", () => {
+  it("put time first, and say meters where a repetition ends", () => {
+    const [run, jog] = repsRun("2026-06-09").sets[1].steps;
+    expect(stepLabel(run)).toEqual({ amount: "60 s", name: "Run 200 m" });
+    expect(stepLabel(jog)).toEqual({ amount: "90 s", name: "Jog 200 m" });
+    expect(stepLabel(easyStep(65))).toEqual({
+      amount: "65 min",
+      name: "Easy",
+    });
+    expect(stepLabel({ ...run, text: "Steady", meters: 2000 })).toEqual({
+      amount: "2000 m",
+      name: "Steady",
+    });
+    expect(duration(120)).toBe("2 h");
+    expect(dayName("2026-06-09")).toBe("Tuesday 9 June");
+  });
+
+  it("give the treadmill speed and the pace, and neither for a stride by feel", () => {
+    expect(speedLabel(easyStep(20))).toBe("8.0 to 9.0 km/h");
+    expect(paceLabel(easyStep(20))).toBe("6:40 to 7:30/km");
+    const byFeel = { ...easyStep(1), kmhLow: null, paceFast: null };
+    expect(speedLabel(byFeel)).toBeNull();
+    expect(paceLabel(byFeel)).toBeNull();
+  });
+
+  it("list each speed of a run once, without the recovery jog", () => {
+    expect(treadmillSpeeds(repsRun("2026-06-09")).map(speedLabel)).toEqual([
+      "8.0 to 9.0 km/h",
+      "12.0 km/h",
+    ]);
+    expect(planPaces(twoWeeks).map((p) => speedLabel(p.step))).toEqual([
+      "8.0 to 9.0 km/h",
+      "12.0 km/h",
+    ]);
+  });
+
+  it("name every distance run at one pace", () => {
+    const run = repsRun("2026-06-09");
+    expect(planPaces([run]).map((p) => p.name)).toEqual(["Easy", "Run 200 m"]);
+    const [rep, jog] = run.sets[1].steps;
+    const longer = { ...rep, text: "Run 600 in 180 s", meters: 600 };
+    const mixed = { ...run, sets: [{ times: 1, steps: [longer, jog, rep] }] };
+    expect(planPaces([mixed]).map((p) => p.name)).toEqual(["Run 200 to 600 m"]);
+  });
+});
+
+describe("fetchRunPlan", () => {
+  const answer = (body: unknown, status = 200) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json(body, { status })),
+    );
+
+  it("tells a plan, no key, and a failure apart", async () => {
+    answer({ configured: true, runs: twoWeeks });
+    expect(await fetchRunPlan()).toEqual(ready());
+    answer({ configured: false, runs: [] });
+    expect(await fetchRunPlan()).toEqual({ status: "unconfigured" });
+    answer({}, 502);
+    expect(await fetchRunPlan()).toEqual({ status: "failed" });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+    expect(await fetchRunPlan()).toEqual({ status: "failed" });
+  });
+});

@@ -1,9 +1,15 @@
+import { averageWeek, type PlannedRun } from "../core/runPlan";
+
 /** A week of training the Plan tab can start from. */
 export interface WeekPreset {
   label: string;
   weeklyHours: number;
   strengthHours: number;
   source: string;
+  /** Hours at repetition pace, when the week states them. The rest is easy. */
+  intervalHours?: number;
+  /** The week is a written training plan's, so compliance applies. */
+  written?: boolean;
 }
 
 /** Neb's default, 2026-11-03: eight hours of running and three of lifting. */
@@ -15,17 +21,24 @@ export const ATHLETIC: WeekPreset = {
 };
 
 /**
- * The Evoke Endurance Military Athlete Foundational Plan v1.1, averaged over
- * its 41 weeks (2026-11-02 to 2027-08-15) from the TrainingPeaks export:
- * running 3.9 h a week (3.0 at the start, 6.6 at the peak) plus 0.3 h of
- * rucking, and 2.5 h of strength, muscular endurance and core.
+ * The Daniels plan's average week, from the calendar as it stands. The plan
+ * holds no lifting, so strength is what the log shows.
  */
-export const EVOKE: WeekPreset = {
-  label: "Evoke plan",
-  weeklyHours: 4.2,
-  strengthHours: 2.5,
-  source: "41-week average: 3.9 h running, 0.3 h rucking, 2.5 h strength",
-};
+export function danielsWeek(
+  runs: PlannedRun[],
+  loggedStrengthHours: number,
+): WeekPreset | null {
+  const week = averageWeek(runs);
+  if (!week || week.hours === 0) return null;
+  return {
+    label: "Daniels plan",
+    weeklyHours: week.hours,
+    strengthHours: Math.round(loggedStrengthHours * 100) / 100,
+    intervalHours: week.intervalHours,
+    source: `${week.weeks}-week average from the calendar, lifting from your log`,
+    written: true,
+  };
+}
 
 /**
  * Hour totals beyond the named weeks. Strength stays what the week already
@@ -64,8 +77,13 @@ export interface WeekOption {
 export function weekOptions(
   logged: WeekPreset | null,
   goals: WeekPreset | null = null,
+  daniels: WeekPreset | null = null,
 ): WeekOption[] {
-  const named = [...(goals ? [goals] : []), ATHLETIC, EVOKE].map((preset) => ({
+  const named = [
+    ...(goals ? [goals] : []),
+    ATHLETIC,
+    ...(daniels ? [daniels] : []),
+  ].map((preset) => ({
     key: preset.label,
     label: `${preset.label}: ${preset.weeklyHours} h run, ${preset.strengthHours} h strength`,
     weeklyHours: preset.weeklyHours,

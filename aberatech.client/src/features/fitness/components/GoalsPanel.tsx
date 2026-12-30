@@ -42,6 +42,7 @@ import {
   goalName,
   milePaceToKm,
 } from "../core/format";
+import type { RunPlan } from "../core/runPlan";
 import { FiledBlock, FilingLine } from "./FiledPredictions";
 import GoalPage, { type OpenTab } from "./GoalPage";
 import MathPanel from "./MathPanel";
@@ -1235,6 +1236,7 @@ function SourceLine({
 export default function GoalsPanel({
   refresh = 0,
   summary = null,
+  plan = { status: "loading" },
   onDataChanged,
   onOpenTab,
 }: {
@@ -1242,6 +1244,8 @@ export default function GoalsPanel({
   refresh?: number;
   /** The log, for the inputs each goal page holds. */
   summary?: Summary | null;
+  /** The running plan a filed forecast keeps. */
+  plan?: RunPlan;
   /** An input on a goal page changed the log. */
   onDataChanged?: () => void;
   /** Opens another tab, such as the Calculators tab's run time forecast. */
@@ -1327,7 +1331,7 @@ export default function GoalsPanel({
       <FilingLine
         filing={filing}
         live={liveForecasts(goals)}
-        plan={summary ? filingPlan(summary) : null}
+        plan={summary ? filingPlan(summary, plan) : null}
         onFiled={setFiling}
       />
       <Typography variant="body2" sx={{ color: "text.secondary" }}>

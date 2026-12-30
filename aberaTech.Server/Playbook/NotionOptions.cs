@@ -34,13 +34,6 @@ public sealed class NotionOptions
     public string? MarksmanshipPlanPageId { get; init; }
 
     /// <summary>
-    /// The page the Evoke plan on the /fitness Plan tab shows: "Military Athlete Foundational Plan
-    /// v1.1 (Evoke Endurance)" in Notes, with its Workouts and Plan notes
-    /// databases. The integration has to be shared with it. Optional.
-    /// </summary>
-    public string? TrainingPlanPageId { get; init; }
-
-    /// <summary>
     /// The page /plan shows above the runway document: "Career plan 2026 to
     /// 2028 (SMART)" in Notes, with the long-term plan as one image per
     /// slide. The integration has to be shared with it. Optional.
@@ -71,9 +64,6 @@ public sealed class NotionOptions
 
     public bool HasCareerPlan =>
         !string.IsNullOrWhiteSpace(Token) && NotionIds.TryNormalize(CareerPlanPageId, out _);
-
-    public bool HasTrainingPlan =>
-        !string.IsNullOrWhiteSpace(Token) && NotionIds.TryNormalize(TrainingPlanPageId, out _);
 }
 
 /// <summary>Notion ids are UUIDs, written with or without dashes. One spelling is used everywhere here.</summary>

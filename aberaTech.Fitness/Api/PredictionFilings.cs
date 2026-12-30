@@ -8,13 +8,13 @@ using NodaTime;
 
 namespace aberaTech.Fitness.Api;
 
-/// <summary>The plan a filing forecasts, as the Training tab's mileage build states it.</summary>
-/// <param name="Name">The plan the build opens, such as Daniels' 72 km (45-mile) 1,500 m to 2-mile plan.</param>
+/// <summary>The plan a filing forecasts, as the intervals.icu calendar holds it.</summary>
+/// <param name="Name">The plan the calendar builds to, such as Daniels' 97 km (60-mile) 1,500 m to 2-mile plan.</param>
 /// <param name="StartHours">The running hours a week the log shows now.</param>
-/// <param name="TargetHours">The plan's week in hours, at today's easy pace.</param>
-/// <param name="StartMiles">The build's first week, in miles.</param>
-/// <param name="TargetMiles">The plan's week, in miles.</param>
-/// <param name="BuildEndsOn">The Monday the build is ready for the plan.</param>
+/// <param name="TargetHours">The calendar's largest week, in hours.</param>
+/// <param name="StartMiles">The running miles a week the log shows now.</param>
+/// <param name="TargetMiles">The calendar's largest week, in miles.</param>
+/// <param name="BuildEndsOn">The Sunday after the calendar's last week.</param>
 /// <param name="PlanEndsOn">The last day of the plan's 24 weeks.</param>
 public sealed record FilingPlanRequest(
     string Name,
