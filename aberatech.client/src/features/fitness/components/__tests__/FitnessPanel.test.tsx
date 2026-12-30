@@ -13,7 +13,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FitnessPanel from "../FitnessPanel";
 
@@ -42,10 +42,19 @@ function mockOwner() {
   );
 }
 
+/** The address the router holds, so a test can read it back. */
+function Address() {
+  const { pathname, search, hash } = useLocation();
+  return <output data-testid="address">{pathname + search + hash}</output>;
+}
+
+const address = () => screen.getByTestId("address").textContent ?? "";
+
 function mount(entry = "/fitness") {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <FitnessPanel />
+      <Address />
     </MemoryRouter>,
   );
 }
@@ -312,12 +321,45 @@ describe("FitnessPanel", () => {
       name: "How to run a threshold test",
     });
     expect(tests.getAttribute("aria-expanded")).toBe("true");
+    // The link is spent, so a refresh of this address starts closed.
+    expect(address()).toBe("/fitness?tab=training");
+  });
+
+  it("starts every section closed after a refresh, whatever was open", async () => {
+    // Neb, 2026-12-29: sections stayed open across visits, from the browser's
+    // storage and from the address. A browser that still holds the old
+    // storage starts closed too.
+    localStorage.setItem(
+      "fitness.openParts",
+      JSON.stringify({ "training/trends": true, "calculators/scale": true }),
+    );
+    mockOwner();
+    mount("/fitness?tab=calculators");
+    const good = await screen.findByRole("button", { name: "Good times" });
+    fireEvent.click(good);
+    expect(good.getAttribute("aria-expanded")).toBe("true");
+    const left = address();
+    expect(left).toBe("/fitness?tab=calculators");
+    cleanup();
+
+    mount(left);
+    await screen.findByRole("button", { name: "Good times" });
+    fireEvent.click(screen.getByRole("tab", { name: "Training" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Data" }));
+    const headings = Array.from(
+      document.querySelectorAll('[id^="part-"][aria-expanded]'),
+    );
+    expect(headings).toHaveLength(18);
+    expect(
+      headings
+        .filter((h) => h.getAttribute("aria-expanded") !== "false")
+        .map((h) => h.textContent),
+    ).toEqual([]);
+    localStorage.clear();
   });
 
   it("puts the trends first and the routes second on the Training tab", async () => {
     // Neb, 2026-12-22: trends, then routes on his watch, then the rest.
-    // An earlier test opens the trends, and the browser remembers it.
-    localStorage.clear();
     mockOwner();
     mount("/fitness?tab=training");
     await screen.findByRole("button", { name: "This week and your trends" });

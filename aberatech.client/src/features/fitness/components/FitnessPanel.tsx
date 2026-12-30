@@ -5,7 +5,7 @@ import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import * as React from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import PaceScaleCard from "../../pace/components/PaceScaleCard";
 import SignInToSee from "../../progress/components/SignInToSee";
 import TrainingPlanPanel from "../../training-plan/components/TrainingPlanPanel";
@@ -47,8 +47,8 @@ export const TAB_SLUGS: readonly string[] = [
 ];
 
 /**
- * Each tab's collapsible sections, in order. The first is open by default.
- * The slug goes in the address as `open`, so a link lands on a section.
+ * Each tab's collapsible sections, in order. A link lands on a section by
+ * naming its slug in the address as `open`.
  */
 const PARTS: Readonly<Record<string, readonly string[]>> = {
   // Neb, 2026-12-22: his trends lead, the routes on his watch come second,
@@ -68,28 +68,14 @@ const PARTS: Readonly<Record<string, readonly string[]>> = {
   data: ["intake", "efforts", "places", "thresholds", "readiness"],
 };
 
-const PARTS_KEY = "fitness.openParts";
-
 /**
- * Which sections are open. Every section starts collapsed, except the only
- * one on a tab. The owner's own choices, saved in this browser, come after.
+ * Which sections are open when the page loads: none, except the only one on
+ * a tab. Nothing is remembered between loads (Neb, 2026-12-29).
  */
 function initialParts(): Record<string, boolean> {
   const open: Record<string, boolean> = {};
   for (const [tab, parts] of Object.entries(PARTS)) {
-    parts.forEach((part) => {
-      open[`${tab}/${part}`] = parts.length === 1;
-    });
-  }
-  try {
-    const saved = JSON.parse(localStorage.getItem(PARTS_KEY) ?? "{}");
-    if (saved && typeof saved === "object") {
-      for (const [key, value] of Object.entries(saved)) {
-        if (key in open && typeof value === "boolean") open[key] = value;
-      }
-    }
-  } catch {
-    // A bad saved value falls back to the defaults.
+    for (const part of parts) open[`${tab}/${part}`] = parts.length === 1;
   }
   return open;
 }
@@ -146,6 +132,8 @@ export default function FitnessPanel() {
     () => new Set<number>(),
   );
   const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
 
   // The open tab lives in the URL, so a reload comes back to where you were,
   // Back steps between sections, and a tab can be linked to at all.
@@ -160,31 +148,25 @@ export default function FitnessPanel() {
   const linked = params.get("open");
   const slug = TAB_SLUGS[tab];
 
-  // A section the address opens stays open when the address moves on, so a
-  // link to the next section does not fold up the one being read above it.
+  // A link's `open` is spent once: it opens the section, then leaves the
+  // address, so a refresh or a remembered address starts closed. The hash
+  // stays, because Part scrolls to the section it names.
   React.useEffect(() => {
     if (!linked) return;
     const key = `${slug}/${linked}`;
     setOpenParts((current) =>
-      key in current && !current[key] ? { ...current, [key]: true } : current,
+      key in current ? { ...current, [key]: true } : current,
     );
-  }, [slug, linked]);
+    const rest = new URLSearchParams(params);
+    rest.delete("open");
+    navigate({ search: rest.toString(), hash }, { replace: true });
+  }, [slug, linked, params, hash, navigate]);
 
-  /** Open or close one section, remember it, and put an opened one in the address. */
+  /** Open or close one section, for this visit only. */
   const togglePart = (key: string, open: boolean) => {
-    setOpenParts((current) => {
-      const next = { ...current, [key]: open };
-      try {
-        localStorage.setItem(PARTS_KEY, JSON.stringify(next));
-      } catch {
-        // Storage off: the choice lasts for this visit.
-      }
-      return next;
-    });
-    const updated = new URLSearchParams(params);
-    if (open) updated.set("open", key.split("/")[1]);
-    else if (updated.get("open") === key.split("/")[1]) updated.delete("open");
-    setParams(updated, { replace: true });
+    setOpenParts((current) => ({ ...current, [key]: open }));
+    // A link's hash would scroll the page when its section opens again.
+    if (hash) setParams(params, { replace: true });
   };
 
   /** Props for one section of the open tab's layout. */
@@ -192,7 +174,7 @@ export default function FitnessPanel() {
     const key = `${tabSlug}/${id}`;
     return {
       id: `${tabSlug}-${id}`,
-      open: (slug === tabSlug && linked === id) || (openParts[key] ?? false),
+      open: openParts[key] ?? false,
       onToggle: (open: boolean) => togglePart(key, open),
     };
   };

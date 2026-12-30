@@ -22,15 +22,14 @@ describe("PlanResearchCard", () => {
     expect(link.getAttribute("href")).toBe(NOTION_PAGE);
   });
 
-  it("opens the first section and keeps the rest closed", () => {
+  it("starts every section closed", () => {
     render(<PlanResearchCard />);
     const buttons = TOPICS.map((t) =>
       screen.getByRole("button", {
         name: new RegExp(t.title.replace(/[(),:]/g, ".")),
       }),
     );
-    expect(buttons[0].getAttribute("aria-expanded")).toBe("true");
-    for (const b of buttons.slice(1)) {
+    for (const b of buttons) {
       expect(b.getAttribute("aria-expanded")).toBe("false");
     }
   });
