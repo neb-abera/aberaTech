@@ -241,6 +241,8 @@ public sealed class LoseItPlanTests
             [new LoggedDay(new LocalDate(2026, 12, 1), 1900.5, 310, 1200, 2300), new LoggedDay(new LocalDate(2026, 12, 2), 0, 0, 1200, 2300)],
             read);
         Assert.Empty(LoseItPlanImport.DaysOf(new LoseItExport(null, "Date,Budget cals,EER\n12/01/2026,1200,2300"), new LocalDate(2026, 12, 1), new LocalDate(2026, 12, 6)));
+        // A row cut short before its exercise.
+        Assert.Empty(LoseItPlanImport.DaysOf(new LoseItExport(null, "Date,Budget cals,EER,Food cals,Exercise cals\n12/01/2026,1200,2300,1800"), new LocalDate(2026, 12, 1), new LocalDate(2026, 12, 6)));
         Assert.Empty(LoseItPlanImport.DaysOf(new LoseItExport(null, null), new LocalDate(2026, 12, 1), new LocalDate(2026, 12, 6)));
     }
 
@@ -319,6 +321,32 @@ public sealed class LoseItPlanTests
 
         async Task<string?[]> Notes() =>
             [.. (await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", ct)).GetProperty("calories").GetProperty("notes").EnumerateArray().Select(n => n.GetString())];
+    }
+
+    /// <summary>A scan logged without a weight holds no fat-free mass, so the note asks for the weight.</summary>
+    [Fact]
+    public async Task A_scan_without_a_weight_gives_no_fat_free_mass()
+    {
+        using var app = App();
+        await app.SeedAsync(async database =>
+        {
+            await database.Database.EnsureCreatedAsync();
+            database.Settings.Add(new AthleteSettings { Id = 1, WeightPlanStartedOn = new LocalDate(2026, 5, 1), WeightPlanKgPerWeek = 1, GoalWeightKg = 70 });
+            database.DxaScans.Add(new DxaScan { Id = Guid.NewGuid(), Date = new LocalDate(2026, 5, 1), BodyFatPercent = 25 });
+            for (var day = 8; day <= 14; day++)
+            {
+                database.LoseItDays.Add(new LoseItDay { Date = new LocalDate(2026, 6, day), FoodKcal = 1500, ExerciseKcal = 600, BudgetKcal = 1200, EerKcal = 2300 });
+            }
+
+            await database.SaveChangesAsync();
+        });
+        using var client = app.Factory.CreateClient();
+
+        var summary = await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", TestContext.Current.CancellationToken);
+
+        Assert.Contains(
+            "Food per kg of fat-free mass needs a DXA scan with a weight, on the Data tab.",
+            summary.GetProperty("calories").GetProperty("notes").EnumerateArray().Select(n => n.GetString()));
     }
 
     [Theory]

@@ -125,7 +125,7 @@ public static class CalorieCheck
         var tooLow = false;
         if (lean is null)
         {
-            notes.Add("Food per kg of fat-free mass needs a DXA scan on the Data tab.");
+            notes.Add("Food per kg of fat-free mass needs a DXA scan with a weight, on the Data tab.");
         }
         else
         {
@@ -247,10 +247,10 @@ public static class CalorieCheck
         return (Math.Min(a, b), Math.Max(a, b));
     }
 
-    /// <summary>The standard error of a mean over some days of a <paramref name="span"/>; zero when every day is in it.</summary>
+    /// <summary>The standard error of a mean over three or more days of a <paramref name="span"/>; zero when every day is in it.</summary>
     private static double StandardError(double[] values, int span)
     {
-        if (values.Length < 2 || values.Length >= span) return 0;
+        if (values.Length >= span) return 0;
         var mean = values.Average();
         var variance = values.Sum(v => (v - mean) * (v - mean)) / (values.Length - 1);
         return Math.Sqrt(variance / values.Length * (1 - (double)values.Length / span));

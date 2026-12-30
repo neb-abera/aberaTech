@@ -260,7 +260,6 @@ export interface Durability {
   steps: Step[];
 }
 
-/** The findings as one line and as a page of text. */
 /** What Lose It says he eats against its budget. */
 export interface Calories {
   reading: string;
@@ -268,6 +267,7 @@ export interface Calories {
   steps: Step[];
 }
 
+/** The findings as one line and as a page of text. */
 export interface Digest {
   date: string;
   bottomLine: string;
