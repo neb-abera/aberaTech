@@ -577,7 +577,12 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   await touched
     .getByRole("button", { name: /^Weight/ })
     .tap({ timeout: 15_000 });
-  await touched.getByRole("img", { name: /three paths to 74\.8 kg$/ }).tap();
+  // Until the row has slid open, the next row covers the middle of the chart.
+  const chart = touched.getByRole("img", { name: /three paths to 74\.8 kg$/ });
+  await expect(
+    chart.locator('xpath=ancestor::*[contains(@class, "MuiCollapse-root")][1]'),
+  ).toHaveClass(/MuiCollapse-entered/);
+  await chart.tap();
   await expect(touched.getByTestId("hover-readout")).toContainText("Expected");
   await phone.close();
 
@@ -607,7 +612,9 @@ test("the calories line reads Lose It's days against the budget and a measured r
   };
   const name = `E2E calories ${info.project.name}`;
 
-  await importRun(page, name, iso(3));
+  // Its own day. A run left by a failed test on the same day would count as
+  // already imported.
+  await importRun(page, name, iso(4));
 
   // 1,900 eaten less 500 of exercise is 200 over the budget of 1,200.
   const posted = await page.request.post("/api/devbox/loseit", {
@@ -666,7 +673,7 @@ test("the calories line reads Lose It's days against the budget and a measured r
     .click();
   await expect(card).not.toContainText("1,750 kcal a day");
 
-  await removeRun(page, name, iso(3));
+  await removeRun(page, name, iso(4));
 });
 
 // The pace calculator on the Calculators tab: one race in, its equivalents and the
