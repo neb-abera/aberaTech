@@ -207,6 +207,9 @@ public static class FitnessEndpoints
         // The DXA scans that set the scale's body fat offset.
         api.MapBodyFatCalibrationEndpoints();
 
+        // The measured resting rate the calories check reads.
+        api.MapRestingRateEndpoints();
+
         // The goals, read from the athlete's own workbook.
         api.MapGoalEndpoints(oneDrive);
 

@@ -260,6 +260,13 @@ export interface Durability {
   steps: Step[];
 }
 
+/** What Lose It says he eats against its budget. */
+export interface Calories {
+  reading: string;
+  notes: string[];
+  steps: Step[];
+}
+
 /** The findings as one line and as a page of text. */
 export interface Digest {
   date: string;
@@ -270,6 +277,8 @@ export interface Digest {
 
 export interface Summary {
   digest: Digest | null;
+  /** Null when no Lose It plan is on the profile. */
+  calories?: Calories | null;
   settings: SettingsDto;
   aerobicTrend: AerobicPoint[];
   weeklyVolume: WeekVolume[];
@@ -789,6 +798,39 @@ export async function logDxaScan(
 
 export async function deleteDxaScan(id: string): Promise<void> {
   const response = await fetch(`/api/fitness/dxa-scans/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text());
+  }
+}
+
+/** One measured resting metabolic rate. */
+export interface RestingRate {
+  id: string;
+  date: string;
+  kcalPerDay: number;
+}
+
+export const fetchRestingRates = () =>
+  get<RestingRate[]>("/api/fitness/resting-rates");
+
+export async function logRestingRate(
+  date: string,
+  kcalPerDay: number,
+): Promise<void> {
+  const response = await fetch("/api/fitness/resting-rates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date, kcalPerDay }),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text());
+  }
+}
+
+export async function deleteRestingRate(id: string): Promise<void> {
+  const response = await fetch(`/api/fitness/resting-rates/${id}`, {
     method: "DELETE",
   });
   if (!response.ok) {

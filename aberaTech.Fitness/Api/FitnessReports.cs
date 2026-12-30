@@ -52,7 +52,16 @@ public static class FitnessReports
             .OrderByDescending(f => f.FiledAt)
             .FirstOrDefaultAsync(cancellationToken);
 
-        return Summary(history, evidence, predictions, clock.GetCurrentInstant(), syncs, newestFiling);
+        // Enough days for the week he ate and for the weigh-ins they are checked against.
+        var loseItDays = await database.LoseItDays.AsNoTracking()
+            .OrderByDescending(d => d.Date)
+            .Take(WeightCheck.WindowDays + WeightCheck.RateStaleAfterDays + CalorieCheck.WindowDays)
+            .ToListAsync(cancellationToken);
+        var restingRate = await database.RestingRates.AsNoTracking()
+            .OrderByDescending(r => r.Date)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return Summary(history, evidence, predictions, clock.GetCurrentInstant(), syncs, newestFiling, loseItDays, restingRate);
     }
 
     /// <summary>The summary, from a log that has already been read.</summary>
@@ -62,7 +71,9 @@ public static class FitnessReports
         IReadOnlyList<LockedPrediction> predictions,
         Instant now,
         IReadOnlyList<SyncState>? syncs = null,
-        PredictionFiling? newestFiling = null)
+        PredictionFiling? newestFiling = null,
+        IReadOnlyList<LoseItDay>? loseItDays = null,
+        RestingRate? restingRate = null)
     {
         var row = history.Row;
         var settings = SettingsOf(row);
@@ -109,11 +120,19 @@ public static class FitnessReports
         if (phoneQuiet is not null) findings.Add(phoneQuiet);
         var scaleUnread = SyncSchedule.ScaleUnread(syncs ?? [], now);
         if (scaleUnread is not null) findings.Add(scaleUnread);
+        var readiness = ReadinessReports.Build(history, evidence, trend, today);
+        var plan = WeightPlanOf(row);
+        var weighIns = evidence.BodyMetrics.Select(m => new DatedValue(m.Date, m.WeightKg * BodyMass.PoundsPerKg)).ToArray();
+        var calories = CalorieCheck.Read(
+            plan,
+            (loseItDays ?? []).Select(d => new LoggedDay(d.Date, d.FoodKcal, d.ExerciseKcal, d.BudgetKcal, d.EerKcal)).ToArray(),
+            weighIns,
+            FatFreeMassOf(readiness.Body.LatestDxa),
+            restingRate is null ? null : new MeasuredRestingRate(restingRate.Date, restingRate.KcalPerDay),
+            today);
+        findings.AddRange(calories?.Findings ?? []);
         findings.AddRange(WeightCheck.Findings(
-            WeightPlanOf(row),
-            evidence.BodyMetrics.Select(m => new DatedValue(m.Date, m.WeightKg * BodyMass.PoundsPerKg)).ToArray(),
-            today,
-            phoneQuiet is not null || scaleUnread is not null));
+            plan, weighIns, today, phoneQuiet is not null || scaleUnread is not null, caloriesRead: calories?.Steps.Count > 0));
         if (Highlights.Anchor(row.VdotMeasuredOn, today) is { } anchor) findings.Add(anchor);
         if (suggestion is not null) findings.Add(Suggested(suggestion));
         findings.AddRange(Durability.Highlights(durability));
@@ -139,7 +158,7 @@ public static class FitnessReports
             Steps(SessionMix.Explain(measured, RecentWeeks, sessions, lapSplit)),
             spread,
             history.Activities.Count,
-            ReadinessReports.Build(history, evidence, trend, today),
+            readiness,
             tests.Select(t => new FieldTestDto(
                 t.Kind, t.ActivityId, t.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 t.SecPerKm, t.AverageHr, t.DriftPercent, t.Indoor, t.Evidence)).ToArray(),
@@ -173,7 +192,8 @@ public static class FitnessReports
                 e.Kind == EffortKind.Entered,
                 e.Note)).ToArray(),
             (history.Skipped ?? []).Select(s => new SkippedTestDto(s.ActivityId.ToString(), IsoDate(s.Date), s.Name, s.Reason)).ToArray(),
-            PlacesOf(history, today));
+            PlacesOf(history, today),
+            Calories: calories is null ? null : new CaloriesDto(calories.Reading, calories.Notes, Steps(calories.Steps)));
 
         return summary with { Digest = DigestReports.Compose(summary, today) };
     }
@@ -182,6 +202,12 @@ public static class FitnessReports
     internal static WeightPlan? WeightPlanOf(AthleteSettings row) =>
         row is { WeightPlanStartedOn: { } started, WeightPlanKgPerWeek: { } perWeek, GoalWeightKg: { } goalKg }
             ? new WeightPlan(started, perWeek * BodyMass.PoundsPerKg, goalKg * BodyMass.PoundsPerKg)
+            : null;
+
+    /// <summary>What the scan weighed that was not fat; null without a scan, or without a weight near its day.</summary>
+    private static FatFreeMass? FatFreeMassOf(DxaReadingDto? scan) =>
+        scan is { WeightKg: { } kg }
+            ? new FatFreeMass(LocalDatePattern(scan.Date), BodyComposition.LeanMassKg(kg, scan.BodyFatPercent))
             : null;
 
     /// <summary>A test on the log that disagrees with the thresholds in use, as something to act on.</summary>

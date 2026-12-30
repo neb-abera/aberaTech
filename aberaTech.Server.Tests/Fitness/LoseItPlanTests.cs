@@ -16,7 +16,8 @@ namespace aberaTech.Server.Tests.Fitness;
 
 /// <summary>
 /// Lose It's weight plan, read by the box from Lose It's export (Neb, 16 Dec
-/// 2026): the plan only, at most once a day, at least once a week.
+/// 2026), at most once a day, at least once a week. Since 29 Dec 2026 the
+/// daily totals come with it, for the calories check.
 /// </summary>
 public sealed class LoseItPlanTests
 {
@@ -217,6 +218,149 @@ public sealed class LoseItPlanTests
         // The same export again changes nothing.
         using var again = await box.SendAsync(Post("/api/devbox/loseit", new { profile = JuneProfile, dailyCalories = JuneDays }));
         Assert.Contains("already held it", (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("outcome").GetString());
+    }
+
+    /// <summary>The totals of the days that are over and belong to the plan. Today is still being eaten.</summary>
+    [Fact]
+    public void The_daily_totals_are_the_plans_finished_days()
+    {
+        const string days = """
+            Date,Food cals,Exercise cals,Budget cals,EER
+            11/30/2026,2500.0,0.0,1500.0,2300.0
+            12/01/2026,1900.5,310.0,1200.0,2300.0
+            12/02/2026,0.0,0.0,1200.0,2300.0
+            12/03/2026,not a number,0.0,1200.0,2300.0
+            12/04/2026,NaN,0.0,1200.0,2300.0
+            12/05/2026,-5,0.0,1200.0,2300.0
+            12/06/2026,700.0,0.0,1200.0,2300.0
+            """;
+
+        var read = LoseItPlanImport.DaysOf(new LoseItExport(null, days), new LocalDate(2026, 12, 1), new LocalDate(2026, 12, 6));
+
+        Assert.Equal(
+            [new LoggedDay(new LocalDate(2026, 12, 1), 1900.5, 310, 1200, 2300), new LoggedDay(new LocalDate(2026, 12, 2), 0, 0, 1200, 2300)],
+            read);
+        Assert.Empty(LoseItPlanImport.DaysOf(new LoseItExport(null, "Date,Budget cals,EER\n12/01/2026,1200,2300"), new LocalDate(2026, 12, 1), new LocalDate(2026, 12, 6)));
+        // A row cut short before its exercise.
+        Assert.Empty(LoseItPlanImport.DaysOf(new LoseItExport(null, "Date,Budget cals,EER,Food cals,Exercise cals\n12/01/2026,1200,2300,1800"), new LocalDate(2026, 12, 1), new LocalDate(2026, 12, 6)));
+        Assert.Empty(LoseItPlanImport.DaysOf(new LoseItExport(null, null), new LocalDate(2026, 12, 1), new LocalDate(2026, 12, 6)));
+    }
+
+    /// <summary>A later export corrects a day and adds one. A day it leaves out stays as it was read.</summary>
+    [Fact]
+    public async Task The_read_keeps_the_daily_totals_and_the_page_and_its_text_show_them()
+    {
+        const string header = "Date,Food cals,Exercise cals,Budget cals,EER\n";
+        using var app = App();
+        await app.SeedAsync(async d => await d.Database.EnsureCreatedAsync());
+        using var box = app.Factory.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+
+        using var first = await box.SendAsync(Post("/api/devbox/loseit", new
+        {
+            profile = JuneProfile,
+            dailyCalories = header + "04/30/2026,3000,0,1700,2450\n06/11/2026,1800,600,1200,1950\n06/12/2026,900,0,1200,1950\n06/15/2026,300,0,1200,1950\n",
+        }), ct);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        using var second = await box.SendAsync(Post("/api/devbox/loseit", new
+        {
+            profile = JuneProfile,
+            dailyCalories = header + "06/12/2026,1800,600,1200,1950\n06/13/2026,1800,600,1200,1950\n",
+        }), ct);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+
+        using (var scope = app.Factory.Services.CreateScope())
+        {
+            var days = await scope.ServiceProvider.GetRequiredService<FitnessDbContext>().LoseItDays.OrderBy(d => d.Date).ToListAsync(ct);
+            Assert.Equal([11, 12, 13], days.Select(d => d.Date.Day));
+            Assert.All(days, d => Assert.Equal(1800, d.FoodKcal));
+        }
+
+        const string line = "1,800 kcal a day eaten, 600 burned in exercise: on the budget of 1,200";
+        var summary = await box.GetFromJsonAsync<JsonElement>("/api/fitness/summary", ct);
+        var calories = summary.GetProperty("calories");
+        Assert.Equal(line, calories.GetProperty("reading").GetString());
+        Assert.NotEmpty(calories.GetProperty("steps").EnumerateArray());
+        Assert.Contains($"  Calories: {line}. Averages of 3 logged days of 7", summary.GetProperty("digest").GetProperty("text").GetString());
+    }
+
+    /// <summary>The check reads the newest scan and the newest resting rate, each logged on the Data tab.</summary>
+    [Fact]
+    public async Task A_measured_resting_rate_is_logged_read_and_removed()
+    {
+        using var app = App();
+        await app.SeedAsync(async database =>
+        {
+            await database.Database.EnsureCreatedAsync();
+            database.Settings.Add(new AthleteSettings { Id = 1, WeightPlanStartedOn = new LocalDate(2026, 5, 1), WeightPlanKgPerWeek = 1, GoalWeightKg = 70 });
+            database.DxaScans.Add(new DxaScan { Id = Guid.NewGuid(), Date = new LocalDate(2026, 5, 1), BodyFatPercent = 25, WeightKg = 80 });
+            for (var day = 8; day <= 14; day++)
+            {
+                database.LoseItDays.Add(new LoseItDay { Date = new LocalDate(2026, 6, day), FoodKcal = 1500, ExerciseKcal = 600, BudgetKcal = 1200, EerKcal = 2300 });
+            }
+
+            await database.SaveChangesAsync();
+        });
+        using var client = app.Factory.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/fitness/resting-rates", new { date = "2026-05-01", kcalPerDay = 1750 }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/fitness/resting-rates", new { date = "2026-06-01", kcalPerDay = 1800 }, ct)).StatusCode);
+        using var twice = await client.PostAsJsonAsync("/api/fitness/resting-rates", new { date = "2026-06-01", kcalPerDay = 1900 }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, twice.StatusCode);
+        Assert.Equal("A resting rate is already logged for that day. Remove it first to replace it.", await twice.Content.ReadAsStringAsync(ct));
+
+        var rates = await client.GetFromJsonAsync<JsonElement>("/api/fitness/resting-rates", ct);
+        Assert.Equal(["2026-06-01", "2026-05-01"], rates.EnumerateArray().Select(r => r.GetProperty("date").GetString()));
+
+        Assert.Contains("Food less exercise is 50% of the resting rate of 1,800, measured on 2026-06-01.", await Notes());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/fitness/resting-rates/{rates[0].GetProperty("id").GetGuid()}", ct)).StatusCode);
+        Assert.Contains("Food less exercise is 51% of the resting rate of 1,750, measured on 2026-05-01.", await Notes());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/fitness/resting-rates/{Guid.NewGuid()}", ct)).StatusCode);
+
+        async Task<string?[]> Notes() =>
+            [.. (await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", ct)).GetProperty("calories").GetProperty("notes").EnumerateArray().Select(n => n.GetString())];
+    }
+
+    /// <summary>A scan logged without a weight holds no fat-free mass, so the note asks for the weight.</summary>
+    [Fact]
+    public async Task A_scan_without_a_weight_gives_no_fat_free_mass()
+    {
+        using var app = App();
+        await app.SeedAsync(async database =>
+        {
+            await database.Database.EnsureCreatedAsync();
+            database.Settings.Add(new AthleteSettings { Id = 1, WeightPlanStartedOn = new LocalDate(2026, 5, 1), WeightPlanKgPerWeek = 1, GoalWeightKg = 70 });
+            database.DxaScans.Add(new DxaScan { Id = Guid.NewGuid(), Date = new LocalDate(2026, 5, 1), BodyFatPercent = 25 });
+            for (var day = 8; day <= 14; day++)
+            {
+                database.LoseItDays.Add(new LoseItDay { Date = new LocalDate(2026, 6, day), FoodKcal = 1500, ExerciseKcal = 600, BudgetKcal = 1200, EerKcal = 2300 });
+            }
+
+            await database.SaveChangesAsync();
+        });
+        using var client = app.Factory.CreateClient();
+
+        var summary = await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", TestContext.Current.CancellationToken);
+
+        Assert.Contains(
+            "Food per kg of fat-free mass needs a DXA scan with a weight, on the Data tab.",
+            summary.GetProperty("calories").GetProperty("notes").EnumerateArray().Select(n => n.GetString()));
+    }
+
+    [Theory]
+    [InlineData("2026-06-17", 1800, "The test date cannot be in the future.")]
+    [InlineData("16 Dec", 1800, "The test date is yyyy-mm-dd.")]
+    [InlineData("2026-06-14", 180, "A resting rate is 800 to 4,000 kcal a day.")]
+    public async Task An_impossible_resting_rate_is_refused_with_the_reason(string date, double kcalPerDay, string reason)
+    {
+        using var app = App();
+        await app.SeedAsync(async d => await d.Database.EnsureCreatedAsync());
+        using var client = app.Factory.CreateClient();
+        using var response = await client.PostAsJsonAsync("/api/fitness/resting-rates", new { date, kcalPerDay }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(reason, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
