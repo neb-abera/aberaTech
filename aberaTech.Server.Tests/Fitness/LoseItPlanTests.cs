@@ -304,7 +304,7 @@ public sealed class LoseItPlanTests
 
         var weight = summary.GetProperty("weight");
         var reading = weight.GetProperty("reading").GetString()!;
-        Assert.Matches(@"^78\.0 kg, 72 kg about \d+ (July|August) at 0\.\d\d kg a week$", reading);
+        Assert.Matches(@"^Trend 78\.0 kg, 72 kg about \d+ (July|August) at 0\.\d\d kg a week$", reading);
         Assert.Equal(["2026-06-01", "2026-06-08", "2026-06-15"], weight.GetProperty("weighIns").EnumerateArray().Select(w => w.GetProperty("date").GetString()));
         Assert.Equal(72, weight.GetProperty("goalKg").GetDouble(), precision: 2);
         Assert.Equal(["Expected", "Plan", "Scale so far"], weight.GetProperty("paths").EnumerateArray().Select(p => p.GetProperty("name").GetString()));
