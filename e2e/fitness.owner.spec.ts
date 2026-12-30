@@ -454,6 +454,32 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   await expect(
     page.getByRole("cell", { name: /^Reaches [\d.]+ kg$/ }),
   ).toBeVisible();
+  const reach = await page.getByTestId("forecast-reach").innerText();
+  const [, month, day, year] =
+    / on \w{3}, (\w{3}) (\d{1,2}), (\d{4})/.exec(reach) ?? [];
+
+  // The Weight row on the Training tab gives the same date, and opens a chart
+  // of the three paths to the goal.
+  await page.goto("/fitness?tab=training&open=trends");
+  const trends = page.getByRole("region", {
+    name: "This week and your trends",
+  });
+  const row = trends.getByRole("button", { name: /^Weight/ });
+  await expect(row).toContainText(
+    /[\d.]+ kg, 74\.8 kg about \d+ \w+( \d{4})? at [\d.]+ kg a week/,
+    { timeout: 15_000 },
+  );
+  await row.click();
+  await expect(
+    trends.getByRole("img", { name: /three paths to 74\.8 kg$/ }),
+  ).toBeVisible();
+  const rates = trends.getByRole("table", { name: "When 74.8 kg is reached" });
+  await expect(rates.getByRole("row")).toHaveCount(4);
+  await expect(rates.getByRole("row", { name: /^Expected/ })).toContainText(
+    `${day} ${month} ${year}`,
+  );
+  await expect(rates.getByRole("row", { name: /^Plan/ })).toContainText("0.68");
+  await expect(rates.getByRole("row", { name: /^Scale so far/ })).toBeVisible();
 
   // Put the profile back as it was found.
   const cleared = await page.request.patch("/api/fitness/settings", {

@@ -94,6 +94,16 @@ internal static class DigestReports
             yield return Text($"Weight: {body.WeightKg:0.0} kg{fat} on {body.Date}.");
         }
 
+        if (summary.Weight is { } weight)
+        {
+            yield return $"Weight forecast: {string.Join(" ", weight.Notes.Prepend(weight.Reading + "."))}";
+            if (weight.Paths.Count > 0)
+            {
+                var paths = weight.Paths.Select(p => Text($"{p.Name} {p.KgPerWeek:0.00} kg a week, {p.On ?? "not reached"}."));
+                yield return $"Goal weight by rate: {string.Join(" ", paths)}";
+            }
+        }
+
         if (summary.Calories is { } calories)
         {
             yield return $"Calories: {string.Join(" ", calories.Notes.Prepend(calories.Reading + "."))}";

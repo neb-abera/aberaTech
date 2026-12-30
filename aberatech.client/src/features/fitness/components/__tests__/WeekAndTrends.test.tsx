@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Summary } from "../../core/api";
+import type { Summary, WeightTrajectory } from "../../core/api";
 import WeekAndTrends from "../WeekAndTrends";
 
 afterEach(() => {
@@ -73,6 +73,51 @@ const summary = {
     { date: "2026-09-02", exercise: "Squat (Barbell)", e1RmKg: 110.4 },
   ],
 } as unknown as Summary;
+
+/** Invented: 1.4 kg a week from 80 kg, against a plan of 1. */
+const weight: WeightTrajectory = {
+  reading: "77.2 kg, 72 kg about 18 December at 1.10 kg a week",
+  notes: ["Two chances in three put it between then and then."],
+  goalKg: 72,
+  levelOn: "2026-11-15",
+  levelKg: 77.2,
+  weighIns: [
+    { date: "2026-11-01", kg: 80 },
+    { date: "2026-11-08", kg: 78.6 },
+    { date: "2026-11-15", kg: 77.2 },
+  ],
+  paths: [
+    {
+      name: "Expected",
+      kgPerWeek: 1.1,
+      on: "2026-12-18",
+      earliest: "2026-12-12",
+      latest: "2026-12-27",
+    },
+    {
+      name: "Plan",
+      kgPerWeek: 1,
+      on: "2026-12-22",
+      earliest: null,
+      latest: null,
+    },
+    {
+      name: "Scale so far",
+      kgPerWeek: 1.4,
+      on: "2026-12-11",
+      earliest: null,
+      latest: null,
+    },
+  ],
+  steps: [
+    {
+      label: "72 kg at the scale's rate",
+      expression: "(77.2 − 72) ÷ 1.40",
+      value: "3.7 weeks",
+      citationId: null,
+    },
+  ],
+};
 
 describe("WeekAndTrends", () => {
   it("says the bottom line first, then what to act on, then what is going well", () => {
@@ -154,6 +199,101 @@ describe("WeekAndTrends", () => {
     screen.getByText("The scale agrees.");
     fireEvent.click(screen.getByRole("button", { name: /math/i }));
     screen.getByText("1,200 kcal a day");
+  });
+
+  it("says when the goal weight is reached in one closed line, with the paths under it", () => {
+    render(<WeekAndTrends summary={{ ...summary, weight }} />);
+
+    const rows = screen
+      .getAllByRole("button")
+      .filter((b) => b.hasAttribute("aria-expanded"));
+    expect(rows).toHaveLength(5);
+    expect(rows[0].textContent).toBe(
+      "Weight 77.2 kg, 72 kg about 18 December at 1.10 kg a week",
+    );
+    expect(screen.queryByRole("img")).toBeNull();
+
+    fireEvent.click(rows[0]);
+    const chart = screen.getByRole("img", {
+      name: "Weight since 1 Nov, and three paths to 72 kg",
+    });
+    expect(chart.querySelectorAll("[data-weigh-in]")).toHaveLength(3);
+    const labels = [...chart.querySelectorAll("text")].map(
+      (t) => t.textContent,
+    );
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        "Goal 72 kg",
+        "77.2 kg on 15 Nov",
+        "Scale 11 Dec",
+        "Expected 18 Dec",
+        "Plan 22 Dec",
+      ]),
+    );
+
+    const table = within(
+      screen.getByRole("table", { name: "When 72 kg is reached" }),
+    );
+    expect(table.getAllByRole("row").map((r) => r.textContent?.trim())).toEqual(
+      [
+        "Ratekg a week72 kg on",
+        "Expected1.1018 Dec 2026",
+        "Plan1.0022 Dec 2026",
+        "Scale so far1.4011 Dec 2026",
+      ],
+    );
+    screen.getByText("Two chances in three put it between then and then.");
+    fireEvent.click(screen.getByRole("button", { name: /math/i }));
+    screen.getByText("3.7 weeks");
+  });
+
+  it("names a rate that never reaches the goal and draws no path for it", () => {
+    render(
+      <WeekAndTrends
+        summary={{
+          ...summary,
+          weight: {
+            ...weight,
+            paths: [
+              { ...weight.paths[0], on: null, earliest: null, latest: null },
+              weight.paths[1],
+            ],
+          },
+        }}
+      />,
+    );
+    fireEvent.click(screen.getAllByRole("button", { expanded: false })[0]);
+
+    screen.getByRole("cell", { name: "Not reached" });
+    const chart = screen.getByRole("img", { name: /one path to 72 kg/ });
+    expect(chart.textContent).not.toContain("Expected");
+    expect(chart.textContent).toContain("Plan 22 Dec");
+  });
+
+  it("draws nothing before the first weigh-in", () => {
+    render(
+      <WeekAndTrends
+        summary={{
+          ...summary,
+          weight: {
+            ...weight,
+            reading: "No weigh-in since the plan began on 1 November",
+            notes: [],
+            levelOn: null,
+            levelKg: null,
+            weighIns: [],
+            paths: [],
+            steps: [],
+          },
+        }}
+      />,
+    );
+    const row = screen.getByRole("button", {
+      name: "Weight No weigh-in since the plan began on 1 November",
+    });
+    fireEvent.click(row);
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("shows no plan he never set and no second copy of his goals", () => {

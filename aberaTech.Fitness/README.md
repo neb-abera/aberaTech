@@ -53,7 +53,9 @@ sourced predictions out.
   gave a 14% chance of 74.8 kg three weeks into a cut, −1 push-ups, and a
   13:00 mile at AeT in 8 weeks. An event with no model gets no forecast.
   Each forecast carries its due date, the date the goal is reached, and
-  its arithmetic line by line.
+  its arithmetic line by line. The Weight row on the Training tab draws the
+  same weight forecast (`WeightTrajectory`): the expected path with its
+  range, the plan's rate, and the scale's rate so far.
 - **Reads the pack**: a ruck's load is parsed from the activity name
   ("Ruck 45lb", "12 mi @ 20 kg") or typed per ruck on the page, kept in
   kilograms and shown in both units. Rucks are trended as pace at the
