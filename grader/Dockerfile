@@ -19,7 +19,7 @@ RUN rm -rf /usr/local/bin/*go* /usr/local/bin/*gfortran* /usr/local/lib/go \
 # The pinned stable compiler. Its tag must match the channel in
 # rust-toolchain.toml and the rust-version in Cargo.toml.
 # scripts/check-toolchain.sh enforces the pairing.
-FROM rust:1.100.1-slim@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS rust
+FROM rust:1.100.1-slim@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e AS rust
 
 # The release build: the production binary and the end-to-end fake.
 FROM rust AS build
