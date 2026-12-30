@@ -12,6 +12,7 @@ import LoadTrend, { loadVerdict } from "./LoadTrend";
 import MathPanel from "./MathPanel";
 import TakeawaysCard from "./TakeawaysCard";
 import TrendRow from "./TrendRow";
+import WeightTrajectoryChart from "./WeightTrajectoryChart";
 
 /** Months, and easy runs in each, before the monthly trend says anything. */
 export const TREND_MONTHS = 2;
@@ -45,13 +46,16 @@ export default function WeekAndTrends({
       <TakeawaysCard summary={summary} />
 
       <div>
+        {summary.weight && (
+          <TrendRow title="Weight" reading={summary.weight.reading}>
+            <WeightTrajectoryChart weight={summary.weight} />
+            <Notes notes={summary.weight.notes} />
+            <MathPanel steps={summary.weight.steps} />
+          </TrendRow>
+        )}
         {summary.calories && (
           <TrendRow title="Calories" reading={summary.calories.reading}>
-            {summary.calories.notes.map((note) => (
-              <Typography key={note} variant="body2" sx={{ mb: 1 }}>
-                {note}
-              </Typography>
-            ))}
+            <Notes notes={summary.calories.notes} />
             <MathPanel steps={summary.calories.steps} />
           </TrendRow>
         )}
@@ -95,6 +99,14 @@ export default function WeekAndTrends({
       </div>
     </Stack>
   );
+}
+
+function Notes({ notes }: { notes: string[] }) {
+  return notes.map((note) => (
+    <Typography key={note} variant="body2" sx={{ mb: 1 }}>
+      {note}
+    </Typography>
+  ));
 }
 
 function EasyPaceTrend({

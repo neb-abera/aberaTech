@@ -51,7 +51,9 @@ sourced predictions out.
   gave a 14% chance of 74.8 kg three weeks into a cut, −1 push-ups, and a
   13:00 mile at AeT in 8 weeks. An event with no model gets no forecast.
   Each forecast carries its due date, the date the goal is reached, and
-  its arithmetic line by line.
+  its arithmetic line by line. The Weight row on the Training tab draws the
+  same weight forecast (`WeightTrajectory`): the expected path with its
+  range, the plan's rate, and the scale's rate so far.
 - **Reads the running plan**: `GET /api/fitness/plan` reads the planned runs
   on the athlete's intervals.icu calendar, which also feeds his watch. A run
   is named "Easy 60 min (9 km)". Its description is a workout in

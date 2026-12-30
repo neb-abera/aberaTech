@@ -237,6 +237,29 @@ export interface Durability {
   steps: Step[];
 }
 
+/** One rate carried to the goal weight. `on` is null when it never gets there. */
+export interface WeightPath {
+  name: string;
+  kgPerWeek: number;
+  on: string | null;
+  /** The two-in-three range, on the expected rate alone. */
+  earliest: string | null;
+  latest: string | null;
+}
+
+/** The weigh-ins since the plan began and the day the goal weight is reached. */
+export interface WeightTrajectory {
+  reading: string;
+  notes: string[];
+  goalKg: number;
+  /** Where every path starts. Null with no weigh-in since the plan began. */
+  levelOn: string | null;
+  levelKg: number | null;
+  weighIns: { date: string; kg: number }[];
+  paths: WeightPath[];
+  steps: Step[];
+}
+
 /** What Lose It says he eats against its budget. */
 export interface Calories {
   reading: string;
@@ -256,6 +279,8 @@ export interface Summary {
   digest: Digest | null;
   /** Null when no Lose It plan is on the profile. */
   calories?: Calories | null;
+  /** Null when no weight plan is on the profile. */
+  weight?: WeightTrajectory | null;
   settings: SettingsDto;
   aerobicTrend: AerobicPoint[];
   weeklyVolume: WeekVolume[];

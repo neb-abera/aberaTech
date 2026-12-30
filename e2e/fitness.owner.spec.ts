@@ -442,16 +442,50 @@ test("a filing keeps today's forecasts, read only, under each goal", async ({
   );
 });
 
+// The trends section is empty with no activity on file, so a test that reads it
+// brings a run of its own and takes it away again.
+async function importRun(page: Page, name: string, date: string) {
+  await page.goto("/fitness?tab=data&open=intake");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose files" }).click();
+  await (await chooser).setFiles({
+    name: "e2e-run.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
+        `Running,${date} 05:12:00,${name},5.00,00:31:20,150,160`,
+      ].join("\n"),
+    ),
+  });
+  await expect(
+    page.getByRole("alert").filter({ hasText: "e2e-run.csv" }),
+  ).toContainText(/1 activities, 1 new/);
+}
+
+async function removeRun(page: Page, name: string, date: string) {
+  await page.goto("/fitness?tab=data&open=intake");
+  page.once("dialog", (dialog) => dialog.accept());
+  const remove = page.getByRole("button", {
+    name: `Remove ${name} of ${date}`,
+  });
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+}
+
 // The weight plan is an input on the bodyweight goal page. The Bodyweight
 // forecast reads it with the weigh-ins since it began, and shows its
 // arithmetic. The test logs its own weigh-ins and clears the plan and the
 // goal weight before it ends.
 test("a weight plan is saved, and the Bodyweight forecast shows its date and arithmetic", async ({
   page,
-}) => {
+  browser,
+}, info) => {
   const iso = (daysAgo: number) =>
     new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
   const began = iso(21);
+  const name = `E2E weight ${info.project.name}`;
+  await importRun(page, name, iso(3));
 
   // A goal weight and two weigh-ins three weeks apart: 79.4 kg, then 78.0 kg.
   const patched = await page.request.patch("/api/fitness/settings", {
@@ -504,6 +538,53 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   await expect(
     page.getByRole("cell", { name: /^Reaches [\d.]+ kg$/ }),
   ).toBeVisible();
+  const reach = await page.getByTestId("forecast-reach").innerText();
+  const [, month, day, year] =
+    / on \w{3}, (\w{3}) (\d{1,2}), (\d{4})/.exec(reach) ?? [];
+
+  // The Weight row on the Training tab gives the same date, and opens a chart
+  // of the three paths to the goal.
+  await page.goto("/fitness?tab=training&open=trends");
+  const trends = page.getByRole("region", {
+    name: "This week and your trends",
+  });
+  const row = trends.getByRole("button", { name: /^Weight/ });
+  await expect(row).toContainText(
+    /Trend [\d.]+ kg, 74\.8 kg about \d+ \w+( \d{4})? at [\d.]+ kg a week/,
+    { timeout: 15_000 },
+  );
+  await row.click();
+  await expect(
+    trends.getByRole("img", { name: /three paths to 74\.8 kg$/ }),
+  ).toBeVisible();
+  const rates = trends.getByRole("table", { name: "When 74.8 kg is reached" });
+  await expect(rates.getByRole("row")).toHaveCount(4);
+  await expect(rates.getByRole("row", { name: /^Expected/ })).toContainText(
+    `${day} ${month} ${year}`,
+  );
+  await expect(rates.getByRole("row", { name: /^Plan/ })).toContainText("0.68");
+  await expect(rates.getByRole("row", { name: /^Scale so far/ })).toBeVisible();
+
+  // On a touch screen, a tap on the chart leaves its values on the screen.
+  const phone = await browser.newContext({
+    baseURL: info.project.use.baseURL,
+    storageState: await page.context().storageState(),
+    viewport: { width: 393, height: 852 },
+    hasTouch: true,
+  });
+  const touched = await phone.newPage();
+  await touched.goto("/fitness?tab=training&open=trends");
+  await touched
+    .getByRole("button", { name: /^Weight/ })
+    .tap({ timeout: 15_000 });
+  // Until the row has slid open, the next row covers the middle of the chart.
+  const chart = touched.getByRole("img", { name: /three paths to 74\.8 kg$/ });
+  await expect(
+    chart.locator('xpath=ancestor::*[contains(@class, "MuiCollapse-root")][1]'),
+  ).toHaveClass(/MuiCollapse-entered/);
+  await chart.tap();
+  await expect(touched.getByTestId("hover-readout")).toContainText("Expected");
+  await phone.close();
 
   // Put the profile back as it was found.
   const cleared = await page.request.patch("/api/fitness/settings", {
@@ -514,6 +595,7 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     },
   });
   expect(cleared.status()).toBe(204);
+  await removeRun(page, name, iso(3));
 });
 
 // The box posts Lose It's export, and the trends open on one Calories line.
@@ -530,22 +612,9 @@ test("the calories line reads Lose It's days against the budget and a measured r
   };
   const name = `E2E calories ${info.project.name}`;
 
-  await page.goto("/fitness?tab=data&open=intake");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Choose files" }).click();
-  await (await chooser).setFiles({
-    name: "e2e-calories.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      [
-        "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
-        `Running,${iso(3)} 05:12:00,${name},5.00,00:31:20,150,160`,
-      ].join("\n"),
-    ),
-  });
-  await expect(
-    page.getByRole("alert").filter({ hasText: "e2e-calories.csv" }),
-  ).toContainText(/1 activities, 1 new/);
+  // Its own day. A run left by a failed test on the same day would count as
+  // already imported.
+  await importRun(page, name, iso(4));
 
   // 1,900 eaten less 500 of exercise is 200 over the budget of 1,200.
   const posted = await page.request.post("/api/devbox/loseit", {
@@ -604,13 +673,7 @@ test("the calories line reads Lose It's days against the budget and a measured r
     .click();
   await expect(card).not.toContainText("1,750 kcal a day");
 
-  await page.goto("/fitness?tab=data&open=intake");
-  page.once("dialog", (dialog) => dialog.accept());
-  const remove = page.getByRole("button", {
-    name: `Remove ${name} of ${iso(3)}`,
-  });
-  await remove.click();
-  await expect(remove).toHaveCount(0);
+  await removeRun(page, name, iso(4));
 });
 
 // The pace calculator on the Calculators tab: one race in, its equivalents and the

@@ -131,6 +131,7 @@ public static class FitnessReports
             restingRate is null ? null : new MeasuredRestingRate(restingRate.Date, restingRate.KcalPerDay),
             today);
         findings.AddRange(calories?.Findings ?? []);
+        var trajectory = WeightTrajectory.Read(plan, weighIns, today);
         findings.AddRange(WeightCheck.Findings(
             plan, weighIns, today, phoneQuiet is not null || scaleUnread is not null, caloriesRead: calories?.Steps.Count > 0));
         if (Highlights.Anchor(row.VdotMeasuredOn, today) is { } anchor) findings.Add(anchor);
@@ -192,10 +193,24 @@ public static class FitnessReports
                 e.Note)).ToArray(),
             (history.Skipped ?? []).Select(s => new SkippedTestDto(s.ActivityId.ToString(), IsoDate(s.Date), s.Name, s.Reason)).ToArray(),
             PlacesOf(history, today),
-            Calories: calories is null ? null : new CaloriesDto(calories.Reading, calories.Notes, Steps(calories.Steps)));
+            Calories: calories is null ? null : new CaloriesDto(calories.Reading, calories.Notes, Steps(calories.Steps)),
+            Weight: trajectory is null ? null : WeightOf(trajectory));
 
         return summary with { Digest = DigestReports.Compose(summary, today) };
     }
+
+    /// <summary>The weight forecast in kilograms, as the page reads it.</summary>
+    private static WeightDto WeightOf(WeightTrajectoryReading read) =>
+        new(read.Reading,
+            read.Notes,
+            BodyMass.Kg(read.GoalLb),
+            read.State is { } state ? IsoDate(state.LevelOn) : null,
+            read.State is { } level ? BodyMass.Kg(level.LevelLb) : null,
+            [.. read.WeighIns.Select(w => new WeighInDto(IsoDate(w.Date), BodyMass.Kg(w.Value)))],
+            [.. read.Paths.Select(p => new WeightPathDto(p.Name, BodyMass.Kg(p.LbPerWeek), Iso(p.On), Iso(p.Earliest), Iso(p.Latest)))],
+            Steps(read.Steps));
+
+    private static string? Iso(LocalDate? date) => date is { } day ? IsoDate(day) : null;
 
     /// <summary>The weight plan he set in Lose It, in the pounds the weight model works in.</summary>
     internal static WeightPlan? WeightPlanOf(AthleteSettings row) =>

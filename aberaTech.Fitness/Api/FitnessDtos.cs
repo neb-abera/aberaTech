@@ -228,7 +228,26 @@ public sealed record SummaryDto(
     IReadOnlyList<SkippedTestDto>? SkippedTests = null,
     IReadOnlyList<PlaceDto>? Places = null,
     DigestDto? Digest = null,
-    CaloriesDto? Calories = null);
+    CaloriesDto? Calories = null,
+    WeightDto? Weight = null);
+
+/// <summary>The weigh-ins since the plan began, and the day the goal weight is reached at each rate.</summary>
+/// <param name="LevelKg">The trend weight on <paramref name="LevelOn"/>, where every path starts; null with no weigh-in.</param>
+public sealed record WeightDto(
+    string Reading,
+    IReadOnlyList<string> Notes,
+    double GoalKg,
+    string? LevelOn,
+    double? LevelKg,
+    IReadOnlyList<WeighInDto> WeighIns,
+    IReadOnlyList<WeightPathDto> Paths,
+    IReadOnlyList<StepDto> Steps);
+
+public sealed record WeighInDto(string Date, double Kg);
+
+/// <param name="On">The day the goal is reached; null when the rate is not a loss.</param>
+/// <param name="Earliest">The start of the two-in-three range, on the expected rate alone.</param>
+public sealed record WeightPathDto(string Name, double KgPerWeek, string? On, string? Earliest, string? Latest);
 
 /// <summary>What Lose It says he eats against its budget, what that rests on, and the arithmetic.</summary>
 public sealed record CaloriesDto(string Reading, IReadOnlyList<string> Notes, IReadOnlyList<StepDto> Steps);

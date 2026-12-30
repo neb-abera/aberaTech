@@ -284,6 +284,41 @@ public sealed class LoseItPlanTests
         Assert.Contains($"  Calories: {line}. Averages of 3 logged days of 7", summary.GetProperty("digest").GetProperty("text").GetString());
     }
 
+    /// <summary>The page, its text, and the goal page all read one forecast.</summary>
+    [Fact]
+    public async Task The_summary_and_its_text_say_when_the_goal_weight_is_reached()
+    {
+        using var app = App();
+        await app.SeedAsync(async database =>
+        {
+            await database.Database.EnsureCreatedAsync();
+            database.Settings.Add(new AthleteSettings { Id = 1, WeightPlanStartedOn = new LocalDate(2026, 6, 1), WeightPlanKgPerWeek = 1, GoalWeightKg = 72 });
+            foreach (var (day, kg) in new[] { (1, 80.0), (8, 79.0), (15, 78.0) })
+            {
+                database.BodyMetrics.Add(new BodyMetric { Date = new LocalDate(2026, 6, day), WeightKg = kg });
+            }
+
+            await database.SaveChangesAsync();
+        });
+        using var client = app.Factory.CreateClient();
+
+        var summary = await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", TestContext.Current.CancellationToken);
+
+        var weight = summary.GetProperty("weight");
+        var reading = weight.GetProperty("reading").GetString()!;
+        Assert.Matches(@"^Trend 78\.0 kg, 72 kg about \d+ (July|August) at 0\.\d\d kg a week$", reading);
+        Assert.Equal(["2026-06-01", "2026-06-08", "2026-06-15"], weight.GetProperty("weighIns").EnumerateArray().Select(w => w.GetProperty("date").GetString()));
+        Assert.Equal(72, weight.GetProperty("goalKg").GetDouble(), precision: 2);
+        Assert.Equal(["Expected", "Plan", "Scale so far"], weight.GetProperty("paths").EnumerateArray().Select(p => p.GetProperty("name").GetString()));
+        Assert.Equal("2026-07-27", weight.GetProperty("paths")[1].GetProperty("on").GetString());
+        Assert.NotEmpty(weight.GetProperty("steps").EnumerateArray());
+
+        var text = summary.GetProperty("digest").GetProperty("text").GetString();
+        Assert.Contains($"  Weight forecast: {reading}. Two chances in three", text);
+        Assert.Contains("  Goal weight by rate: Expected ", text);
+        Assert.Contains("Plan 1.00 kg a week, 2026-07-27", text);
+    }
+
     /// <summary>The check reads the newest scan and the newest resting rate, each logged on the Data tab.</summary>
     [Fact]
     public async Task A_measured_resting_rate_is_logged_read_and_removed()
