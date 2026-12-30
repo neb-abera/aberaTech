@@ -13,7 +13,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router";
+import { BrowserRouter, MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FitnessPanel from "../FitnessPanel";
 
@@ -391,6 +391,70 @@ describe("FitnessPanel", () => {
     const good = await screen.findByRole("button", { name: "Good times" });
     expect(good.getAttribute("aria-expanded")).toBe("true");
     await screen.findByRole("region", { name: "Good times table" });
+  });
+
+  it("scrolls to a linked section that is already open, and never on a click", async () => {
+    // Part reads the browser's own hash, so this mounts the real router.
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this.id);
+    };
+    window.history.replaceState(null, "", "/fitness?tab=calculators");
+    try {
+      mockOwner();
+      render(
+        <BrowserRouter>
+          <FitnessPanel />
+        </BrowserRouter>,
+      );
+      const calculator = await screen.findByRole("button", {
+        name: "Pace calculator",
+      });
+      fireEvent.click(calculator);
+      fireEvent.click(screen.getByRole("button", { name: "Good times" }));
+      const link = await screen.findByRole("link", { name: "Pace calculator" });
+      expect(calculator.getAttribute("aria-expanded")).toBe("true");
+      expect(scrolled).toEqual([]);
+
+      for (let click = 1; click <= 2; click++) {
+        scrolled.length = 0;
+        fireEvent.click(link);
+        await waitFor(() =>
+          expect(scrolled).toContain("part-calculators-calculator-header"),
+        );
+        expect(calculator.getAttribute("aria-expanded")).toBe("true");
+      }
+
+      // The link's hash is spent by the first section opened by hand.
+      await waitFor(() =>
+        expect(window.location.search).toBe("?tab=calculators"),
+      );
+      scrolled.length = 0;
+      fireEvent.click(screen.getByRole("button", { name: "Pace scale" }));
+      await waitFor(() => expect(window.location.hash).toBe(""));
+      expect(scrolled).toEqual([]);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("asks for the run goals when the Calculators tab opens, before its section", async () => {
+    mockOwner();
+    mount("/fitness?tab=calculators");
+    const calculator = await screen.findByRole("button", {
+      name: "Pace calculator",
+    });
+    expect(calculator.getAttribute("aria-expanded")).toBe("false");
+    const asked = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url) === "/api/fitness/goals");
+    await waitFor(() => expect(asked().length).toBe(1));
+    fireEvent.click(calculator);
+    // The goals did not answer here, and the calculator still opens.
+    await screen.findByLabelText("Race time");
+    expect(asked().length).toBe(1);
   });
 
   it("keeps the console standing when a refresh fails", async () => {

@@ -983,6 +983,186 @@ test("the Calculators tab's good times open from their heading and fit the scree
   await expect(calculator).toBeInViewport({ ratio: 1 });
 });
 
+// The calculator shows once its goals and first answer are in, then unfolds. A
+// click before it stops moving lands beside its target.
+async function calculatorSettled(page: Page) {
+  await expect(
+    page.getByRole("button", { name: /^Set to my goal/ }),
+  ).toBeVisible({ timeout: 15_000 });
+  await still(page.getByRole("button", { name: "Good times" }));
+}
+
+// Three equal readings, 100 ms apart, of the element's place on the screen.
+async function still(target: Locator) {
+  const readings: string[] = [];
+  await expect
+    .poll(
+      async () => {
+        const box = await target.boundingBox();
+        readings.push(JSON.stringify(box));
+        const last = readings.slice(-3);
+        return box !== null && last.length === 3 && new Set(last).size === 1;
+      },
+      { intervals: [100] },
+    )
+    .toBe(true);
+}
+
+// On 29 Dec 2026 the link left an open calculator 2,652 px above the window,
+// because the section scrolled only as it opened.
+for (const state of ["closed", "open"]) {
+  test(`the good times' link brings a calculator that is ${state} to the top`, async ({
+    page,
+  }) => {
+    await page.goto("/fitness?tab=calculators");
+    const calculator = page.getByRole("button", { name: "Pace calculator" });
+    await expect(calculator).toBeVisible({ timeout: 15_000 });
+    if (state === "open") {
+      await calculator.click();
+      await calculatorSettled(page);
+    }
+    await page.getByRole("button", { name: "Good times" }).click();
+    const link = page.getByRole("link", { name: "Pace calculator" });
+    // Twice, because the second click always finds the section open.
+    for (let click = 1; click <= 2; click++) {
+      await still(link);
+      await link.click();
+      await expect(calculator).toHaveAttribute("aria-expanded", "true");
+      // scrollMarginTop in Part.tsx: below the floating app bar.
+      await expect
+        .poll(() =>
+          calculator.evaluate((el) =>
+            Math.round(el.getBoundingClientRect().top),
+          ),
+        )
+        .toBe(96);
+      await calculatorSettled(page);
+    }
+  });
+}
+
+// The goals arrived 1.1 s after the section opened and pushed it down 36 px,
+// 116 px on a phone. Each tap then moved the sections below it twice.
+for (const width of [1280, 390]) {
+  test(`the pace calculator stays still as its answers arrive, ${width} px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route(/api\/fitness\/(goals|calculator)/, async (route) => {
+      const wait = route.request().url().includes("/goals") ? 2_500 : 700;
+      await new Promise((done) => setTimeout(done, wait));
+      await route.continue();
+    });
+    await page.goto("/fitness?tab=calculators");
+    await page.getByRole("button", { name: "Pace calculator" }).click();
+    const card = page.getByRole("region", { name: "Pace calculator" });
+    await expect(card.getByRole("table", { name: "Paces" })).toBeVisible({
+      timeout: 15_000,
+    });
+    // Where each part starts on the page, below the calculator included.
+    const places = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("table, h6, form button, button, p")]
+          .filter((el) =>
+            /^(Distance|Targets for|Assumptions|Sources|Arithmetic|Good times)/.test(
+              el.textContent ?? "",
+            ),
+          )
+          .concat([...document.querySelectorAll(".MuiTypography-subtitle1")])
+          .map((el) => {
+            const top = el.getBoundingClientRect().top + window.scrollY;
+            return `${el.textContent?.slice(0, 20)} ${Math.round(top)}`;
+          }),
+      );
+    await still(page.getByRole("button", { name: "Good times" }));
+    const opened = await places();
+    await page.waitForTimeout(3_000);
+    expect(await places()).toEqual(opened);
+
+    const calculating = card.getByRole("progressbar");
+    for (const name of [/^Set to my goal/, "Reset to my fitness"]) {
+      await card.getByRole("button", { name }).click();
+      await expect(calculating).toBeVisible();
+      const tapped = await places();
+      await expect(calculating).toHaveCount(0);
+      expect(await places()).toEqual(tapped);
+    }
+  });
+}
+
+test("a section opened by hand does not scroll the page, even with its link in the address", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators#calculators-calculator");
+  const calculator = page.getByRole("button", { name: "Pace calculator" });
+  await expect(calculator).toHaveAttribute("aria-expanded", "false", {
+    timeout: 15_000,
+  });
+  await calculator.scrollIntoViewIfNeeded();
+  const top = () =>
+    calculator.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const before = await top();
+  expect(before).not.toBe(96);
+  await calculator.click();
+  await expect(page.getByRole("table", { name: "Paces" })).toBeVisible();
+  // Past the accordion's transition, which scrolls again when it ends.
+  await page.waitForTimeout(1_000);
+  expect(await top()).toBe(before);
+});
+
+// A click within moments of the hover closed the meaning it should show.
+test("a pace heading's meaning stays after a click, and shows on focus", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators&open=calculator");
+  const table = page.getByRole("table", { name: "Paces" });
+  await expect(table).toBeVisible({ timeout: 15_000 });
+  const info = table.getByRole("button", { name: "What Race, Riegel means" });
+  const tip = page.getByRole("tooltip");
+  await calculatorSettled(page);
+  await info.hover();
+  await expect(tip).toContainText("Riegel");
+  await info.click();
+  await page.waitForTimeout(500);
+  await expect(tip).toContainText("Riegel");
+  await page.getByText("Paces", { exact: true }).click();
+  await expect(tip).toHaveCount(0);
+
+  // A real Tab: Firefox and WebKit do not count a script's focus after a
+  // click as keyboard focus.
+  await table.getByRole("button", { name: "What Per km means" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(info).toBeFocused();
+  await expect(tip).toContainText("Riegel");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(500);
+  await expect(tip).toContainText("Riegel");
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  // MUI hid a tapped meaning 1.5 s after the finger lifted.
+  test("a pace heading's meaning stays until a tap elsewhere", async ({
+    page,
+  }) => {
+    await page.goto("/fitness?tab=calculators&open=calculator");
+    const table = page.getByRole("table", { name: "Paces" });
+    await expect(table).toBeVisible({ timeout: 15_000 });
+    const tip = page.getByRole("tooltip");
+    const info = table.getByRole("button", { name: "What Distance means" });
+    await calculatorSettled(page);
+    await info.tap();
+    await expect(tip).toContainText("The length of a piece of the race");
+    await page.waitForTimeout(2_500);
+    await expect(tip).toContainText("The length of a piece of the race");
+    await page.getByText("Paces", { exact: true }).tap();
+    await expect(tip).toHaveCount(0);
+  });
+});
+
 // A what-if race shows beside current fitness, and one button goes back.
 test("the pace calculator compares a what-if race with now and resets", async ({
   page,

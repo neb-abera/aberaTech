@@ -11,6 +11,7 @@ import SignInToSee from "../../progress/components/SignInToSee";
 import {
   ApiError,
   type FitnessMe,
+  fetchGoals,
   fetchMe,
   fetchSummary,
   type Summary,
@@ -22,7 +23,10 @@ import DataPanel from "./DataPanel";
 import EffortsCard from "./EffortsCard";
 import GoalsPanel from "./GoalsPanel";
 import LessonsCard from "./LessonsCard";
-import PaceCalculatorCard from "./PaceCalculatorCard";
+import PaceCalculatorCard, {
+  type GoalRace,
+  goalRaces,
+} from "./PaceCalculatorCard";
 import Part from "./Part";
 import PlacesCard from "./PlacesCard";
 import PlanResearchCard from "./PlanResearchCard";
@@ -252,6 +256,25 @@ export default function FitnessPanel() {
       .catch(() => setFailed(true));
   }, [reloadSummary, loadPlan]);
 
+  // Read when the tab opens, ahead of the calculator's own section, which
+  // waits for them. A failed read leaves the goals it had.
+  const [races, setRaces] = React.useState<GoalRace[] | null>(null);
+  const calculating =
+    me?.signedIn === true && visited.has(TAB_SLUGS.indexOf("calculators"));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: goalsVersion asks again
+  React.useEffect(() => {
+    if (!calculating) return;
+    const controller = new AbortController();
+    fetchGoals(controller.signal)
+      .then((read) =>
+        setRaces(goalRaces(read.sections.flatMap((section) => section.rows))),
+      )
+      .catch(() => {
+        if (!controller.signal.aborted) setRaces((had) => had ?? []);
+      });
+    return () => controller.abort();
+  }, [calculating, goalsVersion]);
+
   if (failed) {
     return (
       <Alert severity="error">
@@ -361,7 +384,7 @@ export default function FitnessPanel() {
             />
           </Part>
           <Part title="Pace calculator" {...part("calculators", "calculator")}>
-            <PaceCalculatorCard summary={summary} />
+            <PaceCalculatorCard summary={summary} goals={races} />
           </Part>
           <Part
             title="Today's training paces (Daniels)"
