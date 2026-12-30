@@ -311,15 +311,14 @@ public sealed class LoseItPlanTests
         var rates = await client.GetFromJsonAsync<JsonElement>("/api/fitness/resting-rates", ct);
         Assert.Equal(["2026-06-01", "2026-05-01"], rates.EnumerateArray().Select(r => r.GetProperty("date").GetString()));
 
-        Assert.Contains("50% of the resting rate measured on 2026-06-01, 1,800", await EnergyLow());
+        Assert.Contains("Food less exercise is 50% of the resting rate of 1,800, measured on 2026-06-01.", await Notes());
 
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/fitness/resting-rates/{rates[0].GetProperty("id").GetGuid()}", ct)).StatusCode);
-        Assert.Contains("measured on 2026-05-01, 1,750", await EnergyLow());
+        Assert.Contains("Food less exercise is 51% of the resting rate of 1,750, measured on 2026-05-01.", await Notes());
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/fitness/resting-rates/{Guid.NewGuid()}", ct)).StatusCode);
 
-        async Task<string> EnergyLow() =>
-            (await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", ct)).GetProperty("highlights").EnumerateArray()
-                .Single(h => h.GetProperty("kind").GetString() == "energy-low").GetProperty("evidence").GetString()!;
+        async Task<string?[]> Notes() =>
+            [.. (await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", ct)).GetProperty("calories").GetProperty("notes").EnumerateArray().Select(n => n.GetString())];
     }
 
     [Theory]
