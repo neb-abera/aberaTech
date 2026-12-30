@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 // /fitness as its owner uses it: the tabs live in the address, a Garmin
 // export goes in through the Data tab and shows up as an activity, and a
@@ -392,16 +392,49 @@ test("a filing keeps today's forecasts, read only, under each goal", async ({
   );
 });
 
+// The trends section is empty with no activity on file, so a test that reads it
+// brings a run of its own and takes it away again.
+async function importRun(page: Page, name: string, date: string) {
+  await page.goto("/fitness?tab=data&open=intake");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose files" }).click();
+  await (await chooser).setFiles({
+    name: "e2e-run.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
+        `Running,${date} 05:12:00,${name},5.00,00:31:20,150,160`,
+      ].join("\n"),
+    ),
+  });
+  await expect(
+    page.getByRole("alert").filter({ hasText: "e2e-run.csv" }),
+  ).toContainText(/1 activities, 1 new/);
+}
+
+async function removeRun(page: Page, name: string, date: string) {
+  await page.goto("/fitness?tab=data&open=intake");
+  page.once("dialog", (dialog) => dialog.accept());
+  const remove = page.getByRole("button", {
+    name: `Remove ${name} of ${date}`,
+  });
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+}
+
 // The weight plan is an input on the bodyweight goal page. The Bodyweight
 // forecast reads it with the weigh-ins since it began, and shows its
 // arithmetic. The test logs its own weigh-ins and clears the plan and the
 // goal weight before it ends.
 test("a weight plan is saved, and the Bodyweight forecast shows its date and arithmetic", async ({
   page,
-}) => {
+}, info) => {
   const iso = (daysAgo: number) =>
     new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
   const began = iso(21);
+  const name = `E2E weight ${info.project.name}`;
+  await importRun(page, name, iso(3));
 
   // A goal weight and two weigh-ins three weeks apart: 79.4 kg, then 78.0 kg.
   const patched = await page.request.patch("/api/fitness/settings", {
@@ -490,6 +523,7 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     },
   });
   expect(cleared.status()).toBe(204);
+  await removeRun(page, name, iso(3));
 });
 
 // The box posts Lose It's export, and the trends open on one Calories line.
@@ -506,22 +540,7 @@ test("the calories line reads Lose It's days against the budget and a measured r
   };
   const name = `E2E calories ${info.project.name}`;
 
-  await page.goto("/fitness?tab=data&open=intake");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Choose files" }).click();
-  await (await chooser).setFiles({
-    name: "e2e-calories.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      [
-        "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
-        `Running,${iso(3)} 05:12:00,${name},5.00,00:31:20,150,160`,
-      ].join("\n"),
-    ),
-  });
-  await expect(
-    page.getByRole("alert").filter({ hasText: "e2e-calories.csv" }),
-  ).toContainText(/1 activities, 1 new/);
+  await importRun(page, name, iso(3));
 
   // 1,900 eaten less 500 of exercise is 200 over the budget of 1,200.
   const posted = await page.request.post("/api/devbox/loseit", {
@@ -580,13 +599,7 @@ test("the calories line reads Lose It's days against the budget and a measured r
     .click();
   await expect(card).not.toContainText("1,750 kcal a day");
 
-  await page.goto("/fitness?tab=data&open=intake");
-  page.once("dialog", (dialog) => dialog.accept());
-  const remove = page.getByRole("button", {
-    name: `Remove ${name} of ${iso(3)}`,
-  });
-  await remove.click();
-  await expect(remove).toHaveCount(0);
+  await removeRun(page, name, iso(3));
 });
 
 // The pace calculator on the Calculators tab: one race in, its equivalents and the
