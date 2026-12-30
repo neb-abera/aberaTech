@@ -429,6 +429,7 @@ async function removeRun(page: Page, name: string, date: string) {
 // goal weight before it ends.
 test("a weight plan is saved, and the Bodyweight forecast shows its date and arithmetic", async ({
   page,
+  browser,
 }, info) => {
   const iso = (daysAgo: number) =>
     new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
@@ -499,7 +500,7 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   });
   const row = trends.getByRole("button", { name: /^Weight/ });
   await expect(row).toContainText(
-    /[\d.]+ kg, 74\.8 kg about \d+ \w+( \d{4})? at [\d.]+ kg a week/,
+    /Trend [\d.]+ kg, 74\.8 kg about \d+ \w+( \d{4})? at [\d.]+ kg a week/,
     { timeout: 15_000 },
   );
   await row.click();
@@ -513,6 +514,22 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   );
   await expect(rates.getByRole("row", { name: /^Plan/ })).toContainText("0.68");
   await expect(rates.getByRole("row", { name: /^Scale so far/ })).toBeVisible();
+
+  // On a touch screen, a tap on the chart leaves its values on the screen.
+  const phone = await browser.newContext({
+    baseURL: info.project.use.baseURL,
+    storageState: await page.context().storageState(),
+    viewport: { width: 393, height: 852 },
+    hasTouch: true,
+  });
+  const touched = await phone.newPage();
+  await touched.goto("/fitness?tab=training&open=trends");
+  await touched
+    .getByRole("button", { name: /^Weight/ })
+    .tap({ timeout: 15_000 });
+  await touched.getByRole("img", { name: /three paths to 74\.8 kg$/ }).tap();
+  await expect(touched.getByTestId("hover-readout")).toContainText("Expected");
+  await phone.close();
 
   // Put the profile back as it was found.
   const cleared = await page.request.patch("/api/fitness/settings", {

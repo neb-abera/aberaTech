@@ -40,7 +40,7 @@ public sealed class WeightTrajectoryTests
         Assert.Equal(Lb(1.4), read.Paths[2].LbPerWeek, precision: 6);
 
         var kg = BodyMass.Kg(state.RateLbPerWeek).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-        Assert.Equal($"77.2 kg, 72 kg about {read.Paths[0].On!.Value.Day} December at {kg} kg a week", read.Reading);
+        Assert.Equal($"Trend 77.2 kg, 72 kg about {read.Paths[0].On!.Value.Day} December at {kg} kg a week", read.Reading);
         Assert.Equal(weighIns, read.WeighIns);
     }
 
@@ -76,7 +76,7 @@ public sealed class WeightTrajectoryTests
 
         var read = Read(weighIns);
         // 6.0 ÷ (20.1 ÷ 27.6) = 8.2 weeks after 11 November.
-        Assert.Equal("78.0 kg, 72 kg about 8 January at 0.73 kg a week", read.Reading);
+        Assert.Equal("Trend 78.0 kg, 72 kg about 8 January at 0.73 kg a week", read.Reading);
         Assert.Equal(["Expected", "Plan"], read.Paths.Select(p => p.Name));
         Assert.Contains("Your own rate counts from a weigh-in on or after 15 November. Until then the expected rate is 73% of your plan, what dieters reach.", read.Notes);
     }
@@ -137,7 +137,7 @@ public sealed class WeightTrajectoryTests
     {
         var read = Read(Falling(4.2, 0, 7, 14));
 
-        Assert.Equal("71.6 kg, and your goal of 72 kg is reached", read.Reading);
+        Assert.Equal("Trend 71.6 kg, and your goal of 72 kg is reached", read.Reading);
         Assert.Empty(read.Paths);
         Assert.Equal(3, read.WeighIns.Count);
     }
@@ -148,7 +148,7 @@ public sealed class WeightTrajectoryTests
         // Up 1 kg a week over 29 days outweighs the published rate.
         var read = Read(Falling(-1, 0, 4, 8, 12, 16, 20, 24, 28));
 
-        Assert.Equal("84.0 kg, not falling, so 72 kg has no date", read.Reading);
+        Assert.Equal("Trend 84.0 kg, not falling, so 72 kg has no date", read.Reading);
         Assert.Null(read.Paths[0].On);
         Assert.Null(read.Paths[0].Latest);
         Assert.NotNull(read.Paths[1].On);
@@ -162,8 +162,8 @@ public sealed class WeightTrajectoryTests
     {
         var weighIns = Falling(1.4, 0, 3, 7, 10);
 
-        Assert.StartsWith("78.0 kg, ", Read(weighIns, new LocalDate(2026, 11, 18)).Reading);
-        Assert.StartsWith("78.0 kg on 11 November, ", Read(weighIns, new LocalDate(2026, 11, 19)).Reading);
+        Assert.StartsWith("Trend 78.0 kg, ", Read(weighIns, new LocalDate(2026, 11, 18)).Reading);
+        Assert.StartsWith("Trend 78.0 kg on 11 November, ", Read(weighIns, new LocalDate(2026, 11, 19)).Reading);
     }
 
     [Fact]

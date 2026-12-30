@@ -55,7 +55,7 @@ public static class WeightTrajectory
 
         var since = weighIns.Where(w => w.Date >= plan.StartedOn).GroupBy(w => w.Date).Select(g => g.Last()).OrderBy(w => w.Date).ToArray();
         var goal = Text($"{BodyMass.Kg(plan.GoalLb):0.#} kg");
-        var now = Text($"{BodyMass.Kg(state.LevelLb):0.0} kg")
+        var now = Text($"Trend {BodyMass.Kg(state.LevelLb):0.0} kg")
             + (Period.Between(state.LevelOn, today, PeriodUnits.Days).Days > DatedAfterDays ? $" on {When(state.LevelOn)}" : "");
         var trace = WeightForecast.ExplainStart(plan, state, plan.GoalLb);
 

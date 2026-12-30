@@ -76,7 +76,7 @@ const summary = {
 
 /** Invented: 1.4 kg a week from 80 kg, against a plan of 1. */
 const weight: WeightTrajectory = {
-  reading: "77.2 kg, 72 kg about 18 December at 1.10 kg a week",
+  reading: "Trend 77.2 kg, 72 kg about 18 December at 1.10 kg a week",
   notes: ["Two chances in three put it between then and then."],
   goalKg: 72,
   levelOn: "2026-11-15",
@@ -209,7 +209,7 @@ describe("WeekAndTrends", () => {
       .filter((b) => b.hasAttribute("aria-expanded"));
     expect(rows).toHaveLength(5);
     expect(rows[0].textContent).toBe(
-      "Weight 77.2 kg, 72 kg about 18 December at 1.10 kg a week",
+      "Weight Trend 77.2 kg, 72 kg about 18 December at 1.10 kg a week",
     );
     expect(screen.queryByRole("img")).toBeNull();
 
@@ -224,7 +224,7 @@ describe("WeekAndTrends", () => {
     expect(labels).toEqual(
       expect.arrayContaining([
         "Goal 72 kg",
-        "77.2 kg on 15 Nov",
+        "Trend 77.2 kg on 15 Nov",
         "Scale 11 Dec",
         "Expected 18 Dec",
         "Plan 22 Dec",

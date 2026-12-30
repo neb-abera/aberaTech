@@ -341,7 +341,7 @@ function Chart({
         strokeWidth={4}
         paintOrder="stroke"
       >
-        {`${from.kg.toFixed(1)} kg on ${shortDate(from.day)}`}
+        {`Trend ${from.kg.toFixed(1)} kg on ${shortDate(from.day)}`}
       </text>
       <HoverReadout
         width={width}
