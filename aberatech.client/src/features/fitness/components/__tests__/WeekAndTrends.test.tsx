@@ -134,6 +134,45 @@ describe("WeekAndTrends", () => {
     screen.getByText(/4 on an incline, read at their flat-equivalent pace/);
   });
 
+  it("sets what he eats against his budget in one more closed line", () => {
+    render(
+      <WeekAndTrends
+        summary={{
+          ...summary,
+          calories: {
+            reading:
+              "1,800 kcal a day eaten, 600 burned in exercise: on the budget of 1,200",
+            notes: ["Averages of 7 logged days of 7.", "The scale agrees."],
+            steps: [
+              {
+                label: "Food less exercise",
+                expression: "1,800 − 600",
+                value: "1,200 kcal a day",
+                citationId: null,
+              },
+            ],
+          },
+        }}
+      />,
+    );
+
+    const rows = screen
+      .getAllByRole("button")
+      .filter((b) => b.hasAttribute("aria-expanded"));
+    expect(rows).toHaveLength(5);
+    expect(rows[0].textContent).toBe(
+      "Calories 1,800 kcal a day eaten, 600 burned in exercise: on the budget of 1,200",
+    );
+    expect(rows[0].getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("The scale agrees.")).toBeNull();
+
+    fireEvent.click(rows[0]);
+    screen.getByText("Averages of 7 logged days of 7.");
+    screen.getByText("The scale agrees.");
+    fireEvent.click(screen.getByRole("button", { name: /math/i }));
+    screen.getByText("1,200 kcal a day");
+  });
+
   it("shows no plan he never set and no second copy of his goals", () => {
     render(<WeekAndTrends plan={plan} summary={summary} />);
     for (const row of screen.getAllByRole("button")) fireEvent.click(row);

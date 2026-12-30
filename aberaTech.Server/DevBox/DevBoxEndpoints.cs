@@ -180,7 +180,7 @@ public static partial class DevBoxEndpoints
                 return Results.Ok(commands);
             }).RequireRateLimiting(HeartbeatPolicy).AllowAnonymous();
 
-            // The box's read of Lose It's export: the plan, or why it could
+            // The box's read of Lose It's export: the plan and the days, or why it could
             // not read it. A failure that is new reaches the owner's phone.
             routes.MapPost(LoseItPath, async (HttpRequest request, LoseItExport export, DevBoxNotifier notifier) =>
             {
@@ -211,7 +211,7 @@ public static partial class DevBoxEndpoints
                     return Results.UnprocessableEntity(new { outcome = problem });
                 }
 
-                var outcome = await LoseItPlanImport.ApplyAsync(fitness, plan, now, cancellationToken);
+                var outcome = await LoseItPlanImport.ApplyAsync(fitness, plan, LoseItPlanImport.DaysOf(export, plan.StartedOn, today), now, cancellationToken);
                 await cache.EvictFitnessAsync();
                 return Results.Ok(new { outcome });
             }).RequireRateLimiting(HeartbeatPolicy).AllowAnonymous();

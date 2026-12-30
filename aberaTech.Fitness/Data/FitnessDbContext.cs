@@ -21,6 +21,8 @@ public class FitnessDbContext(DbContextOptions<FitnessDbContext> options) : DbCo
     public DbSet<OneDriveConnection> OneDriveConnections => Set<OneDriveConnection>();
 
     public DbSet<DxaScan> DxaScans => Set<DxaScan>();
+    public DbSet<LoseItDay> LoseItDays => Set<LoseItDay>();
+    public DbSet<RestingRate> RestingRates => Set<RestingRate>();
     public DbSet<PredictionFiling> Filings => Set<PredictionFiling>();
 
     /// <summary>
@@ -90,6 +92,8 @@ public class FitnessDbContext(DbContextOptions<FitnessDbContext> options) : DbCo
         modelBuilder.Entity<OneDriveConnection>().Property(c => c.Id).ValueGeneratedNever();
         modelBuilder.Entity<OneDriveConnection>().Property(c => c.ProtectedRefreshToken).HasMaxLength(8192);
         modelBuilder.Entity<DxaScan>().HasIndex(s => s.Date).IsUnique();
+        modelBuilder.Entity<LoseItDay>().HasKey(d => d.Date);
+        modelBuilder.Entity<RestingRate>().HasIndex(r => r.Date).IsUnique();
         modelBuilder.Entity<BodyMetric>().Property(m => m.BodyFatSource).HasMaxLength(16);
         modelBuilder.Entity<SyncState>().HasKey(s => s.Source);
         modelBuilder.Entity<SyncState>().Property(s => s.Source).HasMaxLength(32);

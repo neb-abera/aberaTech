@@ -93,6 +93,11 @@ internal static class DigestReports
             var fat = body.BodyFatPercent is { } percent ? Text($", body fat {percent:0.0}%") : "";
             yield return Text($"Weight: {body.WeightKg:0.0} kg{fat} on {body.Date}.");
         }
+
+        if (summary.Calories is { } calories)
+        {
+            yield return $"Calories: {string.Join(" ", calories.Notes.Prepend(calories.Reading + "."))}";
+        }
     }
 
     private static string Number(double? value, string format) =>

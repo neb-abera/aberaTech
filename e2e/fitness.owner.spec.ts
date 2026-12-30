@@ -6,9 +6,10 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 // without Google (compose.yaml, Fitness__DevelopmentOwner). The activity
 // uploaded here is removed before the test ends.
 
-// The treadmill incline and the weight plan are both fields of the one
-// settings record, and a save writes the record back. Side by side, one
-// test's save could undo the other's, so this file's tests run in order.
+// The treadmill incline and the weight plan, typed or read from Lose It, are
+// fields of the one settings record, and a save writes the record back. Side
+// by side, one test's save could undo the other's, so this file's tests run
+// in order.
 test.describe.configure({ mode: "default" });
 
 test("the open tab is in the address and survives a reload", async ({
@@ -513,6 +514,103 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     },
   });
   expect(cleared.status()).toBe(204);
+});
+
+// The box posts Lose It's export, and the trends open on one Calories line.
+// The figures are invented. The test clears the plan, the resting rate, and
+// its run before it ends. The stored days mean nothing without a plan.
+test("the calories line reads Lose It's days against the budget and a measured resting rate", async ({
+  page,
+}, info) => {
+  const iso = (daysAgo: number) =>
+    new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+  const slashed = (daysAgo: number) => {
+    const [year, month, day] = iso(daysAgo).split("-");
+    return `${month}/${day}/${year}`;
+  };
+  const name = `E2E calories ${info.project.name}`;
+
+  await page.goto("/fitness?tab=data&open=intake");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose files" }).click();
+  await (await chooser).setFiles({
+    name: "e2e-calories.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
+        `Running,${iso(3)} 05:12:00,${name},5.00,00:31:20,150,160`,
+      ].join("\n"),
+    ),
+  });
+  await expect(
+    page.getByRole("alert").filter({ hasText: "e2e-calories.csv" }),
+  ).toContainText(/1 activities, 1 new/);
+
+  // 1,900 eaten less 500 of exercise is 200 over the budget of 1,200.
+  const posted = await page.request.post("/api/devbox/loseit", {
+    headers: { Authorization: "Bearer development-heartbeat-token" },
+    data: {
+      profile: `Name,Value\nStart Date,${slashed(8)}\nGoal Weight,165`,
+      dailyCalories: [
+        "Date,Food cals,Exercise cals,Budget cals,EER",
+        ...[8, 7, 6, 5, 4, 3, 2].map(
+          (daysAgo) => `${slashed(daysAgo)},1900,500,1200,2200`,
+        ),
+      ].join("\n"),
+    },
+  });
+  expect(posted.status(), await posted.text()).toBe(200);
+
+  // The resting rate is a dated measurement, logged and kept.
+  await page.goto("/fitness?tab=data&open=intake");
+  const card = page.locator(".MuiCard-root").filter({
+    has: page.getByRole("heading", { name: "Resting metabolic rate" }),
+  });
+  await card.getByLabel("Test date").fill(iso(8));
+  await card.getByLabel("Resting rate (kcal a day)").fill("1,750");
+  await card.getByRole("button", { name: "Save rate" }).click();
+  await expect(card).toContainText(`${iso(8)}: 1,750 kcal a day, in use`);
+
+  await page.goto("/fitness?tab=training&open=trends");
+  const trends = page.getByRole("region", {
+    name: "This week and your trends",
+  });
+  const row = trends.getByRole("button", { name: /^Calories/ });
+  await expect(row).toContainText(
+    "1,900 kcal a day eaten, 500 burned in exercise: 200 over the budget of 1,200",
+    { timeout: 15_000 },
+  );
+  await row.click();
+  await expect(trends).toContainText(
+    `Averages of 7 logged days of 7, ${iso(8)} to ${iso(2)}.`,
+  );
+  await expect(trends).toContainText(
+    "Exercise calories are Lose It's estimates.",
+  );
+
+  // Put everything back as it was found.
+  const cleared = await page.request.patch("/api/fitness/settings", {
+    data: {
+      weightPlanKgPerWeek: null,
+      weightPlanStartedOn: null,
+      goalWeightKg: null,
+    },
+  });
+  expect(cleared.status()).toBe(204);
+  await page.goto("/fitness?tab=data&open=intake");
+  await card
+    .getByRole("button", { name: `Remove the resting rate of ${iso(8)}` })
+    .click();
+  await expect(card).not.toContainText("1,750 kcal a day");
+
+  await page.goto("/fitness?tab=data&open=intake");
+  page.once("dialog", (dialog) => dialog.accept());
+  const remove = page.getByRole("button", {
+    name: `Remove ${name} of ${iso(3)}`,
+  });
+  await remove.click();
+  await expect(remove).toHaveCount(0);
 });
 
 // The pace calculator on the Calculators tab: one race in, its equivalents and the

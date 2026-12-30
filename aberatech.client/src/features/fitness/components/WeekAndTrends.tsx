@@ -9,6 +9,7 @@ import { localToday, plannedThisWeek, type RunPlan } from "../core/runPlan";
 import { AerobicTrendChart } from "./charts";
 import EnduranceTrend, { enduranceTotals } from "./EnduranceTrend";
 import LoadTrend, { loadVerdict } from "./LoadTrend";
+import MathPanel from "./MathPanel";
 import TakeawaysCard from "./TakeawaysCard";
 import TrendRow from "./TrendRow";
 
@@ -16,7 +17,7 @@ import TrendRow from "./TrendRow";
 export const TREND_MONTHS = 2;
 export const TREND_RUNS = 4;
 
-/** What to do first, then the four trends behind it, closed, each with its number. */
+/** What to do first, then the numbers behind it, one closed row each. */
 export default function WeekAndTrends({
   summary,
   plan,
@@ -44,6 +45,16 @@ export default function WeekAndTrends({
       <TakeawaysCard summary={summary} />
 
       <div>
+        {summary.calories && (
+          <TrendRow title="Calories" reading={summary.calories.reading}>
+            {summary.calories.notes.map((note) => (
+              <Typography key={note} variant="body2" sx={{ mb: 1 }}>
+                {note}
+              </Typography>
+            ))}
+            <MathPanel steps={summary.calories.steps} />
+          </TrendRow>
+        )}
         <TrendRow
           title="Endurance"
           reading={`${Math.round(volume.last7)} min in the last 7 days, ${Math.round(volume.perWeek28)} a week over 28${planned === null ? "" : `, ${Math.round(planned)} planned this week, Sunday to Saturday`}`}
