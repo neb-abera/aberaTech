@@ -118,4 +118,45 @@ describe("RestingRateCard", () => {
     expect((fetch.mock.calls[1][1] as RequestInit).method).toBe("DELETE");
     await screen.findByText("2026-05-01: 1,750 kcal a day, in use");
   });
+
+  it("keeps a test the server would not remove and says why", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json(two))
+      .mockResolvedValueOnce(
+        new Response("No rate has that id.", { status: 404 }),
+      );
+    const onSaved = vi.fn();
+    render(<RestingRateCard onSaved={onSaved} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Remove the resting rate of 2026-11-02",
+      }),
+    );
+
+    await screen.findByRole("alert");
+    screen.getByText("No rate has that id.");
+    screen.getByText("2026-11-02: 1,800 kcal a day, in use");
+    expect(onSaved).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("still takes a test when the list cannot be read", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(json({ id: "rate-2" }))
+      .mockResolvedValueOnce(json(two));
+    render(<RestingRateCard onSaved={() => {}} />);
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+
+    fireEvent.change(screen.getByLabelText("Resting rate (kcal a day)"), {
+      target: { value: "1800" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save rate" }));
+
+    await screen.findByText("2026-11-02: 1,800 kcal a day, in use");
+  });
 });

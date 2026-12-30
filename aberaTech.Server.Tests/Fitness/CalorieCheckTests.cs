@@ -112,6 +112,10 @@ public sealed class CalorieCheckTests
     }
 
     [Fact]
+    public void One_logged_day_is_a_day_and_not_days() =>
+        Assert.Equal("1 full day logged from 2026-12-14 to 2026-12-20, and a reading needs 3", Read(Days(1)).Reading);
+
+    [Fact]
     public void Days_read_over_a_week_ago_raise_no_warning()
     {
         var days = Enumerable.Range(8, 7).Select(i => Day(Today.PlusDays(-i), 4000)).ToArray();
@@ -136,6 +140,16 @@ public sealed class CalorieCheckTests
         Assert.Equal("Eating 500 kcal a day over the budget", finding.Headline);
         Assert.Equal("2,300 eaten less 600 of exercise is 1,700, against a budget of 1,200, over 3 logged days from 2026-11-01 to 2026-11-03. That leaves a deficit of 600 kcal a day, and the plan is 1,100.", finding.Evidence);
         Assert.False(finding.Positive);
+    }
+
+    /// <summary>3,500 eaten against 2,300 + 600 burned: the finding and the note both say gain.</summary>
+    [Fact]
+    public void Eating_more_than_is_burned_is_a_surplus_and_a_gain()
+    {
+        var read = Read(Days(7, 3500), lean: Lean);
+
+        Assert.EndsWith("That leaves a surplus of 600 kcal a day, and the plan is 1,100.", Assert.Single(read.Findings).Evidence);
+        Assert.Contains(read.Notes, n => n.StartsWith("The log predicts a gain of 0.5 to 0.6 kg a week. "));
     }
 
     [Fact]
@@ -202,7 +216,7 @@ public sealed class CalorieCheckTests
     public void Enough_food_is_a_note_and_no_scan_says_what_is_missing()
     {
         Assert.Contains(Read(Days(7), lean: Lean).Notes, n => n.StartsWith("Food less exercise is 20.0 kcal per kg of fat-free mass a day (DXA scan 2026-11-01). In 12 trained men endurance power fell at 17"));
-        Assert.Contains("Food per kg of fat-free mass needs a DXA scan on the Data tab.", Read(Days(7)).Notes);
+        Assert.Contains("Food per kg of fat-free mass needs a DXA scan with a weight, on the Data tab.", Read(Days(7)).Notes);
     }
 
     // Check 1: is the deficit real?
@@ -247,6 +261,17 @@ public sealed class CalorieCheckTests
         Assert.Contains(read.Notes, n => n.StartsWith("The log predicts a loss of ")
             && n.EndsWith("The scale cannot check it yet: 2 weigh-ins since the plan began, over 5 days. It needs one on or after 2026-12-24."));
         Assert.Contains(Read(Days(40), [], Lean).Notes, n => n.EndsWith("The scale cannot check it yet: no weigh-in since the plan began."));
+    }
+
+    /// <summary>One weigh-in before the plan, one five weeks old, and one of two days ago: the check has one to read.</summary>
+    [Fact]
+    public void A_weigh_in_before_the_plan_or_the_window_is_not_counted()
+    {
+        DatedValue[] weighIns = [new(new LocalDate(2026, 10, 20), 185), new(new LocalDate(2026, 11, 14), 181), new(new LocalDate(2026, 12, 19), 177)];
+
+        Assert.Contains(Read(Days(40), weighIns, Lean).Notes, n =>
+            n.EndsWith("The scale cannot check it yet: 1 weigh-in in the last 28 days. It needs one on or after 2027-01-02."));
+        Assert.Contains(Read(Days(40), weighIns[..1], Lean).Notes, n => n.EndsWith("The scale cannot check it yet: no weigh-in since the plan began."));
     }
 
     /// <summary>A line through old weigh-ins says nothing about this week.</summary>
