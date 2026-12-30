@@ -102,6 +102,113 @@ public sealed class SummaryEndpointTests : IDisposable
         Assert.Contains("refused the API key", body);
     }
 
+    /// <summary>
+    /// With the scale unread since 7 June, an old last weigh-in is the read's
+    /// fault as far as the site can tell, so it asks for the read alone.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "No weigh-in for", "has not been read")]
+    [InlineData(true, "has not been read", "No weigh-in for")]
+    public async Task An_unread_scale_takes_the_place_of_a_missing_weigh_in(bool unread, string said, string unsaid)
+    {
+        await _app.SeedAsync(FitnessSeed.AthleteAsync);
+        await _app.SeedAsync(async database =>
+        {
+            var settings = database.Settings.Single();
+            settings.WeightPlanStartedOn = new NodaTime.LocalDate(2026, 4, 1);
+            settings.WeightPlanKgPerWeek = 0.5;
+            settings.GoalWeightKg = 70;
+            database.BodyMetrics.RemoveRange(database.BodyMetrics.Where(m => m.Date > new NodaTime.LocalDate(2026, 6, 2)));
+            database.SyncStates.Add(new aberaTech.Fitness.Data.SyncState
+            {
+                Source = aberaTech.Fitness.Sync.WithingsScaleImport.SyncSource,
+                LastRunAt = FitnessApp.Now,
+                LastSuccessAt = unread ? FitnessApp.Now - NodaTime.Duration.FromDays(8) : FitnessApp.Now,
+                LastOutcome = "The box could not read Withings: the read did not run"
+            });
+            await database.SaveChangesAsync();
+        });
+        using var client = _app.Factory.CreateClient();
+
+        var body = await client.GetStringAsync("/api/fitness/digest");
+
+        Assert.Contains(said, body);
+        Assert.DoesNotContain(unsaid, body);
+    }
+
+    /// <summary>
+    /// Bottom line up front. The takeaways used to be the last block of the
+    /// digest, under a table of goals, so the reader met them last.
+    /// </summary>
+    [Fact]
+    public async Task The_digest_opens_with_the_bottom_line_and_leaves_the_goals_out()
+    {
+        await _app.SeedAsync(FitnessSeed.AthleteAsync);
+        using var client = _app.Factory.CreateClient();
+
+        using var digest = JsonDocument.Parse(await client.GetStringAsync("/api/fitness/digest"));
+        var lines = digest.RootElement.GetProperty("lines").EnumerateArray().Select(l => l.GetString()).ToArray();
+
+        Assert.Equal("BOTTOM LINE", lines[2]);
+        Assert.True(Array.IndexOf(lines, "ACT ON") < Array.IndexOf(lines, "NUMBERS"));
+        Assert.DoesNotContain(lines, l => l!.StartsWith("GOALS", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l!.Contains("plan 160", StringComparison.Ordinal));
+    }
+
+    /// <summary>The page and the copied text are one report: same findings, same order.</summary>
+    [Fact]
+    public async Task The_summary_carries_the_digest_it_is_read_with()
+    {
+        await _app.SeedAsync(FitnessSeed.AthleteAsync);
+        using var client = _app.Factory.CreateClient();
+
+        using var summary = JsonDocument.Parse(await client.GetStringAsync("/api/fitness/summary"));
+        using var digest = JsonDocument.Parse(await client.GetStringAsync("/api/fitness/digest"));
+
+        var carried = summary.RootElement.GetProperty("digest");
+        Assert.Empty(JsonDifference.Between(digest.RootElement, carried));
+
+        var positives = summary.RootElement.GetProperty("highlights").EnumerateArray()
+            .Select(h => h.GetProperty("positive").GetBoolean()).ToArray();
+        Assert.Equal(positives.OrderBy(p => p), positives);
+    }
+
+    /// <summary>
+    /// The nudge to lock a prediction read only the older ledger, so it kept
+    /// asking after a whole forecast had been filed.
+    /// </summary>
+    [Fact]
+    public async Task A_filed_forecast_that_is_not_due_yet_silences_the_empty_ledger()
+    {
+        await _app.SeedAsync(FitnessSeed.AthleteAsync);
+        await _app.SeedAsync(async database =>
+        {
+            database.Predictions.RemoveRange(database.Predictions);
+            await database.SaveChangesAsync();
+        });
+        using (var before = _app.Factory.CreateClient())
+        {
+            Assert.Contains("ledger-empty", await before.GetStringAsync("/api/fitness/summary"));
+        }
+
+        using var filed = new FitnessApp();
+        await filed.SeedAsync(FitnessSeed.AthleteAsync);
+        await filed.SeedAsync(async database =>
+        {
+            database.Predictions.RemoveRange(database.Predictions);
+            database.Filings.Add(new aberaTech.Fitness.Data.PredictionFiling
+            {
+                Id = Guid.NewGuid(),
+                FiledAt = FitnessApp.Now,
+                FiledOn = new NodaTime.LocalDate(2026, 6, 15),
+                Json = """{"version":1,"dueOn":"2028-12-31","rows":[]}"""
+            });
+            await database.SaveChangesAsync();
+        });
+        using var after = filed.Factory.CreateClient();
+        Assert.DoesNotContain("ledger-empty", await after.GetStringAsync("/api/fitness/summary"));
+    }
+
     [Fact]
     public async Task One_summary_costs_a_fixed_handful_of_commands_however_long_the_log()
     {
@@ -119,14 +226,14 @@ public sealed class SummaryEndpointTests : IDisposable
         // log and the AFT results again, three more. It was eighteen, most of
         // them re-reading the same activities. The sync states are one more,
         // for a source that stopped syncing. The DXA scans that set the
-        // scale's body fat offset are one more (since 2026-12-16).
-        Assert.Equal(12, _app.Commands.Count);
+        // scale's body fat offset are one more (since 2026-12-16). The newest
+        // filed forecast is one more (since 2026-12-29).
+        Assert.Equal(13, _app.Commands.Count);
     }
 
     [Theory]
-    // The digest reads the summary's ten, plus when the iPhone last sent
-    // weigh-ins (since 2026-12-09) and the DXA scans (since 2026-12-16).
-    [InlineData("/api/fitness/digest", 12)]
+    // The digest is part of the summary, so it reads the same thirteen.
+    [InlineData("/api/fitness/digest", 13)]
     public async Task The_pages_written_from_the_same_log_read_it_once_too(string path, int commands)
     {
         await _app.SeedAsync(FitnessSeed.AthleteAsync);

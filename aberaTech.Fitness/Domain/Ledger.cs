@@ -21,7 +21,7 @@ public static class Ledger
     /// <summary>A test this close with nothing locked is the nudge.</summary>
     public const int NudgeWindowDays = 120;
 
-    public static IReadOnlyList<Highlight> Highlights(IReadOnlyList<LedgerEntry> entries, LocalDate? nextTest, LocalDate today)
+    public static IReadOnlyList<Highlight> Highlights(IReadOnlyList<LedgerEntry> entries, LocalDate? nextTest, LocalDate today, bool filedAhead = false)
     {
         var highlights = new List<Highlight>();
 
@@ -34,7 +34,7 @@ public static class Ledger
                 Positive: false));
         }
 
-        var pending = entries.Any(e => e.ActualSeconds is null && e.TargetDate > today);
+        var pending = filedAhead || entries.Any(e => e.ActualSeconds is null && e.TargetDate > today);
         if (!pending)
         {
             var when = nextTest is { } test && test > today && test <= today.PlusDays(NudgeWindowDays)
@@ -42,7 +42,7 @@ public static class Ledger
                 : "";
             highlights.Add(new Highlight("ledger-empty",
                 "Nothing locked in the prediction ledger",
-                when + "lock the model's 2-mile for the next test in the run time forecast on the Calculators tab, so it can be scored when the time comes. A forecast nobody wrote down was never a forecast.",
+                when + "lock the model's 2-mile for the next test in the run time forecast on the Calculators tab, so it can be scored after the test.",
                 Positive: false));
         }
 
@@ -52,7 +52,7 @@ public static class Ledger
             var inside = scored.Count(e => Math.Abs(e.ActualSeconds!.Value - e.PredictedSeconds) / e.PredictedSeconds <= 0.03);
             highlights.Add(new Highlight("ledger-record",
                 Text($"{scored.Length} predictions scored; {inside} within 3%"),
-                Text($"Median miss {Median(scored.Select(e => Math.Abs(e.ActualSeconds!.Value - e.PredictedSeconds) / e.PredictedSeconds)):0.0%}. The intervals are what to judge the model on, not the point."),
+                Text($"Median miss {Median(scored.Select(e => Math.Abs(e.ActualSeconds!.Value - e.PredictedSeconds) / e.PredictedSeconds)):0.0%}."),
                 Positive: inside * 2 >= scored.Length));
         }
 

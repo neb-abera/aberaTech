@@ -15,7 +15,7 @@ public sealed class HighlightsTests
             new MonthlyAerobicPoint(2026, 8, 410, 11)
         };
 
-        var highlights = Highlights.Build(trend, [], 160, []);
+        var highlights = Highlights.Build(trend, [], []);
 
         var gain = Assert.Single(highlights, h => h.Kind == "aerobic-gain");
         Assert.True(gain.Positive);
@@ -32,7 +32,7 @@ public sealed class HighlightsTests
             new MonthlyAerobicPoint(2026, 5, 478, 2)
         };
 
-        var highlights = Highlights.Build(trend, [], 160, []);
+        var highlights = Highlights.Build(trend, [], []);
 
         var loss = Assert.Single(highlights, h => h.Kind == "aerobic-loss");
         Assert.False(loss.Positive);
@@ -47,41 +47,63 @@ public sealed class HighlightsTests
             new MonthlyAerobicPoint(2026, 8, 407, 6)
         };
 
-        Assert.DoesNotContain(Highlights.Build(trend, [], 160, []),
+        Assert.DoesNotContain(Highlights.Build(trend, [], []),
             h => h.Kind is "aerobic-gain" or "aerobic-loss");
     }
 
-    [Fact]
-    public void Empty_weeks_produce_a_warning_streak()
+    /// <summary>Daily minutes ending on a Wednesday: a total for each 28-day block, on six days of each.</summary>
+    private static DayMinutes[] Blocks(double before, double recent)
     {
-        var monday = new LocalDate(2026, 8, 3);
-        var weeks = new[]
-        {
-            new WeekVolume(monday, 120),
-            new WeekVolume(monday.PlusDays(7), 0),
-            new WeekVolume(monday.PlusDays(14), 0)
-        };
+        var today = new LocalDate(2026, 9, 9);
+        int[] trained = [0, 5, 10, 15, 20, 25];
+        return Enumerable.Range(0, 56).Reverse()
+            .Select(back => new DayMinutes(today.PlusDays(-back), trained.Contains(back % 28) ? (back < 28 ? recent : before) / 6 : 0))
+            .ToArray();
+    }
 
-        var highlights = Highlights.Build([], weeks, 160, []);
+    [Theory]
+    [InlineData(400, 444, "volume-up", "Endurance volume up 11%")]
+    [InlineData(400, 312, "volume-down", "Endurance volume down 22%")]
+    public void Volume_is_compared_with_his_own_month_before(double before, double recent, string kind, string headline)
+    {
+        var finding = Assert.Single(Highlights.Build([], Blocks(before, recent), []));
 
-        var gap = Assert.Single(highlights, h => h.Kind == "volume-gap");
-        Assert.Contains("2 straight weeks", gap.Headline);
+        Assert.Equal(kind, finding.Kind);
+        Assert.Equal(headline, finding.Headline);
+        Assert.Equal(kind == "volume-up", finding.Positive);
+        Assert.Contains($"{recent / 4:0} min a week", finding.Evidence);
+        Assert.Contains($"{before / 4:0} over the 28 before", finding.Evidence);
+        Assert.DoesNotContain("plan", finding.Evidence, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(400, 436)]
+    [InlineData(400, 324)]
+    public void A_small_change_in_volume_stays_quiet(double before, double recent) =>
+        Assert.Empty(Highlights.Build([], Blocks(before, recent), []));
+
+    [Fact]
+    public void A_percentage_of_almost_nothing_is_not_reported()
+    {
+        var days = Blocks(0, 400);
+        days[3] = days[3] with { Minutes = 20 };
+
+        Assert.Empty(Highlights.Build([], days, []));
     }
 
     [Fact]
-    public void Meeting_plan_repeatedly_is_a_streak()
+    public void Two_weeks_without_a_run_or_ruck_is_a_gap_that_names_the_last_one()
     {
-        var monday = new LocalDate(2026, 8, 3);
-        var weeks = new[]
-        {
-            new WeekVolume(monday, 170),
-            new WeekVolume(monday.PlusDays(7), 165),
-            new WeekVolume(monday.PlusDays(14), 180)
-        };
+        var days = Blocks(400, 400);
+        for (var i = days.Length - 14; i < days.Length; i++) days[i] = days[i] with { Minutes = 0 };
 
-        var highlights = Highlights.Build([], weeks, 160, []);
+        // Back 15 days is the last trained day left: Tuesday 25 August.
+        var gap = Assert.Single(Highlights.Build([], days, []));
+        Assert.Equal("volume-gap", gap.Kind);
+        Assert.Equal("No run or ruck in 15 days", gap.Headline);
+        Assert.Contains("Tue 2026-08-25", gap.Evidence);
 
-        Assert.Single(highlights, h => h.Kind == "volume-streak");
+        Assert.Empty(Highlights.Build([], Blocks(0, 0), []));
     }
 
     [Fact]
@@ -89,20 +111,20 @@ public sealed class HighlightsTests
     {
         var history = new[]
         {
-            new E1RmPoint(new LocalDate(2026, 5, 15), "Bench Press (Barbell)", 217),
+            new E1RmPoint(new LocalDate(2026, 6, 15), "Bench Press (Barbell)", 217),
             new E1RmPoint(new LocalDate(2026, 8, 19), "Bench Press (Barbell)", 196),
-            new E1RmPoint(new LocalDate(2026, 4, 10), "Deadlift (Barbell)", 260),
+            new E1RmPoint(new LocalDate(2026, 7, 10), "Deadlift (Barbell)", 260),
             new E1RmPoint(new LocalDate(2026, 8, 20), "Deadlift (Barbell)", 281)
         };
 
-        var highlights = Highlights.Build([], [], 160, history);
+        var highlights = Highlights.Build([], [], history);
 
         Assert.Single(highlights, h => h.Kind == "strength-slide" && h.Headline.Contains("Bench"));
         Assert.Single(highlights, h => h.Kind == "strength-pr" && h.Headline.Contains("Deadlift"));
     }
 }
 
-public sealed class AnchorHighlightTests
+public sealed class RecentHighlightTests
 {
     [Fact]
     public void A_default_anchor_is_a_finding()
@@ -137,25 +159,46 @@ public sealed class AnchorHighlightTests
             new E1RmPoint(new LocalDate(2026, 4, 10), "Deadlift (Barbell)", 127),
         };
 
-        Assert.Contains(Highlights.Build([], [], 160, history), h => h.Kind == "strength-pr");
-        Assert.DoesNotContain(Highlights.Build([], [], 160, history, new LocalDate(2026, 11, 4)), h => h.Kind == "strength-pr");
-        Assert.Contains(Highlights.Build([], [], 160, history, new LocalDate(2026, 4, 20)), h => h.Kind == "strength-pr");
+        Assert.Contains(Highlights.Build([], [], history), h => h.Kind == "strength-pr");
+        Assert.DoesNotContain(Highlights.Build([], [], history, new LocalDate(2026, 11, 4)), h => h.Kind == "strength-pr");
+        Assert.Contains(Highlights.Build([], [], history, new LocalDate(2026, 4, 20)), h => h.Kind == "strength-pr");
     }
 
+    /// <summary>
+    /// The case that started this rule: a squat that rose in a month read as
+    /// "down from peak", because the peak was eight months old.
+    /// </summary>
     [Fact]
-    public void Weeks_with_nothing_logged_count_as_zero_up_to_last_week()
+    public void A_lift_is_compared_with_its_last_twelve_weeks_and_the_best_is_dated()
     {
-        // Two weeks at plan in September, nothing since. In November that is
-        // a gap, not a streak.
-        var weeks = new[]
+        var history = new[]
         {
-            new WeekVolume(new LocalDate(2026, 9, 7), 200),
-            new WeekVolume(new LocalDate(2026, 9, 14), 200),
+            new E1RmPoint(new LocalDate(2026, 4, 10), "Squat (Barbell)", 140),
+            new E1RmPoint(new LocalDate(2026, 11, 12), "Squat (Barbell)", 100),
+            new E1RmPoint(new LocalDate(2026, 12, 10), "Squat (Barbell)", 106),
         };
 
-        var now = Highlights.Build([], weeks, 160, [], new LocalDate(2026, 11, 4));
-        Assert.DoesNotContain(now, h => h.Kind == "volume-streak");
-        Assert.Contains(now, h => h.Kind == "volume-gap");
+        var gain = Assert.Single(Highlights.Build([], [], history, new LocalDate(2026, 12, 17)));
+
+        Assert.Equal("strength-pr", gain.Kind);
+        Assert.Equal("Squat (Barbell): estimated one-rep max up 6%", gain.Headline);
+        Assert.Equal("106.0 kg on 2026-12-10. The best of the 12 weeks before was 100.0 kg on 2026-11-12.", gain.Evidence);
+    }
+
+    [Theory]
+    [InlineData(100.9, false)]
+    [InlineData(101.0, true)]
+    public void A_gain_under_one_percent_is_rounding(double latest, bool reported)
+    {
+        E1RmPoint[] history =
+        [
+            new E1RmPoint(new LocalDate(2026, 11, 12), "Squat (Barbell)", 100),
+            new E1RmPoint(new LocalDate(2026, 12, 10), "Squat (Barbell)", latest),
+        ];
+
+        var kinds = Highlights.Build([], [], history, new LocalDate(2026, 12, 17)).Select(h => h.Kind);
+
+        Assert.Equal(reported, kinds.Contains("strength-pr"));
     }
 
     [Fact]
@@ -167,7 +210,7 @@ public sealed class AnchorHighlightTests
             new MonthlyAerobicPoint(2026, 5, 420, 4),
         };
 
-        Assert.Contains(Highlights.Build(trend, [], 160, []), h => h.Kind == "aerobic-gain");
-        Assert.Empty(Highlights.Build(trend, [], 160, [], new LocalDate(2026, 11, 4)));
+        Assert.Contains(Highlights.Build(trend, [], []), h => h.Kind == "aerobic-gain");
+        Assert.Empty(Highlights.Build(trend, [], [], new LocalDate(2026, 11, 4)));
     }
 }

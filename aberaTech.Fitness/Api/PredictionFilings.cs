@@ -454,6 +454,16 @@ public static class PredictionFilings
         }
     }
 
+    /// <summary>Whether a filing still holds a prediction whose date has not come.</summary>
+    internal static bool HasPending(PredictionFiling? filing, LocalDate today)
+    {
+        if (filing is null || Read(filing) is not { } document) return false;
+        // ISO dates sort as text.
+        var day = Iso(today);
+        return document.Rows.Select(r => r.DueOn).Append(document.DueOn)
+            .Any(due => due is not null && string.CompareOrdinal(due, day) > 0);
+    }
+
     internal static FilingDto Dto(PredictionFiling filing, ScoringEvidence evidence, LocalDate today)
     {
         var document = Read(filing) ?? new FiledPredictionDocument(

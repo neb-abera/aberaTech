@@ -148,21 +148,21 @@ public static class Durability
             {
                 highlights.Add(new Highlight("durability-spike",
                     Text($"This week's load is {acwr:0.0}× the four-week average"),
-                    Text($"Acute {report.AcuteLoad:0.0} over chronic {report.ChronicLoad:0.0}; past {AcwrDanger:0.0} is where injury risk climbs steeply. Hold or cut the week rather than build on it."),
+                    Text($"Acute {report.AcuteLoad:0.0} over chronic {report.ChronicLoad:0.0}; injury risk climbs past {AcwrDanger:0.0}. Hold or cut this week."),
                     Positive: false));
             }
             else if (acwr > AcwrSweetHigh)
             {
                 highlights.Add(new Highlight("durability-ramp",
                     Text($"Load ramping: {acwr:0.00}× the four-week average"),
-                    Text($"Above the {AcwrSweetLow:0.0}–{AcwrSweetHigh:0.0} band. One more step up and it is a spike; a flat week now keeps the chronic load catching up."),
+                    Text($"Above the {AcwrSweetLow:0.0}–{AcwrSweetHigh:0.0} band. Past {AcwrDanger:0.0} is a spike. Hold this week level."),
                     Positive: false));
             }
             else if (acwr < AcwrSweetLow && report.ChronicLoad > 0)
             {
                 highlights.Add(new Highlight("durability-undercut",
                     Text($"Load {acwr:0.00}× the four-week average"),
-                    Text($"Below the {AcwrSweetLow:0.0}–{AcwrSweetHigh:0.0} band. Fine as a planned down week; as a habit it lets the chronic load fall and the next normal week becomes the spike."),
+                    Text($"Below the {AcwrSweetLow:0.0}–{AcwrSweetHigh:0.0} band. A planned easy week reads this way."),
                     Positive: false));
             }
         }
@@ -179,7 +179,7 @@ public static class Durability
         {
             highlights.Add(new Highlight("durability-streak",
                 Text($"{report.ImpactStreakDays} days of running or rucking without a day off"),
-                "Connective tissue adapts slower than the engine; the rest day is where it catches up. Take one before it is taken.",
+                "Take a day off running and rucking. Tendon and bone adapt slower than the heart and lungs.",
                 Positive: false));
         }
 
@@ -187,7 +187,7 @@ public static class Durability
         {
             highlights.Add(new Highlight("durability-steady",
                 Text($"Load carried well: {steady:0.00}× the four-week average"),
-                Text($"Inside the {AcwrSweetLow:0.0}–{AcwrSweetHigh:0.0} band, monotony {(report.Monotony is { } m ? m.ToString("0.0", CultureInfo.InvariantCulture) : "n/a")}, {report.RestDaysLast7} rest days in the last 7. Keep the build to this shape."),
+                Text($"Inside the {AcwrSweetLow:0.0}–{AcwrSweetHigh:0.0} band, {report.RestDaysLast7} rest days in the last 7."),
                 Positive: true));
         }
 

@@ -48,7 +48,11 @@ public static class FitnessReports
         var predictions = await database.Predictions.AsNoTracking().ToListAsync(cancellationToken);
         var syncs = await database.SyncStates.AsNoTracking().ToListAsync(cancellationToken);
 
-        return Summary(history, evidence, predictions, clock.GetCurrentInstant(), syncs);
+        var newestFiling = await database.Filings.AsNoTracking()
+            .OrderByDescending(f => f.FiledAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return Summary(history, evidence, predictions, clock.GetCurrentInstant(), syncs, newestFiling);
     }
 
     /// <summary>The summary, from a log that has already been read.</summary>
@@ -57,7 +61,8 @@ public static class FitnessReports
         ReadinessEvidence evidence,
         IReadOnlyList<LockedPrediction> predictions,
         Instant now,
-        IReadOnlyList<SyncState>? syncs = null)
+        IReadOnlyList<SyncState>? syncs = null,
+        PredictionFiling? newestFiling = null)
     {
         var row = history.Row;
         var settings = SettingsOf(row);
@@ -77,8 +82,7 @@ public static class FitnessReports
 
         var highlights = Highlights.Build(
             trend,
-            weeks.Select(w => new WeekVolume(LocalDatePattern(w.WeekStart), w.Minutes)).ToArray(),
-            settings.PlanMinutesPerWeek,
+            days.Select(d => new DayMinutes(LocalDatePattern(d.Date), d.Minutes)).ToArray(),
             strength.Select(s => new E1RmPoint(LocalDatePattern(s.Date), s.Exercise, s.E1RmKg)).ToArray(),
             today);
 
@@ -98,11 +102,20 @@ public static class FitnessReports
         var (tests, suggestion) = FieldTestsIn(history.Activities, row, today);
         var durability = DurabilityOf(history.Activities, row, today);
 
-        // The anchor's age belongs with the findings it quietly distorts.
+        // Added in any order: Takeaways puts them in the order they are read.
         var findings = highlights.ToList();
-        // A source that stopped syncing leaves every number below stale, so it leads.
-        findings.InsertRange(0, SyncSchedule.StaleFindings(syncs ?? [], now));
-        if (Highlights.Anchor(row.VdotMeasuredOn, today) is { } anchor) findings.Insert(0, anchor);
+        findings.AddRange(SyncSchedule.StaleFindings(syncs ?? [], now));
+        var phoneQuiet = SyncSchedule.PhoneQuiet(syncs ?? [], now);
+        if (phoneQuiet is not null) findings.Add(phoneQuiet);
+        var scaleUnread = SyncSchedule.ScaleUnread(syncs ?? [], now);
+        if (scaleUnread is not null) findings.Add(scaleUnread);
+        findings.AddRange(WeightCheck.Findings(
+            WeightPlanOf(row),
+            evidence.BodyMetrics.Select(m => new DatedValue(m.Date, m.WeightKg * BodyMass.PoundsPerKg)).ToArray(),
+            today,
+            phoneQuiet is not null || scaleUnread is not null));
+        if (Highlights.Anchor(row.VdotMeasuredOn, today) is { } anchor) findings.Add(anchor);
+        if (suggestion is not null) findings.Add(Suggested(suggestion));
         findings.AddRange(Durability.Highlights(durability));
 
         // The ledger's discipline: something locked ahead of the next test,
@@ -111,16 +124,16 @@ public static class FitnessReports
             .Select(l => new LedgerEntry(l.Id, l.MadeOn, l.TargetDate, l.DistanceMeters, l.PredictedSeconds, l.ActualSeconds))
             .OrderBy(l => l.TargetDate)
             .ToArray();
-        findings.AddRange(Ledger.Highlights(ledger, null, today));
+        findings.AddRange(Ledger.Highlights(ledger, null, today, PredictionFilings.HasPending(newestFiling, today)));
 
-        return new SummaryDto(
+        var summary = new SummaryDto(
             settings with { CurrentWeightKg = weight?.WeightKg },
             trend.Select(p => new AerobicPointDto(
                 $"{p.Year:0000}-{p.Month:00}", p.MedianNormalizedSecPerKm, p.RunCount, p.IndoorRuns, p.GradedRuns)).ToArray(),
             weeks,
             days,
             strength,
-            findings.Select(h => new HighlightDto(h.Kind, h.Headline, h.Evidence, h.Positive)).ToArray(),
+            Takeaways.Order(findings).Select(h => new HighlightDto(h.Kind, h.Headline, h.Evidence, h.Positive)).ToArray(),
             paces,
             Dose(measured),
             Steps(SessionMix.Explain(measured, RecentWeeks, sessions, lapSplit)),
@@ -161,6 +174,27 @@ public static class FitnessReports
                 e.Note)).ToArray(),
             (history.Skipped ?? []).Select(s => new SkippedTestDto(s.ActivityId.ToString(), IsoDate(s.Date), s.Name, s.Reason)).ToArray(),
             PlacesOf(history, today));
+
+        return summary with { Digest = DigestReports.Compose(summary, today) };
+    }
+
+    /// <summary>The weight plan he set in Lose It, in the pounds the weight model works in.</summary>
+    internal static WeightPlan? WeightPlanOf(AthleteSettings row) =>
+        row is { WeightPlanStartedOn: { } started, WeightPlanKgPerWeek: { } perWeek, GoalWeightKg: { } goalKg }
+            ? new WeightPlan(started, perWeek * BodyMass.PoundsPerKg, goalKg * BodyMass.PoundsPerKg)
+            : null;
+
+    /// <summary>A test on the log that disagrees with the thresholds in use, as something to act on.</summary>
+    private static Highlight Suggested(ThresholdSuggestion suggestion)
+    {
+        var values = new List<string>();
+        if (suggestion.AetHr is { } aet) values.Add(Text($"aerobic threshold {aet} bpm"));
+        if (suggestion.LtHr is { } lt) values.Add(Text($"lactate threshold {lt} bpm"));
+        if (suggestion.LtSecPerKm is { } pace) values.Add(Text($"lactate threshold pace {Format.Pace(pace)}/km"));
+        return new Highlight("threshold-suggestion",
+            $"A test suggests a new {string.Join(", ", values)}",
+            $"{suggestion.Reason} Apply it on the Data tab.",
+            Positive: false);
     }
 
     private static string IsoDate(LocalDate date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

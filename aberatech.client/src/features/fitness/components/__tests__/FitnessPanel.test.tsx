@@ -37,16 +37,6 @@ function mockOwner() {
       if (path.includes("/api/fitness/summary")) {
         return Promise.resolve(json(emptySummary));
       }
-      if (path.includes("/api/fitness/digest")) {
-        return Promise.resolve(
-          json({
-            date: "2026-09-07",
-            weekStart: "2026-09-07",
-            text: "abera.tech/fitness: week of 2026-09-07",
-            lines: [],
-          }),
-        );
-      }
       return Promise.reject(new Error(`unexpected ${path}`));
     }),
   );
@@ -72,6 +62,12 @@ function json(body: unknown): Response {
 }
 
 const emptySummary = {
+  digest: {
+    date: "2026-09-07",
+    bottomLine: "Fix first: weight loss. On track: aerobic base.",
+    text: "abera.tech/fitness: Monday 2026-09-07",
+    lines: [],
+  },
   settings: {
     referenceHr: 152,
     ltSecondsPerKm: 340,
@@ -230,7 +226,7 @@ describe("FitnessPanel", () => {
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the owner highlights and the deficiency verdict", async () => {
+  it("leads with the findings and keeps the deficiency verdict in its trend", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation((url: RequestInfo | URL) => {
@@ -248,16 +244,6 @@ describe("FitnessPanel", () => {
         if (path.includes("/api/fitness/summary")) {
           return Promise.resolve(json(emptySummary));
         }
-        if (path.includes("/api/fitness/digest")) {
-          return Promise.resolve(
-            json({
-              date: "2026-09-07",
-              weekStart: "2026-09-07",
-              text: "abera.tech/fitness: week of 2026-09-07",
-              lines: [],
-            }),
-          );
-        }
         return Promise.reject(new Error(`unexpected ${path}`));
       }),
     );
@@ -271,6 +257,8 @@ describe("FitnessPanel", () => {
     expect(training.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(training);
     await screen.findByText(/aerobic base up 8%/i);
+    expect(screen.queryByText(/over the 10% deficiency line/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /easy pace at/i }));
     await screen.findByText(/over the 10% deficiency line/i);
     // The paces are a calculator. They sit on the Calculators tab, beside
     // the run time forecast and the pace calculator.

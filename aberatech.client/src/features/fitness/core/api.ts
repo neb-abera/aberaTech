@@ -260,17 +260,16 @@ export interface Durability {
   steps: Step[];
 }
 
-/** The week in one page, as the morning brief sees it. */
+/** The findings as one line and as a page of text. */
 export interface Digest {
   date: string;
-  weekStart: string;
+  bottomLine: string;
   text: string;
   lines: string[];
 }
 
-export const fetchDigest = () => get<Digest>("/api/fitness/digest");
-
 export interface Summary {
+  digest: Digest | null;
   settings: SettingsDto;
   aerobicTrend: AerobicPoint[];
   weeklyVolume: WeekVolume[];

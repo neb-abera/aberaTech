@@ -161,20 +161,14 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
   );
 }
 
-export function VolumeChart({
-  weeks,
-  planMinutes,
-}: {
-  weeks: WeekVolume[];
-  planMinutes: number;
-}) {
+export function VolumeChart({ weeks }: { weeks: WeekVolume[] }) {
   const theme = useTheme();
   if (weeks.length === 0) {
     return null;
   }
 
   const shown = weeks.slice(-26);
-  const top = Math.max(planMinutes * 1.3, ...shown.map((w) => w.minutes));
+  const top = Math.max(1, ...shown.map((w) => w.minutes));
   const y = scale(0, top, HEIGHT - MARGIN.bottom, MARGIN.top);
   const band = (WIDTH - MARGIN.left - MARGIN.right) / shown.length;
 
@@ -183,12 +177,12 @@ export function VolumeChart({
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       width="100%"
       role="img"
-      aria-label="Weekly endurance minutes against the plan target"
+      aria-label="Weekly endurance minutes"
     >
       <Axis
         color={theme.palette.text.secondary}
         position={MARGIN.left - 8}
-        ticks={[0, planMinutes, top].map((v) => ({
+        ticks={[0, top / 2, top].map((v) => ({
           at: y(v),
           label: `${Math.round(v)}m`,
         }))}
@@ -202,30 +196,12 @@ export function VolumeChart({
           height={y(0) - y(week.minutes)}
           rx={2}
           fill={theme.palette.primary.main}
-          opacity={week.minutes >= planMinutes ? 1 : 0.55}
         >
           <title>
             {`Week of ${week.weekStart}: ${Math.round(week.minutes)} min`}
           </title>
         </rect>
       ))}
-      <line
-        x1={MARGIN.left}
-        x2={WIDTH - MARGIN.right}
-        y1={y(planMinutes)}
-        y2={y(planMinutes)}
-        stroke={theme.palette.info.main}
-        strokeDasharray="6 4"
-        strokeWidth={2}
-      />
-      <text
-        x={WIDTH - MARGIN.right + 6}
-        y={y(planMinutes) + 4}
-        fontSize={11}
-        fill={theme.palette.info.main}
-      >
-        plan {Math.round(planMinutes)}m
-      </text>
       <HoverReadout
         width={WIDTH}
         left={MARGIN.left}
@@ -238,7 +214,6 @@ export function VolumeChart({
           lines: [
             `Week of ${week.weekStart}`,
             `${Math.round(week.minutes)} min`,
-            `plan: ${Math.round(planMinutes)} min`,
           ],
         }))}
       />
@@ -261,16 +236,10 @@ export function rollingSums(
 
 /**
  * Rolling endurance minutes: each day's last seven days, and the last 28
- * days as a weekly average, against the plan. No calendar edge, so the
- * line does not drop every Monday.
+ * days as a weekly average. No calendar edge, so the line does not drop
+ * every Monday.
  */
-export function RollingVolumeChart({
-  days,
-  planMinutes,
-}: {
-  days: DayVolume[];
-  planMinutes: number;
-}) {
+export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
   const theme = useTheme();
   if (days.length < 7) {
     return null;
@@ -279,7 +248,7 @@ export function RollingVolumeChart({
   const seven = rollingSums(days, 7);
   const month = rollingSums(days, 28).map((v) => (v === null ? null : v / 4));
   const values = [...seven, ...month].filter((v): v is number => v !== null);
-  const top = Math.max(planMinutes * 1.3, ...values);
+  const top = Math.max(1, ...values);
   const y = scale(0, top, HEIGHT - MARGIN.bottom, MARGIN.top);
   const x = scale(0, days.length - 1, MARGIN.left, WIDTH - MARGIN.right);
 
@@ -296,12 +265,12 @@ export function RollingVolumeChart({
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       width="100%"
       role="img"
-      aria-label="Rolling seven-day and 28-day endurance minutes against the plan target"
+      aria-label="Rolling seven-day and 28-day endurance minutes"
     >
       <Axis
         color={theme.palette.text.secondary}
         position={MARGIN.left - 8}
-        ticks={[0, planMinutes, top].map((v) => ({
+        ticks={[0, top / 2, top].map((v) => ({
           at: y(v),
           label: `${Math.round(v)}m`,
         }))}
@@ -328,23 +297,6 @@ export function RollingVolumeChart({
         strokeWidth={2}
         strokeDasharray="2 3"
       />
-      <line
-        x1={MARGIN.left}
-        x2={WIDTH - MARGIN.right}
-        y1={y(planMinutes)}
-        y2={y(planMinutes)}
-        stroke={theme.palette.info.main}
-        strokeDasharray="6 4"
-        strokeWidth={2}
-      />
-      <text
-        x={WIDTH - MARGIN.right + 6}
-        y={y(planMinutes) + 4}
-        fontSize={11}
-        fill={theme.palette.info.main}
-      >
-        plan {Math.round(planMinutes)}m
-      </text>
       {seven[last] !== null && (
         <text
           x={WIDTH - MARGIN.right + 6}
@@ -372,7 +324,6 @@ export function RollingVolumeChart({
             month[i] === null
               ? "28-day weekly average: not enough days yet"
               : `28-day weekly average: ${Math.round(month[i] ?? 0)} min`,
-            `plan: ${Math.round(planMinutes)} min a week`,
           ],
         }))}
       />
