@@ -983,8 +983,8 @@ test("the Calculators tab's good times open from their heading and fit the scree
   await expect(calculator).toBeInViewport({ ratio: 1 });
 });
 
-// An open calculator moves what is below it twice: as it unfolds, and when the
-// goals arrive and add this button. A click in between lands beside its target.
+// The calculator shows once its goals and first answer are in, then unfolds. A
+// click before it stops moving lands beside its target.
 async function calculatorSettled(page: Page) {
   await expect(
     page.getByRole("button", { name: /^Set to my goal/ }),
@@ -1037,6 +1037,55 @@ for (const state of ["closed", "open"]) {
         )
         .toBe(96);
       await calculatorSettled(page);
+    }
+  });
+}
+
+// The goals arrived 1.1 s after the section opened and pushed it down 36 px,
+// 116 px on a phone. Each tap then moved the sections below it twice.
+for (const width of [1280, 390]) {
+  test(`the pace calculator stays still as its answers arrive, ${width} px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route(/api\/fitness\/(goals|calculator)/, async (route) => {
+      const wait = route.request().url().includes("/goals") ? 2_500 : 700;
+      await new Promise((done) => setTimeout(done, wait));
+      await route.continue();
+    });
+    await page.goto("/fitness?tab=calculators");
+    await page.getByRole("button", { name: "Pace calculator" }).click();
+    const card = page.getByRole("region", { name: "Pace calculator" });
+    await expect(card.getByRole("table", { name: "Paces" })).toBeVisible({
+      timeout: 15_000,
+    });
+    // Where each part starts on the page, below the calculator included.
+    const places = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("table, h6, form button, button, p")]
+          .filter((el) =>
+            /^(Distance|Targets for|Assumptions|Sources|Arithmetic|Good times)/.test(
+              el.textContent ?? "",
+            ),
+          )
+          .concat([...document.querySelectorAll(".MuiTypography-subtitle1")])
+          .map((el) => {
+            const top = el.getBoundingClientRect().top + window.scrollY;
+            return `${el.textContent?.slice(0, 20)} ${Math.round(top)}`;
+          }),
+      );
+    await still(page.getByRole("button", { name: "Good times" }));
+    const opened = await places();
+    await page.waitForTimeout(3_000);
+    expect(await places()).toEqual(opened);
+
+    const calculating = card.getByRole("progressbar");
+    for (const name of [/^Set to my goal/, "Reset to my fitness"]) {
+      await card.getByRole("button", { name }).click();
+      await expect(calculating).toBeVisible();
+      const tapped = await places();
+      await expect(calculating).toHaveCount(0);
+      expect(await places()).toEqual(tapped);
     }
   });
 }

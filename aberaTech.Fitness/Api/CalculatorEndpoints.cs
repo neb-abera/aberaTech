@@ -88,12 +88,14 @@ public static class CalculatorEndpoints
 
     private static EquivalentsDto Equivalents(RaceEquivalents result)
     {
-        // The two caveats under the table have sources of their own.
+        // The Riegel column and the two caveats show with and without a race.
         IReadOnlyList<Citation> sources =
         [
-            .. SourcesOf(result.Steps),
-            Citations.VickersVertosick,
-            Citations.HaugenMiddleDistance,
+            .. SourcesOf(result.Steps)
+                .Append(Citations.Riegel)
+                .Append(Citations.VickersVertosick)
+                .Append(Citations.HaugenMiddleDistance)
+                .DistinctBy(c => c.Id),
         ];
         return new EquivalentsDto(result.Vdot, result.Races, result.Steps, sources);
     }

@@ -439,6 +439,24 @@ describe("FitnessPanel", () => {
     }
   });
 
+  it("asks for the run goals when the Calculators tab opens, before its section", async () => {
+    mockOwner();
+    mount("/fitness?tab=calculators");
+    const calculator = await screen.findByRole("button", {
+      name: "Pace calculator",
+    });
+    expect(calculator.getAttribute("aria-expanded")).toBe("false");
+    const asked = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url) === "/api/fitness/goals");
+    await waitFor(() => expect(asked().length).toBe(1));
+    fireEvent.click(calculator);
+    // The goals did not answer here, and the calculator still opens.
+    await screen.findByLabelText("Race time");
+    expect(asked().length).toBe(1);
+  });
+
   it("keeps the console standing when a refresh fails", async () => {
     // The bug: one latch, checked before everything, meant a single failed
     // summary fetch replaced the whole console (tabs, charts, the lot) with
