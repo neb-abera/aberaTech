@@ -125,8 +125,9 @@ export function columnMeanings(input: {
 }
 
 /**
- * A heading with its meaning one tap away: hover or focus shows it on a
- * desktop, a tap on the ⓘ shows it on a phone, and a tap elsewhere hides it.
+ * A heading with its meaning one tap away: hover, focus or a click shows it
+ * on a desktop, a tap on the ⓘ shows it on a phone, and a tap elsewhere
+ * hides it.
  */
 function Heading({ column, meaning }: { column: Column; meaning: string }) {
   const [open, setOpen] = React.useState(false);
@@ -143,6 +144,8 @@ function Heading({ column, meaning }: { column: Column; meaning: string }) {
           open={open}
           onOpen={() => setOpen(true)}
           onClose={() => setOpen(false)}
+          // MUI's touch handling hides the meaning 1.5 s after a tap.
+          disableTouchListener
           slotProps={{
             tooltip: { sx: { fontSize: 13, maxWidth: 300 } },
             // 12 px from the screen edge, so the bubble never sits flush
@@ -157,7 +160,8 @@ function Heading({ column, meaning }: { column: Column; meaning: string }) {
           <IconButton
             size="small"
             aria-label={`What ${column} means`}
-            onClick={() => setOpen((was) => !was)}
+            // Never a toggle: the hover before a click has already opened it.
+            onClick={() => setOpen(true)}
             // A bare icon: the theme gives an icon button a box, which in a
             // row of eight headings reads as eight more buttons.
             sx={{
