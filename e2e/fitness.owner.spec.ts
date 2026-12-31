@@ -460,7 +460,8 @@ async function importRun(page: Page, name: string, date: string) {
   });
   await expect(
     page.getByRole("alert").filter({ hasText: "e2e-run.csv" }),
-  ).toContainText(/1 activities, 1 new/);
+    // A retry finds the run its first attempt left, so none is new.
+  ).toContainText(/1 activities, [01] new/);
 }
 
 async function removeRun(page: Page, name: string, date: string) {
@@ -504,9 +505,14 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
 
   // The weight plan is an input on the bodyweight goal page.
   await page.goto("/fitness?tab=goals");
-  await page
-    .getByRole("button", { name: "Bodyweight", exact: true })
-    .click({ timeout: 15_000 });
+  const goal = page.getByRole("button", { name: "Bodyweight", exact: true });
+  await goal.click({ timeout: 15_000 });
+  // The goal page grows as it opens. A click inside it before then is
+  // scrolled to within the growing box, and the row slides from under it.
+  const detail = page.locator(`#${await goal.getAttribute("aria-controls")}`);
+  await expect(
+    page.locator(".MuiCollapse-entered").filter({ has: detail }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Weight plan", exact: true }).click();
   const card = page.getByRole("region", { name: "Weight plan" });
   await expect(card).toBeVisible({ timeout: 15_000 });
