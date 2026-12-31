@@ -444,6 +444,70 @@ test("a filing keeps today's forecasts, read only, under each goal", async ({
 
 // The trends section is empty with no activity on file, so a test that reads it
 // brings a run of its own and takes it away again.
+test("the goals hold still while the filed predictions load, and a failed read says so", async ({
+  page,
+}) => {
+  // Slow filings: from the first frame a goal is drawn, it never moves.
+  await page.route("**/api/fitness/predictions/filings", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const w = window as unknown as { tops: number[] };
+    w.tops = [];
+    const tick = () => {
+      const goal = [...document.querySelectorAll("button")].find(
+        (b) => b.textContent === "Bodyweight",
+      );
+      if (goal)
+        w.tops.push(
+          Math.round(goal.getBoundingClientRect().top + window.scrollY),
+        );
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.goto("/fitness?tab=goals");
+  const goal = page.getByRole("button", { name: "Bodyweight", exact: true });
+  await expect(goal).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(2000);
+  const tops = await page.evaluate(
+    () => (window as unknown as { tops: number[] }).tops,
+  );
+  expect([...new Set(tops)]).toHaveLength(1);
+
+  // A failed read is named, and Try again reads the filings.
+  await page.unroute("**/api/fitness/predictions/filings");
+  await page.route("**/api/fitness/predictions/filings", (route) =>
+    route.fulfill({ status: 503, body: "" }),
+  );
+  await page.reload();
+  const failed = page.getByText(/The filed predictions did not load/);
+  await expect(failed).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("filing-line")).toHaveCount(0);
+  await page.unroute("**/api/fitness/predictions/filings");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByTestId("filing-line")).toBeVisible();
+  await expect(failed).toHaveCount(0);
+
+  // On an iPhone the button beside the line holds its own label.
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.route("**/api/fitness/predictions/filings", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.reload();
+  const file = page.getByRole("button", { name: "File predictions" });
+  await expect(file).toBeVisible({ timeout: 15_000 });
+  const spill = await file.evaluate((button) => {
+    const label = document.createRange();
+    label.selectNodeContents(button);
+    const text = label.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    return Math.max(box.top - text.top, text.bottom - box.bottom);
+  });
+  expect(spill).toBeLessThanOrEqual(0);
+});
+
 async function importRun(page: Page, name: string, date: string) {
   await page.goto("/fitness?tab=data&open=intake");
   const chooser = page.waitForEvent("filechooser");
