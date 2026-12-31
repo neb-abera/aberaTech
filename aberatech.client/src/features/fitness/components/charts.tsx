@@ -294,7 +294,8 @@ export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
       <path
         d={path(seven)}
         fill="none"
-        stroke={palette.primary.main}
+        // The line takes the shade of the "7 d" word that names it.
+        stroke={palette.accentText.primary}
         strokeWidth={2}
       />
       <path
@@ -445,7 +446,8 @@ export function ProjectionChart({
             x2={WIDTH - MARGIN.right}
             y1={y(reclaimVdot)}
             y2={y(reclaimVdot)}
-            stroke={palette.success.main}
+            // The line takes its word's shade.
+            stroke={palette.accentText.success}
             strokeDasharray="8 4"
           />
           <AccentWord
@@ -465,7 +467,7 @@ export function ProjectionChart({
             x2={WIDTH - MARGIN.right}
             y1={y(goal.vdot)}
             y2={y(goal.vdot)}
-            stroke={palette.warning.main}
+            stroke={palette.accentText.warning}
             strokeDasharray="5 4"
           />
           <AccentWord

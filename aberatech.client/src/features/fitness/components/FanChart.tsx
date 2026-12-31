@@ -111,7 +111,8 @@ export default function FanChart({
             x2={WIDTH - MARGIN.right}
             y1={y(targetSeconds)}
             y2={y(targetSeconds)}
-            stroke={palette.warning.main}
+            // The line takes its word's shade.
+            stroke={palette.accentText.warning}
             strokeDasharray="4 4"
           />
           <AccentWord

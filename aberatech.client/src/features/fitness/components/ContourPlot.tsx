@@ -220,7 +220,8 @@ export default function ContourPlot({
           <path
             key={segment}
             d={segment}
-            stroke={palette.warning.main}
+            // The line takes the shade of the "target" word that names it.
+            stroke={palette.accentText.warning}
             strokeWidth={2.5}
             fill="none"
           />
