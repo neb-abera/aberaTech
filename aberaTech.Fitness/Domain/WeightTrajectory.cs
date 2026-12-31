@@ -50,7 +50,8 @@ public static class WeightTrajectory
 
         if (WeightForecast.Fit(plan, weighIns) is not { } state)
         {
-            return new($"No weigh-in since the plan began on {When(plan.StartedOn)}", [], plan.GoalLb, null, [], [], []);
+            return new($"No weigh-in since the plan began on {When(plan.StartedOn)}",
+                ["The iPhone sends each weigh-in in Lose It. Its last sync is on the Data tab, under Apple Health."], plan.GoalLb, null, [], [], []);
         }
 
         var since = weighIns.Where(w => w.Date >= plan.StartedOn).GroupBy(w => w.Date).Select(g => g.Last()).OrderBy(w => w.Date).ToArray();

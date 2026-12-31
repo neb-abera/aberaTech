@@ -724,9 +724,7 @@ test("the calories line reads Lose It's days against the budget and a measured r
   await expect(trends).toContainText(
     `Averages of 7 logged days of 7, ${iso(8)} to ${iso(2)}.`,
   );
-  await expect(trends).toContainText(
-    "Exercise calories are Lose It's estimates.",
-  );
+  await expect(trends).toContainText("Exercise calories are estimates.");
 
   // Put everything back as it was found.
   const cleared = await page.request.patch("/api/fitness/settings", {

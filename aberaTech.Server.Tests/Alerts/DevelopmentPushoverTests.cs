@@ -24,6 +24,19 @@ public sealed class DevelopmentPushoverTests
         Assert.Equal(6, first.Concat(restarted).Distinct(StringComparer.Ordinal).Count());
     }
 
+    [Fact]
+    public async Task The_account_check_answers_with_a_device_and_sends_no_message()
+    {
+        var fake = new FakeAlertServices(SystemClock.Instance);
+        using var client = new HttpClient(fake.PushoverHandler());
+
+        var account = await new PushoverClient(client, new AlertsOptions()).DevicesAsync(CancellationToken.None);
+
+        Assert.NotNull(account);
+        Assert.Equal(["development"], account.Devices);
+        Assert.Empty(fake.Sent);
+    }
+
     private static async Task<List<string>> ReceiptsAsync(FakeAlertServices fake, int count)
     {
         using var client = new HttpClient(fake.PushoverHandler()) { BaseAddress = new Uri("https://api.pushover.net") };

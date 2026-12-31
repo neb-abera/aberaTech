@@ -7,7 +7,7 @@
  * should fail here rather than in the Docker build.
  */
 import { Suspense } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { render, renderTree } from "../entry-server";
 import { heroAvatar } from "../site/meta";
 import { checkPage } from "../site/prerenderCheck";
@@ -20,6 +20,12 @@ function Broken(): never {
 }
 
 describe("build-time rendering", () => {
+  // The first render of /fitness compiles its whole module graph: 5 s alone,
+  // over 15 s with every test file running. It is paid once here.
+  beforeAll(async () => {
+    await render("/fitness");
+  }, 60_000);
+
   it("renders the home page with its content, not a loading fallback", async () => {
     const html = await render("/");
 

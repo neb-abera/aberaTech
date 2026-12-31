@@ -150,6 +150,8 @@ public static class ActivityStore
         stored.Indoor ??= richer.Indoor;
         stored.AverageHr ??= richer.AverageHr;
         stored.MaxHr ??= richer.MaxHr;
+        stored.Kcal ??= richer.Kcal;
+        stored.LocalDay ??= richer.LocalDay;
 
         // The halves travel as one reading. A newer reading of the records
         // replaces the stored one, so a row read whole is read settled.
@@ -205,6 +207,8 @@ public static class ActivityStore
         // on the page.
         existing.LoadKg = activity.LoadKg ?? existing.LoadKg;
         existing.Indoor = activity.Indoor ?? existing.Indoor;
+        existing.Kcal = activity.Kcal ?? existing.Kcal;
+        existing.LocalDay = activity.LocalDay ?? existing.LocalDay;
         existing.FirstHalfHr = activity.FirstHalfHr ?? existing.FirstHalfHr;
         existing.SecondHalfHr = activity.SecondHalfHr ?? existing.SecondHalfHr;
         existing.FirstHalfMetersPerSecond = activity.FirstHalfMetersPerSecond ?? existing.FirstHalfMetersPerSecond;

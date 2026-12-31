@@ -234,6 +234,145 @@ public sealed class AppHealthRouteTests : IDisposable
         Assert.Null(await HealthStateAsync());
     }
 
+    // Every calorie figure here is invented.
+    private static HealthCaloriesUpload Food(params (string Date, double Kcal)[] days) =>
+        new([.. days.Select(d => new HealthCalorieDay(d.Date, d.Kcal))]);
+
+    private async Task<Dictionary<LocalDate, LoseItDay>> DaysAsync()
+    {
+        using var scope = _app.Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<FitnessDbContext>().LoseItDays.AsNoTracking().ToDictionaryAsync(d => d.Date);
+    }
+
+    private async Task<IngestStatusDto> SourcesAsync()
+    {
+        using var scope = _app.Factory.Services.CreateScope();
+        return await IngestEndpoints.StatusAsync(scope.ServiceProvider.GetRequiredService<FitnessDbContext>(), false, false, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task The_owners_app_stores_each_days_food_and_a_repeat_changes_nothing()
+    {
+        using var phone = Phone(_token);
+        var upload = Food(("2026-06-13", 1810.4), ("2026-06-14", 1600));
+
+        var first = await phone.PostAsJsonAsync(AppHealth.CaloriesPath, upload);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(new HealthCaloriesResult(2, 0), await first.Content.ReadFromJsonAsync<HealthCaloriesResult>());
+
+        var again = await phone.PostAsJsonAsync(AppHealth.CaloriesPath, upload);
+        Assert.Equal(new HealthCaloriesResult(0, 2), await again.Content.ReadFromJsonAsync<HealthCaloriesResult>());
+
+        var stored = await DaysAsync();
+        Assert.Equal(2, stored.Count);
+        var day = stored[new LocalDate(2026, 6, 13)];
+        Assert.Equal(1810.4, day.FoodKcal, precision: 6);
+        Assert.Null(day.ExerciseKcal);
+        Assert.Null(day.BudgetKcal);
+        Assert.Null(day.EerKcal);
+        Assert.Equal("0 new, 2 already here. Newest day 2026-06-14.", (await SourcesAsync()).AppleHealthFood!.LastOutcome);
+    }
+
+    [Fact]
+    public async Task A_day_the_dev_box_read_takes_the_phones_food_and_keeps_its_budget()
+    {
+        await _app.SeedAsync(database =>
+        {
+            database.LoseItDays.Add(new LoseItDay { Date = new LocalDate(2026, 6, 13), FoodKcal = 900, ExerciseKcal = 400, BudgetKcal = 1300, EerKcal = 2400 });
+            return Task.CompletedTask;
+        });
+
+        using var phone = Phone(_token);
+        await phone.PostAsJsonAsync(AppHealth.CaloriesPath, Food(("2026-06-13", 1700)));
+
+        var day = (await DaysAsync())[new LocalDate(2026, 6, 13)];
+        Assert.Equal((1700, 400, 1300, 2400), (day.FoodKcal, day.ExerciseKcal, day.BudgetKcal, day.EerKcal));
+    }
+
+    [Theory]
+    [InlineData("2026-06-14", 0)]
+    [InlineData("2026-06-14", -5)]
+    [InlineData("2026-06-14", 20001)]
+    [InlineData("2026-06-16", 1700)]
+    [InlineData("14 June", 1700)]
+    [InlineData("2026-06-13", 1700)]
+    public async Task An_implausible_day_of_food_is_refused_and_nothing_is_stored(string date, double kcal)
+    {
+        using var phone = Phone(_token);
+        var response = await phone.PostAsJsonAsync(AppHealth.CaloriesPath, Food(("2026-06-13", 1800), (date, kcal)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(await DaysAsync());
+    }
+
+    [Fact]
+    public async Task An_upload_with_no_days_or_too_many_is_refused()
+    {
+        using var phone = Phone(_token);
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync(AppHealth.CaloriesPath, Food())).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync(AppHealth.CaloriesPath, new { })).StatusCode);
+
+        var start = new LocalDate(2025, 5, 1);
+        var many = Food([.. Enumerable.Range(0, HealthCalories.MaxDays + 1).Select(i => (start.PlusDays(i).ToString("uuuu-MM-dd", null), 1800.0))]);
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync(AppHealth.CaloriesPath, many)).StatusCode);
+        Assert.Empty(await DaysAsync());
+    }
+
+    [Fact]
+    public async Task Only_the_owners_app_may_send_food()
+    {
+        var upload = Food(("2026-06-13", 1800));
+        using var stranger = Phone(null);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsJsonAsync(AppHealth.CaloriesPath, upload)).StatusCode);
+        using var member = Phone(_memberToken);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsJsonAsync(AppHealth.CaloriesPath, upload)).StatusCode);
+        Assert.Empty(await DaysAsync());
+    }
+
+    [Fact]
+    public async Task A_calories_report_leaves_the_weigh_ins_report_alone()
+    {
+        using var phone = Phone(_token);
+        await phone.PostAsJsonAsync(AppHealth.StatusPath, new HealthSyncReport("Weigh-ins are up to date."));
+        await phone.PostAsJsonAsync(AppHealth.StatusPath, new HealthSyncReport("No food in Apple Health.", HealthSyncReport.Calories));
+
+        var status = await SourcesAsync();
+        Assert.Equal("Weigh-ins are up to date.", status.AppleHealth.LastOutcome);
+        Assert.True(status.AppleHealthFood!.Connected);
+        Assert.Equal("No food in Apple Health.", status.AppleHealthFood.LastOutcome);
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await phone.PostAsJsonAsync(AppHealth.StatusPath, new HealthSyncReport("Up to date.", "steps"))).StatusCode);
+    }
+
+    /// <summary>From the phone's upload to the line on the Training tab, with the page cached in between.</summary>
+    [Fact]
+    public async Task Food_from_the_phone_reaches_the_calories_line_against_the_last_budget_read()
+    {
+        await _app.SeedAsync(database =>
+        {
+            database.Settings.Add(new AthleteSettings { Id = 1, WeightPlanStartedOn = new LocalDate(2026, 5, 1), WeightPlanKgPerWeek = 1, GoalWeightKg = 70 });
+            for (var day = 1; day <= 7; day++)
+            {
+                database.LoseItDays.Add(new LoseItDay { Date = new LocalDate(2026, 6, day), FoodKcal = 1800, ExerciseKcal = 600, BudgetKcal = 1200, EerKcal = 2300 });
+                database.Activities.Add(new Activity { Id = Guid.NewGuid(), Source = "intervals-icu", Sport = "run", StartedAt = Instant.FromUtc(2026, 6, day, 11, 0), Kcal = 500, LocalDay = new LocalDate(2026, 6, day) });
+                database.Activities.Add(new Activity { Id = Guid.NewGuid(), Source = "intervals-icu", Sport = "run", StartedAt = Instant.FromUtc(2026, 6, day + 7, 11, 0), Kcal = 700, LocalDay = new LocalDate(2026, 6, day + 7) });
+            }
+
+            return Task.CompletedTask;
+        });
+        using var browser = _app.Factory.CreateClient();
+        Assert.Equal("Not read since 2026-06-07", await Reading());
+
+        using var phone = Phone(_token);
+        await phone.PostAsJsonAsync(AppHealth.CaloriesPath, Food([.. Enumerable.Range(8, 7).Select(day => ($"2026-06-{day:00}", 1900.0))]));
+
+        Assert.Equal("1,900 kcal a day eaten, 800 burned in exercise: 100 under the budget of 1,200", await Reading());
+
+        async Task<string?> Reading() =>
+            (await browser.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/fitness/summary")).GetProperty("calories").GetProperty("reading").GetString();
+    }
+
     [Fact]
     public async Task Members_app_reads_the_goals_and_the_last_120_days_of_weigh_ins()
     {

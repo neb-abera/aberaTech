@@ -303,6 +303,12 @@ public sealed class FakeAlertServices(IClock clock)
             return Json(System.Text.Json.JsonSerializer.Serialize(new { sounds, status = 1, request = "development" }));
         }
 
+        if (request.RequestUri?.AbsolutePath == "/1/users/validate.json")
+        {
+            // pushover.net/api#validate: the account's devices. It sends no message.
+            return Json("{\"status\":1,\"devices\":[\"development\"],\"licenses\":[\"iOS\"],\"request\":\"development\"}");
+        }
+
         if (request.Method == HttpMethod.Get
             && request.RequestUri?.AbsolutePath.StartsWith("/1/receipts/", StringComparison.Ordinal) == true)
         {

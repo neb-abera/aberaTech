@@ -72,7 +72,7 @@ public sealed class IntervalsIcuSync(
                 .ToHashSet();
             known.ExceptWith(withoutHalves);
 
-            var renamed = await RenameAsync(summaries, known, cancellationToken);
+            var (renamed, refreshed) = await RefreshAsync(summaries, known, cancellationToken);
 
             var batch = new List<Activity>();
             var fetched = 0;
@@ -108,7 +108,7 @@ public sealed class IntervalsIcuSync(
                 if (added > 0) cache.Invalidate();
             }
 
-            if (batch.Count > 0 || renamed > 0)
+            if (batch.Count > 0 || refreshed > 0)
             {
                 if (renamed > 0) cache.Invalidate();
                 await pages.EvictFitnessAsync();
@@ -131,38 +131,50 @@ public sealed class IntervalsIcuSync(
     }
 
     /// <summary>
-    /// Takes the listing's name for every stored activity it has renamed. A
-    /// stored activity is never downloaded again, so the listing is the only
-    /// place a rename can arrive: a run saved as "Treadmill Running" and
-    /// renamed "HR drift test" once it was uploaded.
+    /// Takes the listing's name, energy, and local day for every stored
+    /// activity that differs. A stored activity is never downloaded again, so
+    /// the listing is the only place they can arrive: a run saved as
+    /// "Treadmill Running" and renamed "HR drift test" once it was uploaded,
+    /// or one stored before its energy was kept.
     /// </summary>
-    private async Task<int> RenameAsync(IReadOnlyList<IcuActivity> summaries, HashSet<string> known, CancellationToken cancellationToken)
+    private async Task<(int Renamed, int Refreshed)> RefreshAsync(IReadOnlyList<IcuActivity> summaries, HashSet<string> known, CancellationToken cancellationToken)
     {
-        var listed = new Dictionary<string, string>(StringComparer.Ordinal);
+        var listed = new Dictionary<string, (string Name, double? Kcal, LocalDate? Day)>(StringComparer.Ordinal);
         foreach (var summary in summaries)
         {
             var id = IntervalsIcuMapping.ExternalId(summary.Id);
-            if (known.Contains(id)) listed[id] = summary.Name ?? "";
+            if (known.Contains(id)) listed[id] = (summary.Name ?? "", IntervalsIcuMapping.Kcal(summary), IntervalsIcuMapping.LocalDay(summary));
         }
 
-        if (listed.Count == 0) return 0;
+        if (listed.Count == 0) return (0, 0);
 
         var stored = await database.Activities
             .AsNoTracking()
             .Where(a => a.Source == IntervalsIcuMapping.Source && a.ExternalId != null)
-            .Select(a => new { ExternalId = a.ExternalId!, a.Name })
+            .Select(a => new { ExternalId = a.ExternalId!, a.Name, a.Kcal, a.LocalDay })
             .ToListAsync(cancellationToken);
         var stale = stored
-            .Where(a => listed.TryGetValue(a.ExternalId, out var name) && name != a.Name)
+            .Where(a => listed.TryGetValue(a.ExternalId, out var now)
+                        && (now.Name != a.Name || (now.Kcal is not null && now.Kcal != a.Kcal) || (now.Day is not null && now.Day != a.LocalDay)))
             .Select(a => a.ExternalId)
             .ToHashSet();
-        if (stale.Count == 0) return 0;
+        if (stale.Count == 0) return (0, 0);
 
         var activities = await database.Activities
             .Where(a => a.Source == IntervalsIcuMapping.Source && a.ExternalId != null && stale.Contains(a.ExternalId))
             .ToListAsync(cancellationToken);
-        foreach (var activity in activities) IntervalsIcuMapping.Name(activity, listed[activity.ExternalId!]);
-        return activities.Count;
+        var renamed = 0;
+        foreach (var activity in activities)
+        {
+            var now = listed[activity.ExternalId!];
+            activity.Kcal = now.Kcal ?? activity.Kcal;
+            activity.LocalDay = now.Day ?? activity.LocalDay;
+            if (now.Name == activity.Name) continue;
+            IntervalsIcuMapping.Name(activity, now.Name);
+            renamed++;
+        }
+
+        return (renamed, activities.Count);
     }
 
     private async Task<SyncState> StateAsync(CancellationToken cancellationToken)

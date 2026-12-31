@@ -12,7 +12,12 @@ public sealed record HealthWeight(string Date, double WeightKg, double? BodyFatP
 public sealed record HealthWeightsUpload(IReadOnlyList<HealthWeight>? Weights);
 
 /// <summary>What one run on the phone did when it had nothing to send or could not send.</summary>
-public sealed record HealthSyncReport(string? Outcome);
+/// <param name="Kind">What it read: <see cref="Weights"/>, or <see cref="Calories"/>. An app from before the calories names none and means weigh-ins.</param>
+public sealed record HealthSyncReport(string? Outcome, string? Kind = null)
+{
+    public const string Weights = "weights";
+    public const string Calories = "calories";
+}
 
 /// <summary>How many days were stored or changed, and how many already matched.</summary>
 public sealed record HealthWeightsResult(int Saved, int Unchanged);
@@ -70,7 +75,12 @@ public static class HealthWeights
     public static string? Problem(HealthSyncReport report) =>
         string.IsNullOrWhiteSpace(report.Outcome) ? "No outcome sent."
         : report.Outcome.Length > MaxOutcomeLength ? $"At most {MaxOutcomeLength} characters."
+        : report.Kind is not (null or HealthSyncReport.Weights or HealthSyncReport.Calories) ? "Not a kind of report."
         : null;
+
+    /// <summary>The SyncState row a report belongs to.</summary>
+    public static string SourceOf(HealthSyncReport report) =>
+        report.Kind == HealthSyncReport.Calories ? HealthCalories.SyncSource : SyncSource;
 
     /// <summary>
     /// Records what the phone's last run did, so a sync that stops shows on
@@ -79,12 +89,12 @@ public static class HealthWeights
     /// weigh-ins before anyone saw.
     /// </summary>
     public static async Task RecordAsync(
-        FitnessDbContext database, string outcome, Instant now, CancellationToken cancellationToken)
+        FitnessDbContext database, string source, string outcome, Instant now, CancellationToken cancellationToken)
     {
-        var state = await database.SyncStates.FindAsync([SyncSource], cancellationToken);
+        var state = await database.SyncStates.FindAsync([source], cancellationToken);
         if (state is null)
         {
-            state = new SyncState { Source = SyncSource };
+            state = new SyncState { Source = source };
             database.SyncStates.Add(state);
         }
 
@@ -149,7 +159,7 @@ public static class HealthWeights
         return new HealthWeightsResult(saved, byDate.Count - saved);
     }
 
-    private static LocalDate? Parse(string? value)
+    internal static LocalDate? Parse(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         var parsed = LocalDatePattern.Iso.Parse(value.Trim());

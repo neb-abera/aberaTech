@@ -404,8 +404,8 @@ their schedule.
 
 ### Lose It's weight plan and daily totals
 
-Lose It has no API. Apple Health carries its weigh-ins and not its plan.
-The dev box reads the plan from Lose It's data export in its own Chrome,
+Lose It has no API. Apple Health carries its weigh-ins and its food, and not
+its plan, its budget, or its exercise. The dev box reads the plan from Lose It's data export in its own Chrome,
 which holds the owner's Lose It sign-in, and posts two files to
 `POST /api/devbox/loseit` with the heartbeat token: `profile.csv` (start
 date and goal weight) and `daily-calorie-summary.csv`. The pounds a week is
@@ -417,7 +417,21 @@ read here, so each has one path.
 
 The same file holds each day's food, exercise, and budget. Each day since the
 plan's start date that has ended is stored in `LoseItDays`. The food diary
-stays in Lose It. `CalorieCheck` turns the last 7 days into the Calories line
+stays in Lose It.
+
+The aberaTech app on the owner's iPhone sends each finished day's food from
+Apple Health to `POST /api/app/health/calories` when Lose It logs some and at
+least once a day (`HealthCalories`). A day the dev box has not read yet is
+filled by `CalorieDays`:
+
+| Figure   | Taken from                                                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Budget   | the newest day read from Lose It's export                                                                                  |
+| Exercise | that day's workouts on intervals.icu, plus what Lose It counted beyond the workouts on an average of the last 14 read days |
+
+The line's notes count the filled days. The box's next read replaces them.
+
+`CalorieCheck` turns the last 7 days into the Calories line
 on the Training tab and runs three checks:
 
 | Check                     | It warns when                                                                         |

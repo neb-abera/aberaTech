@@ -1,3 +1,4 @@
+import ExpandMoreIcon from "@mui/icons-material/ExpandMoreRounded";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
@@ -18,7 +19,7 @@ import type { Step } from "../core/api";
  */
 export default function MathPanel({
   steps,
-  title = "Show the maths",
+  title = "Show the math",
 }: {
   steps: Step[];
   title?: string;
@@ -29,7 +30,10 @@ export default function MathPanel({
 
   return (
     <Accordion disableGutters variant="outlined" sx={{ mt: 1 }}>
-      <AccordionSummary aria-controls="maths-content">
+      <AccordionSummary
+        expandIcon={<ExpandMoreIcon />}
+        aria-controls="maths-content"
+      >
         <Typography variant="body2">{title}</Typography>
       </AccordionSummary>
       <AccordionDetails sx={{ overflowX: "auto" }}>
