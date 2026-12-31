@@ -1050,12 +1050,11 @@ test("the Training tab opens on today's run and the week, with no taps", async (
 // plan and calculator portions, and add my lactate threshold pace also". The
 // LT pace is logged where he logs it, on the Thresholds card, and read on both
 // tabs. The test removes its entry, and one a stopped run left behind.
-test("ten marks on the Pace scale stay clear of the treadmill label", async ({
-  page,
-}) => {
-  // His real page holds ten marks: six paces, the LT pace, an aerobic test,
-  // and three efforts. The test database holds six, so the rest are added
-  // to the summary on its way to the page.
+// His real page holds eleven marks of his own: six paces, the LT pace, an
+// aerobic test, and three efforts. The test database holds six, so the rest
+// are added to the summary on its way to the page. One effort carries the
+// longest name on his page.
+async function elevenOwnMarks(page: Page) {
   await page.route("**/api/fitness/summary", async (route) => {
     const response = await route.fetch();
     const summary = await response.json();
@@ -1076,7 +1075,10 @@ test("ten marks on the Pace scale stay clear of the treadmill label", async ({
       id: null,
       kind: "Race",
       date: `2026-1${i}-03`,
-      name: `E2E effort ${i}`,
+      name:
+        i === 2
+          ? "5 mile time trial, Hains Point certified course"
+          : `E2E effort ${i}`,
       distanceMeters: 5000,
       seconds: secPerKm * 5,
       altitudeMeters: 0,
@@ -1087,46 +1089,232 @@ test("ten marks on the Pace scale stay clear of the treadmill label", async ({
     }));
     await route.fulfill({ response, json: summary });
   });
-  await page.goto("/fitness?tab=calculators&open=scale");
-  const scale = page.locator('svg[aria-label^="Running pace scale"]');
-  await expect(scale.getByText("Lactate threshold pace")).toBeVisible({
-    timeout: 15_000,
-  });
-  await expect(scale.getByText("E2E effort 2, Dec 3, 2026")).toBeVisible();
+}
 
-  const found = await scale.evaluate((svg) => {
+// What the scale draws, measured on the page in screen pixels.
+function scaleGeometry(scale: Locator) {
+  return scale.evaluate((svg) => {
+    const view = document.documentElement.clientWidth;
+    const frame = svg.getBoundingClientRect();
+    const zoom = (svg as SVGSVGElement).getScreenCTM()?.a ?? 1;
+    const inView = (box: DOMRect) =>
+      box.left >= -0.5 &&
+      box.right <= view + 0.5 &&
+      box.left >= frame.left - 0.5 &&
+      box.right <= frame.right + 0.5 &&
+      box.top >= frame.top - 0.5 &&
+      box.bottom <= frame.bottom + 0.5;
+    // The letters' own box, on the screen. Firefox adds a stroke's width to
+    // getBoundingClientRect, and a tick number carries a halo in the page
+    // color that is no part of the number.
+    const letters = (text: SVGTextElement) => {
+      const box = text.getBBox();
+      const onScreen = text.getScreenCTM();
+      if (!onScreen) return text.getBoundingClientRect();
+      return new DOMRect(
+        onScreen.a * box.x + onScreen.e,
+        onScreen.d * box.y + onScreen.f,
+        onScreen.a * box.width,
+        onScreen.d * box.height,
+      );
+    };
     const texts = [...svg.querySelectorAll("text")].map((text) => ({
       words: text.textContent ?? "",
-      box: text.getBoundingClientRect(),
+      box: letters(text),
+      px: Number.parseFloat(getComputedStyle(text).fontSize) * zoom,
+      tick: text.getAttribute("data-tick"),
     }));
-    const frame = svg.getBoundingClientRect();
-    const fixed = texts.filter((t) =>
-      ["Gym treadmill", "top speed"].includes(t.words),
+    // A word's box is its line box, taller than its letters, so two lines
+    // of one label share a few pixels of it.
+    const overlaps: string[] = [];
+    for (let i = 0; i < texts.length; i++) {
+      for (let j = i + 1; j < texts.length; j++) {
+        const a = texts[i].box;
+        const b = texts[j].box;
+        if (
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
+        ) {
+          overlaps.push(`${texts[i].words} | ${texts[j].words}`);
+        }
+      }
+    }
+    const scrollsSideways: string[] = [];
+    for (let el = svg.parentElement; el; el = el.parentElement) {
+      if (el.scrollWidth - el.clientWidth > 1) {
+        scrollsSideways.push(
+          `${el.tagName.toLowerCase()} ${el.getAttribute("aria-label") ?? ""}`.trim(),
+        );
+      }
+    }
+    const rails = [...svg.querySelectorAll("[data-rail]")].map((rail) =>
+      rail.getBoundingClientRect(),
     );
-    const overlaps = (a: { box: DOMRect }, b: { box: DOMRect }) =>
-      Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) >
-        0.5 &&
-      Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) >
-        0.5;
+    const ticksInView: Record<string, number> = {};
+    for (const text of texts) {
+      if (text.tick !== null && inView(text.box)) {
+        ticksInView[text.tick] = (ticksInView[text.tick] ?? 0) + 1;
+      }
+    }
     return {
-      fixed: fixed.length,
-      onTreadmillLabel: texts
-        .filter((t) => !fixed.includes(t) && fixed.some((f) => overlaps(t, f)))
-        .map((t) => t.words),
-      outside: texts
-        .filter(
-          (t) =>
-            t.box.left < frame.left - 0.5 ||
-            t.box.top < frame.top - 0.5 ||
-            t.box.right > frame.right + 0.5 ||
-            t.box.bottom > frame.bottom + 0.5,
-        )
-        .map((t) => t.words),
+      railsInView: rails.filter(inView).length,
+      ticksInView,
+      wordsPastTheEdge: texts.filter((t) => !inView(t.box)).map((t) => t.words),
+      smallestTextPx: Math.round(Math.min(...texts.map((t) => t.px)) * 10) / 10,
+      overlaps,
+      scrollsSideways,
     };
   });
-  expect(found.fixed).toBe(2);
-  expect(found.onTreadmillLabel).toEqual([]);
-  expect(found.outside).toEqual([]);
+}
+
+// The marks the scale draws, top to bottom, with the words drawn for each.
+// A label wraps at " · " on a narrow screen, so the dots are left out of
+// the comparison.
+function drawnMarks(scale: Locator) {
+  return scale.evaluate((svg) => ({
+    marks: [...svg.querySelectorAll("[data-mark]")].map((mark) => ({
+      kind: mark.getAttribute("data-mark"),
+      title: mark.getAttribute("data-title"),
+      words: [...mark.querySelectorAll("text")]
+        .map((text) => text.textContent ?? "")
+        .join(" ")
+        .replaceAll("·", " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+      // The label's top. The mark's own box takes in its dot on the rail.
+      top: mark.querySelector("text")?.getBoundingClientRect().top ?? 0,
+    })),
+    ticks: [...svg.querySelectorAll("text[data-tick]")].map(
+      (text) => `${text.getAttribute("data-tick")} ${text.textContent}`,
+    ),
+  }));
+}
+
+// On 2026-12-31 the scale opened on his iPhone with its rail and every tick
+// number past the right edge, 341 px of it out of view, and its smallest
+// words 7.8 px tall. The scale is now one column that fits the screen.
+test("the Pace scale opens whole on a 393 px phone, with eleven marks of his own", async ({
+  page,
+}) => {
+  await elevenOwnMarks(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/fitness?tab=calculators&open=scale");
+  const scale = page.locator('svg[aria-label^="Running pace scale"]');
+  // A label wraps on a phone, so each is found by its first word.
+  await expect(
+    scale.locator("text", { hasText: "Lactate" }).first(),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    scale.locator("text", { hasText: "Hains" }).first(),
+  ).toBeVisible();
+
+  expect(await scaleGeometry(scale)).toEqual({
+    railsInView: 2,
+    ticksInView: { "min/km": 12, "km/h": 12, "min/mile": 13 },
+    wordsPastTheEdge: [],
+    smallestTextPx: 11,
+    overlaps: [],
+    scrollsSideways: [],
+  });
+  const pageOver = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(pageOver).toBeLessThanOrEqual(0);
+  // The drawing that scrolled sideways is gone, and so is its name.
+  await expect(
+    page.getByRole("region", { name: /scrolls sideways/i }),
+  ).toHaveCount(0);
+});
+
+// The rail is where a finger reads an exact speed. On a phone it sits 44 px
+// from the left edge of the drawing, so the value has to open inside it.
+test("a finger on the Pace scale's rail reads the speed and both paces", async ({
+  page,
+  browser,
+}, info) => {
+  const phone = await browser.newContext({
+    baseURL: info.project.use.baseURL,
+    storageState: await page.context().storageState(),
+    viewport: { width: 393, height: 852 },
+    hasTouch: true,
+  });
+  const touched = await phone.newPage();
+  await touched.goto("/fitness?tab=calculators&open=scale");
+  const scale = touched.locator('svg[aria-label^="Running pace scale"]');
+  const tick = scale.locator('[data-tick="min/km"]', { hasText: /^5:00$/ });
+  await tick.scrollIntoViewIfNeeded({ timeout: 15_000 });
+  const at = await scale.evaluate((svg) => {
+    const box = (el: Element | null) => el?.getBoundingClientRect();
+    const rail = box(svg.querySelector("[data-rail]"));
+    const tick = box(
+      [...svg.querySelectorAll('[data-tick="min/km"]')].find(
+        (el) => el.textContent === "5:00",
+      ) ?? null,
+    );
+    if (!rail || !tick) return null;
+    return { x: rail.left + rail.width / 2, y: tick.top + tick.height / 2 };
+  });
+  expect(at).not.toBeNull();
+  if (!at) return;
+  await touched.touchscreen.tap(at.x, at.y);
+  const readout = touched.getByTestId("hover-readout");
+  // 5:00 a kilometer is 12 km/h, 7.5 mph, and 8:03 a mile.
+  await expect(readout).toContainText("12 km/h (7.5 mph)");
+  await expect(readout).toContainText("5:00 /km · 8:03 /mi");
+  const inside = await scale.evaluate((svg) => {
+    const frame = svg.getBoundingClientRect();
+    const box = svg
+      .querySelector('[data-testid="hover-readout"] rect')
+      ?.getBoundingClientRect();
+    return (
+      box !== undefined &&
+      box.left >= frame.left &&
+      box.right <= frame.right &&
+      box.top >= frame.top &&
+      box.bottom <= frame.bottom
+    );
+  });
+  expect(inside).toBe(true);
+  await phone.close();
+});
+
+// Neb, 2026-12-31: "I don't want to maintain two images." A chart is one
+// drawing on every device.
+test("the Pace scale draws the same marks in the same order on a phone and on a desktop", async ({
+  page,
+}) => {
+  await elevenOwnMarks(page);
+  const drawn = [];
+  for (const viewport of [
+    { width: 393, height: 852 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/fitness?tab=calculators&open=scale");
+    const scale = page.locator('svg[aria-label^="Running pace scale"]');
+    await expect(
+      scale.locator("text", { hasText: "Lactate" }).first(),
+    ).toBeVisible({ timeout: 15_000 });
+    const found = await drawnMarks(scale);
+    // Three road speeds, nine records, the treadmill, and eleven of his own.
+    expect(found.marks).toHaveLength(24);
+    expect(found.ticks).toHaveLength(37);
+    const tops = found.marks.map((mark) => mark.top);
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+    const geometry = await scaleGeometry(scale);
+    expect(geometry.wordsPastTheEdge).toEqual([]);
+    expect(geometry.overlaps).toEqual([]);
+    expect(geometry.smallestTextPx).toBe(11);
+    drawn.push({
+      marks: found.marks.map(({ kind, title, words }) => ({
+        kind,
+        title,
+        words,
+      })),
+      ticks: found.ticks,
+    });
+  }
+  expect(drawn[0]).toEqual(drawn[1]);
 });
 
 // On 2026-12-31 the live page drew the scale's words white on the light page.
@@ -1863,7 +2051,8 @@ test("the pace calculator compares a what-if race with now and resets", async ({
 
 test("a long race name stays inside the pace scale", async ({ page }) => {
   // On 14 Dec 2026 "Hains Point certified course, Dec 3, 2026" ran past the
-  // scale's left edge. The scale now widens its frame to hold every label.
+  // scale's edge. A label now wraps inside its column, so the name is read
+  // from the mark and may span several lines.
   const name = `Hains Point certified course e2e ${Date.now()}`;
   const day = new Date().toISOString().slice(0, 10);
   await page.goto("/fitness?tab=calculators");
@@ -1881,9 +2070,13 @@ test("a long race name stays inside the pace scale", async ({ page }) => {
   try {
     await page.goto("/fitness?tab=calculators&open=scale");
     const scale = page.locator('svg[aria-label^="Running pace scale"]');
-    await expect(scale.locator("text", { hasText: name })).toBeVisible({
+    const mark = scale.locator(`[data-mark="own"][data-title^="${name}"]`);
+    await expect(mark.locator("text").first()).toBeVisible({
       timeout: 15_000,
     });
+    expect((await mark.locator("text").allTextContents()).join(" ")).toContain(
+      name,
+    );
     const outside = await scale.evaluate((svg) => {
       const box = (svg as SVGSVGElement).viewBox.baseVal;
       return [...svg.querySelectorAll("text")]
