@@ -34,18 +34,10 @@ function Figure({
         <Typography
           variant="caption"
           // An accent's main shade is a line's color. As 12 px words on the
-          // light page success.main is 2.36 to 1 and warning.main 2.72 to 1.
-          // The dark shade there and the light shade on the dark page are
-          // 6.8 to 1 or more for both. error.light on the dark page is 3.21
-          // to 1, and the dark scheme holds no red over 4.5 to 1.
-          sx={[
-            { color: accent ? `${accent}.dark` : "text.secondary" },
-            (theme) =>
-              theme.applyStyles(
-                "dark",
-                accent ? { color: `${accent}.light` } : {},
-              ),
-          ]}
+          // light page success.main is 2.36 to 1 and warning.main 2.72 to 1,
+          // and error.light on the dark page is 3.21 to 1. accentText is
+          // 4.5 to 1 or more in both schemes, on the page and on a card.
+          sx={{ color: accent ? `accentText.${accent}` : "text.secondary" }}
         >
           {note}
         </Typography>
