@@ -61,7 +61,32 @@ public sealed class CalorieCheckTests
 
         Assert.Equal("No daily figures read from Lose It yet", read.Reading);
         Assert.Empty(read.Findings);
-        Assert.Empty(read.Notes);
+        Assert.Equal("The iPhone sends each finished day's food. The budget comes with the dev box's next read of Lose It, at least once a week.", Assert.Single(read.Notes));
+    }
+
+    [Fact]
+    public void Food_with_no_budget_ever_read_says_what_is_missing_and_when_it_comes()
+    {
+        var read = CalorieCheck.Read(Plan, [], [], null, null, Today, foodOnly: true)!;
+
+        Assert.Equal("Food arrives from the iPhone, and no budget has been read from Lose It yet", read.Reading);
+        Assert.Equal("The budget comes with the dev box's next read of Lose It, at least once a week.", Assert.Single(read.Notes));
+    }
+
+    [Theory]
+    [InlineData(150, "plus 150 kcal, what Lose It adds to them on an average day")]
+    [InlineData(0, "exercise from the recorded workouts. ")]
+    [InlineData(-40, "less 40 kcal, what Lose It takes off them on an average day")]
+    public void Estimated_days_are_counted_and_say_what_they_rest_on(double extra, string adds)
+    {
+        var estimate = new DayEstimate(Yesterday.PlusDays(-2), extra);
+        var days = Days(7).Select((d, i) => i < 2 ? d with { Estimate = estimate } : d).ToArray();
+
+        var note = Assert.Single(Read(days).Notes, n => n.Contains("Apple Health", StringComparison.Ordinal));
+        Assert.StartsWith("2 of these days are estimates: food from Apple Health, the budget of 2026-12-18, and exercise from the recorded workouts", note);
+        Assert.Contains(adds, note);
+        Assert.EndsWith("The dev box's next read of Lose It replaces them.", note);
+        Assert.DoesNotContain(Read(Days(7)).Notes, n => n.Contains("Apple Health", StringComparison.Ordinal));
     }
 
     /// <summary>A missing day, an empty day, and a day with breakfast only are not low intakes.</summary>
@@ -108,6 +133,7 @@ public sealed class CalorieCheckTests
         var read = Read(Days(2, 4000), lean: Lean);
 
         Assert.Equal("2 full days logged from 2026-12-14 to 2026-12-20, and a reading needs 3", read.Reading);
+        Assert.Equal("A full day has 800 kcal of food or more logged.", Assert.Single(read.Notes));
         Assert.Empty(read.Findings);
     }
 
@@ -123,6 +149,7 @@ public sealed class CalorieCheckTests
         var read = Read(days, lean: Lean);
 
         Assert.Equal("Not read since 2026-12-13", read.Reading);
+        Assert.Equal("The iPhone sends each finished day's food. Its last sync is on the Data tab, under Apple Health.", Assert.Single(read.Notes));
         Assert.Empty(read.Findings);
     }
 
@@ -302,11 +329,13 @@ public sealed class CalorieCheckTests
     {
         var read = Read(Days(40), WeighIns(1.1), Lean, new(new LocalDate(2026, 11, 2), 1800));
 
-        Assert.Contains("Exercise calories are Lose It's estimates. Food that is not logged makes the deficit look bigger than it is. A day logged in part, but over 800 kcal, counts as full.", read.Notes);
+        Assert.Contains("Exercise calories are estimates. Food that is not logged makes the deficit look bigger than it is. A day logged in part, but over 800 kcal, counts as full.", read.Notes);
         Assert.Contains(read.Steps, s => s.Expression == "1,800 − 600" && s.Value == "1,200 kcal a day");
         Assert.Contains(read.Steps, s => s.Expression == "1,200 ÷ 60.0" && s.Value == "20.0 kcal per kg a day" && s.CitationId == Citations.JurovEnergy.Id);
         Assert.Contains(read.Steps, s => s.Expression == "2,300 + 600 − 1,800" && s.Value == "1,100 kcal a day");
         Assert.Contains(read.Steps, s => s.Expression == "1,200 ÷ 1,800" && s.Value == "67%");
+        // 1,100 × 27% is 297, so the share carries the decimal that gives 299.
+        Assert.Contains(read.Steps, s => s.Expression == "1,100 × 27.2%" && s.Value == "299 kcal a day");
         Assert.All(read.Steps, s => Assert.True(s.CitationId is null || Citations.All.Any(c => c.Id == s.CitationId)));
     }
 

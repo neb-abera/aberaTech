@@ -675,6 +675,7 @@ only reads.
 | `GET /api/app/wishlist`              | the app             | items still wanted, best score first                                                      |
 | `GET /api/app/fitness`               | the app             | the goals with standing and forecast, and 120 days of weigh-ins                           |
 | `POST /api/app/health/weights`       | the owner's app     | Apple Health weigh-ins, one a day                                                         |
+| `POST /api/app/health/calories`      | the owner's app     | each finished day's food from Apple Health, in kcal                                       |
 
 ### Dates and countdowns
 

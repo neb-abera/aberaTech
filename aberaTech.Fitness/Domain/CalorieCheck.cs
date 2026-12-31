@@ -7,7 +7,8 @@ namespace aberaTech.Fitness.Domain;
 /// <param name="Exercise">Lose It's estimate.</param>
 /// <param name="Budget">What the plan allows, before exercise.</param>
 /// <param name="Eer">Lose It's estimate of the energy spent without exercise.</param>
-public sealed record LoggedDay(LocalDate Date, double Food, double Exercise, double Budget, double Eer)
+/// <param name="Estimate">Set when only the food is that day's own (<see cref="CalorieDays"/>).</param>
+public sealed record LoggedDay(LocalDate Date, double Food, double Exercise, double Budget, double Eer, DayEstimate? Estimate = null)
 {
     /// <summary>The least food a day holds to count as logged (<see cref="Citations.TurnerMcGrievyLogging"/>).</summary>
     public const double MinimumFood = 800;
@@ -67,27 +68,38 @@ public static class CalorieCheck
     private const double LoseItKcalPerKg = 7700;
 
     private const string Limits =
-        "Exercise calories are Lose It's estimates. Food that is not logged makes the deficit look bigger than it is. A day logged in part, but over 800 kcal, counts as full.";
+        "Exercise calories are estimates. Food that is not logged makes the deficit look bigger than it is. A day logged in part, but over 800 kcal, counts as full.";
+
+    private const string FoodSource = "The iPhone sends each finished day's food.";
+    private const string BudgetSource = "The budget comes with the dev box's next read of Lose It, at least once a week.";
 
     /// <param name="weighIns">In pounds, the unit the plan is in.</param>
+    /// <param name="foodOnly">Food has arrived from the iPhone and no budget has been read to set it against.</param>
     /// <returns>Null when there is no plan to read the calories against.</returns>
     public static CalorieReading? Read(
-        WeightPlan? plan, IReadOnlyList<LoggedDay> days, IReadOnlyList<DatedValue> weighIns, FatFreeMass? lean, MeasuredRestingRate? resting, LocalDate today)
+        WeightPlan? plan, IReadOnlyList<LoggedDay> days, IReadOnlyList<DatedValue> weighIns, FatFreeMass? lean, MeasuredRestingRate? resting, LocalDate today,
+        bool foodOnly = false)
     {
         if (plan is null) return null;
 
         var past = days.Where(d => d.Date >= plan.StartedOn && d.Date < today).ToArray();
-        if (past.Length == 0) return Only("No daily figures read from Lose It yet");
+        if (past.Length == 0)
+        {
+            return foodOnly
+                ? Only("Food arrives from the iPhone, and no budget has been read from Lose It yet", BudgetSource)
+                : Only("No daily figures read from Lose It yet", $"{FoodSource} {BudgetSource}");
+        }
 
         var to = past.Max(d => d.Date);
-        if (DaysBetween(to, today) > StaleAfterDays) return Only(Text($"Not read since {to:yyyy-MM-dd}"));
+        if (DaysBetween(to, today) > StaleAfterDays) return Only(Text($"Not read since {to:yyyy-MM-dd}"), $"{FoodSource} Its last sync is on the Data tab, under Apple Health.");
 
         var from = LocalDate.Max(plan.StartedOn, to.PlusDays(1 - WindowDays));
         var span = DaysBetween(from, to) + 1;
         var logged = past.Where(d => d.Date >= from && d.Complete).ToArray();
         if (logged.Length < MinimumDays)
         {
-            return Only(Text($"{Count(logged.Length, "full day")} logged from {from:yyyy-MM-dd} to {to:yyyy-MM-dd}, and a reading needs {MinimumDays}"));
+            return Only(Text($"{Count(logged.Length, "full day")} logged from {from:yyyy-MM-dd} to {to:yyyy-MM-dd}, and a reading needs {MinimumDays}"),
+                Text($"A full day has {LoggedDay.MinimumFood:N0} kcal of food or more logged."));
         }
 
         // Rounded once, so the figures on the page add up.
@@ -114,7 +126,7 @@ public static class CalorieCheck
         {
             new("Days that count", Text($"{LoggedDay.MinimumFood:N0} kcal of food or more"), Text($"{logged.Length} of {span}"), Citations.TurnerMcGrievyLogging.Id),
             new("Food less exercise", Text($"{food:N0} − {exercise:N0}"), Text($"{net:N0} kcal a day"), null),
-            new("Miss that warns", Text($"{plannedDeficit:N0} × {MissShare * 100:0}%"), Text($"{bar:N0} kcal a day"), Citations.ThomasWeightLoss.Id)
+            new("Miss that warns", Text($"{plannedDeficit:N0} × {MissShare * 100:0.0}%"), Text($"{bar:N0} kcal a day"), Citations.ThomasWeightLoss.Id)
         };
         var findings = new List<Highlight>();
 
@@ -179,8 +191,24 @@ public static class CalorieCheck
         if (note is not null) notes.Add(note);
         if (gap is not null) findings.Add(gap);
 
+        if (Estimated(logged) is { } estimated) notes.Add(estimated);
         notes.Add(Limits);
         return new CalorieReading(reading, notes, steps, findings);
+    }
+
+    /// <summary>How many of the days are estimates and what they rest on, or null when Lose It's own figures cover them all.</summary>
+    private static string? Estimated(IReadOnlyList<LoggedDay> logged)
+    {
+        var estimates = logged.Select(d => d.Estimate).OfType<DayEstimate>().ToArray();
+        if (estimates.Length == 0) return null;
+
+        var newest = estimates.MaxBy(e => e.BudgetOf)!;
+        var extra = Math.Round(newest.Extra);
+        var beyond = extra > 0 ? Text($", plus {extra:N0} kcal, what Lose It adds to them on an average day")
+            : extra < 0 ? Text($", less {-extra:N0} kcal, what Lose It takes off them on an average day")
+            : "";
+        return (estimates.Length == 1 ? "1 of these days is an estimate" : Text($"{estimates.Length} of these days are estimates"))
+               + Text($": food from Apple Health, the budget of {newest.BudgetOf:yyyy-MM-dd}, and exercise from the recorded workouts{beyond}. The dev box's next read of Lose It replaces them.");
     }
 
     /// <summary>The scale's rate against the rate the log predicts over the same days: a note, or a finding.</summary>
@@ -256,7 +284,8 @@ public static class CalorieCheck
         return Math.Sqrt(variance / values.Length * (1 - (double)values.Length / span));
     }
 
-    private static CalorieReading Only(string reading) => new(reading, [], [], []);
+    /// <summary>A line with no figures. The note says what brings them, so the row never opens empty.</summary>
+    private static CalorieReading Only(string reading, string note) => new(reading, [note], [], []);
 
     private static int DaysBetween(LocalDate from, LocalDate to) => Period.Between(from, to, PeriodUnits.Days).Days;
 

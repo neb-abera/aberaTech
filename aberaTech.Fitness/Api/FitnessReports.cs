@@ -53,9 +53,18 @@ public static class FitnessReports
             .FirstOrDefaultAsync(cancellationToken);
 
         // Enough days for the week he ate and for the weigh-ins they are checked against.
-        var loseItDays = await database.LoseItDays.AsNoTracking()
+        var newest = database.LoseItDays
             .OrderByDescending(d => d.Date)
-            .Take(WeightCheck.WindowDays + WeightCheck.RateStaleAfterDays + CalorieCheck.WindowDays)
+            .Select(d => d.Date)
+            .Take(WeightCheck.WindowDays + WeightCheck.RateStaleAfterDays + CalorieCheck.WindowDays);
+        // However long ago the dev box last read a budget, the days since are set against it.
+        var budgeted = database.LoseItDays
+            .Where(d => d.BudgetKcal != null)
+            .OrderByDescending(d => d.Date)
+            .Select(d => d.Date)
+            .Take(CalorieDays.ExtraDays);
+        var loseItDays = await database.LoseItDays.AsNoTracking()
+            .Where(d => newest.Contains(d.Date) || budgeted.Contains(d.Date))
             .ToListAsync(cancellationToken);
         var restingRate = await database.RestingRates.AsNoTracking()
             .OrderByDescending(r => r.Date)
@@ -63,6 +72,13 @@ public static class FitnessReports
 
         return Summary(history, evidence, predictions, clock.GetCurrentInstant(), syncs, newestFiling, loseItDays, restingRate);
     }
+
+    /// <summary>The energy of each day's recorded workouts, by the athlete's own day.</summary>
+    private static Dictionary<LocalDate, double> WorkoutKcal(IEnumerable<Activity> activities) =>
+        activities
+            .Where(a => a.LocalDay is not null && a.Kcal is not null)
+            .GroupBy(a => a.LocalDay!.Value)
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.Kcal!.Value));
 
     /// <summary>The summary, from a log that has already been read.</summary>
     internal static SummaryDto Summary(
@@ -123,13 +139,16 @@ public static class FitnessReports
         var readiness = ReadinessReports.Build(history, evidence, trend, today);
         var plan = WeightPlanOf(row);
         var weighIns = evidence.BodyMetrics.Select(m => new DatedValue(m.Date, m.WeightKg * BodyMass.PoundsPerKg)).ToArray();
+        var diary = (loseItDays ?? []).Select(d => new StoredDay(d.Date, d.FoodKcal, d.ExerciseKcal, d.BudgetKcal, d.EerKcal)).ToArray();
+        var logged = CalorieDays.Fill(diary, WorkoutKcal(history.Activities));
         var calories = CalorieCheck.Read(
             plan,
-            (loseItDays ?? []).Select(d => new LoggedDay(d.Date, d.FoodKcal, d.ExerciseKcal, d.BudgetKcal, d.EerKcal)).ToArray(),
+            logged,
             weighIns,
             FatFreeMassOf(readiness.Body.LatestDxa),
             restingRate is null ? null : new MeasuredRestingRate(restingRate.Date, restingRate.KcalPerDay),
-            today);
+            today,
+            foodOnly: diary.Length > 0 && logged.Count == 0);
         findings.AddRange(calories?.Findings ?? []);
         var trajectory = WeightTrajectory.Read(plan, weighIns, today);
         findings.AddRange(WeightCheck.Findings(

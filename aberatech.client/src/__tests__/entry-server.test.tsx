@@ -20,11 +20,10 @@ function Broken(): never {
 }
 
 describe("build-time rendering", () => {
-  // The fitness view is the largest page. Its first import took 13 s of the
-  // 15 s test limit in a full run on 16 cores. It is loaded here once, so the
-  // /fitness case below times the render.
+  // The first render of /fitness compiles its whole module graph: 5 s alone,
+  // over 15 s with every test file running. It is paid once here.
   beforeAll(async () => {
-    await import("../views/Fitness");
+    await render("/fitness");
   }, 60_000);
 
   it("renders the home page with its content, not a loading fallback", async () => {

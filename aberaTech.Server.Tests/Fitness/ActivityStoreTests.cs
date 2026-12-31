@@ -135,6 +135,31 @@ public sealed class ActivityStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task A_workouts_energy_and_day_are_kept_filled_in_and_replaced_only_by_a_newer_reading()
+    {
+        // The calories line reads both, so a source without them must not clear them.
+        await UpsertAsync([Run("garmin-export", "a1", Start, 3600, 10_000)]);
+        var file = Run("garmin-fit", $"fit:{Start}", Start, 3600, 10_000);
+        (file.Kcal, file.LocalDay) = (610, new LocalDate(2026, 3, 1));
+        await UpsertAsync([file]);
+        Assert.Equal((610, new LocalDate(2026, 3, 1)), await StoredAsync());
+
+        await UpsertAsync([Run("garmin-export", "a1", Start, 3600, 10_000)]);
+        Assert.Equal((610, new LocalDate(2026, 3, 1)), await StoredAsync());
+
+        var again = Run("garmin-export", "a1", Start, 3600, 10_000);
+        (again.Kcal, again.LocalDay) = (640, new LocalDate(2026, 3, 2));
+        await UpsertAsync([again]);
+        Assert.Equal((640, new LocalDate(2026, 3, 2)), await StoredAsync());
+
+        async Task<(double?, LocalDate?)> StoredAsync()
+        {
+            var stored = Assert.Single(await AllAsync());
+            return (stored.Kcal, stored.LocalDay);
+        }
+    }
+
+    [Fact]
     public async Task One_stale_row_is_superseded_once_however_many_records_replace_it()
     {
         await UpsertAsync([Run("garmin-csv", "c1", Start + Duration.FromHours(9), 3600, 10_010)]);

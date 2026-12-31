@@ -35,10 +35,19 @@ public static class IntervalsIcuMapping
         activity.Source = Source;
         activity.ExternalId = ExternalId(summary.Id);
         activity.Indoor ??= summary.Trainer;
+        activity.Kcal = Kcal(summary);
+        activity.LocalDay = LocalDay(summary);
         Name(activity, summary.Name ?? "");
 
         return activity;
     }
+
+    /// <summary>The energy the listing gives, or null when the watch recorded none.</summary>
+    internal static double? Kcal(IcuActivity summary) => summary.Calories is > 0 and < double.PositiveInfinity ? summary.Calories : null;
+
+    /// <summary>The day it started on the athlete's own clock.</summary>
+    internal static LocalDate? LocalDay(IcuActivity summary) =>
+        summary.StartDateLocal is { } local && LocalDateTimePattern.ExtendedIso.Parse(local) is { Success: true } parsed ? parsed.Value.Date : null;
 
     /// <summary>
     /// Gives the activity its name and what the name declares. The name is the

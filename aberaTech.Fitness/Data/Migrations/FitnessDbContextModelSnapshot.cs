@@ -18,7 +18,7 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230001020_LoseItDaysAndRestingRates";
+    public override string LastMigrationId => "20261230215329_HealthCaloriesAndWorkoutEnergy";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -72,8 +72,14 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool?>("Indoor")
                     .HasColumnType("boolean");
 
+                b.Property<double?>("Kcal")
+                    .HasColumnType("double precision");
+
                 b.Property<double?>("LoadKg")
                     .HasColumnType("double precision");
+
+                b.Property<LocalDate?>("LocalDay")
+                    .HasColumnType("date");
 
                 b.Property<int?>("MaxHr")
                     .HasColumnType("integer");
@@ -435,13 +441,13 @@ partial class FitnessDbContextModelSnapshot : ModelSnapshot
                 b.Property<LocalDate>("Date")
                     .HasColumnType("date");
 
-                b.Property<double>("BudgetKcal")
+                b.Property<double?>("BudgetKcal")
                     .HasColumnType("double precision");
 
-                b.Property<double>("EerKcal")
+                b.Property<double?>("EerKcal")
                     .HasColumnType("double precision");
 
-                b.Property<double>("ExerciseKcal")
+                b.Property<double?>("ExerciseKcal")
                     .HasColumnType("double precision");
 
                 b.Property<double>("FoodKcal")

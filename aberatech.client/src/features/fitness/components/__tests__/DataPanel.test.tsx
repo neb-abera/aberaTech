@@ -74,6 +74,7 @@ function stubFetch(
     lastSyncedAt: null,
     lastOutcome: null,
   },
+  appleHealthFood: typeof appleHealth | null = null,
 ) {
   const calls: Request[] = [];
   vi.stubGlobal(
@@ -105,6 +106,7 @@ function stubFetch(
               lastOutcome: null,
             },
             appleHealth: appleHealth,
+            appleHealthFood: appleHealthFood,
           }),
         );
       }
@@ -159,6 +161,31 @@ describe("weigh-ins from the iPhone", () => {
     expect(
       (await screen.findByTestId("apple-health-status")).textContent,
     ).toContain("Newest weigh-in 2026-11-21");
+  });
+
+  it("says what the phone last sent for the weigh-ins and for the food", async () => {
+    const recent = new Date(Date.now() - 3_600_000).toISOString();
+    const report = (lastOutcome: string) => ({
+      configured: true,
+      connected: true,
+      lastRunAt: recent,
+      lastSyncedAt: recent,
+      lastOutcome,
+    });
+    stubFetch(
+      () => json({}),
+      empty,
+      report("0 new, 9 already here. Newest weigh-in 2026-11-21."),
+      report("1 new, 29 already here. Newest day 2026-11-20."),
+    );
+    mount();
+
+    expect(
+      (await screen.findByTestId("apple-health-status")).textContent,
+    ).toMatch(/^Weigh-ins\. Last sync .*Newest weigh-in 2026-11-21\.$/);
+    expect(
+      (await screen.findByTestId("apple-health-food-status")).textContent,
+    ).toMatch(/^Food\. Last sync .*Newest day 2026-11-20\.$/);
   });
 
   it("shows a recent report as working", async () => {

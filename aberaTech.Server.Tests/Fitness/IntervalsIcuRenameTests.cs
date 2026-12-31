@@ -85,6 +85,32 @@ public sealed class IntervalsIcuRenameTests : IAsyncLifetime
         Assert.Equal("2 seen, 0 new", status.GetProperty("intervalsIcu").GetProperty("lastOutcome").GetString());
     }
 
+    /// <summary>
+    /// Activities stored before 2026-12-30 hold no energy. The listing carries
+    /// it, so the next sync fills it in, on the day of the athlete's own clock.
+    /// </summary>
+    [Fact]
+    public async Task An_activity_already_stored_takes_its_energy_and_its_local_day_from_the_listing()
+    {
+        using var owner = _app.Factory.CreateClient();
+        await SeedSyncedAsync(testName: "Run", ruckName: "Walk");
+        _listing.TestName = "Run";
+        _listing.RuckName = "Walk";
+        _listing.TestStarted = ("2026-06-11T02:30:00Z", "2026-06-10T22:30:00");
+        _listing.TestCalories = 612;
+
+        Assert.Equal(0, await SyncAsync(owner));
+
+        await _app.SeedAsync(database =>
+        {
+            var run = database.Activities.Single(a => a.ExternalId == "intervals:i100");
+            Assert.Equal((612, new LocalDate(2026, 6, 10)), (run.Kcal, run.LocalDay));
+            var walk = database.Activities.Single(a => a.ExternalId == "intervals:i101");
+            Assert.Null(walk.Kcal);
+            return Task.CompletedTask;
+        });
+    }
+
     /// <summary>The two activities as a sync that read their files left them.</summary>
     private Task SeedSyncedAsync(string testName, string ruckName) => _app.SeedAsync(database =>
     {
@@ -146,6 +172,8 @@ public sealed class IntervalsIcuRenameTests : IAsyncLifetime
     {
         public string TestName { get; set; } = "";
         public string RuckName { get; set; } = "";
+        public (string Zoned, string Local) TestStarted { get; set; } = ("2026-06-10T13:20:00Z", "2026-06-10T09:20:00");
+        public double? TestCalories { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -159,7 +187,7 @@ public sealed class IntervalsIcuRenameTests : IAsyncLifetime
                 new
                 {
                     id = "i100", name = TestName, type = "Run",
-                    start_date = "2026-06-10T13:20:00Z", start_date_local = "2026-06-10T09:20:00",
+                    start_date = TestStarted.Zoned, start_date_local = TestStarted.Local, calories = TestCalories,
                     distance = 7240.0, moving_time = 3600.0, elapsed_time = 3600.0,
                     average_heartrate = 158.0, max_heartrate = 164.0, trainer = true
                 },
