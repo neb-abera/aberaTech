@@ -49,6 +49,9 @@ public static partial class DevBoxEndpoints
     /// <summary>Where the box posts the Withings scale's weigh-ins, with its heartbeat token.</summary>
     public const string WithingsPath = "/api/devbox/withings";
 
+    // What the box posts when a site has signed its Chrome out.
+    private const string SignedOut = "signed-out";
+
     /// <summary>The longest a Hold may keep the box up: one working day.</summary>
     public const int MaxHoldMinutes = 12 * 60;
 
@@ -135,19 +138,10 @@ public static partial class DevBoxEndpoints
             {
                 if (!Authorized(request, options)) return Results.Unauthorized();
 
-                var (claude, google) = agent.Report(heartbeat);
-                if (claude)
+                if (agent.Report(heartbeat))
                 {
                     await notifier.SendAsync(
                         new DevBoxNotice("failure", "Dev box: Claude login expired", "Remote Control is down. Open /devbox and tap Sign in again."),
-                        DevBoxPage,
-                        request.HttpContext.RequestAborted);
-                }
-
-                if (google)
-                {
-                    await notifier.SendAsync(
-                        new DevBoxNotice("failure", "Dev box: Google signed out", "The box's Chrome lost its Google sign-in. Sign in on the box's desktop."),
                         DevBoxPage,
                         request.HttpContext.RequestAborted);
                 }
@@ -181,7 +175,8 @@ public static partial class DevBoxEndpoints
             }).RequireRateLimiting(HeartbeatPolicy).AllowAnonymous();
 
             // The box's read of Lose It's export: the plan and the days, or why it could
-            // not read it. A failure that is new reaches the owner's phone.
+            // not read it. A failure that is new reaches the owner's phone,
+            // except a sign-in: the box or a session does that through Proton Pass.
             routes.MapPost(LoseItPath, async (HttpRequest request, LoseItExport export, DevBoxNotifier notifier) =>
             {
                 if (!Authorized(request, options)) return Results.Unauthorized();
@@ -194,8 +189,8 @@ public static partial class DevBoxEndpoints
                 var now = clock.GetCurrentInstant();
                 var today = now.InZone(DateTimeZoneProviders.Tzdb["America/New_York"]).Date;
                 var (plan, problem) = export.Error is { } error
-                    ? (null, error == "signed-out"
-                        ? "The box's Chrome is signed out of Lose It. Sign in there through Proton Pass."
+                    ? (null, error == SignedOut
+                        ? "The box's Chrome is signed out of Lose It, and Proton Pass did not sign it in."
                         : $"The box could not read Lose It: {error}")
                     : LoseItPlanImport.Read(export, today);
 
@@ -203,7 +198,7 @@ public static partial class DevBoxEndpoints
                 {
                     var before = (await fitness.SyncStates.AsNoTracking().SingleOrDefaultAsync(s => s.Source == LoseItPlanImport.SyncSource, cancellationToken))?.LastOutcome;
                     await LoseItPlanImport.RecordAsync(fitness, LoseItPlanImport.SyncSource, problem, now, success: false, cancellationToken);
-                    if (before != problem)
+                    if (before != problem && export.Error != SignedOut)
                     {
                         await notifier.SendAsync(new DevBoxNotice("failure", "Lose It plan not read", problem), DevBoxPage, cancellationToken);
                     }
@@ -218,7 +213,7 @@ public static partial class DevBoxEndpoints
 
             // The box's read of the Withings scale: Withings' own answer, or
             // why it could not read it. A failure that is new reaches the
-            // owner's phone.
+            // owner's phone, except a sign-in.
             routes.MapPost(WithingsPath, async (HttpRequest request, WithingsRead read, DevBoxNotifier notifier) =>
             {
                 if (!Authorized(request, options)) return Results.Unauthorized();
@@ -232,7 +227,7 @@ public static partial class DevBoxEndpoints
 
                 string? problem = read.Error switch
                 {
-                    "signed-out" => "The box's Chrome is signed out of Withings. Sign in to app.withings.com there.",
+                    SignedOut => "The box's Chrome is signed out of Withings, and Google did not sign it in.",
                     { } error => $"The box could not read Withings: {error}",
                     null when string.IsNullOrWhiteSpace(read.Measures) => "The box sent no measurements.",
                     _ => null
@@ -255,7 +250,7 @@ public static partial class DevBoxEndpoints
 
                 var before = (await fitness.SyncStates.AsNoTracking().SingleOrDefaultAsync(s => s.Source == WithingsScaleImport.SyncSource, cancellationToken))?.LastOutcome;
                 await BoxReads.RecordAsync(fitness, WithingsScaleImport.SyncSource, problem, now, success: false, cancellationToken);
-                if (before != problem)
+                if (before != problem && read.Error != SignedOut)
                 {
                     await notifier.SendAsync(new DevBoxNotice("failure", "Withings scale not read", problem), DevBoxPage, cancellationToken);
                 }

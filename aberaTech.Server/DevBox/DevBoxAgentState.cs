@@ -41,16 +41,15 @@ public sealed class DevBoxAgentState(TimeProvider clock)
     private bool _login;
     private string? _loginCode;
 
-    /// <summary>Stores the report, and says which sign-ins this report is the first to call lost.</summary>
-    public (bool Claude, bool Google) Report(DevBoxHeartbeat heartbeat)
+    /// <summary>Stores the report, and says whether it is the first to call the Claude login lost.</summary>
+    public bool Report(DevBoxHeartbeat heartbeat)
     {
         lock (_lock)
         {
             var claude = heartbeat.ClaudeLogin == "expired" && _last?.ClaudeLogin != "expired";
-            var google = heartbeat.GoogleLogin == "signed-out" && _last?.GoogleLogin != "signed-out";
             _last = heartbeat;
             _lastAt = clock.GetUtcNow();
-            return (claude, google);
+            return claude;
         }
     }
 

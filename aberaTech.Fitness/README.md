@@ -450,8 +450,9 @@ The heartbeat reply orders each read when its last one is a day old, and does
 not repeat the order for 4 hours, so the box reads at most once a day.
 `BoxReadStarter` checks every hour and starts the parked box once either
 read is 6 days old, and not again for 12 hours, so a read lands at
-least once a week. A failed read is recorded on the Data tab, and a new
-failure reaches the owner's phone.
+least once a week. A failed read is recorded on the Data tab. A new failure
+reaches the owner's phone, except a lost sign-in, which the box renews itself
+through Proton Pass or Google.
 
 ## Goals
 

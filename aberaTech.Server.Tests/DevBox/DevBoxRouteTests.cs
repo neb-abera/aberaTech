@@ -278,15 +278,16 @@ public sealed class DevBoxRouteTests : IDisposable
     }
 
     [Fact]
-    public void A_lost_sign_in_is_news_once()
+    public void A_lost_Claude_login_is_news_once_and_a_lost_Google_one_never()
     {
         var state = new DevBoxAgentState(TimeProvider.System);
         var lost = new DevBoxHeartbeat("active", 0, 0, 0, null, null, ClaudeLogin: "expired", GoogleLogin: "signed-out");
 
-        Assert.Equal((true, true), state.Report(lost));
-        Assert.Equal((false, false), state.Report(lost));
-        Assert.Equal((false, false), state.Report(lost with { ClaudeLogin = "ok", GoogleLogin = "ok" }));
-        Assert.Equal((true, false), state.Report(lost with { GoogleLogin = "ok" }));
+        Assert.True(state.Report(lost));
+        Assert.False(state.Report(lost));
+        Assert.False(state.Report(lost with { ClaudeLogin = "ok", GoogleLogin = "ok" }));
+        Assert.False(state.Report(lost with { ClaudeLogin = "ok" }));
+        Assert.True(state.Report(lost with { GoogleLogin = "ok" }));
     }
 
     [Fact]
