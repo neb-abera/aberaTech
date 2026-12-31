@@ -7,8 +7,8 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Summary } from "../../core/api";
 import { scrambledBands } from "../../core/__tests__/paces.fixture";
+import type { Summary } from "../../core/api";
 import type {
   RaceHeartRate,
   RacePaceRow,
