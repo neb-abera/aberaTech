@@ -102,6 +102,32 @@ describe("wrap", () => {
   it("draws no line for no words", () => {
     expect(wrap("", 100, letters)).toEqual([]);
   });
+
+  // On 2026-12-31 his iPhone drew "Point certified course, Dec" over
+  // "3, 2026", and "Aerobic threshold, Apr 6," over "2026".
+  it("keeps a date whole when its line breaks", () => {
+    expect(wrap("Aerobic threshold, Apr 6, 2026", 240, letters)).toEqual([
+      "Aerobic threshold,",
+      "Apr 6, 2026",
+    ]);
+    expect(
+      wrap(
+        "5 mile time trial, Hains Point certified course, Dec 3, 2026",
+        280,
+        letters,
+      ),
+    ).toEqual([
+      "5 mile time trial, Hains",
+      "Point certified course,",
+      "Dec 3, 2026",
+    ]);
+  });
+
+  it("gives back plain spaces inside a date", () => {
+    expect(wrap("Run, Dec 13, 2026", 300, letters)).toEqual([
+      "Run, Dec 13, 2026",
+    ]);
+  });
 });
 
 /** Ten marks shaped like his: six paces, two thresholds, two efforts. */

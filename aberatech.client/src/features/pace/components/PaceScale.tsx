@@ -74,6 +74,13 @@ function measureIn(family: string): Measure {
 }
 
 const RAIL_X = columns.rail + columns.railWidth / 2;
+/**
+ * A pace per mile number: its font size, the room its plate leaves beside
+ * the digits, and the plate's height, all in px. Firefox gives the number a
+ * box 18 px tall. The plate clears it by 2 px above and below, and stays
+ * under the 23 px between the two closest numbers.
+ */
+const MILE_TICK = { size: 11.5, pad: 4, plate: 22 } as const;
 const RAIL_RIGHT = columns.rail + columns.railWidth;
 
 /**
@@ -91,7 +98,7 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
   const { palette } = theme.vars ?? theme;
   const ink = palette.text.primary;
   const muted = palette.text.secondary;
-  const halo = palette.background.default;
+  const page = palette.background.default;
   const colorOf: Record<MarkKind, string> = {
     own: c.own,
     record: c.record,
@@ -126,26 +133,21 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
     return () => observer.disconnect();
   }, []);
 
-  const plan = React.useMemo(
-    () => room && layout(scaleMarks(own), room.width, measureIn(room.family)),
-    [own, room],
+  const measure = React.useMemo(
+    () => (room ? measureIn(room.family) : null),
+    [room],
   );
-
-  // A halo in the page color, so a leader passing behind a tick number
-  // never runs through its digits.
-  const tickLabel = {
-    paintOrder: "stroke",
-    stroke: halo,
-    strokeWidth: 5,
-    strokeLinejoin: "round",
-  } as const;
+  const plan = React.useMemo(
+    () => room && measure && layout(scaleMarks(own), room.width, measure),
+    [own, room, measure],
+  );
 
   const { title, detail } = labelText;
   const y = plan?.axis.y;
 
   return (
     <Box ref={box} sx={{ maxWidth: MAX_WIDTH }}>
-      {plan && y && (
+      {plan && y && measure && (
         <Box
           component="svg"
           sx={schemeColors}
@@ -155,8 +157,12 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
           role="img"
           aria-label="Running pace scale from 5 to 100 km/h, with pace per km, pace per mile, men's world records, car speeds, and my own marks"
         >
+          {/* The three column titles, on one line. */}
+          <text x={0} y={14} fontSize={11} fill={muted}>
+            km/h
+          </text>
           <text
-            x={columns.minKm}
+            x={columns.rail - 3}
             y={14}
             fontSize={11}
             fontWeight={700}
@@ -164,9 +170,6 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
             textAnchor="end"
           >
             min/km
-          </text>
-          <text x={0} y={27} fontSize={11} fill={muted}>
-            km/h
           </text>
           <text
             x={columns.mile}
@@ -178,7 +181,7 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
             min/mile
           </text>
 
-          {/* Leaders first, so the tick numbers' halos sit over them. */}
+          {/* Leaders first, so the plates and the rail sit over them. */}
           {plan.marks.map((mark) => {
             const middle = mark.top + mark.height / 2;
             return (
@@ -192,6 +195,29 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
               />
             );
           })}
+
+          {/*
+            A leader crosses the pace per mile column to reach its label. A
+            plate in the page color under each number keeps the line out of
+            its digits.
+          */}
+          {mileTicks.map((secPerMile) => (
+            <rect
+              key={`plate-${secPerMile}`}
+              data-plate
+              x={columns.mile - MILE_TICK.pad}
+              y={
+                y(kmhFromSecPerKm((secPerMile * 1000) / MILE_M)) -
+                MILE_TICK.plate / 2
+              }
+              width={
+                measure(clock(secPerMile), MILE_TICK.size, 400) +
+                2 * MILE_TICK.pad
+              }
+              height={MILE_TICK.plate}
+              fill={page}
+            />
+          ))}
 
           {/* The rail: squeezed car section, a break, then the running range. */}
           <rect
@@ -257,7 +283,6 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
                   fontWeight={tick.anchor ? 700 : 400}
                   fill={ink}
                   textAnchor="end"
-                  {...tickLabel}
                 >
                   {clock(tick.secPerKm)}
                 </text>
@@ -268,7 +293,6 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
                   fontSize={11}
                   fill={muted}
                   textAnchor="end"
-                  {...tickLabel}
                 >
                   {speedLabel(kmh)}
                 </text>
@@ -292,9 +316,8 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
                   data-tick="min/mile"
                   x={columns.mile}
                   y={ty + 4}
-                  fontSize={11.5}
+                  fontSize={MILE_TICK.size}
                   fill={ink}
-                  {...tickLabel}
                 >
                   {clock(secPerMile)}
                 </text>
@@ -321,7 +344,7 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
                       cy={mark.y}
                       r={6}
                       fill={color}
-                      stroke={halo}
+                      stroke={page}
                       strokeWidth={2.5}
                     />
                   ) : (
@@ -332,7 +355,7 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
                       height={Math.max(4, y(mark.slowKmh) - y(mark.kmh))}
                       rx={5}
                       fill={color}
-                      stroke={halo}
+                      stroke={page}
                       strokeWidth={2}
                     />
                   ))}

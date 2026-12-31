@@ -350,9 +350,15 @@ export const LABEL_GAP = 9;
 /** The width of words drawn at a size and weight, in px. */
 export type Measure = (text: string, size: number, weight: number) => number;
 
+/** A date as dayLabel writes it, such as "Dec 3, 2026". */
+const DATE = /\b[A-Z][a-z]{2} \d{1,2}, \d{4}\b/g;
+/** Stands in for the spaces inside a date while the words are divided. */
+const HELD = "\u00a0";
+
 /**
  * Break words into lines no wider than `width`. A line breaks at " · "
- * first, then at a space. One word wider than the column keeps its line.
+ * first, then at a space. One word wider than the column keeps its line,
+ * and a date stays whole: its three words count as one.
  */
 export function wrap(
   text: string,
@@ -360,17 +366,20 @@ export function wrap(
   measure: (text: string) => number,
 ): string[] {
   if (text === "") return [];
+  const plain = (words: string) => words.split(HELD).join(" ");
+  const wide = (words: string) => measure(plain(words));
   const lines: string[] = [];
-  for (const part of text.split(" · ")) {
+  const held = text.replace(DATE, (date) => date.split(" ").join(HELD));
+  for (const part of held.split(" · ")) {
     const last = lines[lines.length - 1];
-    if (last !== undefined && measure(`${last} · ${part}`) <= width) {
+    if (last !== undefined && wide(`${last} · ${part}`) <= width) {
       lines[lines.length - 1] = `${last} · ${part}`;
       continue;
     }
     let line = "";
     for (const word of part.split(" ")) {
       const next = line === "" ? word : `${line} ${word}`;
-      if (line !== "" && measure(next) > width) {
+      if (line !== "" && wide(next) > width) {
         lines.push(line);
         line = word;
       } else {
@@ -379,7 +388,7 @@ export function wrap(
     }
     lines.push(line);
   }
-  return lines;
+  return lines.map(plain);
 }
 
 /** A mark with its label broken into lines and given a place. */
