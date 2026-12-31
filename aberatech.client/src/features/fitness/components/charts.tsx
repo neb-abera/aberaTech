@@ -70,6 +70,8 @@ function Axis({ ticks, x = false, position, color }: AxisProps) {
 
 export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
   const theme = useTheme();
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
   if (points.length === 0) {
     return null;
   }
@@ -103,7 +105,7 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
       aria-label="Monthly median heart-rate-normalized pace, faster on top"
     >
       <Axis
-        color={theme.palette.text.secondary}
+        color={palette.text.secondary}
         position={MARGIN.left - 8}
         ticks={[lo + 20, (lo + hi) / 2, hi - 20].map((v) => ({
           at: y(v),
@@ -113,7 +115,7 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
       <path
         d={path}
         fill="none"
-        stroke={theme.palette.primary.main}
+        stroke={palette.primary.main}
         strokeWidth={2}
       />
       {points.map((p, i) => (
@@ -122,7 +124,7 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
             cx={x(i)}
             cy={y(p.medianSecPerKm)}
             r={4}
-            fill={theme.palette.primary.main}
+            fill={palette.primary.main}
           >
             <title>
               {`${p.month}: ${formatPace(
@@ -135,7 +137,7 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
             y={HEIGHT - 12}
             textAnchor="middle"
             fontSize={11}
-            fill={theme.palette.text.secondary}
+            fill={palette.text.secondary}
           >
             {p.month.slice(2)}
           </text>
@@ -163,6 +165,8 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
 
 export function VolumeChart({ weeks }: { weeks: WeekVolume[] }) {
   const theme = useTheme();
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
   if (weeks.length === 0) {
     return null;
   }
@@ -180,7 +184,7 @@ export function VolumeChart({ weeks }: { weeks: WeekVolume[] }) {
       aria-label="Weekly endurance minutes"
     >
       <Axis
-        color={theme.palette.text.secondary}
+        color={palette.text.secondary}
         position={MARGIN.left - 8}
         ticks={[0, top / 2, top].map((v) => ({
           at: y(v),
@@ -195,7 +199,7 @@ export function VolumeChart({ weeks }: { weeks: WeekVolume[] }) {
           width={Math.max(band - 2, 1)}
           height={y(0) - y(week.minutes)}
           rx={2}
-          fill={theme.palette.primary.main}
+          fill={palette.primary.main}
         >
           <title>
             {`Week of ${week.weekStart}: ${Math.round(week.minutes)} min`}
@@ -241,6 +245,8 @@ export function rollingSums(
  */
 export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
   const theme = useTheme();
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
   if (days.length < 7) {
     return null;
   }
@@ -268,7 +274,7 @@ export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
       aria-label="Rolling seven-day and 28-day endurance minutes"
     >
       <Axis
-        color={theme.palette.text.secondary}
+        color={palette.text.secondary}
         position={MARGIN.left - 8}
         ticks={[0, top / 2, top].map((v) => ({
           at: y(v),
@@ -277,7 +283,7 @@ export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
       />
       <Axis
         x
-        color={theme.palette.text.secondary}
+        color={palette.text.secondary}
         position={HEIGHT - MARGIN.bottom + 18}
         ticks={[0, last].map((i) => ({
           at: x(i),
@@ -287,13 +293,13 @@ export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
       <path
         d={path(seven)}
         fill="none"
-        stroke={theme.palette.primary.main}
+        stroke={palette.primary.main}
         strokeWidth={2}
       />
       <path
         d={path(month)}
         fill="none"
-        stroke={theme.palette.text.secondary}
+        stroke={palette.text.secondary}
         strokeWidth={2}
         strokeDasharray="2 3"
       />
@@ -302,7 +308,7 @@ export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
           x={WIDTH - MARGIN.right + 6}
           y={y(seven[last] ?? 0) + 4}
           fontSize={11}
-          fill={theme.palette.primary.main}
+          fill={palette.primary.main}
         >
           7 d {Math.round(seven[last] ?? 0)}m
         </text>
@@ -348,6 +354,8 @@ export function ProjectionChart({
   reclaimVdot?: number | null;
 }) {
   const theme = useTheme();
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
   if (curve.length === 0) {
     return null;
   }
@@ -392,9 +400,9 @@ export function ProjectionChart({
       role="img"
       aria-label="Projected VDOT over the coming months, with its confidence band, against goal thresholds"
     >
-      <path d={band} fill={theme.palette.primary.main} opacity={0.16} />
+      <path d={band} fill={palette.primary.main} opacity={0.16} />
       <Axis
-        color={theme.palette.text.secondary}
+        color={palette.text.secondary}
         position={MARGIN.left - 8}
         ticks={[lo + 1.5, (lo + hi) / 2, hi - 1.5].map((v) => ({
           at: y(v),
@@ -403,7 +411,7 @@ export function ProjectionChart({
       />
       <Axis
         x
-        color={theme.palette.text.secondary}
+        color={palette.text.secondary}
         position={HEIGHT - 10}
         ticks={[0, 6, 12, 18, 24, 30]
           .filter((m) => m <= months)
@@ -416,14 +424,14 @@ export function ProjectionChart({
             x2={WIDTH - MARGIN.right}
             y1={y(engineVdot)}
             y2={y(engineVdot)}
-            stroke={theme.palette.text.disabled}
+            stroke={palette.text.disabled}
             strokeDasharray="2 4"
           />
           <text
             x={WIDTH - MARGIN.right + 6}
             y={y(engineVdot) + 4}
             fontSize={11}
-            fill={theme.palette.text.secondary}
+            fill={palette.text.secondary}
           >
             engine {engineVdot.toFixed(0)}
           </text>
@@ -436,14 +444,14 @@ export function ProjectionChart({
             x2={WIDTH - MARGIN.right}
             y1={y(reclaimVdot)}
             y2={y(reclaimVdot)}
-            stroke={theme.palette.success.main}
+            stroke={palette.success.main}
             strokeDasharray="8 4"
           />
           <text
             x={WIDTH - MARGIN.right + 6}
             y={y(reclaimVdot) + 4}
             fontSize={11}
-            fill={theme.palette.success.main}
+            fill={palette.success.main}
           >
             past peak {reclaimVdot.toFixed(1)}
           </text>
@@ -456,14 +464,14 @@ export function ProjectionChart({
             x2={WIDTH - MARGIN.right}
             y1={y(goal.vdot)}
             y2={y(goal.vdot)}
-            stroke={theme.palette.warning.main}
+            stroke={palette.warning.main}
             strokeDasharray="5 4"
           />
           <text
             x={WIDTH - MARGIN.right + 6}
             y={y(goal.vdot) + 4}
             fontSize={11}
-            fill={theme.palette.warning.main}
+            fill={palette.warning.main}
           >
             {goal.label}
           </text>
@@ -472,7 +480,7 @@ export function ProjectionChart({
       <path
         d={path}
         fill="none"
-        stroke={theme.palette.primary.main}
+        stroke={palette.primary.main}
         strokeWidth={2.5}
       />
       <HoverReadout

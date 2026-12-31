@@ -396,6 +396,153 @@ test("the lifetime 3200 m goal opens on its page with a five year forecast", asy
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+// With CSS theme variables, MUI's provider hands useTheme() the palette of
+// the scheme the site opens in, whatever the page shows
+// (createCssVarsProvider.js, MUI 9.6.0), and this site opens in dark. On
+// 2026-12-31 the forecast's charts read theme.palette in script. In light
+// mode the field mixed its cells into the dark card color, the sentence over
+// it read "Brighter is faster", and the labels were the dark scheme's gray.
+// The colors are measured as each engine paints them. The checks are soft, so
+// one run names every chart that is wrong.
+test("the forecast's charts draw the chosen scheme's colors, light and dark", async ({
+  page,
+}) => {
+  for (const mode of ["light", "dark"] as const) {
+    // MUI keeps the choice in localStorage. The last script added wins.
+    await page.addInitScript((m) => localStorage.setItem("mui-mode", m), mode);
+    await page.goto("/fitness?tab=calculators&open=projection");
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-mui-color-scheme",
+      mode,
+    );
+    for (const part of ["Where the time goes", "Two at once"]) {
+      const title = page.getByRole("button", { name: part });
+      await expect(title).toBeVisible({ timeout: 15_000 });
+      if ((await title.getAttribute("aria-expanded")) === "false") {
+        await title.click();
+      }
+    }
+    const field = page.locator('svg[aria-label^="Predicted race time over"]');
+    await expect(field.first()).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.locator('svg[aria-label^="Race time moved by each factor"]'),
+    ).toBeVisible();
+
+    await expect
+      .soft(page.getByText(/is faster\. The orange line/), `${mode} scheme`)
+      .toHaveText(
+        mode === "light" ? /^Darker is faster\./ : /^Brighter is faster\./,
+      );
+
+    const painted = await field.first().evaluate((svg) => {
+      type Rgba = [number, number, number, number];
+      const canvas = document.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("no 2d canvas");
+      // The browser parses the color, whatever syntax the style uses.
+      const parse = (css: string): Rgba => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = "#000";
+        context.fillStyle = css;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, a / 255];
+      };
+      const over = (top: Rgba, under: Rgba): Rgba => [
+        top[0] * top[3] + under[0] * (1 - top[3]),
+        top[1] * top[3] + under[1] * (1 - top[3]),
+        top[2] * top[3] + under[2] * (1 - top[3]),
+        1,
+      ];
+      const luminance = ([r, g, b]: Rgba) => {
+        const linear = (c: number) => {
+          const v = c / 255;
+          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+      };
+      const root = getComputedStyle(document.documentElement);
+      const scheme = (name: string) =>
+        parse(root.getPropertyValue(`--template-palette-${name}`));
+
+      // What is behind the field: the page color, then each box around it.
+      let card = scheme("background-default");
+      const around: Element[] = [];
+      for (let el = svg.parentElement; el; el = el.parentElement) {
+        around.unshift(el);
+      }
+      for (const el of around) {
+        card = over(parse(getComputedStyle(el).backgroundColor), card);
+      }
+      // A cell's share of blue is in its fill: 86% at the fastest, 12% at
+      // the slowest.
+      const cells = [...svg.querySelectorAll("rect")].flatMap((rect) => {
+        const share = /(\d+)%/.exec(rect.getAttribute("fill") ?? "");
+        return share ? [{ rect, share: Number(share[1]) }] : [];
+      });
+      cells.sort((a, b) => a.share - b.share);
+      const light = (rect: Element) =>
+        luminance(over(parse(getComputedStyle(rect).fill), card));
+
+      // Every label on every chart of the page is one of the scheme's
+      // colors, as the page's own variables give them.
+      const allowed = [
+        "text-primary",
+        "text-secondary",
+        "text-disabled",
+        "primary-main",
+        "success-main",
+        "warning-main",
+      ].map(scheme);
+      const strays = new Set<string>();
+      for (const text of document.querySelectorAll("svg text")) {
+        const ink = parse(getComputedStyle(text).fill);
+        const known = allowed.some(
+          (color) =>
+            color.slice(0, 3).every((c, i) => Math.abs(c - ink[i]) <= 1) &&
+            Math.abs(color[3] - ink[3]) <= 0.01,
+        );
+        if (!known) {
+          strays.add(
+            `${text.closest("svg")?.getAttribute("aria-label")}: ${getComputedStyle(text).fill}`,
+          );
+        }
+      }
+      return {
+        cells: cells.length,
+        slowest: light(cells[0].rect),
+        fastest: light(cells[cells.length - 1].rect),
+        card: luminance(card),
+        labels: document.querySelectorAll("svg text").length,
+        strays: [...strays],
+      };
+    });
+    expect(painted.cells).toBeGreaterThan(100);
+    expect(painted.labels).toBeGreaterThan(20);
+    // The slowest cell is nearly the card. The fastest stands off it.
+    expect
+      .soft(
+        Math.abs(painted.slowest - painted.card),
+        `${mode} scheme: the slowest cell is nearer the card than the fastest`,
+      )
+      .toBeLessThan(Math.abs(painted.fastest - painted.card));
+    if (mode === "light") {
+      expect
+        .soft(painted.fastest, "light scheme: the fastest cell is darker")
+        .toBeLessThan(painted.slowest);
+    } else {
+      expect
+        .soft(painted.fastest, "dark scheme: the fastest cell is brighter")
+        .toBeGreaterThan(painted.slowest);
+    }
+    expect
+      .soft(painted.strays, `${mode} scheme: labels in another scheme's color`)
+      .toEqual([]);
+  }
+});
+
 // A filing keeps what every model said today, read only, and shows it under
 // each goal's live Forecast. Filings are never deleted, so a second run on
 // the same database files again over the first.

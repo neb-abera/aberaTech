@@ -56,6 +56,8 @@ export function loadVerdict(acwr: number | null) {
  */
 export default function LoadTrend({ durability }: { durability: Durability }) {
   const theme = useTheme();
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
   const verdict = loadVerdict(durability.acwr);
   const top = Math.max(1, ...durability.days.map((d) => d.load));
   const band = (WIDTH - MARGIN.left - MARGIN.right) / durability.days.length;
@@ -113,7 +115,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           y={y(top) + 4}
           textAnchor="end"
           fontSize={11}
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           {top.toFixed(1)}
         </text>
@@ -122,7 +124,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           y={y(0) + 4}
           textAnchor="end"
           fontSize={11}
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           0
         </text>
@@ -135,8 +137,8 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
             height={y(0) - y(day.load)}
             fill={
               i >= durability.days.length - 7
-                ? theme.palette.primary.main
-                : theme.palette.text.disabled
+                ? palette.primary.main
+                : palette.text.disabled
             }
             opacity={day.impact ? 1 : 0.6}
           >
@@ -147,7 +149,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           x={MARGIN.left}
           y={HEIGHT - 6}
           fontSize={11}
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           {durability.days[0]?.date ?? ""}
         </text>
@@ -156,7 +158,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           y={HEIGHT - 6}
           textAnchor="end"
           fontSize={11}
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           {durability.days[durability.days.length - 1]?.date ?? ""}
         </text>

@@ -93,6 +93,8 @@ export default function ContourPlot({
   onPick?: (across: number, down: number) => void;
 }) {
   const theme = useTheme();
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
   const { acrossValues, downValues, seconds } = surface;
   if (seconds.length === 0 || acrossValues.length === 0) {
     return null;
@@ -114,11 +116,13 @@ export default function ContourPlot({
   const slowest = Math.max(...flat);
   const span = slowest - fastest || 1;
 
-  // A single-hue ramp: darker is faster. One hue keeps it readable in both
-  // themes and avoids implying categories where there is a continuum.
+  // A single-hue ramp: a faster cell holds more of the scheme's blue over
+  // the card color, so it is darker on a light card and brighter on a dark
+  // one. One hue keeps it readable in both schemes and avoids implying
+  // categories where there is a continuum.
   const shade = (value: number) => {
     const t = 1 - (value - fastest) / span;
-    return `color-mix(in srgb, ${theme.palette.primary.main} ${(12 + t * 74).toFixed(0)}%, ${theme.palette.background.paper})`;
+    return `color-mix(in srgb, ${palette.primary.main} ${(12 + t * 74).toFixed(0)}%, ${palette.background.paper})`;
   };
 
   const acrossAt = (value: number) =>
@@ -215,7 +219,7 @@ export default function ContourPlot({
           <path
             key={segment}
             d={segment}
-            stroke={theme.palette.warning.main}
+            stroke={palette.warning.main}
             strokeWidth={2.5}
             fill="none"
           />
@@ -225,8 +229,8 @@ export default function ContourPlot({
         cx={acrossAt(currentAcross)}
         cy={downAt(currentDown)}
         r={5}
-        fill={theme.palette.background.paper}
-        stroke={theme.palette.text.primary}
+        fill={palette.background.paper}
+        stroke={palette.text.primary}
         strokeWidth={2}
       />
 
@@ -237,7 +241,7 @@ export default function ContourPlot({
           y={HEIGHT - 22}
           fontSize={11}
           textAnchor="middle"
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           {axisLabel(surface.across, acrossValues[column])}
         </text>
@@ -249,7 +253,7 @@ export default function ContourPlot({
           y={y(row) + 4}
           fontSize={11}
           textAnchor="end"
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           {axisLabel(surface.down, downValues[row])}
         </text>
@@ -259,7 +263,7 @@ export default function ContourPlot({
         x={WIDTH - MARGIN.right + 10}
         y={MARGIN.top + 12}
         fontSize={11}
-        fill={theme.palette.text.secondary}
+        fill={palette.text.secondary}
       >
         {formatSeconds(fastest)}
       </text>
@@ -267,7 +271,7 @@ export default function ContourPlot({
         x={WIDTH - MARGIN.right + 10}
         y={HEIGHT - MARGIN.bottom}
         fontSize={11}
-        fill={theme.palette.text.secondary}
+        fill={palette.text.secondary}
       >
         {formatSeconds(slowest)}
       </text>
@@ -276,7 +280,7 @@ export default function ContourPlot({
           x={WIDTH - MARGIN.right + 10}
           y={HEIGHT / 2}
           fontSize={11}
-          fill={theme.palette.warning.main}
+          fill={palette.warning.main}
         >
           target {formatSeconds(surface.targetSeconds)}
         </text>
