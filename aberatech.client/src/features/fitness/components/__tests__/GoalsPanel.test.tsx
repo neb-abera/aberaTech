@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -170,6 +171,57 @@ const connected: Goals = {
 };
 
 describe("GoalsPanel", () => {
+  it("draws no goal until the filed predictions are read", async () => {
+    serve(connected);
+    const answer = vi.mocked(globalThis.fetch).getMockImplementation();
+    let release = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      if (String(input).startsWith("/api/fitness/predictions/filings"))
+        await held;
+      return answer?.(input, init) as Promise<Response>;
+    });
+    render(<GoalsPanel />);
+
+    // Long enough for the goals to arrive and be drawn.
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(screen.queryByText(/No prediction filed yet/)).toBeNull();
+    expect(screen.queryByTestId("modeled-at")).toBeNull();
+    expect(screen.getByLabelText("Loading the goals")).toBeTruthy();
+
+    release();
+    expect(await screen.findByText(/No prediction filed yet/)).toBeTruthy();
+    expect(screen.getByTestId("modeled-at")).toBeTruthy();
+  });
+
+  it("says the filed predictions did not load, and reads them again", async () => {
+    serve(connected);
+    const answer = vi.mocked(globalThis.fetch).getMockImplementation();
+    let down = true;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) =>
+      down && String(input).startsWith("/api/fitness/predictions/filings")
+        ? new Response("", { status: 503 })
+        : (answer?.(input, init) as Promise<Response>),
+    );
+    render(<GoalsPanel />);
+
+    expect(
+      await screen.findByText(/The filed predictions did not load/),
+    ).toBeTruthy();
+    expect(screen.getByTestId("modeled-at")).toBeTruthy();
+    expect(screen.queryByText(/No prediction filed yet/)).toBeNull();
+    // A goal's own page does not call it unfiled either.
+    fireEvent.click(screen.getByRole("button", { name: "10 mile run" }));
+    expect(screen.queryByText(/Not filed yet/)).toBeNull();
+
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/No prediction filed yet/)).toBeTruthy();
+    expect(screen.queryByText(/did not load/)).toBeNull();
+  });
+
   it("says when the forecasts were modeled and which forecasts need more data", async () => {
     serve(connected);
     render(<GoalsPanel />);
