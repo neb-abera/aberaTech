@@ -139,13 +139,16 @@ const LT_READERS = [
   "pace/components/PaceScaleCard.tsx",
 ];
 
+/** The one file that turns a road pace into a treadmill speed. */
+const BELT = "fitness/components/TreadmillGradeCard.tsx";
+
 describe("one order for the pace rows", () => {
   const files = sources("fitness").concat(sources("pace"));
 
   it("finds the files it guards", () => {
     expect(files).toContain("fitness/components/TrainingPacesCard.tsx");
     expect(files).toContain("fitness/components/DanielsPlan.tsx");
-    for (const file of [...WALKERS, ...LT_READERS]) {
+    for (const file of [...WALKERS, ...LT_READERS, BELT]) {
       expect(files).toContain(file);
     }
   });
@@ -162,6 +165,13 @@ describe("one order for the pace rows", () => {
     "%s takes the LT pace's place from paceRows",
     (file) => {
       expect(code(file)).not.toMatch(/\bltSecondsPerKm\b/);
+    },
+  );
+
+  it.each(files.filter((file) => file !== BELT))(
+    "%s takes a treadmill speed from beltKmh",
+    (file) => {
+      expect(code(file)).not.toMatch(/\bbeltPace\s*\(/);
     },
   );
 });

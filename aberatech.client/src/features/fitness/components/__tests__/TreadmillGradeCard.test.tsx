@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SettingsDto } from "../../core/api";
-import TreadmillGradeCard, { flatPace } from "../TreadmillGradeCard";
+import TreadmillGradeCard, { beltKmh, flatPace } from "../TreadmillGradeCard";
 
 const settings: SettingsDto = {
   referenceHr: 152,
@@ -51,6 +51,12 @@ describe("TreadmillGradeCard", () => {
   it("converts a pace the way the server does", () => {
     expect(flatPace(376.2, 1)).toBeCloseTo(360, 6);
     expect(flatPace(360, 0)).toBe(360);
+  });
+
+  it("gives a belt speed to one decimal, a whole speed included", () => {
+    // 360 s per km is 10 km/h on the flat and 10 ÷ 1.045 at 1% incline.
+    expect(beltKmh(360, 0)).toBe("10.0");
+    expect(beltKmh(360, 1)).toBe("9.6");
   });
 
   it("saves the incline and its start date, and sends nothing else", async () => {

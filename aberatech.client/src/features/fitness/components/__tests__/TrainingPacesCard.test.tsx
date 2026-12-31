@@ -35,7 +35,7 @@ describe("TrainingPacesCard", () => {
     cleanup();
 
     render(<TrainingPacesCard summary={summary(0)} />);
-    expect(screen.getByText(/10\.6 to 9 km\/h/)).toBeTruthy();
+    expect(screen.getByText(/10\.6 to 9\.0 km\/h/)).toBeTruthy();
     screen.getByText(/treadmill speed at 0% incline/);
   });
 
@@ -85,6 +85,13 @@ describe("TrainingPacesCard", () => {
   it("leaves the LT line out when no LT pace is logged", () => {
     render(<TrainingPacesCard summary={summary(1)} />);
     expect(screen.queryByText("LT · Lactate threshold:")).toBe(null);
+  });
+
+  it("draws nothing when the server sends no bands, a logged LT pace included", () => {
+    const { container } = render(
+      <TrainingPacesCard summary={pacesSummary(306, [])} />,
+    );
+    expect(container.textContent).toBe("");
   });
 
   it("lists LT directly after T, in Daniels' order, whatever order the server sends", () => {
