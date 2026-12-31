@@ -29,6 +29,15 @@ export function beltPace(flatSecPerKm: number, gradePercent: number): number {
 }
 
 /**
+ * The belt speed at a grade that costs the same as a flat pace, in km/h to
+ * one decimal, as a treadmill shows it. A whole speed keeps its ".0". Every
+ * list of his training paces prints its speeds with this.
+ */
+export function beltKmh(flatSecPerKm: number, gradePercent: number): string {
+  return (3600 / beltPace(flatSecPerKm, gradePercent)).toFixed(1);
+}
+
+/**
  * The incline treadmill runs are set to. A watch cannot record it, so the
  * aerobic trend reads every treadmill run from the start date on at this
  * grade, as the flat run of the same cost. A grade in a run's title wins.
