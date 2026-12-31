@@ -57,12 +57,12 @@ export default function TakeawaysCard({ summary }: { summary: Summary }) {
         </Stack>
         <Findings
           title="Act on"
-          color="warning.main"
+          color="accentText.warning"
           findings={highlights.filter((h) => !h.positive)}
         />
         <Findings
           title="Going well"
-          color="success.main"
+          color="accentText.success"
           findings={highlights.filter((h) => h.positive)}
         />
       </CardContent>

@@ -515,7 +515,7 @@ function GoalLine({
                   display: "inline-flex",
                   verticalAlign: "middle",
                   ml: 0.25,
-                  color: "warning.main",
+                  color: "accentText.warning",
                   cursor: "help",
                 }}
               >
@@ -677,7 +677,7 @@ function More({
         mt: 1.5,
         "& > summary": {
           cursor: "pointer",
-          color: "primary.main",
+          color: "accentText.primary",
           fontSize: "0.875rem",
         },
       }}
@@ -741,7 +741,7 @@ function Standing({ row }: { row: GoalRow }) {
           variant="body1"
           sx={{
             fontWeight: 600,
-            color: gap === "goal met" ? "success.main" : "text.primary",
+            color: gap === "goal met" ? "accentText.success" : "text.primary",
           }}
         >
           {gap === "goal met" ? "Goal met" : gap}
@@ -801,9 +801,12 @@ function Standing({ row }: { row: GoalRow }) {
   );
 }
 
-/** The chance as a color: green from 80%, amber from 40%, red below. */
+/**
+ * The chance as a color: green from 80%, amber from 40%, red below. The
+ * shades are the ones words are written in (accentText in the theme).
+ */
 function chanceColor(p: number): string {
-  return p >= 0.8 ? "success.main" : p >= 0.4 ? "warning.main" : "error.main";
+  return `accentText.${p >= 0.8 ? "success" : p >= 0.4 ? "warning" : "error"}`;
 }
 
 /** The forecast's numbers first, then its model, data, and arithmetic. */

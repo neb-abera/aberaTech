@@ -111,3 +111,44 @@ describe("a color drawn in script", () => {
     ).toEqual(["Chart.tsx:1"]);
   });
 });
+
+/**
+ * An accent's main shade is a line's color, a fill's, or a border's. As
+ * small words on the light page warning.main measured 2.72 to 1 and
+ * success.main 2.36 to 1 on 2026-12-31. Words take accentText (the theme
+ * holds its shades, and contrast.test.ts measures them). The browser suite
+ * walks the words it can reach on each fitness tab. This holds the fitness
+ * and pace files for the states it cannot reach, such as a scored forecast.
+ */
+const ACCENT_MAIN = /"(?:primary|success|warning|error|info|secondary)\.main"/g;
+
+/** The shade is a background or a border when the line says so. */
+const paintsASurface = (before: string) =>
+  /\b(?:bgcolor|backgroundColor|borderColor):[^\n]*$/.test(before);
+
+describe("a word in an accent color", () => {
+  const files = sources().filter((file) =>
+    /^features\/(?:fitness|pace)\//.test(file.path),
+  );
+
+  it("is written in accentText on the fitness and pace pages", () => {
+    expect(files.length).toBeGreaterThan(20);
+    expect(reads(files, ACCENT_MAIN, paintsASurface)).toEqual([]);
+  });
+
+  it("catches a word in a main shade, and passes a surface", () => {
+    const one = (text: string) =>
+      reads([{ path: "Card.tsx", text }], ACCENT_MAIN, paintsASurface);
+    expect(one('sx={{ color: "error.main" }}')).toEqual(["Card.tsx:1"]);
+    expect(one('\nreturn ok ? "success.main" : "warning.main";')).toEqual([
+      "Card.tsx:2",
+      "Card.tsx:2",
+    ]);
+    expect(one('<Findings color="warning.main" />')).toEqual(["Card.tsx:1"]);
+    expect(one('bgcolor: "primary.main",')).toEqual([]);
+    expect(one('borderColor: dragging ? "primary.main" : "divider",')).toEqual(
+      [],
+    );
+    expect(one('sx={{ color: "accentText.error" }}')).toEqual([]);
+  });
+});
