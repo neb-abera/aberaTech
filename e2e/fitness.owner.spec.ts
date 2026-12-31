@@ -1408,6 +1408,94 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
   await expect(table.getByText("LT Lactate threshold")).toHaveCount(0);
 });
 
+// On his iPhone five of the card's lines wrapped before the speed, and each
+// second line began with the dot that joins a pace to its speed.
+test("a pace line that wraps on a phone starts its second line with the speed", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators");
+  await page
+    .getByRole("button", { name: "Today's training paces (Daniels)" })
+    .click();
+  const list = page.getByRole("region", {
+    name: "Today's training paces (Daniels)",
+  });
+  const rows = list.locator("p").filter({ has: page.locator("strong") });
+  // Six bands, and a seventh line while an LT pace is logged.
+  await expect(rows.nth(5)).toBeVisible({ timeout: 15_000 });
+  const measure = () =>
+    rows.evaluateAll((elements) =>
+      elements.map((row) => {
+        // One entry per character of the line, in reading order.
+        const chars: { node: Text; offset: number; char: string }[] = [];
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? "";
+          for (let offset = 0; offset < text.length; offset += 1) {
+            chars.push({ node: node as Text, offset, char: text[offset] });
+          }
+        }
+        const box = (index: number) => {
+          const range = document.createRange();
+          range.setStart(chars[index].node, chars[index].offset);
+          range.setEnd(chars[index].node, chars[index].offset + 1);
+          return range.getBoundingClientRect();
+        };
+        // The first dot is in the name. The second joins pace and speed.
+        const dotAt = chars.flatMap((entry, index) =>
+          entry.char === "·" ? [index] : [],
+        )[1];
+        let paceEndAt = dotAt - 1;
+        while (chars[paceEndAt].char.trim() === "") paceEndAt -= 1;
+        let speedAt = dotAt + 1;
+        while (chars[speedAt].char.trim() === "") speedAt += 1;
+        const dot = box(dotAt);
+        const paceEnd = box(paceEndAt);
+        const speed = box(speedAt);
+        const left = row.getBoundingClientRect().left;
+        return {
+          wrapped: speed.top > paceEnd.top + 3,
+          // A dot left of the row's edge is clipped, so nobody sees it.
+          dotShows: dot.right > left + 0.5,
+          clips: getComputedStyle(row).overflowX !== "visible",
+          dotOnPaceLine: Math.abs(dot.top - paceEnd.top) <= 3,
+          dotAfterPace: dot.left - paceEnd.right,
+          speedAfterDot: speed.left - dot.right,
+          speedFromEdge: speed.left - left,
+        };
+      }),
+    );
+
+  // On a desktop every line is one line, with the dot between the two.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const wide = await measure();
+  for (const line of wide) {
+    expect(line.wrapped).toBe(false);
+    expect(line.dotShows).toBe(true);
+    expect(line.dotOnPaceLine).toBe(true);
+    expect(line.dotAfterPace).toBeGreaterThanOrEqual(2);
+    expect(line.speedAfterDot).toBeGreaterThanOrEqual(2);
+  }
+
+  // On a phone a line that wraps starts its second line with the speed,
+  // flush with the edge. A line that still fits keeps its dot.
+  await page.setViewportSize({ width: 375, height: 812 });
+  const narrow = await measure();
+  expect(narrow.filter((line) => line.wrapped).length).toBeGreaterThan(0);
+  for (const line of narrow) {
+    if (line.wrapped) {
+      expect(line.dotShows).toBe(false);
+      expect(line.clips).toBe(true);
+      expect(Math.abs(line.speedFromEdge)).toBeLessThanOrEqual(0.5);
+    } else {
+      expect(line.dotShows).toBe(true);
+      expect(line.dotOnPaceLine).toBe(true);
+      expect(line.dotAfterPace).toBeGreaterThanOrEqual(2);
+      expect(line.speedAfterDot).toBeGreaterThanOrEqual(2);
+    }
+  }
+});
+
 test("a calendar that does not answer says so and reads again", async ({
   page,
 }) => {
