@@ -162,10 +162,13 @@ fi
 LIVE_NOTION_PLAYBOOK="$(setting Notion__PlaybookPageId)"
 LIVE_NOTION_FITNESS_LESSONS="$(setting Notion__FitnessLessonsPageId)"
 LIVE_NOTION_MARKSMANSHIP="$(setting Notion__MarksmanshipPlanPageId)"
-LIVE_NOTION_TRAINING_PLAN="$(setting Notion__TrainingPlanPageId)"
 LIVE_NOTION_CAREER_PLAN="$(setting Notion__CareerPlanPageId)"
+# The Daniels plan is his intervals.icu calendar. Without the key the section
+# says it has none, and the rest of the page still works.
+LIVE_INTERVALS_ICU_KEY="$(az containerapp secret show -n "$app" -g "$group" --secret-name intervals-icu-api-key --query value -o tsv 2>/dev/null | tr -d '\r\n')" || LIVE_INTERVALS_ICU_KEY=""
+export LIVE_INTERVALS_ICU_KEY
 export LIVE_NOTION_TOKEN LIVE_NOTION_PLAYBOOK LIVE_NOTION_FITNESS_LESSONS \
-  LIVE_NOTION_MARKSMANSHIP LIVE_NOTION_TRAINING_PLAN LIVE_NOTION_CAREER_PLAN
+  LIVE_NOTION_MARKSMANSHIP LIVE_NOTION_CAREER_PLAN
 
 if [ -z "$LIVE_NOTION_TOKEN" ]; then
   echo "up-live: no preview token. Put the \"abera.tech local preview\" Notion token in $token_file." >&2

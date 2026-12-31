@@ -56,6 +56,31 @@ describe("HoverReadout", () => {
     expect(screen.getByText("VDOT 44.9")).toBeTruthy();
   });
 
+  // iOS sends pointerleave as the finger lifts, right after pointerup.
+  it("keeps a tapped value after the finger lifts, until a tap elsewhere", () => {
+    const area = chart();
+    const touch = { clientX: 60, clientY: 10, pointerType: "touch" };
+    fireEvent.pointerDown(area, touch);
+    fireEvent.pointerUp(area, touch);
+    fireEvent.pointerLeave(area, touch);
+    expect(screen.getByText("VDOT 44.9")).toBeTruthy();
+
+    fireEvent.pointerDown(area, { ...touch, clientX: 280 });
+    expect(screen.getByText("VDOT 54.7")).toBeTruthy();
+
+    fireEvent.pointerDown(document.body, { pointerType: "touch" });
+    expect(screen.queryByTestId("hover-readout")).toBeNull();
+  });
+
+  it("drops the value when the touch becomes a scroll", () => {
+    const area = chart();
+    const touch = { clientX: 60, clientY: 10, pointerType: "touch" };
+    fireEvent.pointerDown(area, touch);
+    fireEvent.pointerCancel(area, touch);
+    fireEvent.pointerLeave(area, touch);
+    expect(screen.queryByTestId("hover-readout")).toBeNull();
+  });
+
   it("picks by height for rows of bars", () => {
     fireEvent.pointerMove(chart("y"), { clientX: 60, clientY: 45 });
     expect(screen.getByText("VDOT 54.7")).toBeTruthy();

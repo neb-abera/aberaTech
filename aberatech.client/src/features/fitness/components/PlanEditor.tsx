@@ -16,7 +16,7 @@ import Typography from "@mui/material/Typography";
 import * as React from "react";
 import type { Dose, PlanRequest, Prediction } from "../core/api";
 import type { MeasuredCompliance } from "../core/compliance";
-import { EVOKE, type WeekPreset, weekOptions } from "./doses";
+import { type WeekPreset, weekOptions } from "./doses";
 import { NumberInput } from "./NumberInput";
 import WeekSelect from "./WeekSelect";
 
@@ -30,7 +30,7 @@ export interface PlanState {
   intervalHours: number;
   strengthHours: number;
   /**
-   * The week is a written training plan's (the Evoke plan), so some of its
+   * The week is a written training plan's (the Daniels plan), so some of its
    * sessions may be missed and compliance applies. A week stated as hours
    * (a total, the Athletic default, the log, or any edit) is the hours
    * trained, and compliance would count the misses twice. Neb, 2026-11-13.
@@ -63,26 +63,29 @@ export function planFromDose(dose: Dose, mode: PlanMode = "zones"): PlanState {
 
 /**
  * A preset week as a plan: running split near 80% easy, the way the model
- * would spend a total, and strength as stated. The Evoke plan's base blocks
- * are aerobic running, so its hours all go to easy.
+ * would spend a total, and strength as stated. A preset that states its
+ * repetition hours keeps them, and the rest is easy.
  */
 export function planFromPreset(
   preset: WeekPreset,
   mode: PlanMode = "total",
 ): PlanState {
   const run = preset.weeklyHours;
-  const allEasy = preset === EVOKE;
+  const stated = preset.intervalHours;
   const round = (x: number) => Math.round(x * 4) / 4;
-  const threshold = allEasy ? 0 : round(run * 0.125);
-  const interval = allEasy ? 0 : round(run * 0.075);
+  const threshold = stated === undefined ? round(run * 0.125) : 0;
+  const interval = stated ?? round(run * 0.075);
   return {
     mode,
     totalHours: run,
-    easyHours: allEasy ? run : round(run - threshold - interval),
+    easyHours:
+      stated === undefined
+        ? round(run - threshold - interval)
+        : Number((run - interval).toFixed(2)),
     thresholdHours: threshold,
     intervalHours: interval,
     strengthHours: preset.strengthHours,
-    written: preset === EVOKE,
+    written: preset.written ?? false,
   };
 }
 
@@ -118,6 +121,7 @@ export default function PlanEditor({
   prediction,
   measured,
   goals,
+  daniels = null,
   onSaveForGoals,
 }: {
   plan: PlanState;
@@ -130,6 +134,8 @@ export default function PlanEditor({
   measured: Dose;
   /** The week the Goals tab forecasts with, first in the dropdown. */
   goals?: WeekPreset;
+  /** The Daniels plan's average week, once the calendar is read. */
+  daniels?: WeekPreset | null;
   /** Saves these running hours as the Goals tab's week. */
   onSaveForGoals?: (hours: number) => Promise<void>;
 }) {
@@ -178,7 +184,11 @@ export default function PlanEditor({
             <ToggleButton value="zones">I'll set the hours</ToggleButton>
           </ToggleButtonGroup>
           <WeekSelect
-            options={weekOptions(loggedPreset(measured), goals ?? null)}
+            options={weekOptions(
+              loggedPreset(measured),
+              goals ?? null,
+              daniels,
+            )}
             weeklyHours={plan.totalHours}
             strengthHours={plan.strengthHours}
             onPick={(option) => {
@@ -266,18 +276,18 @@ export default function PlanEditor({
                 {measuredCompliance ? (
                   <>
                     Measured: your log holds{" "}
-                    {Math.round(measuredCompliance.loggedMinutes)} of the
-                    plan&apos;s {Math.round(measuredCompliance.plannedMinutes)}{" "}
-                    running and rucking minutes from {measuredCompliance.from}{" "}
-                    through {measuredCompliance.through},{" "}
-                    {Math.round(measuredCompliance.share * 100)}%. Optional
-                    sessions are left out. Move the slider to ask what if.
+                    {Math.round(measuredCompliance.loggedMinutes)} running and
+                    rucking minutes against the plan&apos;s{" "}
+                    {Math.round(measuredCompliance.plannedMinutes)} from{" "}
+                    {measuredCompliance.from} through{" "}
+                    {measuredCompliance.through},{" "}
+                    {Math.round(measuredCompliance.share * 100)}%. Move the
+                    slider to ask what if.
                   </>
                 ) : (
                   <>
-                    The share of the plan&apos;s running and rucking that
-                    happens. It is measured from your log once a planned day has
-                    passed.
+                    The share of the plan&apos;s running that happens. It is
+                    measured from your log once a planned day has passed.
                   </>
                 )}
               </Typography>

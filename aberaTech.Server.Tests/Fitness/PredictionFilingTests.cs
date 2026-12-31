@@ -30,7 +30,7 @@ public sealed class PredictionFilingTests
             predicted, low, high, probability, null, OutlookMethod.Trajectory, "", null, "2026-12-22", null);
 
     private static FiledCheckpoint Point(string on = "2027-06-14") =>
-        new(on, "End of the mileage build", 52.2, 49.2, 54.3, 716, 691, 754, 160);
+        new(on, "The week reaches 72 km", 52.2, 49.2, 54.3, 716, 691, 754, 160);
 
     private static ScoringEvidence Evidence(
         IReadOnlyList<RaceResult>? races = null,
@@ -301,8 +301,10 @@ public sealed class PredictionFilingEndpointTests : IDisposable
         Assert.Equal(8.1, document.Week!.RunningHours, precision: 6);
         Assert.Contains("Daniels", document.Week.Basis);
         Assert.True(document.Week.LoggedRunningHours > 0);
-        // The build climbs from the running the log shows, without the cardio's credit.
-        Assert.Equal(Math.Round(document.Week.LoggedRunningHours, 1), document.Plan!.StartHours, precision: 6);
+        // He is on the plan while his week rises. No stage calls it a build before the plan.
+        Assert.Equal("The week reaches 72 km", document.Plan!.Checkpoints[0].Stage);
+        // The week rises from the running the log shows, without the cardio's credit.
+        Assert.Equal(Math.Round(document.Week.LoggedRunningHours, 1), document.Plan.StartHours, precision: 6);
     }
 
     [Fact]

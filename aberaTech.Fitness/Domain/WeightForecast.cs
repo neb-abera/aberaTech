@@ -56,6 +56,9 @@ public sealed record BodyFatReading(LocalDate Date, double Percent, double Weigh
 /// One weigh-in is the weight plus noise. The change between consecutive
 /// weigh-ins has a residual standard deviation of 0.764% of bodyweight
 /// (Helander 2014, Table 2), so one weigh-in carries 0.764% ÷ √2 = 0.54%.
+/// The level is the least-squares line read on the day of the last weigh-in.
+/// Until 2026-12-29 the first 14 days used the mean of the weigh-ins, which
+/// lags a falling weight by half their span.
 ///
 /// The plan stops at its goal and holds it. Holding is the plan and is not
 /// forecast: the published regain rates come from obesity trials and from
@@ -80,7 +83,7 @@ public static class WeightForecast
     /// <summary>Helander 2014: one weigh-in's noise, a fraction of bodyweight (0.764% ÷ √2).</summary>
     public static readonly double WeighInNoise = 0.00764 / Math.Sqrt(2);
 
-    /// <summary>Weigh-ins closer together than this give a level and no rate.</summary>
+    /// <summary>Weigh-ins closer together than this give a level on their trend and no rate of their own.</summary>
     public const int MinimumSpanDays = 14;
 
     public const string Model =
@@ -106,11 +109,7 @@ public static class WeightForecast
         var noise = WeighInNoise * mean;
         var span = Period.Between(first, last, PeriodUnits.Days).Days;
 
-        if (points.Length < 2 || span < MinimumSpanDays)
-        {
-            return new WeightState(
-                mean, noise / Math.Sqrt(points.Length), last, prior, priorSd, points.Length, first, null, null, 1, prior, priorSd);
-        }
+        if (points.Length < 2) return new WeightState(mean, noise, last, prior, priorSd, 1, first, null, null, 1, prior, priorSd);
 
         // Least squares of weight on days since the first weigh-in.
         var xs = points.Select(p => (double)Period.Between(first, p.Date, PeriodUnits.Days).Days).ToArray();
@@ -120,6 +119,10 @@ public static class WeightForecast
 
         var level = mean + slope * (xs[^1] - xBar);
         var levelSd = noise * Math.Sqrt(1.0 / points.Length + (xs[^1] - xBar) * (xs[^1] - xBar) / sxx);
+        if (span < MinimumSpanDays)
+        {
+            return new WeightState(level, levelSd, last, prior, priorSd, points.Length, first, null, null, 1, prior, priorSd);
+        }
 
         var observed = -slope * 7;
         var observedSd = noise / Math.Sqrt(sxx) * 7;
@@ -165,13 +168,8 @@ public static class WeightForecast
     }
 
     /// <summary>The day the central projection reaches the goal; null when the rate is not a loss.</summary>
-    public static LocalDate? ReachOn(WeightState state, double goalLb)
-    {
-        if (state.LevelLb <= goalLb) return state.LevelOn;
-        if (state.RateLbPerWeek <= 0) return null;
-        var days = (state.LevelLb - goalLb) / state.RateLbPerWeek * 7;
-        return days > 3650 ? null : state.LevelOn.PlusDays((int)Math.Ceiling(days));
-    }
+    public static LocalDate? ReachOn(WeightState state, double goalLb) =>
+        DaysAt(state, goalLb, state.RateLbPerWeek) is { } days ? state.LevelOn.PlusDays(days) : null;
 
     /// <summary>The days from the latest level to a weight at a given rate; null when the rate is not a loss or it is over ten years.</summary>
     public static int? DaysAt(WeightState state, double goalLb, double lbPerWeek)
@@ -179,12 +177,12 @@ public static class WeightForecast
         if (state.LevelLb <= goalLb) return 0;
         if (lbPerWeek <= 0) return null;
         var days = (state.LevelLb - goalLb) / lbPerWeek * 7;
-        return days > 3650 ? null : (int)Math.Ceiling(days);
+        // A whole number of days can compute as 26.0000001, and that is 26.
+        return days > 3650 ? null : (int)Math.Ceiling(days - 1e-6);
     }
 
-    /// <summary>The arithmetic, line by line.</summary>
-    public static IReadOnlyList<CalculationStep> Explain(
-        WeightPlan plan, WeightState state, double goalLb, LocalDate date, (double Projected, double Sd) at, double chance)
+    /// <summary>The arithmetic of the rate and the weight every date starts from, line by line.</summary>
+    public static CalculationTrace ExplainStart(WeightPlan plan, WeightState state, double goalLb)
     {
         var trace = new CalculationTrace();
         trace.Add("Plan", Text($"{BodyMass.Kg(plan.LbPerWeek):0.##} kg a week from {Day(plan.StartedOn)} to {BodyMass.Kg(goalLb):0.#} kg"), "your stated plan");
@@ -211,13 +209,23 @@ public static class WeightForecast
         }
 
         trace.Add("Weight now",
-            Text($"the weigh-ins since {Day(plan.StartedOn)}, read on {Day(state.LevelOn)}"),
+            state.WeighIns == 1
+                ? Text($"the one weigh-in since {Day(plan.StartedOn)}, on {Day(state.LevelOn)}")
+                : Text($"the line through the weigh-ins since {Day(plan.StartedOn)}, read on {Day(state.LevelOn)}"),
             Text($"{BodyMass.Kg(state.LevelLb):0.0} ± {BodyMass.Kg(state.LevelSd):0.0} kg"), Citations.HelanderWeighIns.Id);
+        return trace;
+    }
+
+    /// <summary>The arithmetic of the weight on one date, line by line.</summary>
+    public static IReadOnlyList<CalculationStep> Explain(
+        WeightPlan plan, WeightState state, double goalLb, LocalDate date, (double Projected, double Sd) at, double chance)
+    {
+        var trace = ExplainStart(plan, state, goalLb);
 
         if (ReachOn(state, goalLb) is { } reach && state.LevelLb > goalLb)
         {
             trace.Add(Text($"Reaches {BodyMass.Kg(goalLb):0.#} kg"),
-                Text($"({BodyMass.Kg(state.LevelLb):0.0} − {BodyMass.Kg(goalLb):0.#}) ÷ {BodyMass.Kg(state.RateLbPerWeek):0.00} = {(state.LevelLb - goalLb) / state.RateLbPerWeek:0.0} weeks after {Day(state.LevelOn)}"),
+                WeeksTo(state, goalLb, state.RateLbPerWeek),
                 Day(reach));
         }
 
@@ -230,6 +238,10 @@ public static class WeightForecast
             Text($"{chance:0%}"));
         return trace.Steps;
     }
+
+    /// <summary>The division that gives the weeks to a weight at a rate.</summary>
+    internal static string WeeksTo(WeightState state, double goalLb, double lbPerWeek) =>
+        Text($"({BodyMass.Kg(state.LevelLb):0.0} − {BodyMass.Kg(goalLb):0.#}) ÷ {BodyMass.Kg(lbPerWeek):0.00} = {(state.LevelLb - goalLb) / lbPerWeek:0.0} weeks after {Day(state.LevelOn)}");
 
     private static double Weeks(WeightState state, LocalDate date) =>
         Math.Max(0, Period.Between(state.LevelOn, date, PeriodUnits.Days).Days) / 7.0;

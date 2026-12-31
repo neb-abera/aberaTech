@@ -121,23 +121,23 @@ public static class FitnessEndpoints
         }).AllowAnonymous();
 
         // The week in one page, for the dashboard.
-        api.MapGet("/digest", async (FitnessDbContext database, OneDrive.IWorkbookSource source, PosteriorCache cache, IClock clock, CancellationToken cancellationToken) =>
-            Results.Ok(await DigestReports.BuildAsync(database, source, cache, clock.GetCurrentInstant(), cancellationToken)))
+        api.MapGet("/digest", async (FitnessDbContext database, IClock clock, CancellationToken cancellationToken) =>
+            Results.Ok(await DigestReports.BuildAsync(database, clock, cancellationToken)))
             .CacheOutput(FitnessOutputCache.PolicyName);
 
-        // The same page as text, for the morning brief: one bearer key, no
+        // The same page as text, for a caller with no browser: one bearer key, no
         // sign-in. Mapped only when a key of real length is configured, and
         // compared in constant time, because a fitness log is health data.
         if (options.HasDigestKey)
         {
-            routes.MapGet("/api/fitness/digest.txt", async (HttpContext context, FitnessDbContext database, OneDrive.IWorkbookSource source, PosteriorCache cache, IClock clock, CancellationToken cancellationToken) =>
+            routes.MapGet("/api/fitness/digest.txt", async (HttpContext context, FitnessDbContext database, IClock clock, CancellationToken cancellationToken) =>
             {
                 if (!DigestKeyAllows(context.Request.Headers.Authorization.ToString(), options.DigestKey))
                 {
                     return Results.Unauthorized();
                 }
 
-                var digest = await DigestReports.BuildAsync(database, source, cache, clock.GetCurrentInstant(), cancellationToken);
+                var digest = await DigestReports.BuildAsync(database, clock, cancellationToken);
                 return Results.Text(digest.Text + "\n", "text/plain; charset=utf-8");
             }).AllowAnonymous(); // The bearer key above is the whole of its authorization.
         }
@@ -203,9 +203,13 @@ public static class FitnessEndpoints
         api.MapPredictionLedger();
         api.MapPredictionFilings();
         api.MapIngestEndpoints(intervalsIcu, options.HasHevyApi);
+        api.MapRunPlan(intervalsIcu);
 
         // The DXA scans that set the scale's body fat offset.
         api.MapBodyFatCalibrationEndpoints();
+
+        // The measured resting rate the calories check reads.
+        api.MapRestingRateEndpoints();
 
         // The goals, read from the athlete's own workbook.
         api.MapGoalEndpoints(oneDrive);

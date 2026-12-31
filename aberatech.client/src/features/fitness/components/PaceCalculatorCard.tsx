@@ -10,12 +10,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
-import {
-  type Citation,
-  fetchGoals,
-  type GoalRow,
-  type Summary,
-} from "../core/api";
+import type { Citation, GoalRow, Summary } from "../core/api";
 import { basisOf } from "../core/basis";
 import {
   type Equivalents,
@@ -98,6 +93,26 @@ export function goalRaces(rows: GoalRow[]): GoalRace[] {
   return races.sort((a, b) => Number(b.lifetime) - Number(a.lifetime));
 }
 
+/** How long the card waits for its goals and first answer before it opens. */
+const OPEN_BY_MS = 10_000;
+
+/** A number the server is working out, in the width of one like it. */
+function Pending({ like }: { like: string }) {
+  return (
+    <Box
+      component="span"
+      sx={{
+        position: "relative",
+        "&::before": { content: JSON.stringify(like), visibility: "hidden" },
+      }}
+    >
+      <Box component="span" sx={{ position: "absolute", left: 0 }}>
+        …
+      </Box>
+    </Box>
+  );
+}
+
 function range(fast: number, slow: number): string {
   return `${formatSeconds(fast)} to ${formatSeconds(slow)}`;
 }
@@ -110,13 +125,24 @@ function km(meters: number): string {
  * Race equivalents from one race, and targets for a set of reps. The server
  * computes both (Domain/PaceCalculator.cs). This card collects the inputs
  * and shows every output with its arithmetic, assumptions, and sources.
+ *
+ * Nothing on it moves by itself. It opens once the goals and the first answer
+ * are in. A tap keeps the last answer's sections in place until the next one.
  */
-export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
+export default function PaceCalculatorCard({
+  summary,
+  goals,
+}: {
+  summary: Summary;
+  /** His running goals from the workbook. Null while they are read. */
+  goals: GoalRace[] | null;
+}) {
   const inPart = useInPart();
   // Current fitness: the VDOT the training paces use, from the anchor on file.
   const currentVdot = summary.anchor?.vdot ?? summary.settings.startVdot;
   const fitnessFrom = basisOf(summary.anchor);
   const hasCurrent = currentVdot >= MIN_VDOT && currentVdot <= MAX_VDOT;
+  const basis = `your current fitness: ${fitnessFrom.words}`;
 
   const [distance, setDistance] = React.useState("");
   const [time, setTime] = React.useState("");
@@ -124,7 +150,6 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   const [reps, setReps] = React.useState("8");
   const [weekly, setWeekly] = React.useState("");
 
-  const [basis, setBasis] = React.useState<string | null>(null);
   /**
    * The input the table shows: the race entered, or null for the VDOT on
    * file. Set on the tap, before the server answers, so the even splits
@@ -146,16 +171,12 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
   } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  /** His running goals from the workbook, for the goal buttons. */
-  const [goals, setGoals] = React.useState<GoalRace[]>([]);
+  /** Whether the first calculation, run on opening, has ended. */
+  const [answered, setAnswered] = React.useState(!hasCurrent);
+  const [overdue, setOverdue] = React.useState(false);
   React.useEffect(() => {
-    const controller = new AbortController();
-    fetchGoals(controller.signal)
-      .then((read) =>
-        setGoals(goalRaces(read.sections.flatMap((section) => section.rows))),
-      )
-      .catch(() => setGoals([]));
-    return () => controller.abort();
+    const timer = setTimeout(() => setOverdue(true), OPEN_BY_MS);
+    return () => clearTimeout(timer);
   }, []);
 
   /** Each calculation's number. Only the newest one's answer is shown. */
@@ -227,8 +248,6 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
       }
       // The table takes the new input on the tap. The server's cells wait.
       setRace(entered);
-      setEquivalents(null);
-      setNow(null);
       setStarted(true);
 
       // A tap while an earlier calculation runs starts a new one. The
@@ -269,18 +288,19 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
         );
         setEquivalents(table);
         setIntervals(targets);
-        setBasis(
-          entered
-            ? entered.label
-            : `your current fitness: ${fitnessFrom.words}`,
-        );
       } catch (failure) {
-        if (mine === latest.current) setError((failure as Error).message);
+        if (mine !== latest.current) return;
+        setEquivalents(null);
+        setNow(null);
+        setError((failure as Error).message);
       } finally {
-        if (mine === latest.current) setBusy(false);
+        if (mine === latest.current) {
+          setBusy(false);
+          setAnswered(true);
+        }
       }
     },
-    [currentVdot, hasCurrent, fitnessFrom.words],
+    [currentVdot, hasCurrent],
   );
 
   // Opens on the athlete's own numbers: the VDOT on file and 8 × 400 m.
@@ -329,14 +349,13 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
       weekly,
     });
   };
-  const mainGoal = goals[0];
-  const otherGoals = goals.slice(1);
+  const [mainGoal, ...otherGoals] = goals ?? [];
 
-  const rows = buildPaceTable({
-    race,
-    equivalents,
-    now: now?.equivalents ?? null,
-  });
+  // The last answer is not this input's. Its sections stay, its numbers wait.
+  const fresh = busy ? null : equivalents;
+  const freshNow = busy ? null : (now?.equivalents ?? null);
+  const rows = buildPaceTable({ race, equivalents: fresh, now: freshNow });
+  const compares = race !== null && hasCurrent && (busy || now !== null);
   const nowByZone = new Map(
     (now?.intervals?.options ?? []).map((o) => [o.zone, o]),
   );
@@ -345,6 +364,15 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
     ...(equivalents?.sources ?? []),
     ...(intervals?.sources ?? []),
   ]);
+
+  // As tall as the screen, so the headings below stay out of sight.
+  if (!overdue && (goals === null || !answered)) {
+    return (
+      <Box sx={{ minHeight: "100vh" }}>
+        <CircularProgress size={28} aria-label="Loading the pace calculator" />
+      </Box>
+    );
+  }
 
   return (
     <Card
@@ -430,7 +458,6 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                   Set to my goal: {mainGoal.label}
                 </Button>
               )}
-              {busy && <CircularProgress size={20} aria-label="Calculating" />}
             </Stack>
             {otherGoals.length > 0 && (
               <Stack
@@ -462,7 +489,10 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
 
         {started && (
           <Box sx={{ mt: 3 }}>
-            <Typography variant="subtitle1">Paces</Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Typography variant="subtitle1">Paces</Typography>
+              {busy && <CircularProgress size={20} aria-label="Calculating" />}
+            </Stack>
             <Typography variant="body2" sx={{ mb: 1 }}>
               One table answers two questions. Split in race: what each piece of{" "}
               {race ? <strong>{race.label}</strong> : "a race you enter"} takes
@@ -470,31 +500,31 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
               {race ? ` (${pacePerKm(race.seconds, race.meters)}/km)` : ""}. The
               Race columns: what a whole race at each distance takes, run fresh
               and all out, at{" "}
-              {equivalents ? (
-                <strong>VDOT {equivalents.vdot.toFixed(1)}</strong>
-              ) : (
-                "the fitness"
-              )}
-              {race
-                ? ", the fitness that race shows"
-                : basis
-                  ? `, from ${basis}`
-                  : " on file"}
-              . Tap ⓘ by a heading for what that column means.
+              <strong>
+                VDOT {fresh ? fresh.vdot.toFixed(1) : <Pending like="00.0" />}
+              </strong>
+              {race ? ", the fitness that race shows" : `, from ${basis}`}. Tap
+              ⓘ by a heading for what that column means.
             </Typography>
-            {now && equivalents && (
+            {compares && (
               <Alert
                 severity="info"
                 sx={{ mb: 1 }}
                 aria-label="What-if against now"
               >
-                What-if: VDOT {equivalents.vdot.toFixed(1)}. You now: VDOT{" "}
-                {now.equivalents.vdot.toFixed(1)}, from {fitnessFrom.words}. The
-                what-if is{" "}
+                What-if: VDOT{" "}
+                {fresh ? fresh.vdot.toFixed(1) : <Pending like="00.0" />}. You
+                now: VDOT{" "}
+                {freshNow ? freshNow.vdot.toFixed(1) : <Pending like="00.0" />},
+                from {fitnessFrom.words}. The what-if is{" "}
                 <strong>
-                  {Math.abs(equivalents.vdot - now.equivalents.vdot).toFixed(1)}{" "}
-                  VDOT{" "}
-                  {equivalents.vdot >= now.equivalents.vdot ? "above" : "below"}
+                  {fresh && freshNow ? (
+                    `${Math.abs(fresh.vdot - freshNow.vdot).toFixed(1)} VDOT ${
+                      fresh.vdot >= freshNow.vdot ? "above" : "below"
+                    }`
+                  ) : (
+                    <Pending like="00.0 VDOT above" />
+                  )}
                 </strong>{" "}
                 where you are.
               </Alert>
@@ -504,8 +534,8 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
               meanings={columnMeanings({
                 rows,
                 race,
-                vdot: equivalents?.vdot ?? null,
-                nowVdot: now?.equivalents.vdot ?? null,
+                vdot: fresh?.vdot ?? null,
+                nowVdot: freshNow?.vdot ?? null,
                 basis: race ? null : basis,
               })}
             />
@@ -538,7 +568,13 @@ export default function PaceCalculatorCard({ summary }: { summary: Summary }) {
                 <IntervalBlock
                   key={option.zone}
                   option={option}
-                  now={nowByZone.get(option.zone)}
+                  now={
+                    busy
+                      ? compares
+                        ? "pending"
+                        : undefined
+                      : nowByZone.get(option.zone)
+                  }
                 />
               ))}
             </Stack>
@@ -605,7 +641,8 @@ function IntervalBlock({
   now,
 }: {
   option: IntervalOption;
-  now?: IntervalOption;
+  /** Current fitness for the same reps. Pending holds its line. */
+  now?: IntervalOption | "pending";
 }) {
   const title = `${option.name} pace (${option.zone})`;
   if (!option.fits) {
@@ -626,9 +663,15 @@ function IntervalBlock({
         <strong>{title}:</strong> each rep in{" "}
         <strong>{range(option.fastRepSeconds, option.slowRepSeconds)}</strong>.
       </Typography>
-      {now?.fits && (
+      {(now === "pending" || now?.fits) && (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          You now: {range(now.fastRepSeconds, now.slowRepSeconds)}.
+          You now:{" "}
+          {now === "pending" ? (
+            <Pending like="0:00 to 0:00" />
+          ) : (
+            range(now.fastRepSeconds, now.slowRepSeconds)
+          )}
+          .
         </Typography>
       )}
       <Typography variant="body2" sx={{ color: "text.secondary" }}>

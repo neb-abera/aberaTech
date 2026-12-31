@@ -11,7 +11,7 @@ namespace aberaTech.Fitness.Sync;
 /// text, or the reason it could not read them.
 /// </summary>
 /// <param name="Profile">profile.csv: Name,Value rows with Start Date and Goal Weight.</param>
-/// <param name="DailyCalories">daily-calorie-summary.csv: each day's budget and Lose It's estimate of the energy spent (EER).</param>
+/// <param name="DailyCalories">daily-calorie-summary.csv: each day's food, exercise, budget, and Lose It's estimate of the energy spent (EER).</param>
 /// <param name="Error">Why the box read nothing, such as signed-out; null when it read the files.</param>
 public sealed record LoseItExport(string? Profile, string? DailyCalories, string? Error = null);
 
@@ -31,7 +31,9 @@ public sealed record LoseItPlan(LocalDate StartedOn, double GoalLb, double? LbPe
 /// plan. Neb asked on 16 Dec 2026 for the plan to come from Lose It, read by
 /// the box, with no duplicates, no more than once a day and no less than once
 /// a week. The weigh-ins keep their one path, Apple Health through the phone,
-/// so this reads the plan and nothing else.
+/// so this never reads a weight. Since 29 Dec 2026 it also keeps each finished
+/// day's totals of food, exercise, and budget for <see cref="CalorieCheck"/>.
+/// The food diary stays in Lose It.
 ///
 /// The export holds the start date and the goal weight. It does not hold the
 /// pounds a week. Lose It sets each day's budget to its energy estimate minus
@@ -122,6 +124,16 @@ public static class LoseItPlanImport
         return (new LoseItPlan(start, goal, rate, rateOn, held), null);
     }
 
+    /// <summary>The totals of each day from <paramref name="from"/> that ended before <paramref name="today"/>.</summary>
+    public static IReadOnlyList<LoggedDay> DaysOf(LoseItExport export, LocalDate from, LocalDate today) =>
+        ParseDays(export.DailyCalories ?? "")
+            .Where(d => d.Day >= from && d.Day < today)
+            .Where(d => new[] { d.Food, d.Exercise, d.Budget, d.Eer }.All(v => double.IsFinite(v) && v >= 0))
+            .GroupBy(d => d.Day)
+            .Select(g => g.Last())
+            .Select(d => new LoggedDay(d.Day, d.Food, d.Exercise, d.Budget, d.Eer))
+            .ToArray();
+
     /// <summary>Kilocalories in a pound and in a kilogram of loss, as Lose It counts them.</summary>
     public const double KcalPerLb = 3500, KcalPerKg = 7700;
 
@@ -141,8 +153,11 @@ public static class LoseItPlanImport
         return steps is >= 1 and <= 8 && Math.Abs(gap - steps * KcalPerHalfPound) <= 1 ? steps : null;
     }
 
-    /// <summary>Stores the plan on the profile and says what changed.</summary>
-    public static async Task<string> ApplyAsync(FitnessDbContext database, LoseItPlan plan, Instant now, CancellationToken cancellationToken)
+    /// <summary>
+    /// Stores the plan on the profile and the days' totals, and says what
+    /// changed on the profile. A stored day that <paramref name="days"/> leaves out stays.
+    /// </summary>
+    public static async Task<string> ApplyAsync(FitnessDbContext database, LoseItPlan plan, IReadOnlyList<LoggedDay> days, Instant now, CancellationToken cancellationToken)
     {
         var row = await database.Settings.SingleOrDefaultAsync(s => s.Id == 1, cancellationToken);
         if (row is null)
@@ -159,6 +174,20 @@ public static class LoseItPlanImport
         row.WeightPlanStartedOn = plan.StartedOn;
         row.GoalWeightKg = goalKg;
         if (plan.LbPerWeek is { } perWeek) row.WeightPlanKgPerWeek = perWeek / BodyMass.PoundsPerKg;
+
+        if (days.Count > 0)
+        {
+            var from = days.Min(d => d.Date);
+            var stored = await database.LoseItDays.Where(d => d.Date >= from).ToDictionaryAsync(d => d.Date, cancellationToken);
+            foreach (var day in days)
+            {
+                if (!stored.TryGetValue(day.Date, out var kept)) database.LoseItDays.Add(kept = new LoseItDay { Date = day.Date });
+                kept.FoodKcal = day.Food;
+                kept.ExerciseKcal = day.Exercise;
+                kept.BudgetKcal = day.Budget;
+                kept.EerKcal = day.Eer;
+            }
+        }
 
         var outcome = Describe(plan) + (changed ? " The profile was updated." : " The profile already held it.");
         await RecordAsync(database, SyncSource, outcome, now, success: true, cancellationToken);
@@ -196,7 +225,7 @@ public static class LoseItPlanImport
         return values;
     }
 
-    private static IEnumerable<(LocalDate Day, double Budget, double Eer)> ParseDays(string text)
+    private static IEnumerable<(LocalDate Day, double Budget, double Eer, double Food, double Exercise)> ParseDays(string text)
     {
         var lines = Lines(text).ToArray();
         if (lines.Length == 0) yield break;
@@ -205,6 +234,8 @@ public static class LoseItPlanImport
         var budget = Array.IndexOf(header, "Budget cals");
         var eer = Array.IndexOf(header, "EER");
         if (date < 0 || budget < 0 || eer < 0) yield break;
+        var food = Array.IndexOf(header, "Food cals");
+        var exercise = Array.IndexOf(header, "Exercise cals");
 
         foreach (var line in lines.Skip(1))
         {
@@ -213,7 +244,13 @@ public static class LoseItPlanImport
             if (ParseDate(cells[date]) is not { } day) continue;
             if (!double.TryParse(cells[budget], NumberStyles.Float, CultureInfo.InvariantCulture, out var b)) continue;
             if (!double.TryParse(cells[eer], NumberStyles.Float, CultureInfo.InvariantCulture, out var e)) continue;
-            yield return (day, b, e);
+            yield return (day, b, e, Cell(food), Cell(exercise));
+
+            // The plan is read without these two, so a file that lacks them still holds it.
+            double Cell(int column) =>
+                column >= 0 && column < cells.Length && double.TryParse(cells[column], NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+                    ? value
+                    : double.NaN;
         }
     }
 

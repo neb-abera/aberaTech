@@ -36,6 +36,12 @@ public sealed class LedgerTests
     }
 
     [Fact]
+    public void A_filed_forecast_counts_as_something_locked()
+    {
+        Assert.Empty(Ledger.Highlights([], null, Today, filedAhead: true));
+    }
+
+    [Fact]
     public void Three_scored_predictions_make_a_record()
     {
         var entries = new[]

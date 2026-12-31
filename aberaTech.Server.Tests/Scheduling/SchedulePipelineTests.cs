@@ -544,7 +544,9 @@ public sealed class SchedulePipelineTests : IDisposable
         _providers.GoogleHangs = true;
 
         // Ten pages open at once. The timeout is one second here and five in
-        // production, where ten visitors in a line would wait fifty.
+        // production, where ten visitors in a line would wait fifty. A line
+        // here takes ten seconds or more on any machine, so nine is the limit
+        // that a slow machine does not trip.
         var watch = System.Diagnostics.Stopwatch.StartNew();
         await Task.WhenAll(Enumerable.Range(0, 10).Select(async _ =>
         {
@@ -552,7 +554,7 @@ public sealed class SchedulePipelineTests : IDisposable
             Assert.Equal("slots", (await StateAsync(visitor, "Etc/UTC")).GetProperty("mode").GetString());
         }));
 
-        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 4);
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 9);
     }
 
     [PostgresFact]

@@ -392,6 +392,24 @@ public static class Citations
         2013,
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC4024447/");
 
+    /// <summary>Food less exercise, and what trained men lose as it falls.</summary>
+    public static readonly Citation JurovEnergy = new(
+        "jurov-energy",
+        "12 trained to elite men cut food less exercise in three steps. At 22 kcal per kg of fat-free mass a day, explosive power fell. At 17.3, endurance power fell too. At 9, power output and thyroid hormone (T3) fell. The authors found a range, 9 to 25, and no single threshold.",
+        "Iva Jurov, Nicola Keay, Samo Rauter, University of Ljubljana. Each cyclist or triathlete was his own control.",
+        "Reducing energy availability in male endurance athletes: a randomized trial with a three-step energy reduction (J Int Soc Sports Nutr 19(1):179-195)",
+        2022,
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC9261741/");
+
+    /// <summary>The least food a day must hold to count as logged.</summary>
+    public static readonly Citation TurnerMcGrievyLogging = new(
+        "turner-mcgrievy-logging",
+        "A day of a food diary counted as logged from 800 kcal.",
+        "Gabrielle Turner-McGrievy and colleagues, from adults who logged their diet for weight loss.",
+        "Defining adherence to mobile dietary self-monitoring and assessing tracking over time (J Acad Nutr Diet 119(9):1516-1524)",
+        2019,
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC6856872/");
+
     public static readonly Citation HeymsfieldWeightLoss = new(
         "heymsfield-weight-loss",
         "The lean share of weight lost was 0.27 ± 0.06 on diet alone and 0.17 ± 0.14 with resistance training, in overweight adults. Ranger students at 15% body fat lost 0.40 lean over 8 weeks of extreme restriction.",
@@ -475,7 +493,7 @@ public static class Citations
         EvokeSfasReady, MtiGrip, NebFitnessGoals, UphillAthleteHrDrift, FrielLthr, EvokeFiveMileLt,
         MaffetoneMaf, FosterMonotony, FbiPft, AcsmRunningEquation, JonesDoustTreadmillGrade,
         LatellaStrength, LatellaTimeCourse, SchumannConcurrent, MurphyDeficit, StrengthRetraining, ReynoldsRepMax,
-        ThomasWeightLoss, HeymsfieldWeightLoss, HelanderWeighIns, FestaThresholdSpeed,
+        ThomasWeightLoss, JurovEnergy, TurnerMcGrievyLogging, HeymsfieldWeightLoss, HelanderWeighIns, FestaThresholdSpeed,
         SteeleBeginners, VanDenHoekNorms,
         DanielsIntensities, Riegel, VickersVertosick, HaugenMiddleDistance
     ];

@@ -339,12 +339,6 @@ public sealed partial class FakeNotion : HttpMessageHandler
         return root;
     }
 
-    /// <summary>The page the sample plan mentions, outside it.</summary>
-    public const string SamplePlanGuide = "0000e70f-0000-0000-0000-000000000000";
-
-    /// <summary>The plan page of <see cref="Sample"/>, which compose.yaml names as Notion__TrainingPlanPageId.</summary>
-    public const string SamplePlan = "0000e70e-0000-0000-0000-000000000000";
-
     /// <summary>The root page of <see cref="Sample"/>, which compose.yaml names as Notion__PlaybookPageId.</summary>
     public const string SampleRoot = "00000001-0000-0000-0000-000000000000";
 

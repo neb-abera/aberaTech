@@ -12,6 +12,7 @@ export interface ReadoutPoint {
  * The exact values under the pointer, for a hand-rolled SVG chart. Hover or
  * touch anywhere in the plot area, and the nearest point shows its values in
  * their units. Nobody reads a number off an axis by eye. Neb, 2026-12-14.
+ * A tapped value stays until a tap elsewhere or a scroll.
  */
 export default function HoverReadout({
   points,
@@ -34,6 +35,17 @@ export default function HoverReadout({
 }) {
   const theme = useTheme();
   const [index, setIndex] = React.useState<number | null>(null);
+  const area = React.useRef<SVGRectElement>(null);
+
+  const open = index !== null;
+  React.useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (event.target !== area.current) setIndex(null);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
 
   const pick = (event: React.PointerEvent<SVGRectElement>) => {
     const svg = event.currentTarget.ownerSVGElement;
@@ -129,6 +141,7 @@ export default function HoverReadout({
         </g>
       )}
       <rect
+        ref={area}
         x={left}
         y={top}
         width={Math.max(0, right - left)}
@@ -137,7 +150,11 @@ export default function HoverReadout({
         style={{ touchAction: "pan-y" }}
         onPointerMove={pick}
         onPointerDown={pick}
-        onPointerLeave={() => setIndex(null)}
+        onPointerCancel={() => setIndex(null)}
+        // A finger leaves the plot as it lifts, before the value can be read.
+        onPointerLeave={(event) => {
+          if (event.pointerType !== "touch") setIndex(null);
+        }}
       />
     </g>
   );

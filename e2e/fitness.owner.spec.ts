@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 // /fitness as its owner uses it: the tabs live in the address, a Garmin
 // export goes in through the Data tab and shows up as an activity, and a
@@ -6,9 +6,10 @@ import { expect, type Locator, test } from "@playwright/test";
 // without Google (compose.yaml, Fitness__DevelopmentOwner). The activity
 // uploaded here is removed before the test ends.
 
-// The treadmill incline and the weight plan are both fields of the one
-// settings record, and a save writes the record back. Side by side, one
-// test's save could undo the other's, so this file's tests run in order.
+// The treadmill incline and the weight plan, typed or read from Lose It, are
+// fields of the one settings record, and a save writes the record back. Side
+// by side, one test's save could undo the other's, so this file's tests run
+// in order.
 test.describe.configure({ mode: "default" });
 
 test("the open tab is in the address and survives a reload", async ({
@@ -38,6 +39,56 @@ test("the open tab is in the address and survives a reload", async ({
     "aria-selected",
     "true",
   );
+});
+
+// Neb, 2026-12-29: sections came back open on a refresh, from the browser's
+// storage and from the address.
+const sectionsOf = (page: Page) =>
+  page.locator('[id^="part-"][aria-expanded]:visible');
+
+async function expectClosed(page: Page, count: number) {
+  await expect(sectionsOf(page)).toHaveCount(count, { timeout: 15_000 });
+  for (const section of await sectionsOf(page).all()) {
+    await expect(section).toHaveAttribute("aria-expanded", "false");
+  }
+}
+
+for (const [tab, count] of [
+  ["training", 5],
+  ["calculators", 5],
+  ["data", 5],
+] as const) {
+  test(`every ${tab} section starts closed on a first visit and a refresh`, async ({
+    page,
+  }) => {
+    await page.goto(`/fitness?tab=${tab}`);
+    await expectClosed(page, count);
+    for (const section of await sectionsOf(page).all()) await section.click();
+    for (const section of await sectionsOf(page).all()) {
+      await expect(section).toHaveAttribute("aria-expanded", "true");
+    }
+    await page.reload();
+    await expectClosed(page, count);
+  });
+}
+
+test("a link opens its section once, and a refresh or a return closes it", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators&open=scale");
+  const scale = page.getByRole("button", { name: "Pace scale" });
+  await expect(scale).toHaveAttribute("aria-expanded", "true", {
+    timeout: 15_000,
+  });
+  await expect(page).toHaveURL(/\/fitness\?tab=calculators$/);
+  await page.reload();
+  await expectClosed(page, 5);
+
+  await scale.click();
+  await expect(scale).toHaveAttribute("aria-expanded", "true");
+  await page.goto("/projects");
+  await page.goBack();
+  await expectClosed(page, 5);
 });
 
 test("a Garmin export becomes an activity, and a wrong one can be removed", async ({
@@ -223,6 +274,16 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
   );
   // The training trends on the Training tab read the run at that incline.
   await page.goto("/fitness?tab=training&open=trends");
+  const trends = page.getByRole("region", {
+    name: "This week and your trends",
+  });
+  // The bottom line comes first, before any number.
+  await expect(trends.locator("p").first()).toHaveText(
+    /^(Fix first|Nothing needs fixing|Nothing to report yet)/,
+    { timeout: 15_000 },
+  );
+  // Each trend is a closed row that shows its number.
+  await trends.getByRole("button", { name: /^Easy pace at \d+ bpm/ }).click();
   await expect(
     page.getByText(/on an incline, read at their flat-equivalent pace/),
   ).toBeVisible({ timeout: 15_000 });
@@ -381,16 +442,115 @@ test("a filing keeps today's forecasts, read only, under each goal", async ({
   );
 });
 
+// The trends section is empty with no activity on file, so a test that reads it
+// brings a run of its own and takes it away again.
+test("the goals hold still while the filed predictions load, and a failed read says so", async ({
+  page,
+}) => {
+  // Slow filings: from the first frame a goal is drawn, it never moves.
+  await page.route("**/api/fitness/predictions/filings", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const w = window as unknown as { tops: number[] };
+    w.tops = [];
+    const tick = () => {
+      const goal = [...document.querySelectorAll("button")].find(
+        (b) => b.textContent === "Bodyweight",
+      );
+      if (goal)
+        w.tops.push(
+          Math.round(goal.getBoundingClientRect().top + window.scrollY),
+        );
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.goto("/fitness?tab=goals");
+  const goal = page.getByRole("button", { name: "Bodyweight", exact: true });
+  await expect(goal).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(2000);
+  const tops = await page.evaluate(
+    () => (window as unknown as { tops: number[] }).tops,
+  );
+  expect([...new Set(tops)]).toHaveLength(1);
+
+  // A failed read is named, and Try again reads the filings.
+  await page.unroute("**/api/fitness/predictions/filings");
+  await page.route("**/api/fitness/predictions/filings", (route) =>
+    route.fulfill({ status: 503, body: "" }),
+  );
+  await page.reload();
+  const failed = page.getByText(/The filed predictions did not load/);
+  await expect(failed).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("filing-line")).toHaveCount(0);
+  await page.unroute("**/api/fitness/predictions/filings");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByTestId("filing-line")).toBeVisible();
+  await expect(failed).toHaveCount(0);
+
+  // On an iPhone the button beside the line holds its own label.
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.route("**/api/fitness/predictions/filings", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.reload();
+  const file = page.getByRole("button", { name: "File predictions" });
+  await expect(file).toBeVisible({ timeout: 15_000 });
+  const spill = await file.evaluate((button) => {
+    const label = document.createRange();
+    label.selectNodeContents(button);
+    const text = label.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    return Math.max(box.top - text.top, text.bottom - box.bottom);
+  });
+  expect(spill).toBeLessThanOrEqual(0);
+});
+
+async function importRun(page: Page, name: string, date: string) {
+  await page.goto("/fitness?tab=data&open=intake");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose files" }).click();
+  await (await chooser).setFiles({
+    name: "e2e-run.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
+        `Running,${date} 05:12:00,${name},5.00,00:31:20,150,160`,
+      ].join("\n"),
+    ),
+  });
+  await expect(
+    page.getByRole("alert").filter({ hasText: "e2e-run.csv" }),
+    // A retry finds the run its first attempt left, so none is new.
+  ).toContainText(/1 activities, [01] new/);
+}
+
+async function removeRun(page: Page, name: string, date: string) {
+  await page.goto("/fitness?tab=data&open=intake");
+  page.once("dialog", (dialog) => dialog.accept());
+  const remove = page.getByRole("button", {
+    name: `Remove ${name} of ${date}`,
+  });
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+}
+
 // The weight plan is an input on the bodyweight goal page. The Bodyweight
 // forecast reads it with the weigh-ins since it began, and shows its
 // arithmetic. The test logs its own weigh-ins and clears the plan and the
 // goal weight before it ends.
 test("a weight plan is saved, and the Bodyweight forecast shows its date and arithmetic", async ({
   page,
-}) => {
+  browser,
+}, info) => {
   const iso = (daysAgo: number) =>
     new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
   const began = iso(21);
+  const name = `E2E weight ${info.project.name}`;
+  await importRun(page, name, iso(3));
 
   // A goal weight and two weigh-ins three weeks apart: 79.4 kg, then 78.0 kg.
   const patched = await page.request.patch("/api/fitness/settings", {
@@ -409,9 +569,14 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
 
   // The weight plan is an input on the bodyweight goal page.
   await page.goto("/fitness?tab=goals");
-  await page
-    .getByRole("button", { name: "Bodyweight", exact: true })
-    .click({ timeout: 15_000 });
+  const goal = page.getByRole("button", { name: "Bodyweight", exact: true });
+  await goal.click({ timeout: 15_000 });
+  // The goal page grows as it opens. A click inside it before then is
+  // scrolled to within the growing box, and the row slides from under it.
+  const detail = page.locator(`#${await goal.getAttribute("aria-controls")}`);
+  await expect(
+    page.locator(".MuiCollapse-entered").filter({ has: detail }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Weight plan", exact: true }).click();
   const card = page.getByRole("region", { name: "Weight plan" });
   await expect(card).toBeVisible({ timeout: 15_000 });
@@ -443,6 +608,53 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   await expect(
     page.getByRole("cell", { name: /^Reaches [\d.]+ kg$/ }),
   ).toBeVisible();
+  const reach = await page.getByTestId("forecast-reach").innerText();
+  const [, month, day, year] =
+    / on \w{3}, (\w{3}) (\d{1,2}), (\d{4})/.exec(reach) ?? [];
+
+  // The Weight row on the Training tab gives the same date, and opens a chart
+  // of the three paths to the goal.
+  await page.goto("/fitness?tab=training&open=trends");
+  const trends = page.getByRole("region", {
+    name: "This week and your trends",
+  });
+  const row = trends.getByRole("button", { name: /^Weight/ });
+  await expect(row).toContainText(
+    /Trend [\d.]+ kg, 74\.8 kg about \d+ \w+( \d{4})? at [\d.]+ kg a week/,
+    { timeout: 15_000 },
+  );
+  await row.click();
+  await expect(
+    trends.getByRole("img", { name: /three paths to 74\.8 kg$/ }),
+  ).toBeVisible();
+  const rates = trends.getByRole("table", { name: "When 74.8 kg is reached" });
+  await expect(rates.getByRole("row")).toHaveCount(4);
+  await expect(rates.getByRole("row", { name: /^Expected/ })).toContainText(
+    `${day} ${month} ${year}`,
+  );
+  await expect(rates.getByRole("row", { name: /^Plan/ })).toContainText("0.68");
+  await expect(rates.getByRole("row", { name: /^Scale so far/ })).toBeVisible();
+
+  // On a touch screen, a tap on the chart leaves its values on the screen.
+  const phone = await browser.newContext({
+    baseURL: info.project.use.baseURL,
+    storageState: await page.context().storageState(),
+    viewport: { width: 393, height: 852 },
+    hasTouch: true,
+  });
+  const touched = await phone.newPage();
+  await touched.goto("/fitness?tab=training&open=trends");
+  await touched
+    .getByRole("button", { name: /^Weight/ })
+    .tap({ timeout: 15_000 });
+  // Until the row has slid open, the next row covers the middle of the chart.
+  const chart = touched.getByRole("img", { name: /three paths to 74\.8 kg$/ });
+  await expect(
+    chart.locator('xpath=ancestor::*[contains(@class, "MuiCollapse-root")][1]'),
+  ).toHaveClass(/MuiCollapse-entered/);
+  await chart.tap();
+  await expect(touched.getByTestId("hover-readout")).toContainText("Expected");
+  await phone.close();
 
   // Put the profile back as it was found.
   const cleared = await page.request.patch("/api/fitness/settings", {
@@ -453,6 +665,85 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     },
   });
   expect(cleared.status()).toBe(204);
+  await removeRun(page, name, iso(3));
+});
+
+// The box posts Lose It's export, and the trends open on one Calories line.
+// The figures are invented. The test clears the plan, the resting rate, and
+// its run before it ends. The stored days mean nothing without a plan.
+test("the calories line reads Lose It's days against the budget and a measured resting rate", async ({
+  page,
+}, info) => {
+  const iso = (daysAgo: number) =>
+    new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+  const slashed = (daysAgo: number) => {
+    const [year, month, day] = iso(daysAgo).split("-");
+    return `${month}/${day}/${year}`;
+  };
+  const name = `E2E calories ${info.project.name}`;
+
+  // Its own day. A run left by a failed test on the same day would count as
+  // already imported.
+  await importRun(page, name, iso(4));
+
+  // 1,900 eaten less 500 of exercise is 200 over the budget of 1,200.
+  const posted = await page.request.post("/api/devbox/loseit", {
+    headers: { Authorization: "Bearer development-heartbeat-token" },
+    data: {
+      profile: `Name,Value\nStart Date,${slashed(8)}\nGoal Weight,165`,
+      dailyCalories: [
+        "Date,Food cals,Exercise cals,Budget cals,EER",
+        ...[8, 7, 6, 5, 4, 3, 2].map(
+          (daysAgo) => `${slashed(daysAgo)},1900,500,1200,2200`,
+        ),
+      ].join("\n"),
+    },
+  });
+  expect(posted.status(), await posted.text()).toBe(200);
+
+  // The resting rate is a dated measurement, logged and kept.
+  await page.goto("/fitness?tab=data&open=intake");
+  const card = page.locator(".MuiCard-root").filter({
+    has: page.getByRole("heading", { name: "Resting metabolic rate" }),
+  });
+  await card.getByLabel("Test date").fill(iso(8));
+  await card.getByLabel("Resting rate (kcal a day)").fill("1,750");
+  await card.getByRole("button", { name: "Save rate" }).click();
+  await expect(card).toContainText(`${iso(8)}: 1,750 kcal a day, in use`);
+
+  await page.goto("/fitness?tab=training&open=trends");
+  const trends = page.getByRole("region", {
+    name: "This week and your trends",
+  });
+  const row = trends.getByRole("button", { name: /^Calories/ });
+  await expect(row).toContainText(
+    "1,900 kcal a day eaten, 500 burned in exercise: 200 over the budget of 1,200",
+    { timeout: 15_000 },
+  );
+  await row.click();
+  await expect(trends).toContainText(
+    `Averages of 7 logged days of 7, ${iso(8)} to ${iso(2)}.`,
+  );
+  await expect(trends).toContainText(
+    "Exercise calories are Lose It's estimates.",
+  );
+
+  // Put everything back as it was found.
+  const cleared = await page.request.patch("/api/fitness/settings", {
+    data: {
+      weightPlanKgPerWeek: null,
+      weightPlanStartedOn: null,
+      goalWeightKg: null,
+    },
+  });
+  expect(cleared.status()).toBe(204);
+  await page.goto("/fitness?tab=data&open=intake");
+  await card
+    .getByRole("button", { name: `Remove the resting rate of ${iso(8)}` })
+    .click();
+  await expect(card).not.toContainText("1,750 kcal a day");
+
+  await removeRun(page, name, iso(4));
 });
 
 // The pace calculator on the Calculators tab: one race in, its equivalents and the
@@ -512,34 +803,139 @@ test("the pace calculator turns a race into equivalents and rep targets, with it
   ).toBeVisible();
 });
 
-// The mileage build is worked out on the page. It saves nothing.
-test("the mileage build lays out Daniels' phase I week and the climb to 72 km", async ({
+/** The day this many days from today, as the browser's day reads. */
+function dayFromToday(days: number): string {
+  const day = new Date();
+  day.setDate(day.getDate() + days);
+  return day.toLocaleDateString("en-CA");
+}
+
+// Local compose holds no intervals.icu key, so the calendar is stubbed.
+// The runs are invented.
+function invented(date: string, minutes: number, steps = ["Easy", "Easy"]) {
+  const pace = { kmhLow: 8, kmhHigh: 9, paceFast: 400, paceSlow: 450 };
+  return {
+    date,
+    kind: "Easy",
+    minutes,
+    kilometers: 7,
+    sets: [10, minutes - 10].map((part, i) => ({
+      times: 1,
+      steps: [
+        {
+          text: steps[i],
+          seconds: part * 60,
+          meters: null,
+          intensity: null,
+          ...pace,
+        },
+      ],
+    })),
+  };
+}
+
+test("the Training tab opens on today's run and the week, with no taps", async ({
   page,
 }) => {
-  await page.goto("/fitness?tab=training&open=build");
-  const card = page.getByRole("region", {
-    name: "Mileage build toward a Daniels plan",
+  await page.route("**/api/fitness/plan", (route) =>
+    route.fulfill({
+      json: {
+        configured: true,
+        runs: [
+          invented(dayFromToday(0), 50),
+          invented(dayFromToday(7), 65),
+          invented(dayFromToday(7), 20, [
+            "Run 200 in 54 s",
+            "Run 600 in 162 s",
+          ]),
+        ],
+      },
+    }),
+  );
+  await page.goto("/fitness?tab=training");
+  const plan = page.getByRole("region", { name: "Daniels plan" });
+  const today = plan.getByRole("region", { name: "Today's run" });
+  await expect(today).toContainText("Today, ", { timeout: 15_000 });
+  await expect(today).toContainText("50 min");
+  await expect(today).toContainText("8.0 to 9.0 km/h");
+  await expect(today).toContainText("About 7 km");
+
+  const week = plan.getByRole("region", { name: "The week" });
+  await expect(week).toContainText("Week 1 of 2");
+  await expect(week.getByText("Rest")).toHaveCount(6);
+  await week.getByRole("button", { name: /50 min Easy/ }).click();
+  await expect(week.getByRole("list", { name: "Steps" })).toBeVisible();
+
+  await week.getByRole("button", { name: "Week after" }).click();
+  await expect(week).toContainText("Week 2 of 2");
+  await expect(week).toContainText("1 h 25 min");
+  await week.getByRole("button", { name: /^Back to/ }).click();
+  await expect(week).toContainText("Week 1 of 2");
+
+  await plan.getByRole("button", { name: "How the mileage climbs" }).click();
+  await expect(
+    plan.getByRole("table", { name: "How the mileage climbs" }),
+  ).toBeVisible();
+  await plan.getByRole("button", { name: "Your paces per km" }).click();
+  await expect(
+    plan.getByRole("table", { name: "Your paces per km" }),
+  ).toContainText("6:40 to 7:30");
+  await plan
+    .getByRole("button", { name: "Rules, sources, and arithmetic" })
+    .click();
+  await expect(plan.getByText(/3,600 ÷ 366/)).toBeVisible();
+
+  // A day that opens lines up with a rest day.
+  const lefts = await week
+    .getByText(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d/)
+    .evaluateAll((days) => days.map((d) => d.getBoundingClientRect().left));
+  expect(lefts).toHaveLength(7);
+  expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(0.5);
+
+  // Nothing runs past the side of the screen, at a phone's width too.
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  // Each value in the tables stays on one line there.
+  const heights = await plan
+    .getByRole("table")
+    .locator("tbody tr")
+    .evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height));
+  expect(heights.length).toBeGreaterThan(0);
+  expect(Math.max(...heights)).toBeLessThan(45);
+  // The card clips a table that is too wide, so the page's width cannot show it.
+  const spill = await plan.getByRole("table").evaluateAll((tables) =>
+    tables.map((t) => {
+      const box = t.parentElement;
+      return box === null ? 1 : t.scrollWidth - box.clientWidth;
+    }),
+  );
+  expect(Math.max(...spill)).toBeLessThanOrEqual(0);
+});
+
+test("a calendar that does not answer says so and reads again", async ({
+  page,
+}) => {
+  let asked = 0;
+  await page.route("**/api/fitness/plan", (route) => {
+    asked += 1;
+    return asked === 1
+      ? route.fulfill({ status: 502, body: "" })
+      : route.fulfill({
+          json: { configured: true, runs: [invented(dayFromToday(0), 50)] },
+        });
   });
-  await expect(card).toBeVisible({ timeout: 15_000 });
-
-  await card.getByLabel("Distance a week now (km)").fill("32");
-  await card.getByLabel("Runs a week").fill("5");
-
-  // 30% of 32 km is the long run, and 22.4 km split over 4 runs is 5.6.
-  const week = card.getByRole("table", { name: "This week" });
-  await expect(week.getByRole("row")).toHaveCount(8);
-  await expect(week.getByRole("row").nth(1)).toContainText("9.6");
-  await expect(week.getByRole("row").nth(2)).toContainText("8 strides (ST)");
-  await expect(week.getByRole("row").nth(2)).toContainText("5.6");
-  await expect(card).not.toContainText("USMA");
-  await expect(card).not.toContainText("/mi");
-
-  await card.getByRole("button", { name: /The climb/ }).click();
-  const climb = card.getByRole("table", { name: "The climb" });
-  await expect(climb).toContainText("Ready for Daniels' 72 km (45 miles) plan");
-
-  await card.getByLabel("Runs a week").fill("9");
-  await expect(card.getByText("Runs a week: 3 to 7.")).toBeVisible();
+  await page.goto("/fitness?tab=training");
+  const plan = page.getByRole("region", { name: "Daniels plan" });
+  await plan
+    .getByRole("button", { name: "Try again" })
+    .click({ timeout: 15_000 });
+  await expect(plan.getByRole("region", { name: "Today's run" })).toContainText(
+    "50 min",
+  );
 });
 
 // A number the server refuses comes back as its own sentence.
@@ -576,7 +972,6 @@ test("the Calculators tab opens with its sections closed, and the scale shows bo
     );
   }
   await page.getByRole("button", { name: "Pace scale" }).click();
-  await expect(page).toHaveURL(/[?&]open=scale/);
   const scale = page.locator('svg[aria-label^="Running pace scale"]');
   await expect(scale).toBeVisible({ timeout: 15_000 });
   await expect(scale.getByText("Marathon · 2:00:35 Kiptum")).toBeVisible();
@@ -590,7 +985,6 @@ test("the Calculators tab opens with its sections closed, and the scale shows bo
   const calculator = page.getByRole("button", { name: "Pace calculator" });
   await expect(calculator).toHaveAttribute("aria-expanded", "false");
   await calculator.click();
-  await expect(page).toHaveURL(/[?&]open=calculator/);
   await expect(
     page
       .getByRole("region", { name: "Pace calculator" })
@@ -625,7 +1019,6 @@ test("the Calculators tab's good times open from their heading and fit the scree
     timeout: 15_000,
   });
   await heading.click();
-  await expect(page).toHaveURL(/open=benchmarks/);
   const table = page.getByRole("region", { name: "Good times table" });
   await expect(table.getByText("4:15.04")).toBeVisible();
   const road = page.getByRole("region", { name: "Road times table" });
@@ -642,7 +1035,6 @@ test("the Calculators tab's good times open from their heading and fit the scree
   // The road rows compare within a race. The caveat's link opens the
   // calculator, which gives one runner's equivalents, and brings it into view.
   await page.getByRole("link", { name: "Pace calculator" }).click();
-  await expect(page).toHaveURL(/[?&]open=calculator/);
   const calculator = page.getByRole("button", { name: "Pace calculator" });
   await expect(calculator).toHaveAttribute("aria-expanded", "true");
   // The heading lands below the floating app bar, not under it, and the
@@ -659,6 +1051,186 @@ test("the Calculators tab's good times open from their heading and fit the scree
     )
     .toBeGreaterThanOrEqual(Math.floor(barBottom));
   await expect(calculator).toBeInViewport({ ratio: 1 });
+});
+
+// The calculator shows once its goals and first answer are in, then unfolds. A
+// click before it stops moving lands beside its target.
+async function calculatorSettled(page: Page) {
+  await expect(
+    page.getByRole("button", { name: /^Set to my goal/ }),
+  ).toBeVisible({ timeout: 15_000 });
+  await still(page.getByRole("button", { name: "Good times" }));
+}
+
+// Three equal readings, 100 ms apart, of the element's place on the screen.
+async function still(target: Locator) {
+  const readings: string[] = [];
+  await expect
+    .poll(
+      async () => {
+        const box = await target.boundingBox();
+        readings.push(JSON.stringify(box));
+        const last = readings.slice(-3);
+        return box !== null && last.length === 3 && new Set(last).size === 1;
+      },
+      { intervals: [100] },
+    )
+    .toBe(true);
+}
+
+// On 29 Dec 2026 the link left an open calculator 2,652 px above the window,
+// because the section scrolled only as it opened.
+for (const state of ["closed", "open"]) {
+  test(`the good times' link brings a calculator that is ${state} to the top`, async ({
+    page,
+  }) => {
+    await page.goto("/fitness?tab=calculators");
+    const calculator = page.getByRole("button", { name: "Pace calculator" });
+    await expect(calculator).toBeVisible({ timeout: 15_000 });
+    if (state === "open") {
+      await calculator.click();
+      await calculatorSettled(page);
+    }
+    await page.getByRole("button", { name: "Good times" }).click();
+    const link = page.getByRole("link", { name: "Pace calculator" });
+    // Twice, because the second click always finds the section open.
+    for (let click = 1; click <= 2; click++) {
+      await still(link);
+      await link.click();
+      await expect(calculator).toHaveAttribute("aria-expanded", "true");
+      // scrollMarginTop in Part.tsx: below the floating app bar.
+      await expect
+        .poll(() =>
+          calculator.evaluate((el) =>
+            Math.round(el.getBoundingClientRect().top),
+          ),
+        )
+        .toBe(96);
+      await calculatorSettled(page);
+    }
+  });
+}
+
+// The goals arrived 1.1 s after the section opened and pushed it down 36 px,
+// 116 px on a phone. Each tap then moved the sections below it twice.
+for (const width of [1280, 390]) {
+  test(`the pace calculator stays still as its answers arrive, ${width} px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route(/api\/fitness\/(goals|calculator)/, async (route) => {
+      const wait = route.request().url().includes("/goals") ? 2_500 : 700;
+      await new Promise((done) => setTimeout(done, wait));
+      await route.continue();
+    });
+    await page.goto("/fitness?tab=calculators");
+    await page.getByRole("button", { name: "Pace calculator" }).click();
+    const card = page.getByRole("region", { name: "Pace calculator" });
+    await expect(card.getByRole("table", { name: "Paces" })).toBeVisible({
+      timeout: 15_000,
+    });
+    // Where each part starts on the page, below the calculator included.
+    const places = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("table, h6, form button, button, p")]
+          .filter((el) =>
+            /^(Distance|Targets for|Assumptions|Sources|Arithmetic|Good times)/.test(
+              el.textContent ?? "",
+            ),
+          )
+          .concat([...document.querySelectorAll(".MuiTypography-subtitle1")])
+          .map((el) => {
+            const top = el.getBoundingClientRect().top + window.scrollY;
+            return `${el.textContent?.slice(0, 20)} ${Math.round(top)}`;
+          }),
+      );
+    await still(page.getByRole("button", { name: "Good times" }));
+    const opened = await places();
+    await page.waitForTimeout(3_000);
+    expect(await places()).toEqual(opened);
+
+    const calculating = card.getByRole("progressbar");
+    for (const name of [/^Set to my goal/, "Reset to my fitness"]) {
+      await card.getByRole("button", { name }).click();
+      await expect(calculating).toBeVisible();
+      const tapped = await places();
+      await expect(calculating).toHaveCount(0);
+      expect(await places()).toEqual(tapped);
+    }
+  });
+}
+
+test("a section opened by hand does not scroll the page, even with its link in the address", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators#calculators-calculator");
+  const calculator = page.getByRole("button", { name: "Pace calculator" });
+  await expect(calculator).toHaveAttribute("aria-expanded", "false", {
+    timeout: 15_000,
+  });
+  await calculator.scrollIntoViewIfNeeded();
+  const top = () =>
+    calculator.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const before = await top();
+  expect(before).not.toBe(96);
+  await calculator.click();
+  await expect(page.getByRole("table", { name: "Paces" })).toBeVisible();
+  // Past the accordion's transition, which scrolls again when it ends.
+  await page.waitForTimeout(1_000);
+  expect(await top()).toBe(before);
+});
+
+// A click within moments of the hover closed the meaning it should show.
+test("a pace heading's meaning stays after a click, and shows on focus", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators&open=calculator");
+  const table = page.getByRole("table", { name: "Paces" });
+  await expect(table).toBeVisible({ timeout: 15_000 });
+  const info = table.getByRole("button", { name: "What Race, Riegel means" });
+  const tip = page.getByRole("tooltip");
+  await calculatorSettled(page);
+  await info.hover();
+  await expect(tip).toContainText("Riegel");
+  await info.click();
+  await page.waitForTimeout(500);
+  await expect(tip).toContainText("Riegel");
+  await page.getByText("Paces", { exact: true }).click();
+  await expect(tip).toHaveCount(0);
+
+  // A real Tab: Firefox and WebKit do not count a script's focus after a
+  // click as keyboard focus.
+  await table.getByRole("button", { name: "What Per km means" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(info).toBeFocused();
+  await expect(tip).toContainText("Riegel");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(500);
+  await expect(tip).toContainText("Riegel");
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  // MUI hid a tapped meaning 1.5 s after the finger lifted.
+  test("a pace heading's meaning stays until a tap elsewhere", async ({
+    page,
+  }) => {
+    await page.goto("/fitness?tab=calculators&open=calculator");
+    const table = page.getByRole("table", { name: "Paces" });
+    await expect(table).toBeVisible({ timeout: 15_000 });
+    const tip = page.getByRole("tooltip");
+    const info = table.getByRole("button", { name: "What Distance means" });
+    await calculatorSettled(page);
+    await info.tap();
+    await expect(tip).toContainText("The length of a piece of the race");
+    await page.waitForTimeout(2_500);
+    await expect(tip).toContainText("The length of a piece of the race");
+    await page.getByText("Paces", { exact: true }).tap();
+    await expect(tip).toHaveCount(0);
+  });
 });
 
 // A what-if race shows beside current fitness, and one button goes back.

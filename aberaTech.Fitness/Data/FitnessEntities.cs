@@ -330,6 +330,39 @@ public class DxaScan
 }
 
 
+/// <summary>
+/// One day's totals from Lose It's export, in kcal. The food diary stays in
+/// Lose It. A day whose food was not logged is kept with its zero, so the
+/// check can count it as left out.
+/// </summary>
+public class LoseItDay
+{
+    public LocalDate Date { get; set; }
+
+    public double FoodKcal { get; set; }
+
+    /// <summary>Lose It's estimate, from the workouts it was sent.</summary>
+    public double ExerciseKcal { get; set; }
+
+    /// <summary>What the plan allows before exercise: the energy spent less the planned deficit.</summary>
+    public double BudgetKcal { get; set; }
+
+    /// <summary>Lose It's estimate of the energy spent in a day without exercise.</summary>
+    public double EerKcal { get; set; }
+}
+
+/// <summary>A measured resting metabolic rate. Each test is logged on its own and kept; the newest is in use.</summary>
+public class RestingRate
+{
+    public Guid Id { get; set; }
+
+    public LocalDate Date { get; set; }
+
+    public double KcalPerDay { get; set; }
+
+    public Instant RecordedAt { get; set; }
+}
+
 /// <summary>A goal: a metric, the value to reach, and when.</summary>
 public class Goal
 {

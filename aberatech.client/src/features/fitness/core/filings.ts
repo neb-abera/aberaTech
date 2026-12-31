@@ -7,64 +7,47 @@ import type {
   GoalForecast,
   Summary,
 } from "./api";
-import {
-  ladder,
-  MILE_METERS,
-  nextMonday,
-  PLAN_LEVELS,
-  planKm,
-} from "./buildWeek";
 import { weekText } from "./format";
+import { addDays, planWeeks, type RunPlan } from "./runPlan";
 
-/** The plan the build opens. Neb, 2026-12-17: the build first, Daniels next. */
-export const PLAN_NAME = "Daniels' 72 km (45-mile) 1,500 m to 2-mile plan";
+const KM_PER_MILE = 1.609344;
 
-/** Daniels' 1,500 m to 2-mile plan runs 24 weeks. */
+/** Daniels' 1,500 m to 2-mile plan runs 24 weeks. It follows the calendar's last week. */
 export const PLAN_WEEKS = 24;
-
-/** The runs a week the mileage build card starts at. */
-export const BUILD_RUNS = 5;
 
 /** A live forecast this far from the filed one, as a share of it, has moved. */
 export const MOVED_SHARE = 0.01;
 
-function iso(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 /**
- * The plan as the Training tab's mileage build states it today: the log's
- * week, raised to 72 km (45 miles) by Daniels' rule, then his 24-week plan. The
- * hours are at Easy pace. A filing keeps whole miles, as Daniels states the
- * plan. Null without an Easy pace or a logged week.
+ * The running plan as a filing keeps it: the week the log shows now, the
+ * largest week on the calendar, and Daniels' 24 weeks after the last one.
+ * A filing keeps whole miles, as Daniels states the plan. Null without an
+ * Easy pace, a logged week, or a plan.
  */
 export function filingPlan(
   summary: Summary,
-  today: Date = new Date(),
+  plan: RunPlan,
 ): FilingPlanRequest | null {
   const band = summary.trainingPaces.find((p) => p.zone === "E");
   const hours = summary.measuredDose?.runningHours ?? 0;
-  if (!band || hours <= 0) return null;
+  if (!band || hours <= 0 || plan.status !== "ready") return null;
 
-  const easy =
-    (((band.fastSecPerKm + band.slowSecPerKm) / 2) * MILE_METERS) / 1000;
-  const startMiles = Math.max(3, Math.round((hours * 3600) / easy));
-  const target = PLAN_LEVELS[0];
-  const steps = ladder(planKm(startMiles), BUILD_RUNS, nextMonday(today));
-  const opens = steps.find((s) => s.opens === target) ?? steps[0];
-
-  const buildEnds = new Date(`${opens.starts}T00:00:00Z`);
-  const planEnds = new Date(buildEnds);
-  planEnds.setUTCDate(planEnds.getUTCDate() + PLAN_WEEKS * 7 - 1);
+  const weeks = planWeeks(plan.runs);
+  if (weeks.length === 0) return null;
+  const peak = weeks.reduce((a, b) => (b.kilometers > a.kilometers ? b : a));
+  const miles = Math.round(peak.kilometers / KM_PER_MILE);
+  const easySecPerKm = (band.fastSecPerKm + band.slowSecPerKm) / 2;
+  const buildEndsOn = addDays(weeks[weeks.length - 1].start, 7);
+  const tenth = (x: number) => Math.round(x * 10) / 10;
 
   return {
-    name: PLAN_NAME,
-    startHours: Math.round(hours * 10) / 10,
-    targetHours: Math.round(((target * easy) / 3600) * 10) / 10,
-    startMiles,
-    targetMiles: target,
-    buildEndsOn: iso(buildEnds),
-    planEndsOn: iso(planEnds),
+    name: `Daniels' ${Math.round(peak.kilometers)} km (${miles}-mile) 1,500 m to 2-mile plan`,
+    startHours: tenth(hours),
+    targetHours: tenth(peak.minutes / 60),
+    startMiles: Math.round((hours * 3600) / easySecPerKm / KM_PER_MILE),
+    targetMiles: miles,
+    buildEndsOn,
+    planEndsOn: addDays(buildEndsOn, PLAN_WEEKS * 7 - 1),
   };
 }
 

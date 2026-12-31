@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Durability } from "../../core/api";
-import DurabilityCard from "../DurabilityCard";
+import LoadTrend from "../LoadTrend";
 
 afterEach(cleanup);
 
@@ -34,15 +34,15 @@ const durability: Durability = {
   ],
 };
 
-describe("DurabilityCard", () => {
+describe("LoadTrend", () => {
   it("shows the ratio, monotony, and streak with their verdicts", () => {
-    render(<DurabilityCard durability={durability} />);
+    render(<LoadTrend durability={durability} />);
 
     expect(screen.getByText("1.33")).toBeTruthy();
-    expect(screen.getByText("ramping")).toBeTruthy();
+    expect(screen.getByText(/10\.5 against 7\.9, ramping/)).toBeTruthy();
     expect(screen.getByText("1.4")).toBeTruthy();
-    expect(screen.getByText("4 d")).toBeTruthy();
-    expect(screen.getByText(/1 rest days in the last 7/)).toBeTruthy();
+    expect(screen.getByText("4")).toBeTruthy();
+    expect(screen.getByText(/rest days in the last 7: 1/)).toBeTruthy();
     expect(
       screen.getByRole("img", { name: /daily training load/i }),
     ).toBeTruthy();
@@ -50,11 +50,9 @@ describe("DurabilityCard", () => {
 
   it("says when the ratio has no four weeks to stand on", () => {
     render(
-      <DurabilityCard
-        durability={{ ...durability, acwr: null, daysOfLog: 10 }}
-      />,
+      <LoadTrend durability={{ ...durability, acwr: null, daysOfLog: 10 }} />,
     );
 
-    expect(screen.getByText("needs 4 weeks of log")).toBeTruthy();
+    expect(screen.getByText(/needs 4 weeks of log/)).toBeTruthy();
   });
 });
