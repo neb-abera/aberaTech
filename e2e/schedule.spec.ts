@@ -63,24 +63,67 @@ test("the footer stays below the window while the schedule loads", async ({
   expect(await footerTop(), `window ${height}`).toBeGreaterThanOrEqual(height);
 });
 
-/** A full day: the second one offered, since the first may be today. */
-async function openDay(page: Page) {
+/**
+ * Opens the day `index` places down the list of days on offer, in whichever
+ * month it falls, and says what the page calls it.
+ */
+async function openDay(page: Page, index: number) {
   await page.goto("/schedule");
-  const days = page
-    .locator("button:not([disabled])")
-    .filter({ hasText: /^\d{1,2}$/ });
-  await expect(days.first()).toBeVisible({ timeout: 15_000 });
-  await days.nth((await days.count()) > 1 ? 1 : 0).click();
+  const zone = await page.evaluate(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
+  const { availableDates } = await (
+    await page.request.get(
+      `/api/scheduling/state?zone=${encodeURIComponent(zone)}`,
+    )
+  ).json();
+  expect(availableDates.length, "days on offer").toBeGreaterThan(index);
+  const date = new Date(`${availableDates[index]}T12:00:00Z`);
+  const month = date.toLocaleString("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const dayLabel = date.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
+  // The calendar first, so the month is read once it is drawn.
+  const next = page.getByRole("button", { name: "Next month" });
+  await expect(next).toBeVisible({ timeout: 15_000 });
+  const heading = page.getByRole("heading", { name: month, exact: true });
+  for (let step = 0; step < 3 && !(await heading.isVisible()); step++) {
+    await next.click();
+  }
+  await expect(heading).toBeVisible();
+  await page
+    .getByRole("button", { name: String(date.getUTCDate()), exact: true })
+    .click();
+
+  // The times shown are the chosen day's only once its heading is.
+  await expect(
+    page.getByRole("heading", { name: dayLabel, exact: true }),
+  ).toBeVisible();
   const slots = page.getByRole("button", { name: time });
   await expect(slots.first()).toBeVisible();
-  return slots;
+  return { dayLabel, slots };
 }
+
+/**
+ * The first day on offer may be today and half gone. A booking today also
+ * takes the hour queue.owner.spec.ts opens its queue in: on 2026-12-31 the
+ * calendar showed one open day, today, and that queue had no room.
+ */
+const FULL_DAY = 1;
 
 test("texts are opt-in, and the number is asked for only once they are", async ({
   page,
   request,
 }) => {
-  const slots = await openDay(page);
+  const { slots } = await openDay(page, FULL_DAY);
   await slots.first().click();
 
   const dialog = page.getByRole("dialog");
@@ -118,49 +161,9 @@ test("a visitor books a time with texts and the time is taken", async ({
   request,
 }, info) => {
   const lane = Math.max(0, lanes.indexOf(info.project.name));
-  await page.goto("/schedule");
-  const zone = await page.evaluate(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
-  );
-  const { availableDates } = await (
-    await request.get(`/api/scheduling/state?zone=${encodeURIComponent(zone)}`)
-  ).json();
-  expect(availableDates.length, "days on offer").toBeGreaterThan(lanes.length);
   // Day one may be today and half gone. Each lane takes a later one.
-  const day: string = availableDates[1 + lane];
-  const date = new Date(`${day}T12:00:00Z`);
-  const month = date.toLocaleString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-
-  const dayLabel = date.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-
-  // The calendar first, so the month is read once it is drawn.
-  await expect(page.getByRole("button", { name: "Next month" })).toBeVisible({
-    timeout: 15_000,
-  });
-  const heading = page.getByRole("heading", { name: month, exact: true });
-  for (let step = 0; step < 3 && !(await heading.isVisible()); step++) {
-    await page.getByRole("button", { name: "Next month" }).click();
-  }
-  await expect(heading).toBeVisible();
-  await page
-    .getByRole("button", { name: String(date.getUTCDate()), exact: true })
-    .click();
-
-  // The times shown are the chosen day's only once its heading is.
-  await expect(
-    page.getByRole("heading", { name: dayLabel, exact: true }),
-  ).toBeVisible();
-  const first = page.getByRole("button", { name: time }).first();
-  await expect(first).toBeVisible();
+  const { dayLabel, slots } = await openDay(page, FULL_DAY + lane);
+  const first = slots.first();
   const label = (await first.textContent())?.trim() ?? "";
   const slot = page.getByRole("button", { name: label, exact: true });
   await slot.click();
@@ -215,7 +218,7 @@ test("a time taken under an open form, a refusal, and offline each say so, with 
   context,
 }, info) => {
   const lane = Math.max(0, lanes.indexOf(info.project.name));
-  const slots = await openDay(page);
+  const { slots } = await openDay(page, FULL_DAY);
   // The last times of the day, one to a lane, clear of the tests above.
   await slots.nth((await slots.count()) - 1 - lane).click();
   const dialog = page.getByRole("dialog");
