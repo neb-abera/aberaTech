@@ -15,7 +15,7 @@ check() { # root: prints one line per finding
   local root="$1" f
   grep -Eq '^export MSYS_NO_PATHCONV *:?= *1$' "$root/Makefile" 2>/dev/null ||
     echo "Makefile: no 'export MSYS_NO_PATHCONV := 1'"
-  for f in "$root"/scripts/*.sh "$root"/tools/*/*.sh "$root"/grader/scripts/*.sh; do
+  for f in "$root"/scripts/*.sh "$root"/scripts/*/*.sh "$root"/tools/*/*.sh "$root"/grader/scripts/*.sh; do
     [ -f "$f" ] || continue
     [ "$(basename "$f")" != check-container-paths.sh ] || continue
     grep -Ev '^[[:space:]]*#' "$f" |
