@@ -31,6 +31,7 @@ scripts/check-prose.sh
 scripts/check-american-spelling.sh
 scripts/check-attribution.sh
 scripts/check-concurrency.sh
+scripts/check-container-paths.sh
 scripts/check-required-contexts.sh
 LICENSE
 .github/PULL_REQUEST_TEMPLATE.md
