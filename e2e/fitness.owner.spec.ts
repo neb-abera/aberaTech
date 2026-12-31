@@ -1284,6 +1284,44 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
     return element.getBoundingClientRect().right - inner;
   });
   expect(fit).toBeLessThanOrEqual(0.5);
+  // Each pace's name keeps the gap to its first value that the values keep
+  // between themselves. "Mod Moderate" is the longest name on one line, and
+  // it stood 4 px from its pace on his iPhone.
+  const gaps = await table.locator("tbody tr").evaluateAll((rows) =>
+    rows.map((row) => {
+      const edges = [...(row as HTMLTableRowElement).cells].map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const rects = [...range.getClientRects()];
+        return {
+          left: Math.min(...rects.map((r) => r.left)),
+          right: Math.max(...rects.map((r) => r.right)),
+        };
+      });
+      return {
+        afterName: edges[1].left - edges[0].right,
+        betweenValues: edges[2].left - edges[1].right,
+      };
+    }),
+  );
+  expect(gaps).toHaveLength(7);
+  const betweenValues = Math.min(...gaps.map((gap) => gap.betweenValues));
+  expect(betweenValues).toBeGreaterThanOrEqual(7.5);
+  expect(Math.min(...gaps.map((gap) => gap.afterName))).toBeGreaterThanOrEqual(
+    betweenValues - 0.5,
+  );
+  // The table's own edges carry no padding, in the heading row too.
+  const outer = await table.locator("tr").evaluateAll((rows) =>
+    rows.map((row) => {
+      const cells = [...(row as HTMLTableRowElement).cells];
+      return [
+        getComputedStyle(cells[0]).paddingLeft,
+        getComputedStyle(cells[cells.length - 1]).paddingRight,
+      ];
+    }),
+  );
+  expect(outer).toHaveLength(8);
+  for (const edge of outer) expect(edge).toEqual(["0px", "0px"]);
   if (desktop) await page.setViewportSize(desktop);
 
   // The Calculators tab: the same rows in the same order as the Training

@@ -290,10 +290,8 @@ function Paces({ summary }: { summary: Summary }) {
           aria-label="Your training paces"
           sx={{
             ...TABLE_FIT,
-            // A pace's name stays on one line. Its row starts with a header
-            // cell, so the first data cell keeps its gap.
+            // A pace's name stays on one line.
             "& tbody th": { whiteSpace: "nowrap" },
-            "& tbody td:first-of-type": { pl: { xs: 0.5, sm: 1 } },
           }}
         >
           <TableHead>
@@ -807,8 +805,11 @@ function RunLine({ run, today }: { run: PlannedRun; today: string }) {
 const TABLE_FIT = {
   "& th, & td": { px: { xs: 0.5, sm: 1 } },
   "& td": { whiteSpace: "nowrap" },
-  "& tr > :first-of-type": { pl: 0 },
-  "& tr > :last-of-type": { pr: 0 },
+  // By position, never by type: a row that starts with a header cell has
+  // one th, which is the first and the last of its type. ":not(* + *)" is
+  // the first child. Emotion logs an error for ":first-child" itself.
+  "& tr > :not(* + *)": { pl: 0 },
+  "& tr > :last-child": { pr: 0 },
 };
 
 function SubPart({
