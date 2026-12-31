@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Summary } from "../../core/api";
+import { scrambledBands } from "../../core/__tests__/paces.fixture";
 import type {
   RaceHeartRate,
   RacePaceRow,
@@ -56,7 +57,6 @@ function answer(options: { max?: boolean; incline?: number } = {}): RacePaces {
     maxHeartRate: max
       ? { value: 190, measuredOn: "2026-05-12", source: "highest recorded" }
       : null,
-    ltSecondsPerKm: 270,
     ltHr: 172,
     aetHr: 150,
     rows: [
@@ -123,7 +123,8 @@ function answer(options: { max?: boolean; incline?: number } = {}): RacePaces {
 }
 
 const summary = {
-  settings: { startVdot: 50 },
+  settings: { startVdot: 50, ltSecondsPerKm: 270 },
+  trainingPaces: scrambledBands,
   anchor: {
     vdot: 50,
     on: "2026-11-02",
@@ -251,6 +252,22 @@ describe("RacePacesCard", () => {
     );
     screen.getByText(
       "‡ The marathon row assumes marathon training. It is an equivalent, and it is no race plan at your current weekly distance.",
+    );
+  });
+
+  it("says so when no lactate threshold pace is logged", async () => {
+    stub(answer());
+    render(
+      <RacePacesCard
+        summary={{
+          ...summary,
+          settings: { ...summary.settings, ltSecondsPerKm: null },
+        }}
+      />,
+    );
+    await table();
+    screen.getByText(
+      "Your thresholds: lactate threshold 172 bpm, with no pace logged. Aerobic threshold 150 bpm.",
     );
   });
 

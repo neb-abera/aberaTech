@@ -57,7 +57,7 @@ public sealed record RacePaceTable(
 /// speed is the ACSM conversion in <see cref="TreadmillGrade"/>.
 ///
 /// Heart rate comes from a logged max. The average is the line Esteve-Lanao
-/// and colleagues fitted to 211 trained men in races of 5 km to 100 km
+/// and colleagues fitted to trained men in races of 5 km to the marathon
 /// (<see cref="Citations.EsteveLanaoRaceHeartRate"/>), and the peak is read
 /// from the same paper's Figure 3. Three parts are this site's own and the
 /// steps say so: the line used under 5 km, a peak equal to the max in a race

@@ -14,6 +14,7 @@ import * as React from "react";
 import { Link as RouterLink, useInRouterContext } from "react-router";
 import type { AnchorInfo, Summary } from "../core/api";
 import { formatPace, formatSeconds } from "../core/format";
+import { lactateRow, paceRows } from "../core/paceRows";
 import {
   fetchRacePaces,
   type RaceHeartRate,
@@ -94,7 +95,7 @@ function meaningsOf(
     "Per km": "The even pace per kilometer that runs the race in that time.",
     "km/h": `The treadmill speed at ${incline}% incline that costs the same as the flat pace, by the ACSM running equation. The incline is the one saved on the Data tab, and 1% when none is saved.`,
     "Heart rate, bpm":
-      "The race average, then the peak at the finish. An est. value is worked from your max heart rate by the line Esteve-Lanao and colleagues fitted to 211 trained men in races of 5 km to 100 km, with the peak from the same paper. Under 5 km the line is this site's extension. A race under 10 minutes ends before heart rate settles, so it reads above the last settled race's average. A measured value is what the watch recorded in the race your VDOT comes from.",
+      "The race average, then the peak at the finish. An est. value is worked from your max heart rate by the line Esteve-Lanao and colleagues fitted to trained men in races of 5 km to the marathon, with the peak from the same paper. Under 5 km the line is this site's extension. A race under 10 minutes ends before heart rate settles, so it reads above the last settled race's average. A measured value is what the watch recorded in the race your VDOT comes from.",
     "% of VO2max":
       "The share of VO2max a race of that length is run at, from Daniels' curve. It reaches 100% in a race of about 11 minutes.",
     "Nearest training pace":
@@ -102,10 +103,13 @@ function meaningsOf(
   };
 }
 
-/** The thresholds line under the table. */
-function thresholdsText(answer: RacePaces): string {
-  const pace =
-    answer.ltSecondsPerKm === null ? null : formatPace(answer.ltSecondsPerKm);
+/**
+ * The thresholds line under the table. The lactate threshold pace is the row
+ * paceRows gives every list of his paces.
+ */
+function thresholdsText(answer: RacePaces, summary: Summary): string {
+  const logged = lactateRow(paceRows(summary));
+  const pace = logged ? formatPace(logged.secPerKm) : null;
   const lt =
     pace !== null && answer.ltHr !== null
       ? `lactate threshold ${pace} at ${answer.ltHr} bpm`
@@ -260,7 +264,7 @@ export default function RacePacesCard({ summary }: { summary: Summary }) {
             </Box>
 
             <Typography variant="body2" sx={{ mt: 1.5 }}>
-              {thresholdsText(answer)}
+              {thresholdsText(answer, summary)}
             </Typography>
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
               ‡ The marathon row assumes marathon training. It is an equivalent,

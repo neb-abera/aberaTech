@@ -37,7 +37,6 @@ export interface RacePaces {
     measuredOn: string | null;
     source: string | null;
   } | null;
-  ltSecondsPerKm: number | null;
   ltHr: number | null;
   aetHr: number;
   rows: RacePaceRow[];
