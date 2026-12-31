@@ -221,6 +221,7 @@ test("the Pace calculator lists the 1,500 m and the 3,200 m", async ({
   const table = page.getByRole("table", { name: "Paces" });
   await expect(table).toBeVisible({ timeout: 15_000 });
   const labels = await table.locator("tbody tr > :first-child").allInnerTexts();
-  expect(labels[labels.indexOf("1,500 m") - 1]).toBe("1,200 m");
+  // † marks a distance under 1,500 m. The 1,500 m is the first without it.
+  expect(labels[labels.indexOf("1,500 m") - 1]).toBe("1,200 m †");
   expect(labels[labels.indexOf("3,200 m") + 1]).toBe("2 mile");
 });
