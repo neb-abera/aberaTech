@@ -40,7 +40,10 @@ interface KindInfo {
   name: string;
   field: string;
   test: string;
-  testKind: FieldTest["kind"];
+  /** The field test that sets it. Null for the max, which no field test reads. */
+  testKind: FieldTest["kind"] | null;
+  /** Where a typed value came from, when the reader says so. The first is preselected. */
+  sources?: readonly string[];
   suggested: (s: ThresholdSuggestion) => number | null;
   show: (value: number) => string;
   /** Text in the box → the value to log, or an error to show. */
@@ -90,11 +93,23 @@ export const KINDS: KindInfo[] = [
         : pace;
     },
   },
+  {
+    kind: "max-hr",
+    name: "Max heart rate",
+    field: "Max heart rate (bpm)",
+    test: "max test",
+    testKind: null,
+    sources: ["highest recorded", "max test"],
+    suggested: () => null,
+    show: (v) => `${Math.round(v)} bpm`,
+    parse: heartRate,
+  },
 ];
 
 /**
- * The three numbers every heart-rate judgment runs on, each logged on its
- * own with the date of its test, and each kept. The newest test date of each
+ * The numbers every heart-rate judgment runs on, each logged on its own with
+ * the date of its test, and each kept. The max heart rate is the fourth: the
+ * Race paces table estimates a race's heart rate from it. The newest test date of each
  * kind is the one in use. Until 2026-11-13 one form saved all three at once:
  * a blank box cleared a value, and an old value was gone for good. Neb asked
  * for the redesign and for instructions that day.
@@ -178,7 +193,8 @@ export default function ThresholdsCard({
           Your aerobic threshold (AeT) is the top of zone 2. Easy runs stay at
           or below it, the Aerobic base trend is scaled to it, and the Goals tab
           measures your AeT pace with it. Your lactate threshold (LT) is where
-          threshold work ends. A training run never changes them.
+          threshold work ends. A training run never changes them. Your max heart
+          rate sets the heart rates in the Race paces table.
         </Typography>
 
         <Typography variant="subtitle2" component="h3">
@@ -197,7 +213,13 @@ export default function ThresholdsCard({
           <li>
             To log a value by hand, type it and the test date under its
             threshold and press <strong>Log</strong>. Each threshold is logged
-            on its own. Logging one never changes the other two.
+            on its own. Logging one never changes the others.
+          </li>
+          <li>
+            Your max heart rate is logged the same way. Until you run a max
+            test, log the highest your watch has recorded and leave its source
+            as highest recorded. A max test, logged with that source and a newer
+            date, replaces it.
           </li>
           <li>
             Nothing is overwritten. The newest test date is in use, and every
@@ -290,6 +312,7 @@ function KindSection({
   const [text, setText] = React.useState("");
   const [date, setDate] = React.useState(today);
   const [error, setError] = React.useState<string | null>(null);
+  const [source, setSource] = React.useState(info.sources?.[0] ?? "");
 
   const current = entries?.find((e) => e.current) ?? null;
   const suggested = suggestion ? info.suggested(suggestion) : null;
@@ -315,7 +338,8 @@ function KindSection({
       return;
     }
     setError(null);
-    if (await onLog(info, value, date)) setText("");
+    if (await onLog(info, value, date, info.sources ? source : undefined))
+      setText("");
   };
 
   return (
@@ -328,15 +352,19 @@ function KindSection({
         {current ? (
           <>
             In use: <strong>{info.show(current.value)}</strong>,{" "}
-            {current.measuredOn
-              ? `from ${current.source ?? "a test"} on ${current.measuredOn}`
-              : "carried over from before the log was kept, with no test date"}
+            {!current.measuredOn
+              ? "carried over from before the log was kept, with no test date"
+              : info.sources
+                ? `${current.source ?? "entered"}, on ${current.measuredOn}`
+                : `from ${current.source ?? "a test"} on ${current.measuredOn}`}
             .
           </>
         ) : entries === null ? (
           "Loading…"
         ) : info.kind === "lt-hr" ? (
           `Not measured. Assumed ${Math.round(settings.referenceHr * 1.1)} bpm, your AeT plus 10%, until a ${info.test} sets it.`
+        ) : info.kind === "max-hr" ? (
+          "Not logged. The Race paces table on the Calculators tab estimates each race's heart rate from it."
         ) : (
           `Not measured. Set by the ${info.test}.`
         )}
@@ -388,13 +416,34 @@ function KindSection({
             size="small"
           />
           <TextField
-            label={`${info.name} test date`}
+            label={
+              info.sources ? `${info.name} date` : `${info.name} test date`
+            }
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
             slotProps={{ inputLabel: { shrink: true } }}
             size="small"
           />
+          {info.sources && (
+            <TextField
+              select
+              label={`${info.name} source`}
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+              slotProps={{
+                select: { native: true },
+                inputLabel: { shrink: true },
+              }}
+              size="small"
+            >
+              {info.sources.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </TextField>
+          )}
           <Button
             type="submit"
             variant="outlined"

@@ -220,6 +220,9 @@ public static class FitnessEndpoints
         // Race equivalents and interval targets, computed from the request.
         api.MapCalculatorEndpoints();
 
+        // What to hold in a race at each distance, from the athlete's own record.
+        api.MapRacePaceEndpoints();
+
         // Races entered by hand, and where each test was run.
         api.MapEffortEndpoints();
 

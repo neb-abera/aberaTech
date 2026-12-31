@@ -279,6 +279,7 @@ describe("FitnessPanel", () => {
       "Run time forecast",
       "Pace calculator",
       "Today's training paces (Daniels)",
+      "Race paces",
       "Pace scale",
       "Good times",
     ]) {
@@ -349,7 +350,7 @@ describe("FitnessPanel", () => {
     const headings = Array.from(
       document.querySelectorAll('[id^="part-"][aria-expanded]'),
     );
-    expect(headings).toHaveLength(16);
+    expect(headings).toHaveLength(17);
     expect(
       headings
         .filter((h) => h.getAttribute("aria-expanded") !== "false")

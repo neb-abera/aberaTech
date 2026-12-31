@@ -82,6 +82,7 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         ["POST", "/api/fitness/solve"],
         ["GET", "/api/fitness/calculator/equivalents?distanceMeters=42195&seconds=10200"],
         ["GET", "/api/fitness/calculator/intervals?vdot=57&repMeters=400&reps=8"],
+        ["GET", "/api/fitness/race-paces"],
         ["POST", "/api/fitness/surface"],
         ["POST", "/api/fitness/measure"],
         ["GET", "/api/fitness/predictions/locked"],
@@ -554,6 +555,136 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
         Assert.Equal(152, after.Settings.ReferenceHr);
         Assert.Equal(HttpStatusCode.BadRequest, last.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_max_heart_rate_is_logged_with_its_date_and_source_and_kept()
+    {
+        using var owner = Owner_();
+
+        using var first = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "max-hr", value = 188.0, measuredOn = Day(-40), source = "highest recorded" });
+        using var newer = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "max-hr", value = 190.0, measuredOn = Day(-3), source = "max test" });
+        var state = await ThresholdStateAsync();
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, newer.StatusCode);
+        // Logging a max moves neither threshold the zones read.
+        Assert.Equal(150, state.Settings.ReferenceHr);
+        Assert.Equal(172, state.Settings.LtHr);
+        Assert.Equal(270, state.Settings.LtSecondsPerKm);
+
+        var list = await owner.GetFromJsonAsync<List<ThresholdEntryDto>>("/api/fitness/thresholds");
+        Assert.Equal([190.0, 188.0], list!.Select(e => e.Value));
+        Assert.Equal([true, false], list!.Select(e => e.Current));
+        Assert.Equal(["max test", "highest recorded"], list!.Select(e => e.Source));
+
+        // Removing the newest brings the one before back, and the last can go too.
+        using var removed = await owner.DeleteAsync($"/api/fitness/thresholds/{list![0].Id}");
+        var after = await owner.GetFromJsonAsync<List<ThresholdEntryDto>>("/api/fitness/thresholds");
+        using var last = await owner.DeleteAsync($"/api/fitness/thresholds/{list![1].Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        Assert.Equal([true], after!.Select(e => e.Current));
+        Assert.Equal(HttpStatusCode.NoContent, last.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_max_heart_rate_at_or_under_the_lt_heart_rate_is_refused()
+    {
+        using var owner = Owner_();
+
+        // The seeded LT heart rate is 172.
+        using var under = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "max-hr", value = 170.0, measuredOn = Day(-1) });
+        using var equal = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "max-hr", value = 172.0, measuredOn = Day(-1) });
+        using var fraction = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "max-hr", value = 188.5, measuredOn = Day(-1) });
+        using var nobody = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "max-hr", value = 230.0, measuredOn = Day(-1) });
+        var message = await under.Content.ReadAsStringAsync();
+
+        Assert.All(
+            [under, equal, fraction, nobody],
+            response => Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode));
+        Assert.Contains("max heart rate (170)", message, StringComparison.Ordinal);
+        Assert.Contains("LT heart rate (172)", message, StringComparison.Ordinal);
+        Assert.Empty((await ThresholdStateAsync()).Entries);
+
+        // With a max on file, an LT heart rate at or above it is refused too.
+        using var max = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "max-hr", value = 190.0, measuredOn = Day(-1) });
+        using var above = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "lt-hr", value = 195.0, measuredOn = Day(-1) });
+        using var below = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "lt-hr", value = 175.0, measuredOn = Day(-1) });
+
+        Assert.Equal(HttpStatusCode.OK, max.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, above.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, below.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_race_paces_answer_the_ten_distances_with_their_math_and_sources()
+    {
+        using var owner = Owner_();
+
+        var answer = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/race-paces");
+
+        var summary = await SummaryAsync(owner);
+        Assert.Equal(summary.GetProperty("anchor").GetProperty("vdot").GetDouble(), answer.GetProperty("vdot").GetDouble(), 6);
+        // No incline is saved for this athlete, so the belt speed is at 1%.
+        Assert.Equal(1, answer.GetProperty("inclinePercent").GetDouble());
+        Assert.Equal(270, answer.GetProperty("ltSecondsPerKm").GetDouble());
+        Assert.Equal(172, answer.GetProperty("ltHr").GetInt32());
+        Assert.Equal(150, answer.GetProperty("aetHr").GetInt32());
+        Assert.Equal(JsonValueKind.Null, answer.GetProperty("maxHeartRate").ValueKind);
+
+        var rows = answer.GetProperty("rows").EnumerateArray().ToArray();
+        Assert.Equal(
+            ["1,500 m", "1 mile", "3,200 m", "2 mile", "5 km", "5 mile", "10 km", "10 mile", "Half marathon", "Marathon"],
+            rows.Select(r => r.GetProperty("label").GetString()));
+        var marathon = rows[^1];
+        Assert.True(marathon.GetProperty("marathon").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, marathon.GetProperty("heartRate").ValueKind);
+        Assert.Equal(
+            3600 / marathon.GetProperty("secPerKm").GetDouble() / 1.045,
+            marathon.GetProperty("beltKmh").GetDouble(),
+            6);
+        Assert.Equal("M", marathon.GetProperty("nearest").GetProperty("zone").GetString());
+        Assert.NotEmpty(answer.GetProperty("steps").EnumerateArray());
+        var sources = answer.GetProperty("sources").EnumerateArray()
+            .Select(s => s.GetProperty("id").GetString()).ToArray();
+        Assert.Contains("daniels-vdot", sources);
+        Assert.Contains("daniels-intensities", sources);
+        Assert.Contains("acsm-running-equation", sources);
+        Assert.Contains("esteve-lanao-race-heart-rate", sources);
+    }
+
+    [Fact]
+    public async Task A_logged_max_heart_rate_and_a_saved_incline_reach_the_race_paces()
+    {
+        using var owner = Owner_();
+        using var max = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "max-hr", value = 190.0, measuredOn = Day(-3), source = "max test" });
+        await _app.SeedAsync(async database =>
+        {
+            (await database.Settings.SingleAsync()).TreadmillGradePercent = 2;
+            await database.SaveChangesAsync();
+        });
+
+        var answer = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/race-paces");
+
+        var logged = answer.GetProperty("maxHeartRate");
+        Assert.Equal(190, logged.GetProperty("value").GetInt32());
+        Assert.Equal(Day(-3), logged.GetProperty("measuredOn").GetString());
+        Assert.Equal("max test", logged.GetProperty("source").GetString());
+        Assert.Equal(2, answer.GetProperty("inclinePercent").GetDouble());
+
+        var marathon = answer.GetProperty("rows").EnumerateArray().Last();
+        var heartRate = marathon.GetProperty("heartRate");
+        Assert.Equal("estimated", heartRate.GetProperty("kind").GetString());
+        var seconds = marathon.GetProperty("seconds").GetDouble();
+        Assert.Equal(
+            (int)Math.Round(190 * (93.819 - 50.250 * seconds / 86_400) / 100, MidpointRounding.AwayFromZero),
+            heartRate.GetProperty("average").GetInt32());
+        Assert.Equal(179, heartRate.GetProperty("peak").GetInt32());
+        Assert.Equal(
+            3600 / marathon.GetProperty("secPerKm").GetDouble() / 1.09,
+            marathon.GetProperty("beltKmh").GetDouble(),
+            6);
     }
 
     private async Task<JsonElement> SummaryAsync(HttpClient owner) =>
