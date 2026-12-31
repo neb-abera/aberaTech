@@ -81,6 +81,13 @@ describe("TrainingPacesCard", () => {
     expect(screen.queryByText("LT · Lactate threshold:")).toBe(null);
   });
 
+  it("draws nothing when the server sends no bands, a logged LT pace included", () => {
+    const { container } = render(
+      <TrainingPacesCard summary={pacesSummary(306, [])} />,
+    );
+    expect(container.textContent).toBe("");
+  });
+
   it("lists LT directly after T, in Daniels' order, whatever order the server sends", () => {
     // Neb, 2026-12-31: "LT pace isn't in a spot that makes sense". It was
     // the last line, under R.
