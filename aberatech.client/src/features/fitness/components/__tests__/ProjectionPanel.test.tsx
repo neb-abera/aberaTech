@@ -7,7 +7,9 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { easyRun, twoWeeks } from "../../core/__tests__/plan.fixture";
 import type { Summary } from "../../core/api";
+import { addDays, localToday, type RunPlan } from "../../core/runPlan";
 import ProjectionPanel from "../ProjectionPanel";
 
 afterEach(() => {
@@ -35,22 +37,21 @@ const summary = {
   measuredDoseSteps: [],
 } as unknown as Summary;
 
+/** The plan three years on, so no day of it has passed. */
+const ahead: RunPlan = {
+  status: "ready",
+  runs: twoWeeks.map((run) => ({
+    ...run,
+    date: addDays(run.date, 7 * 52 * 3),
+  })),
+};
+
 /** The compliance each prediction request asked for, newest last. */
-function stubPredictions(plan?: unknown): () => string | null {
+function stubPredictions(): () => string | null {
   const urls: string[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn().mockImplementation((url: string) => {
-      if (url.includes("/api/training-plan")) {
-        return plan === undefined
-          ? new Promise(() => undefined)
-          : Promise.resolve(
-              new Response(JSON.stringify(plan), {
-                status: 200,
-                headers: { "content-type": "application/json" },
-              }),
-            );
-      }
       urls.push(url);
       return new Promise(() => undefined);
     }),
@@ -72,18 +73,30 @@ function pickWeek(name: RegExp) {
 describe("ProjectionPanel compliance", () => {
   it("applies no compliance to a week stated as hours", async () => {
     const compliance = stubPredictions();
-    render(<ProjectionPanel summary={summary} onGoalsChanged={() => {}} />);
+    render(
+      <ProjectionPanel
+        summary={summary}
+        runPlan={ahead}
+        onGoalsChanged={() => {}}
+      />,
+    );
 
     expect(screen.queryByText(/Compliance/)).toBeNull();
     // The request waits out a 250 ms debounce, slow on a loaded runner.
     await waitFor(() => expect(compliance()).toBe("1"), { timeout: 10000 });
   }, 15000);
 
-  it("offers compliance for the Evoke plan, from 100%, and drops it on an edit", async () => {
+  it("offers compliance for the Daniels plan, from 100%, and drops it on an edit", async () => {
     const compliance = stubPredictions();
-    render(<ProjectionPanel summary={summary} onGoalsChanged={() => {}} />);
+    render(
+      <ProjectionPanel
+        summary={summary}
+        runPlan={ahead}
+        onGoalsChanged={() => {}}
+      />,
+    );
 
-    pickWeek(/Evoke plan/);
+    pickWeek(/Daniels plan/);
     expect(screen.getByText(/Compliance/).textContent).toContain("100%");
     await waitFor(() => expect(compliance()).toBe("1"));
 
@@ -100,42 +113,26 @@ describe("ProjectionPanel compliance", () => {
     await waitFor(() => expect(compliance()).toBe("1"));
   });
 
-  it("opens the Evoke plan on the compliance the log measures", async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString(
-      "en-CA",
-    );
-    const compliance = stubPredictions({
-      configured: true,
-      plan: {
-        workouts: [
-          {
-            id: "w1",
-            title: "Run (MAF intensity)",
-            place: { date: yesterday },
-            sport: "Run",
-            minutes: 60,
-            description: "",
-            comments: "",
-            structure: "",
-            changed: false,
-          },
-        ],
-      },
-    });
+  it("opens the Daniels plan on the compliance the log measures", async () => {
+    const yesterday = addDays(localToday(), -1);
+    const compliance = stubPredictions();
     render(
       <ProjectionPanel
         summary={{
           ...summary,
           dailyVolume: [{ date: yesterday, minutes: 45 }],
         }}
+        runPlan={{ status: "ready", runs: [easyRun(yesterday, 60, 8)] }}
         onGoalsChanged={() => {}}
       />,
     );
 
-    pickWeek(/Evoke plan/);
+    pickWeek(/Daniels plan/);
 
     expect(
-      await screen.findByText(/your log holds 45 of the plan/),
+      await screen.findByText(
+        /your log holds 45 running and rucking minutes against the plan/,
+      ),
     ).toBeTruthy();
     expect(screen.getByText(/Compliance/).textContent).toContain("75%");
     await waitFor(() => expect(compliance()).toBe("0.75"));
@@ -168,7 +165,13 @@ describe("One forecast", () => {
 
   it("has one week, and the solver reads it", async () => {
     const bodies = stubSolves();
-    render(<ProjectionPanel summary={summary} onGoalsChanged={() => {}} />);
+    render(
+      <ProjectionPanel
+        summary={summary}
+        runPlan={ahead}
+        onGoalsChanged={() => {}}
+      />,
+    );
 
     expect(
       screen.getAllByRole("combobox", { name: "Start from" }),
@@ -183,16 +186,23 @@ describe("One forecast", () => {
     expect(bodies[bodies.length - 1].scenario.distanceMeters).toBe(3200);
     expect(bodies[bodies.length - 1].solveFor).toBeNull();
 
-    pickWeek(/^Evoke plan/);
+    pickWeek(/^Daniels plan/);
     await waitFor(() =>
-      expect(bodies[bodies.length - 1].scenario.weeklyHours).toBe(4.2),
+      expect(bodies[bodies.length - 1].scenario.weeklyHours).toBe(2.88),
     );
-    expect(bodies[bodies.length - 1].scenario.strengthHours).toBe(2.5);
+    // Daniels' plan holds no lifting, so the log's stays.
+    expect(bodies[bodies.length - 1].scenario.strengthHours).toBe(1.2);
   });
 
   it("solves for the unknown picked, against the target", async () => {
     const bodies = stubSolves();
-    render(<ProjectionPanel summary={summary} onGoalsChanged={() => {}} />);
+    render(
+      <ProjectionPanel
+        summary={summary}
+        runPlan={ahead}
+        onGoalsChanged={() => {}}
+      />,
+    );
 
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Solve for" }));
     fireEvent.click(screen.getByRole("option", { name: "Weekly hours" }));
@@ -227,7 +237,13 @@ describe("Model factors on the forecast", () => {
           : new Promise(() => undefined),
       ),
     );
-    render(<ProjectionPanel summary={summary} onGoalsChanged={() => {}} />);
+    render(
+      <ProjectionPanel
+        summary={summary}
+        runPlan={ahead}
+        onGoalsChanged={() => {}}
+      />,
+    );
 
     expect(await screen.findByText("off: Genetic trainability")).toBeTruthy();
   });

@@ -15,6 +15,8 @@ import SmsConsent from "./SmsConsent";
 interface Props {
   queue: QueueView;
   place: MyPlace | null;
+  /** The visitor holds a place, even when it could not be read just now. */
+  joined: boolean;
   onJoin: (
     name: string,
     phone: string,
@@ -34,6 +36,7 @@ interface Props {
 export default function QueuePanel({
   queue,
   place,
+  joined,
   onJoin,
   onLeave,
   consentDisclosure,
@@ -56,6 +59,22 @@ export default function QueuePanel({
     setError(await onLeave());
     setBusy(false);
   };
+
+  // The host has called this person. Somebody without texts was told to keep
+  // this page open, so the page is where they learn it.
+  if (place && place.state === "Serving") {
+    return (
+      <Alert severity="success">You are up now. I am ready for you.</Alert>
+    );
+  }
+
+  if (joined && !place) {
+    return (
+      <Alert severity="info">
+        You are in the queue. Your place will show here in a moment.
+      </Alert>
+    );
+  }
 
   if (place && place.state === "Waiting") {
     return (

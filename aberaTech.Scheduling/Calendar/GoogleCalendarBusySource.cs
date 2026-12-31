@@ -14,34 +14,26 @@ public sealed class GoogleCalendarBusySource(
     SchedulingDbContext database,
     GoogleAccessTokens tokens,
     GoogleCalendarOptions options,
+    GoogleBusyCache cache,
     IClock clock,
     ILogger<GoogleCalendarBusySource> logger) : IBusySource
 {
-    // Static so the cache is shared by every request, which is the point: a link
-    // sent to twenty-eight people at once should cost one call to Google, not
-    // twenty-eight.
-    private static readonly SemaphoreSlim Gate = new(1, 1);
-    private static IReadOnlyList<Interval> cached = [];
-    private static Instant cachedUntil = Instant.MinValue;
-    private static Interval cachedRange;
-
     public async Task<IReadOnlyList<Interval>> GetBusyAsync(Interval range, CancellationToken cancellationToken)
     {
-        var now = clock.GetCurrentInstant();
-
-        if (now < cachedUntil && Covers(cachedRange, range))
+        if (cache.Current(range, clock.GetCurrentInstant()) is { } known)
         {
-            return cached;
+            return known;
         }
 
-        await Gate.WaitAsync(cancellationToken);
+        await cache.Gate.WaitAsync(cancellationToken);
         try
         {
             // Re-check inside the gate: several requests can arrive together on
             // a cold cache, and only the first should call Google.
-            if (now < cachedUntil && Covers(cachedRange, range))
+            var now = clock.GetCurrentInstant();
+            if (cache.Current(range, now) is { } learned)
             {
-                return cached;
+                return learned;
             }
 
             var credential = await database.Set<HostCalendarCredential>()
@@ -50,31 +42,86 @@ public sealed class GoogleCalendarBusySource(
 
             if (credential is null)
             {
+                cache.Clear();
                 return [];
             }
 
-            var accessToken = await tokens.GetAccessTokenAsync(credential.ProtectedRefreshToken, cancellationToken);
-
-            if (accessToken is null)
+            var (busy, problem) = await AskAsync(credential, range, cancellationToken);
+            if (busy is null)
             {
-                // Connected, and Google refused the token: the grant was
-                // withdrawn or expired. Every slot now looks free, so it is
-                // said, where before it was silent.
-                logger.LogWarning("Google refused the stored calendar token. Slots may be offered that are busy on the calendar.");
-                return [];
+                return cache.Failed(now, problem);
             }
 
-            var busy = await QueryFreeBusyAsync(accessToken, credential.CalendarId, range, cancellationToken);
-
-            cached = busy;
-            cachedRange = range;
-            cachedUntil = now + Duration.FromSeconds(options.CacheSeconds);
-
+            cache.Learned(busy, range, now + Duration.FromSeconds(options.CacheSeconds), now);
             return busy;
         }
         finally
         {
-            Gate.Release();
+            cache.Gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Whether the calendar can be read, for the host's page. Asks Google
+    /// about the next hour unless it was asked in the last 30 s.
+    /// </summary>
+    /// <remarks>
+    /// Asked here, so the host learns of it with nobody on the booking page.
+    /// The hour's answer is thrown away. Kept, it would replace the weeks of
+    /// busy time a failing Google is answered from.
+    /// </remarks>
+    public async Task<CalendarProblem?> ProblemAsync(HostCalendarCredential credential, CancellationToken cancellationToken)
+    {
+        if (cache.IsProblemCurrent(credential.ConnectedAt, clock.GetCurrentInstant()))
+        {
+            return cache.Problem;
+        }
+
+        await cache.Gate.WaitAsync(cancellationToken);
+        try
+        {
+            var now = clock.GetCurrentInstant();
+            if (!cache.IsProblemCurrent(credential.ConnectedAt, now))
+            {
+                var (busy, problem) = await AskAsync(credential, new Interval(now, now + Duration.FromHours(1)), cancellationToken);
+                if (busy is null) cache.Failed(now, problem);
+                else cache.Answered(now);
+            }
+
+            return cache.Problem;
+        }
+        finally
+        {
+            cache.Gate.Release();
+        }
+    }
+
+    /// <summary>One question to Google: the busy time, or null and what went wrong.</summary>
+    private async Task<(IReadOnlyList<Interval>? Busy, CalendarProblem Problem)> AskAsync(
+        HostCalendarCredential credential,
+        Interval range,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var accessToken = await tokens.GetAccessTokenAsync(credential.ProtectedRefreshToken, cancellationToken);
+
+            if (accessToken is null)
+            {
+                // Connected, and Google gave no token. Every slot now looks
+                // free, so it is said, where before it was silent.
+                logger.LogWarning("Google refused the stored calendar token. Slots may be offered that are busy on the calendar.");
+                return (null, tokens.ConnectionRefused ? CalendarProblem.Refused : CalendarProblem.Unreadable);
+            }
+
+            return (await QueryFreeBusyAsync(accessToken, credential.CalendarId, range, cancellationToken), default);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // A timeout arrives here too, as a TaskCanceledException that
+            // no caller asked for.
+            logger.LogWarning(exception, "Google free/busy could not be read. Slots may be offered that are busy on the calendar.");
+            return (null, CalendarProblem.Unreadable);
         }
     }
 
@@ -101,8 +148,7 @@ public sealed class GoogleCalendarBusySource(
 
         if (!response.IsSuccessStatusCode)
         {
-            logger.LogWarning("Google free/busy returned {StatusCode}.", (int)response.StatusCode);
-            return [];
+            throw new InvalidOperationException($"Google free/busy returned {(int)response.StatusCode}.");
         }
 
         return Parse(await response.Content.ReadAsStringAsync(cancellationToken), calendarId);
@@ -183,7 +229,4 @@ public sealed class GoogleCalendarBusySource(
         var offset = OffsetDateTimePattern.Rfc3339.Parse(value);
         return offset.Success ? offset.Value.ToInstant() : null;
     }
-
-    private static bool Covers(Interval cachedFor, Interval wanted) =>
-        cachedFor.Start <= wanted.Start && cachedFor.End >= wanted.End;
 }

@@ -39,6 +39,7 @@ import DxaScansCard from "./DxaScansCard";
 import FbiEntry from "./FbiEntry";
 import LoadField from "./LoadField";
 import ProfileCard from "./ProfileCard";
+import RestingRateCard from "./RestingRateCard";
 import UnitField from "./UnitField";
 
 /**
@@ -353,6 +354,9 @@ export default function DataPanel({
       {/* The scans that put the scale's body fat on the DXA scale. */}
       <DxaScansCard onSaved={onDataChanged} />
 
+      {/* The rate the calories check sets the food against. */}
+      <RestingRateCard onSaved={onDataChanged} />
+
       {/* A fitness test is a measurement the goals rank above the
           model with. */}
       <AftEntry onSaved={onDataChanged} />
@@ -647,7 +651,7 @@ function IntegrationsCard({
             >
               {status?.loseIt?.lastRunAt && status.loseIt.lastOutcome
                 ? line(status.loseIt)
-                : "The dev box reads the plan from Lose It's export at most once a day. When a week nears with no read, this site starts the box. Weigh-ins keep coming through Apple Health."}
+                : "The dev box reads the plan and each day's totals from Lose It's export at most once a day. When a week nears with no read, this site starts the box. Weigh-ins keep coming through Apple Health."}
             </Typography>
           </Stack>
 

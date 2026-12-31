@@ -35,7 +35,8 @@ public static class TwilioFailure
     /// Deliberately a short list of the ones whose meaning is unambiguous.
     /// Anything not named here is treated as transient, because retrying
     /// something retryable costs a little and giving up on something
-    /// deliverable costs the message.
+    /// deliverable costs the message. 30003 is one of those: a phone that is
+    /// switched off or out of coverage, which may be back in a minute.
     /// </remarks>
     private static readonly Dictionary<int, string> Permanent = new()
     {
@@ -45,7 +46,6 @@ public static class TwilioFailure
         [21610] = "That number has replied STOP and will not be messaged again.",
         [21612] = "That route cannot be used to reach the number.",
         [21614] = "That number is not a mobile.",
-        [30003] = "The handset is unreachable or switched off for good.",
         [30004] = "That number has blocked messages.",
         [30005] = "That number does not exist.",
         [30006] = "That is a landline or otherwise unreachable number."

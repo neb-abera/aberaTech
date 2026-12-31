@@ -1,0 +1,288 @@
+/** One step of a run, set by time or by meters. Speeds are slowest first, paces fastest first. */
+export interface PlannedStep {
+  text: string;
+  seconds: number | null;
+  meters: number | null;
+  kmhLow: number | null;
+  kmhHigh: number | null;
+  paceFast: number | null;
+  paceSlow: number | null;
+  intensity: string | null;
+}
+
+export interface PlannedSet {
+  times: number;
+  steps: PlannedStep[];
+}
+
+export interface PlannedRun {
+  /** yyyy-mm-dd, the athlete's own day. */
+  date: string;
+  kind: string;
+  minutes: number | null;
+  /** An estimate. The plan sets runs by time. */
+  kilometers: number | null;
+  sets: PlannedSet[];
+}
+
+/** The running plan as the page holds it. */
+export type RunPlan =
+  | { status: "loading" }
+  | { status: "unconfigured" }
+  | { status: "failed" }
+  | { status: "ready"; runs: PlannedRun[] };
+
+export const runPlanUrl = "/api/fitness/plan";
+
+export async function fetchRunPlan(): Promise<RunPlan> {
+  try {
+    const response = await fetch(runPlanUrl);
+    if (!response.ok) return { status: "failed" };
+    const body = (await response.json()) as {
+      configured: boolean;
+      runs: PlannedRun[];
+    };
+    return body.configured
+      ? { status: "ready", runs: body.runs }
+      : { status: "unconfigured" };
+  } catch {
+    return { status: "failed" };
+  }
+}
+
+const DAY_MS = 86_400_000;
+
+const utc = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+
+export function addDays(iso: string, days: number): string {
+  return new Date(utc(iso) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The Sunday that opens the day's week. Daniels' weeks run Sunday to Saturday. */
+export function weekStart(iso: string): string {
+  return addDays(iso, -new Date(utc(iso)).getUTCDay());
+}
+
+/** Today where the reader is. */
+export function localToday(now: Date = new Date()): string {
+  return now.toLocaleDateString("en-CA");
+}
+
+/** "Tuesday 5 January". */
+export function dayName(iso: string): string {
+  const date = new Date(utc(iso));
+  const weekday = date.toLocaleDateString("en-US", {
+    weekday: "long",
+    timeZone: "UTC",
+  });
+  return `${weekday} ${shortDay(iso, "long")}`;
+}
+
+/** "5 Jan", or "5 January". */
+export function shortDay(iso: string, month: "short" | "long" = "short") {
+  const date = new Date(utc(iso));
+  const name = date.toLocaleDateString("en-US", { month, timeZone: "UTC" });
+  return `${date.getUTCDate()} ${name}`;
+}
+
+export interface PlanWeek {
+  number: number;
+  /** Its Sunday. */
+  start: string;
+  end: string;
+  runs: PlannedRun[];
+  minutes: number;
+  kilometers: number;
+}
+
+/** Every week from the first run's to the last run's, a week off included. */
+export function planWeeks(runs: PlannedRun[]): PlanWeek[] {
+  if (runs.length === 0) return [];
+  const last = weekStart(runs[runs.length - 1].date);
+  const weeks: PlanWeek[] = [];
+  for (
+    let start = weekStart(runs[0].date);
+    start <= last;
+    start = addDays(start, 7)
+  ) {
+    const end = addDays(start, 6);
+    const held = runs.filter((r) => r.date >= start && r.date <= end);
+    weeks.push({
+      number: weeks.length + 1,
+      start,
+      end,
+      runs: held,
+      minutes: held.reduce((sum, r) => sum + (r.minutes ?? 0), 0),
+      kilometers: held.reduce((sum, r) => sum + (r.kilometers ?? 0), 0),
+    });
+  }
+  return weeks;
+}
+
+/** The week to show for a day: its own, else the first or the last. */
+export function weekFor(weeks: PlanWeek[], day: string): PlanWeek | undefined {
+  return (
+    weeks.find((w) => day <= w.end) ?? weeks[weeks.length - 1] ?? undefined
+  );
+}
+
+/** Minutes the plan asks for in the day's week, and null outside the plan. */
+export function plannedThisWeek(plan: RunPlan, today: string): number | null {
+  if (plan.status !== "ready") return null;
+  const week = planWeeks(plan.runs).find(
+    (w) => today >= w.start && today <= w.end,
+  );
+  return week ? week.minutes : null;
+}
+
+/** A total: "4 h 05 min", or "50 min". One run stays in minutes, as on his watch. */
+export function duration(minutes: number): string {
+  const whole = Math.round(minutes);
+  if (whole < 60) return `${whole} min`;
+  const rest = whole % 60;
+  const hours = `${Math.floor(whole / 60)} h`;
+  return rest === 0 ? hours : `${hours} ${String(rest).padStart(2, "0")} min`;
+}
+
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+/** "8.3 to 9.8 km/h", and null for a step run by feel. */
+export function speedLabel(step: PlannedStep): string | null {
+  if (step.kmhLow === null || step.kmhHigh === null) return null;
+  const low = step.kmhLow.toFixed(1);
+  const high = step.kmhHigh.toFixed(1);
+  return low === high ? `${low} km/h` : `${low} to ${high} km/h`;
+}
+
+/** "6:06 to 7:16/km". */
+export function paceLabel(step: PlannedStep): string | null {
+  if (step.paceFast === null || step.paceSlow === null) return null;
+  const fast = clock(step.paceFast);
+  const slow = clock(step.paceSlow);
+  return fast === slow ? `${fast}/km` : `${fast} to ${slow}/km`;
+}
+
+const REPEAT = /^(Run|Jog) (\d+) in (\d+) s$/;
+
+/**
+ * A step's amount and its name, time first. A repetition is written "Run 200
+ * in 54 s" and ends at 200 m, so it reads "54 s" and "Run 200 m".
+ */
+export function stepLabel(step: PlannedStep): { amount: string; name: string } {
+  const repeat = REPEAT.exec(step.text);
+  if (repeat)
+    return { amount: `${repeat[3]} s`, name: `${repeat[1]} ${repeat[2]} m` };
+  if (step.meters !== null)
+    return { amount: `${step.meters} m`, name: step.text };
+  const seconds = step.seconds ?? 0;
+  return {
+    amount: seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`,
+    name: step.text,
+  };
+}
+
+/** Whether a run is more than one step at one pace. */
+export const hasSteps = (run: PlannedRun) =>
+  run.sets.some((set) => set.times > 1) ||
+  run.sets.flatMap((set) => set.steps).length > 1;
+
+/** The speeds to set on the treadmill in one run, once each, recoveries left out. */
+export function treadmillSpeeds(run: PlannedRun): PlannedStep[] {
+  const seen = new Map<string, PlannedStep>();
+  for (const step of run.sets.flatMap((set) => set.steps)) {
+    const speed = speedLabel(step);
+    if (speed && step.intensity !== "recovery" && !seen.has(speed))
+      seen.set(speed, step);
+  }
+  return [...seen.values()];
+}
+
+/** What a speed is for: "Easy", or "Run 200 m". */
+export const speedName = (step: PlannedStep) => stepLabel(step).name;
+
+/** Hours of a run at interval or repetition pace: the timed work, no recovery. */
+function hardHours(run: PlannedRun): number {
+  return run.sets.reduce(
+    (sum, set) =>
+      sum +
+      set.times *
+        set.steps.reduce((inner, step) => {
+          if (step.intensity !== "interval" || step.kmhLow === null)
+            return inner;
+          if (step.meters !== null)
+            return inner + step.meters / 1000 / step.kmhLow;
+          return inner + (step.seconds ?? 0) / 3600;
+        }, 0),
+    0,
+  );
+}
+
+/** The plan's average week in hours, for the forecast. */
+export function averageWeek(runs: PlannedRun[]) {
+  const weeks = planWeeks(runs);
+  if (weeks.length === 0) return null;
+  const hours = weeks.reduce((sum, w) => sum + w.minutes, 0) / 60;
+  const hard = runs.reduce((sum, run) => sum + hardHours(run), 0);
+  const round = (x: number) => Math.round((x / weeks.length) * 100) / 100;
+  return {
+    weeks: weeks.length,
+    hours: round(hours),
+    intervalHours: round(hard),
+  };
+}
+
+export interface PlanLevel {
+  first: PlanWeek;
+  last: PlanWeek;
+  kilometers: number;
+  /** The average week's minutes. */
+  minutes: number;
+}
+
+/** Weeks of the same mileage, together. A week within 2 km holds the level. */
+export function planLevels(weeks: PlanWeek[]): PlanLevel[] {
+  const groups: PlanWeek[][] = [];
+  for (const week of weeks) {
+    const group = groups[groups.length - 1];
+    if (group && Math.abs(group[0].kilometers - week.kilometers) <= 2)
+      group.push(week);
+    else groups.push([week]);
+  }
+  const mean = (values: number[]) =>
+    values.reduce((sum, v) => sum + v, 0) / values.length;
+  return groups.map((group) => ({
+    first: group[0],
+    last: group[group.length - 1],
+    kilometers: mean(group.map((w) => w.kilometers)),
+    minutes: mean(group.map((w) => w.minutes)),
+  }));
+}
+
+/** Each named pace in the plan with its treadmill speed, fastest last. */
+export function planPaces(
+  runs: PlannedRun[],
+): { name: string; step: PlannedStep }[] {
+  const seen = new Map<string, { step: PlannedStep; meters: number[] }>();
+  for (const step of runs.flatMap((r) => r.sets.flatMap((s) => s.steps))) {
+    if (step.intensity === "recovery" || step.kmhLow === null) continue;
+    const key = `${speedLabel(step)} ${paceLabel(step)}`;
+    const pace = seen.get(key) ?? { step, meters: [] };
+    seen.set(key, pace);
+    const repeat = REPEAT.exec(step.text);
+    if (repeat) pace.meters.push(Number(repeat[2]));
+  }
+  return [...seen.values()]
+    .sort((a, b) => (a.step.kmhLow ?? 0) - (b.step.kmhLow ?? 0))
+    .map(({ step, meters }) => {
+      const shortest = Math.min(...meters);
+      const longest = Math.max(...meters);
+      return {
+        step,
+        name:
+          shortest < longest
+            ? `Run ${shortest} to ${longest} m`
+            : stepLabel(step).name,
+      };
+    });
+}

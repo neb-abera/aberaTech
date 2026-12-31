@@ -52,6 +52,7 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
     [
         ["GET", "/api/fitness/summary"],
         ["GET", "/api/fitness/digest"],
+        ["GET", "/api/fitness/plan"],
         ["GET", "/api/fitness/citations"],
         ["GET", "/api/fitness/factors"],
         ["GET", "/api/fitness/goals"],
@@ -942,6 +943,20 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         Assert.Contains("riegel", sources);
         Assert.Contains("vickers-vertosick", sources);
         Assert.Contains("haugen-middle-distance", sources);
+    }
+
+    // The list grew by one when a race was set, which moved the page under it.
+    [Fact]
+    public async Task The_calculator_cites_the_same_sources_with_and_without_a_race()
+    {
+        using var owner = Owner_();
+
+        async Task<string?[]> Sources(string query) =>
+            (await owner.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/fitness/calculator/equivalents?{query}"))
+                .GetProperty("sources").EnumerateArray()
+                .Select(s => s.GetProperty("id").GetString()).ToArray();
+
+        Assert.Equal(await Sources("distanceMeters=42195&seconds=10200"), await Sources("vdot=57"));
     }
 
     [Fact]

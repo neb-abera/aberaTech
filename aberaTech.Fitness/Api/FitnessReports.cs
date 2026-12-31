@@ -48,7 +48,20 @@ public static class FitnessReports
         var predictions = await database.Predictions.AsNoTracking().ToListAsync(cancellationToken);
         var syncs = await database.SyncStates.AsNoTracking().ToListAsync(cancellationToken);
 
-        return Summary(history, evidence, predictions, clock.GetCurrentInstant(), syncs);
+        var newestFiling = await database.Filings.AsNoTracking()
+            .OrderByDescending(f => f.FiledAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // Enough days for the week he ate and for the weigh-ins they are checked against.
+        var loseItDays = await database.LoseItDays.AsNoTracking()
+            .OrderByDescending(d => d.Date)
+            .Take(WeightCheck.WindowDays + WeightCheck.RateStaleAfterDays + CalorieCheck.WindowDays)
+            .ToListAsync(cancellationToken);
+        var restingRate = await database.RestingRates.AsNoTracking()
+            .OrderByDescending(r => r.Date)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return Summary(history, evidence, predictions, clock.GetCurrentInstant(), syncs, newestFiling, loseItDays, restingRate);
     }
 
     /// <summary>The summary, from a log that has already been read.</summary>
@@ -57,7 +70,10 @@ public static class FitnessReports
         ReadinessEvidence evidence,
         IReadOnlyList<LockedPrediction> predictions,
         Instant now,
-        IReadOnlyList<SyncState>? syncs = null)
+        IReadOnlyList<SyncState>? syncs = null,
+        PredictionFiling? newestFiling = null,
+        IReadOnlyList<LoseItDay>? loseItDays = null,
+        RestingRate? restingRate = null)
     {
         var row = history.Row;
         var settings = SettingsOf(row);
@@ -77,8 +93,7 @@ public static class FitnessReports
 
         var highlights = Highlights.Build(
             trend,
-            weeks.Select(w => new WeekVolume(LocalDatePattern(w.WeekStart), w.Minutes)).ToArray(),
-            settings.PlanMinutesPerWeek,
+            days.Select(d => new DayMinutes(LocalDatePattern(d.Date), d.Minutes)).ToArray(),
             strength.Select(s => new E1RmPoint(LocalDatePattern(s.Date), s.Exercise, s.E1RmKg)).ToArray(),
             today);
 
@@ -98,11 +113,29 @@ public static class FitnessReports
         var (tests, suggestion) = FieldTestsIn(history.Activities, row, today);
         var durability = DurabilityOf(history.Activities, row, today);
 
-        // The anchor's age belongs with the findings it quietly distorts.
+        // Added in any order: Takeaways puts them in the order they are read.
         var findings = highlights.ToList();
-        // A source that stopped syncing leaves every number below stale, so it leads.
-        findings.InsertRange(0, SyncSchedule.StaleFindings(syncs ?? [], now));
-        if (Highlights.Anchor(row.VdotMeasuredOn, today) is { } anchor) findings.Insert(0, anchor);
+        findings.AddRange(SyncSchedule.StaleFindings(syncs ?? [], now));
+        var phoneQuiet = SyncSchedule.PhoneQuiet(syncs ?? [], now);
+        if (phoneQuiet is not null) findings.Add(phoneQuiet);
+        var scaleUnread = SyncSchedule.ScaleUnread(syncs ?? [], now);
+        if (scaleUnread is not null) findings.Add(scaleUnread);
+        var readiness = ReadinessReports.Build(history, evidence, trend, today);
+        var plan = WeightPlanOf(row);
+        var weighIns = evidence.BodyMetrics.Select(m => new DatedValue(m.Date, m.WeightKg * BodyMass.PoundsPerKg)).ToArray();
+        var calories = CalorieCheck.Read(
+            plan,
+            (loseItDays ?? []).Select(d => new LoggedDay(d.Date, d.FoodKcal, d.ExerciseKcal, d.BudgetKcal, d.EerKcal)).ToArray(),
+            weighIns,
+            FatFreeMassOf(readiness.Body.LatestDxa),
+            restingRate is null ? null : new MeasuredRestingRate(restingRate.Date, restingRate.KcalPerDay),
+            today);
+        findings.AddRange(calories?.Findings ?? []);
+        var trajectory = WeightTrajectory.Read(plan, weighIns, today);
+        findings.AddRange(WeightCheck.Findings(
+            plan, weighIns, today, phoneQuiet is not null || scaleUnread is not null, caloriesRead: calories?.Steps.Count > 0));
+        if (Highlights.Anchor(row.VdotMeasuredOn, today) is { } anchor) findings.Add(anchor);
+        if (suggestion is not null) findings.Add(Suggested(suggestion));
         findings.AddRange(Durability.Highlights(durability));
 
         // The ledger's discipline: something locked ahead of the next test,
@@ -111,22 +144,22 @@ public static class FitnessReports
             .Select(l => new LedgerEntry(l.Id, l.MadeOn, l.TargetDate, l.DistanceMeters, l.PredictedSeconds, l.ActualSeconds))
             .OrderBy(l => l.TargetDate)
             .ToArray();
-        findings.AddRange(Ledger.Highlights(ledger, null, today));
+        findings.AddRange(Ledger.Highlights(ledger, null, today, PredictionFilings.HasPending(newestFiling, today)));
 
-        return new SummaryDto(
+        var summary = new SummaryDto(
             settings with { CurrentWeightKg = weight?.WeightKg },
             trend.Select(p => new AerobicPointDto(
                 $"{p.Year:0000}-{p.Month:00}", p.MedianNormalizedSecPerKm, p.RunCount, p.IndoorRuns, p.GradedRuns)).ToArray(),
             weeks,
             days,
             strength,
-            findings.Select(h => new HighlightDto(h.Kind, h.Headline, h.Evidence, h.Positive)).ToArray(),
+            Takeaways.Order(findings).Select(h => new HighlightDto(h.Kind, h.Headline, h.Evidence, h.Positive)).ToArray(),
             paces,
             Dose(measured),
             Steps(SessionMix.Explain(measured, RecentWeeks, sessions, lapSplit)),
             spread,
             history.Activities.Count,
-            ReadinessReports.Build(history, evidence, trend, today),
+            readiness,
             tests.Select(t => new FieldTestDto(
                 t.Kind, t.ActivityId, t.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 t.SecPerKm, t.AverageHr, t.DriftPercent, t.Indoor, t.Evidence)).ToArray(),
@@ -145,7 +178,6 @@ public static class FitnessReports
                 durability.DaysOfLog,
                 durability.Days.Select(d => new DailyLoadDto(d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), d.Load, d.Impact)).ToArray(),
                 Steps(durability.Steps)),
-            Outlook(AerobicOutlook.Build(SteadyRuns(history.Activities, row), settings.ReferenceHr, today, FieldTests.LatestAet(tests, today)), settings.ReferenceHr),
             AnchorOf(history),
             (history.Efforts ?? []).Select(e => new EffortDto(
                 e.Id?.ToString(),
@@ -160,7 +192,49 @@ public static class FitnessReports
                 e.Kind == EffortKind.Entered,
                 e.Note)).ToArray(),
             (history.Skipped ?? []).Select(s => new SkippedTestDto(s.ActivityId.ToString(), IsoDate(s.Date), s.Name, s.Reason)).ToArray(),
-            PlacesOf(history, today));
+            PlacesOf(history, today),
+            Calories: calories is null ? null : new CaloriesDto(calories.Reading, calories.Notes, Steps(calories.Steps)),
+            Weight: trajectory is null ? null : WeightOf(trajectory));
+
+        return summary with { Digest = DigestReports.Compose(summary, today) };
+    }
+
+    /// <summary>The weight forecast in kilograms, as the page reads it.</summary>
+    private static WeightDto WeightOf(WeightTrajectoryReading read) =>
+        new(read.Reading,
+            read.Notes,
+            BodyMass.Kg(read.GoalLb),
+            read.State is { } state ? IsoDate(state.LevelOn) : null,
+            read.State is { } level ? BodyMass.Kg(level.LevelLb) : null,
+            [.. read.WeighIns.Select(w => new WeighInDto(IsoDate(w.Date), BodyMass.Kg(w.Value)))],
+            [.. read.Paths.Select(p => new WeightPathDto(p.Name, BodyMass.Kg(p.LbPerWeek), Iso(p.On), Iso(p.Earliest), Iso(p.Latest)))],
+            Steps(read.Steps));
+
+    private static string? Iso(LocalDate? date) => date is { } day ? IsoDate(day) : null;
+
+    /// <summary>The weight plan he set in Lose It, in the pounds the weight model works in.</summary>
+    internal static WeightPlan? WeightPlanOf(AthleteSettings row) =>
+        row is { WeightPlanStartedOn: { } started, WeightPlanKgPerWeek: { } perWeek, GoalWeightKg: { } goalKg }
+            ? new WeightPlan(started, perWeek * BodyMass.PoundsPerKg, goalKg * BodyMass.PoundsPerKg)
+            : null;
+
+    /// <summary>What the scan weighed that was not fat; null without a scan, or without a weight near its day.</summary>
+    private static FatFreeMass? FatFreeMassOf(DxaReadingDto? scan) =>
+        scan is { WeightKg: { } kg }
+            ? new FatFreeMass(LocalDatePattern(scan.Date), BodyComposition.LeanMassKg(kg, scan.BodyFatPercent))
+            : null;
+
+    /// <summary>A test on the log that disagrees with the thresholds in use, as something to act on.</summary>
+    private static Highlight Suggested(ThresholdSuggestion suggestion)
+    {
+        var values = new List<string>();
+        if (suggestion.AetHr is { } aet) values.Add(Text($"aerobic threshold {aet} bpm"));
+        if (suggestion.LtHr is { } lt) values.Add(Text($"lactate threshold {lt} bpm"));
+        if (suggestion.LtSecPerKm is { } pace) values.Add(Text($"lactate threshold pace {Format.Pace(pace)}/km"));
+        return new Highlight("threshold-suggestion",
+            $"A test suggests a new {string.Join(", ", values)}",
+            $"{suggestion.Reason} Apply it on the Data tab.",
+            Positive: false);
     }
 
     private static string IsoDate(LocalDate date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -198,18 +272,6 @@ public static class FitnessReports
             p.AltitudeMeters,
             ReferenceEquals(p, current))).ToArray();
     }
-
-    private static AerobicOutlookDto Outlook(AerobicOutlookResult result, int referenceHr) =>
-        new(
-            result.Ready,
-            referenceHr,
-            result.Anchor is { } anchor
-                ? new AerobicAnchorDto(
-                    anchor.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), anchor.SecPerKm, anchor.AverageHr, anchor.GradePercent, anchor.Indoor)
-                : null,
-            result.Needs,
-            result.Weeks.Select(w => new WeekPaceDto(w.WeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), w.MedianSecPerKm, w.Runs)).ToArray(),
-            result.Ahead.Select(a => new PacePointDto(a.WeeksAhead, a.SecPerKm, a.LowSecPerKm, a.HighSecPerKm)).ToArray());
 
     /// <summary>The athlete's age this year, for the ageing in the trajectory; null when no birth year is recorded.</summary>
     internal static double? AgeOf(AthleteSettings row, int currentYear) =>

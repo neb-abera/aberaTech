@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { openAsOwner } from "./owner-session";
+import { holdSchedule } from "./schedule-lock";
 
 // The queue from both sides: the owner opens it on /schedule/admin, a
 // visitor joins it from /schedule with texts on, the owner works the line
@@ -8,6 +9,7 @@ import { openAsOwner } from "./owner-session";
 // SMS provider; the owner's Messages card shows each one it took.
 
 test.describe.configure({ mode: "serial" });
+holdSchedule();
 
 // A number per engine, so the Messages card shows this engine's text and
 // not the one the engine before it left. A rerun on the same database adds
@@ -127,6 +129,183 @@ test("a visitor who leaves the queue is off the owner's list", async ({
     await page.reload();
     await expect(page.getByText("0 waiting")).toBeVisible();
     await visitorContext.close();
+  } finally {
+    await page.request.post("/api/scheduling/admin/session/close");
+  }
+});
+
+/** A visitor in a browser of their own, on the page of an open queue. */
+async function visit(browser: Browser, session: string) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/schedule");
+  await expect(page.getByText(session)).toBeVisible({ timeout: 15_000 });
+  return page;
+}
+
+async function join(page: Page, name: string, phone?: string) {
+  await page.getByLabel("Your name").fill(name);
+  if (phone) {
+    await page
+      .getByRole("checkbox", { name: "Yes, text me about this appointment" })
+      .check();
+    await page.getByLabel("Mobile number").fill(phone);
+  }
+  await page.getByRole("button", { name: "Join the queue" }).click();
+}
+
+/** The bodies queued to a number since a moment, from the owner's own view. */
+async function textsTo(owner: Page, e164: string) {
+  const { upcoming, recent } = await (
+    await owner.request.get("/api/scheduling/admin/messages")
+  ).json();
+  return [...upcoming, ...recent]
+    .filter((message: { to: string }) => message.to === e164)
+    .map((message: { body: string }) => message.body);
+}
+
+test("the person called sees it and is texted, and those waiting hear when it closes", async ({
+  page,
+  browser,
+}, info) => {
+  test.setTimeout(90_000);
+  const lane = Math.max(0, engines.indexOf(info.project.name));
+  // Numbers of this run alone, so the count below starts at nothing.
+  const run = `${lane}${String(Date.now() % 100_000).padStart(5, "0")}`;
+  const number = (last: number) => `202${lane + 4}${run.slice(1)}${last}`;
+  const session = `E2E call ${info.project.name}`;
+  await openAsOwner(page, "/schedule/admin", "text=Signed in as");
+  await page.request.post("/api/scheduling/admin/session/close");
+  await page.request.post("/api/scheduling/admin/session", {
+    data: { name: session, hoursOpen: 8 },
+  });
+
+  try {
+    const quiet = await visit(browser, session);
+    await join(quiet, "E2E Quiet");
+    await expect(quiet.getByText("Position 1")).toBeVisible();
+
+    const texted = await visit(browser, session);
+    await join(texted, "E2E Texted", number(1));
+    await expect(texted.getByText("Position 2")).toBeVisible();
+    await expect(texted.getByText("1 person ahead of you")).toBeVisible();
+
+    const last = await visit(browser, session);
+    await join(last, "E2E Last", number(2));
+    await expect(last.getByText("Position 3")).toBeVisible();
+
+    // Called, without texts: the page is the only place to learn it.
+    await page.reload();
+    const start = page.getByRole("button", { name: "Start" });
+    await start.first().click();
+    await expect(page.getByText(/with E2E Quiet now/)).toBeVisible();
+    await expect(quiet.getByText("You are up now.")).toBeVisible({
+      timeout: 20_000,
+    });
+    const upNow = (body: string) => body.includes("You're up now");
+    expect((await textsTo(page, `+1${number(1)}`)).filter(upNow)).toEqual([]);
+
+    // Called, with texts: that number and no other.
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(texted.getByText("You are next.")).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(texted.getByText("Position 1")).toBeVisible();
+    await start.first().click();
+    await expect(texted.getByText("You are up now.")).toBeVisible({
+      timeout: 20_000,
+    });
+    expect((await textsTo(page, `+1${number(1)}`)).filter(upNow)).toEqual([
+      "aberaTech: You're up now with Neb Abera.",
+    ]);
+    expect((await textsTo(page, `+1${number(2)}`)).filter(upNow)).toEqual([]);
+
+    // Closed with one person waiting.
+    await page.getByRole("button", { name: "Close the queue" }).click();
+    await expect(
+      last.getByText("The queue closed before I reached you."),
+    ).toBeVisible({ timeout: 20_000 });
+    const closed = (body: string) => body.includes("closed the queue");
+    expect((await textsTo(page, `+1${number(2)}`)).filter(closed)).toHaveLength(
+      1,
+    );
+    expect((await textsTo(page, `+1${number(1)}`)).filter(closed)).toEqual([]);
+  } finally {
+    await page.request.post("/api/scheduling/admin/session/close");
+  }
+});
+
+test("a full queue says so and takes no name", async ({
+  page,
+  browser,
+}, info) => {
+  const session = `E2E full ${info.project.name}`;
+  await openAsOwner(page, "/schedule/admin", "text=Signed in as");
+  await page.request.post("/api/scheduling/admin/session/close");
+  await page.request.post("/api/scheduling/admin/session", {
+    data: { name: session, hoursOpen: 1, defaultMinutes: 60 },
+  });
+
+  try {
+    const first = await visit(browser, session);
+    // Open on a second screen while the last place goes.
+    const late = await visit(browser, session);
+    await join(first, "E2E First");
+    await expect(first.getByText("Position 1")).toBeVisible();
+
+    await join(late, "E2E Late");
+    await expect(
+      late.getByText(/The queue is full for today/).first(),
+    ).toBeVisible();
+    await expect(
+      late.getByRole("button", { name: "Join the queue" }),
+    ).toBeDisabled({ timeout: 20_000 });
+  } finally {
+    await page.request.post("/api/scheduling/admin/session/close");
+  }
+});
+
+test("without a connection a join, a leave and a refresh each say so, and recover", async ({
+  page,
+  browser,
+}, info) => {
+  test.setTimeout(90_000);
+  const session = `E2E offline ${info.project.name}`;
+  await openAsOwner(page, "/schedule/admin", "text=Signed in as");
+  await page.request.post("/api/scheduling/admin/session/close");
+  await page.request.post("/api/scheduling/admin/session", {
+    data: { name: session, hoursOpen: 8 },
+  });
+
+  try {
+    const visitor = await visit(browser, session);
+    const unreachable = visitor.getByText(/Could not reach the site/);
+
+    await visitor.context().setOffline(true);
+    await join(visitor, "E2E Offline");
+    await expect(unreachable).toBeVisible();
+    await expect(visitor.getByLabel("Your name")).toHaveValue("E2E Offline");
+
+    await visitor.context().setOffline(false);
+    await visitor.getByRole("button", { name: "Join the queue" }).click();
+    await expect(visitor.getByText("Position 1")).toBeVisible();
+
+    await visitor.context().setOffline(true);
+    await visitor.getByRole("button", { name: "Leave the queue" }).click();
+    await expect(unreachable).toBeVisible();
+    await expect(visitor.getByText("Position 1")).toBeVisible();
+    await expect(
+      visitor.getByText(/Could not refresh the schedule/),
+    ).toBeVisible({ timeout: 20_000 });
+
+    await visitor.context().setOffline(false);
+    await expect(
+      visitor.getByText(/Could not refresh the schedule/),
+    ).toHaveCount(0, { timeout: 20_000 });
+    await visitor.getByRole("button", { name: "Leave the queue" }).click();
+    await expect(
+      visitor.getByRole("button", { name: "Join the queue" }),
+    ).toBeVisible();
   } finally {
     await page.request.post("/api/scheduling/admin/session/close");
   }

@@ -79,18 +79,6 @@ public sealed class TreadmillGradeTests
     }
 
     [Fact]
-    public void The_weekly_outlook_reads_the_grade_too()
-    {
-        var today = new LocalDate(2026, 11, 13);
-        var runs = Enumerable.Range(0, 9)
-            .Select(d => new SteadyRun(today.PlusDays(-d * 3), 8000, 8 * 360 * 1.045, 150, Indoor: true, GradePercent: 1));
-
-        var outlook = AerobicOutlook.Build(runs, 150, today);
-
-        Assert.All(outlook.Weeks, w => Assert.Equal(360, w.MedianSecPerKm, precision: 6));
-    }
-
-    [Fact]
     public async Task The_setting_round_trips_and_moves_the_aerobic_trend()
     {
         using var app = new FitnessApp();

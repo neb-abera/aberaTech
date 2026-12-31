@@ -6,12 +6,15 @@ import PlanResearchCard, { NOTION_PAGE, TOPICS } from "../PlanResearchCard";
 afterEach(cleanup);
 
 describe("PlanResearchCard", () => {
-  it("says the books were not read and names his path", () => {
+  it("says the books were not read and names his plan", () => {
     render(<PlanResearchCard />);
     expect(screen.getByText(/The books themselves were not read/)).toBeTruthy();
     expect(
-      screen.getByText(/build to 72 to 97 km a week, then run a Daniels plan/),
+      screen.getByText(/1,500 m to 2-mile plan, at the top of this tab/),
     ).toBeTruthy();
+    // He is on the plan. No line sends him to a build before it.
+    expect(document.body.textContent).not.toMatch(/build to|mileage build/i);
+    expect(JSON.stringify(TOPICS)).not.toMatch(/build to|mileage build/i);
   });
 
   it("links the Notion page", () => {
@@ -22,15 +25,14 @@ describe("PlanResearchCard", () => {
     expect(link.getAttribute("href")).toBe(NOTION_PAGE);
   });
 
-  it("opens the first section and keeps the rest closed", () => {
+  it("starts every section closed", () => {
     render(<PlanResearchCard />);
     const buttons = TOPICS.map((t) =>
       screen.getByRole("button", {
         name: new RegExp(t.title.replace(/[(),:]/g, ".")),
       }),
     );
-    expect(buttons[0].getAttribute("aria-expanded")).toBe("true");
-    for (const b of buttons.slice(1)) {
+    for (const b of buttons) {
       expect(b.getAttribute("aria-expanded")).toBe("false");
     }
   });

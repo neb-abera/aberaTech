@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestJson } from "../../../site/earlyRequest";
 import { scheduleStateUrl } from "../../../site/firstRequests";
+import { browserHeaders } from "../core/browser";
 import { viewerZone } from "../core/format";
 import { currentLinkKey, linkHeaders } from "../core/link";
 import type {
@@ -35,6 +36,10 @@ const StorageKey = "aberatech.scheduling.entry";
 interface Schedule {
   state: ScheduleState | null;
   place: MyPlace | null;
+  /** This browser holds a place in line, whether or not it has been read yet. */
+  joined: boolean;
+  /** The queue closed while this visitor was waiting in it. */
+  closedOnMe: boolean;
   error: string | null;
   /** The last refresh failed and the page shows what it had. */
   stale: boolean;
@@ -69,6 +74,11 @@ export interface BookedTime extends BookingConfirmation {
 export function useSchedule(): Schedule {
   const [state, setState] = useState<ScheduleState | null>(null);
   const [place, setPlace] = useState<MyPlace | null>(null);
+  const [joined, setJoined] = useState(false);
+  const [closedOnMe, setClosedOnMe] = useState(false);
+  // The place as last read. The poll that finds it gone needs to know whether
+  // the visitor was still waiting.
+  const lastPlace = useRef<MyPlace | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   // Once the page has shown a schedule, a failed poll keeps it. Replacing the
@@ -127,19 +137,36 @@ export function useSchedule(): Schedule {
             signal,
           });
           if (mine.ok) {
-            setPlace((await mine.json()) as MyPlace);
+            lastPlace.current = (await mine.json()) as MyPlace;
+            setPlace(lastPlace.current);
+            setJoined(true);
           } else if (mine.status === 404) {
             // The session was cleared or the entry removed. Forget it rather than
-            // showing a place in a queue that no longer exists.
+            // showing a place in a queue that no longer exists. Somebody who was
+            // waiting is told, because one without texts hears it nowhere else.
+            setClosedOnMe(lastPlace.current?.state === "Waiting");
             localStorage.removeItem(StorageKey);
             entryId.current = null;
+            lastPlace.current = null;
             setPlace(null);
+            setJoined(false);
+          } else {
+            // The place still stands and could not be read: a 429 from a room
+            // sharing one address, or a server error. Offering the form here
+            // had people join twice.
+            setJoined(true);
+            setStale(true);
           }
         }
       } catch (caught) {
         if ((caught as Error).name !== "AbortError") {
+          // fetch throws a TypeError when no answer came, and its message is
+          // the browser's own: "Failed to fetch", or "Load failed" in Safari.
           if (loaded.current) setStale(true);
-          else setError((caught as Error).message);
+          else
+            setError(
+              caught instanceof TypeError ? Offline : (caught as Error).message,
+            );
         }
       } finally {
         setLoading(false);
@@ -166,7 +193,7 @@ export function useSchedule(): Schedule {
       try {
         response = await fetch("/api/scheduling/queue", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...browserHeaders() },
           body: JSON.stringify({
             name,
             phone,
@@ -192,6 +219,8 @@ export function useSchedule(): Schedule {
       const { id } = (await response.json()) as { id: string };
       localStorage.setItem(StorageKey, id);
       entryId.current = id;
+      setJoined(true);
+      setClosedOnMe(false);
       await refresh();
       return null;
     },
@@ -207,6 +236,7 @@ export function useSchedule(): Schedule {
     try {
       const response = await fetch(`/api/scheduling/queue/${entryId.current}`, {
         method: "DELETE",
+        headers: browserHeaders(),
       });
       if (response.status === 429) {
         return "Too many attempts. Please wait a minute and try again.";
@@ -219,7 +249,9 @@ export function useSchedule(): Schedule {
     }
     localStorage.removeItem(StorageKey);
     entryId.current = null;
+    lastPlace.current = null;
     setPlace(null);
+    setJoined(false);
     await refresh();
     return null;
   }, [refresh]);
@@ -238,6 +270,7 @@ export function useSchedule(): Schedule {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            ...browserHeaders(),
             ...linkHeaders(linkKey.current ?? null),
           },
           body: JSON.stringify({
@@ -286,6 +319,8 @@ export function useSchedule(): Schedule {
   return {
     state,
     place,
+    joined,
+    closedOnMe,
     error,
     stale,
     loading,

@@ -81,7 +81,7 @@ public sealed class AerobicAnalysisTreadmillTests
         Assert.Equal(2, trend[^1].IndoorRuns);
         Assert.Equal(0, trend[0].IndoorRuns);
 
-        var highlight = Assert.Single(Highlights.Build(trend, [], 0, []), h => h.Kind == "aerobic-gain");
+        var highlight = Assert.Single(Highlights.Build(trend, [], []), h => h.Kind == "aerobic-gain");
         Assert.Contains("2 of the latest month's runs were on a treadmill", highlight.Evidence);
     }
 }

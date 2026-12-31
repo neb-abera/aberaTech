@@ -13,7 +13,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { BrowserRouter, MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FitnessPanel from "../FitnessPanel";
 
@@ -37,25 +37,24 @@ function mockOwner() {
       if (path.includes("/api/fitness/summary")) {
         return Promise.resolve(json(emptySummary));
       }
-      if (path.includes("/api/fitness/digest")) {
-        return Promise.resolve(
-          json({
-            date: "2026-09-07",
-            weekStart: "2026-09-07",
-            text: "abera.tech/fitness: week of 2026-09-07",
-            lines: [],
-          }),
-        );
-      }
       return Promise.reject(new Error(`unexpected ${path}`));
     }),
   );
 }
 
+/** The address the router holds, so a test can read it back. */
+function Address() {
+  const { pathname, search, hash } = useLocation();
+  return <output data-testid="address">{pathname + search + hash}</output>;
+}
+
+const address = () => screen.getByTestId("address").textContent ?? "";
+
 function mount(entry = "/fitness") {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <FitnessPanel />
+      <Address />
     </MemoryRouter>,
   );
 }
@@ -72,6 +71,12 @@ function json(body: unknown): Response {
 }
 
 const emptySummary = {
+  digest: {
+    date: "2026-09-07",
+    bottomLine: "Fix first: weight loss. On track: aerobic base.",
+    text: "abera.tech/fitness: Monday 2026-09-07",
+    lines: [],
+  },
   settings: {
     referenceHr: 152,
     ltSecondsPerKm: 340,
@@ -230,7 +235,7 @@ describe("FitnessPanel", () => {
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the owner highlights and the deficiency verdict", async () => {
+  it("leads with the findings and keeps the deficiency verdict in its trend", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation((url: RequestInfo | URL) => {
@@ -248,16 +253,6 @@ describe("FitnessPanel", () => {
         if (path.includes("/api/fitness/summary")) {
           return Promise.resolve(json(emptySummary));
         }
-        if (path.includes("/api/fitness/digest")) {
-          return Promise.resolve(
-            json({
-              date: "2026-09-07",
-              weekStart: "2026-09-07",
-              text: "abera.tech/fitness: week of 2026-09-07",
-              lines: [],
-            }),
-          );
-        }
         return Promise.reject(new Error(`unexpected ${path}`));
       }),
     );
@@ -271,6 +266,8 @@ describe("FitnessPanel", () => {
     expect(training.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(training);
     await screen.findByText(/aerobic base up 8%/i);
+    expect(screen.queryByText(/over the 10% deficiency line/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /easy pace at/i }));
     await screen.findByText(/over the 10% deficiency line/i);
     // The paces are a calculator. They sit on the Calculators tab, beside
     // the run time forecast and the pace calculator.
@@ -295,6 +292,8 @@ describe("FitnessPanel", () => {
     expect(paces.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(paces);
     await screen.findByText(/7:26\/km to 6:13\/km/);
+    // No incline is saved, so the speeds are for 1%: 3600 / 446 / 1.045.
+    screen.getByText(/7\.7 to 9\.2 km\/h/);
     expect(paces.getAttribute("aria-expanded")).toBe("true");
 
     fireEvent.click(screen.getByRole("tab", { name: "Data" }));
@@ -322,12 +321,45 @@ describe("FitnessPanel", () => {
       name: "How to run a threshold test",
     });
     expect(tests.getAttribute("aria-expanded")).toBe("true");
+    // The link is spent, so a refresh of this address starts closed.
+    expect(address()).toBe("/fitness?tab=training");
   });
 
-  it("puts the trends first and the routes second on the Training tab", async () => {
-    // Neb, 2026-12-22: trends, then routes on his watch, then the rest.
-    // An earlier test opens the trends, and the browser remembers it.
+  it("starts every section closed after a refresh, whatever was open", async () => {
+    // Neb, 2026-12-29: sections stayed open across visits, from the browser's
+    // storage and from the address. A browser that still holds the old
+    // storage starts closed too.
+    localStorage.setItem(
+      "fitness.openParts",
+      JSON.stringify({ "training/trends": true, "calculators/scale": true }),
+    );
+    mockOwner();
+    mount("/fitness?tab=calculators");
+    const good = await screen.findByRole("button", { name: "Good times" });
+    fireEvent.click(good);
+    expect(good.getAttribute("aria-expanded")).toBe("true");
+    const left = address();
+    expect(left).toBe("/fitness?tab=calculators");
+    cleanup();
+
+    mount(left);
+    await screen.findByRole("button", { name: "Good times" });
+    fireEvent.click(screen.getByRole("tab", { name: "Training" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Data" }));
+    const headings = Array.from(
+      document.querySelectorAll('[id^="part-"][aria-expanded]'),
+    );
+    expect(headings).toHaveLength(15);
+    expect(
+      headings
+        .filter((h) => h.getAttribute("aria-expanded") !== "false")
+        .map((h) => h.textContent),
+    ).toEqual([]);
     localStorage.clear();
+  });
+
+  it("puts the Daniels plan first, open, then the trends and the routes", async () => {
+    // Neb, 2026-12-29: the plan, then trends, then routes on his watch.
     mockOwner();
     mount("/fitness?tab=training");
     await screen.findByRole("button", { name: "This week and your trends" });
@@ -339,16 +371,18 @@ describe("FitnessPanel", () => {
     expect(headings.map((heading) => heading.textContent)).toEqual([
       "This week and your trends",
       "Routes on your watch",
-      "Mileage build toward a Daniels plan",
       "Plan research: 2-mile and 5K",
       "Lessons learned",
-      "Next 8 weeks: AeT pace",
       "How to run a threshold test",
-      "Evoke plan",
     ]);
     for (const heading of headings) {
       expect(heading.getAttribute("aria-expanded")).toBe("false");
     }
+    const plan = screen.getByRole("region", { name: "Daniels plan" });
+    expect(
+      plan.compareDocumentPosition(headings[0]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("opens the good times on the Calculators tab", async () => {
@@ -357,6 +391,70 @@ describe("FitnessPanel", () => {
     const good = await screen.findByRole("button", { name: "Good times" });
     expect(good.getAttribute("aria-expanded")).toBe("true");
     await screen.findByRole("region", { name: "Good times table" });
+  });
+
+  it("scrolls to a linked section that is already open, and never on a click", async () => {
+    // Part reads the browser's own hash, so this mounts the real router.
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this.id);
+    };
+    window.history.replaceState(null, "", "/fitness?tab=calculators");
+    try {
+      mockOwner();
+      render(
+        <BrowserRouter>
+          <FitnessPanel />
+        </BrowserRouter>,
+      );
+      const calculator = await screen.findByRole("button", {
+        name: "Pace calculator",
+      });
+      fireEvent.click(calculator);
+      fireEvent.click(screen.getByRole("button", { name: "Good times" }));
+      const link = await screen.findByRole("link", { name: "Pace calculator" });
+      expect(calculator.getAttribute("aria-expanded")).toBe("true");
+      expect(scrolled).toEqual([]);
+
+      for (let click = 1; click <= 2; click++) {
+        scrolled.length = 0;
+        fireEvent.click(link);
+        await waitFor(() =>
+          expect(scrolled).toContain("part-calculators-calculator-header"),
+        );
+        expect(calculator.getAttribute("aria-expanded")).toBe("true");
+      }
+
+      // The link's hash is spent by the first section opened by hand.
+      await waitFor(() =>
+        expect(window.location.search).toBe("?tab=calculators"),
+      );
+      scrolled.length = 0;
+      fireEvent.click(screen.getByRole("button", { name: "Pace scale" }));
+      await waitFor(() => expect(window.location.hash).toBe(""));
+      expect(scrolled).toEqual([]);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("asks for the run goals when the Calculators tab opens, before its section", async () => {
+    mockOwner();
+    mount("/fitness?tab=calculators");
+    const calculator = await screen.findByRole("button", {
+      name: "Pace calculator",
+    });
+    expect(calculator.getAttribute("aria-expanded")).toBe("false");
+    const asked = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url) === "/api/fitness/goals");
+    await waitFor(() => expect(asked().length).toBe(1));
+    fireEvent.click(calculator);
+    // The goals did not answer here, and the calculator still opens.
+    await screen.findByLabelText("Race time");
+    expect(asked().length).toBe(1);
   });
 
   it("keeps the console standing when a refresh fails", async () => {

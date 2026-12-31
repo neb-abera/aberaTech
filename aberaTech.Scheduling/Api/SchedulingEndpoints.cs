@@ -86,10 +86,15 @@ public static class SchedulingEndpoints
     public const string PublicWritePolicy = "scheduling-public-write";
 
     /// <summary>
-    /// The rate limiting policy on the two anonymous reads: the schedule and
-    /// one place in line. One budget per address for both.
+    /// The rate limiting policy on the anonymous read of the schedule.
     /// </summary>
     public const string PublicReadPolicy = "scheduling-public-read";
+
+    /// <summary>
+    /// The rate limiting policy on reading one place in line. Its own budget,
+    /// so a room that pages through days never costs somebody their place.
+    /// </summary>
+    public const string PlaceReadPolicy = "scheduling-place-read";
 
     /// <summary>
     /// The state endpoint alone, for a deployment with no database configured.
@@ -123,26 +128,30 @@ public static class SchedulingEndpoints
         var group = routes.MapGroup("/api/scheduling").WithTags("Scheduling").AllowAnonymous();
 
         group.MapGet("/state", GetStateAsync).RequireRateLimiting(PublicReadPolicy);
-        group.MapGet("/queue/{entryId:guid}", GetMyPlaceAsync).RequireRateLimiting(PublicReadPolicy);
+        group.MapGet("/queue/{entryId:guid}", GetMyPlaceAsync).RequireRateLimiting(PlaceReadPolicy);
 
-        group
-            .MapPost("/queue", JoinQueueAsync)
-            .RequireRateLimiting(PublicWritePolicy);
+        var writes = group
+            .MapGroup(string.Empty)
+            .RequireRateLimiting(PublicWritePolicy)
+            .AddEndpointFilter(Within((limits, http) => limits.TakeBrowser(http)));
 
-        group
-            .MapPost("/book", BookSlotAsync)
-            .RequireRateLimiting(PublicWritePolicy);
-
-        group
-            .MapDelete("/book/{appointmentId:guid}", CancelBookingAsync)
-            .RequireRateLimiting(PublicWritePolicy);
-
-        group
-            .MapDelete("/queue/{entryId:guid}", LeaveQueueAsync)
-            .RequireRateLimiting(PublicWritePolicy);
+        writes.MapPost("/queue", JoinQueueAsync);
+        writes.MapPost("/book", BookSlotAsync).AddEndpointFilter(Within((limits, http) => limits.TakeBooking(http)));
+        writes.MapDelete("/book/{appointmentId:guid}", CancelBookingAsync);
+        writes.MapDelete("/queue/{entryId:guid}", LeaveQueueAsync);
 
         return routes;
     }
+
+    /// <summary>Refuses a request over the limit before its handler runs, so nothing is saved or sent.</summary>
+    private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> Within(
+        Func<PublicWriteLimits, HttpContext, bool> take) => async (context, next) =>
+        take(context.HttpContext.RequestServices.GetRequiredService<PublicWriteLimits>(), context.HttpContext)
+            ? await next(context)
+            : TooMany();
+
+    /// <summary>The answer the address's own limit gives, so the two read alike.</summary>
+    private static IResult TooMany() => Results.StatusCode(StatusCodes.Status429TooManyRequests);
 
     private static async Task<IResult> GetStateAsync(
         HttpRequest request,
@@ -275,10 +284,11 @@ public static class SchedulingEndpoints
 
     private static async Task<IResult> JoinQueueAsync(
         JoinRequest request,
+        HttpContext http,
+        PublicWriteLimits limits,
         SchedulingDbContext database,
         QueueNotifier notifier,
         SchedulingOptions options,
-        IBusySource busySource,
         IClock clock,
         CancellationToken cancellationToken)
     {
@@ -293,19 +303,25 @@ public static class SchedulingEndpoints
             return Results.BadRequest(new { error = "Enter a US mobile number, or untick text updates." });
         }
 
+        if (phone is { } sender && !limits.TakeNumber(http, sender))
+        {
+            return TooMany();
+        }
+
         var name = (request.Name ?? string.Empty).Trim();
         if (name.Length is 0 or > 120)
         {
             return Results.BadRequest(new { error = "Enter your name." });
         }
 
-        var now = clock.GetCurrentInstant();
-
         if (phone is { } wanted && await IsSuppressedAsync(database, wanted.E164, cancellationToken))
         {
             phone = null;
             request = request with { SmsConsent = false };
         }
+
+        await using var change = await notifier.BeginChangeAsync(cancellationToken);
+        var now = clock.GetCurrentInstant();
 
         var session = await database.QueueSessions
             .Include(candidate => candidate.Entries)
@@ -364,10 +380,10 @@ public static class SchedulingEndpoints
         // Refuse rather than take somebody's number and never call it. Checked
         // against the same projection the page showed, so the answer they were
         // given and the answer they get are the same one.
-        var busy = await busySource.GetBusyAsync(FromNowUntil(now, session.ClosesAt), cancellationToken);
-        var projection = QueueProjection.Project(session.Entries.Select(record => record.ToDomain()), now, busy, session.ClosesAt);
+        var projection = QueueProjection.Project(
+            session.Entries.Select(record => record.ToDomain()), now, change.Busy, session.ClosesAt);
 
-        if (ProjectedStartForNewcomer(session, projection, busy, now) >= session.ClosesAt)
+        if (ProjectedStartForNewcomer(session, projection, change.Busy, now) >= session.ClosesAt)
         {
             return Results.Conflict(new
             {
@@ -381,8 +397,9 @@ public static class SchedulingEndpoints
         // The notification rows and the queue entry land in one commit. Either
         // this person is in the queue and we have undertaken to text them, or
         // neither happened.
-        await notifier.ReconcileAsync(session, cancellationToken);
+        notifier.Reconcile(session, change);
         await database.SaveChangesAsync(cancellationToken);
+        await change.CommitAsync(cancellationToken);
 
         return Results.Ok(new { id = entry.Id });
     }
@@ -431,9 +448,12 @@ public static class SchedulingEndpoints
 
         var ahead = projection.Count(item => item.Position < mine.Position);
 
+        // Counted from the people still here. The stored position is the order
+        // of arrival, so by the afternoon the page said "Position 11" beside
+        // "You are next".
         return Results.Ok(new MyPlace(
             entry.Id,
-            mine.Position,
+            ahead + 1,
             ahead,
             entry.State.ToString(),
             Format(mine.ProjectedStart),
@@ -451,6 +471,8 @@ public static class SchedulingEndpoints
         QueueNotifier notifier,
         CancellationToken cancellationToken)
     {
+        await using var change = await notifier.BeginChangeAsync(cancellationToken);
+
         var entry = await database.QueueEntries
             .Include(record => record.Session)
             .ThenInclude(session => session!.Entries)
@@ -476,10 +498,11 @@ public static class SchedulingEndpoints
         // well want to hear about.
         if (entry.Session is not null)
         {
-            await notifier.ReconcileAsync(entry.Session, cancellationToken);
+            notifier.Reconcile(entry.Session, change);
         }
 
         await database.SaveChangesAsync(cancellationToken);
+        await change.CommitAsync(cancellationToken);
 
         return Results.NoContent();
     }
@@ -497,6 +520,7 @@ public static class SchedulingEndpoints
     private static async Task<IResult> BookSlotAsync(
         BookRequest request,
         HttpRequest http,
+        PublicWriteLimits limits,
         SchedulingDbContext database,
         SchedulingOptions options,
         IBusySource busySource,
@@ -511,6 +535,11 @@ public static class SchedulingEndpoints
         if (request.SmsConsent && !PhoneNumber.TryParse(request.Phone, out phone))
         {
             return Results.BadRequest(new { error = "Enter a US mobile number, or untick text updates." });
+        }
+
+        if (phone is { } sender && !limits.TakeNumber(http.HttpContext, sender))
+        {
+            return TooMany();
         }
 
         // Required. Every booking gets a calendar invite, and the invite needs

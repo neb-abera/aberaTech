@@ -223,11 +223,34 @@ public sealed record SummaryDto(
     IReadOnlyList<FieldTestDto> FieldTests,
     ThresholdSuggestionDto? ThresholdSuggestion,
     DurabilityDto Durability,
-    AerobicOutlookDto? AerobicOutlook = null,
     AnchorDto? Anchor = null,
     IReadOnlyList<EffortDto>? Efforts = null,
     IReadOnlyList<SkippedTestDto>? SkippedTests = null,
-    IReadOnlyList<PlaceDto>? Places = null);
+    IReadOnlyList<PlaceDto>? Places = null,
+    DigestDto? Digest = null,
+    CaloriesDto? Calories = null,
+    WeightDto? Weight = null);
+
+/// <summary>The weigh-ins since the plan began, and the day the goal weight is reached at each rate.</summary>
+/// <param name="LevelKg">The trend weight on <paramref name="LevelOn"/>, where every path starts; null with no weigh-in.</param>
+public sealed record WeightDto(
+    string Reading,
+    IReadOnlyList<string> Notes,
+    double GoalKg,
+    string? LevelOn,
+    double? LevelKg,
+    IReadOnlyList<WeighInDto> WeighIns,
+    IReadOnlyList<WeightPathDto> Paths,
+    IReadOnlyList<StepDto> Steps);
+
+public sealed record WeighInDto(string Date, double Kg);
+
+/// <param name="On">The day the goal is reached; null when the rate is not a loss.</param>
+/// <param name="Earliest">The start of the two-in-three range, on the expected rate alone.</param>
+public sealed record WeightPathDto(string Name, double KgPerWeek, string? On, string? Earliest, string? Latest);
+
+/// <summary>What Lose It says he eats against its budget, what that rests on, and the arithmetic.</summary>
+public sealed record CaloriesDto(string Reading, IReadOnlyList<string> Notes, IReadOnlyList<StepDto> Steps);
 
 /// <summary>Where the projections start, and the test that set it.</summary>
 /// <param name="Floor">True when the test was an AFT 2-mile: fitness is at least this.</param>
@@ -411,28 +434,6 @@ public sealed record AvailableHoursUpdate(double Hours);
 
 /// <summary>The date the secondary goals are due, as yyyy-MM-dd; null returns to the sheet's column F year.</summary>
 public sealed record GoalsDueUpdate(string? DueOn);
-
-/// <summary>One week of the short-term outlook: median pace at the AeT heart rate and its run count.</summary>
-public sealed record WeekPaceDto(string WeekStart, double MedianSecPerKm, int Runs);
-
-/// <summary>A projected pace so many weeks ahead, with the paces the study's slower and faster groups give.</summary>
-public sealed record PacePointDto(int WeeksAhead, double SecPerKm, double LowSecPerKm, double HighSecPerKm);
-
-/// <summary>The drift test the outlook starts from: its date, its flat pace, and how it was run.</summary>
-public sealed record AerobicAnchorDto(string Date, double SecPerKm, int AverageHr, double GradePercent, bool Indoor);
-
-/// <summary>
-/// The short-term AeT pace outlook: the latest drift test, carried ahead at
-/// the rate a training study measured. Not ready without a recent test.
-/// </summary>
-/// <param name="Needs">What it is waiting for, when it is not ready.</param>
-public sealed record AerobicOutlookDto(
-    bool Ready,
-    int ReferenceHr,
-    AerobicAnchorDto? Anchor,
-    string? Needs,
-    IReadOnlyList<WeekPaceDto> Weeks,
-    IReadOnlyList<PacePointDto> Ahead);
 
 /// <summary>An FBI test as entered: any event may be blank, at least one is not.</summary>
 public sealed record FbiResultUpdate(string Date, int? PullUps, double? Sprint300mSeconds, int? PushUps, double? Run1_5MileSeconds);

@@ -155,29 +155,6 @@ export interface ThresholdSuggestion {
   basis: string;
 }
 
-/** The short-term AeT pace forecast, or what it still needs. */
-export interface AerobicOutlook {
-  ready: boolean;
-  referenceHr: number;
-  /** The drift test the outlook starts from, at its flat pace. */
-  anchor: {
-    date: string;
-    secPerKm: number;
-    averageHr: number;
-    gradePercent: number;
-    indoor: boolean;
-  } | null;
-  /** What the outlook is waiting for, when it is not ready. */
-  needs: string | null;
-  weeks: { weekStart: string; medianSecPerKm: number; runs: number }[];
-  ahead: {
-    weeksAhead: number;
-    secPerKm: number;
-    lowSecPerKm: number;
-    highSecPerKm: number;
-  }[];
-}
-
 export interface WeekVolume {
   weekStart: string;
   minutes: number;
@@ -260,22 +237,54 @@ export interface Durability {
   steps: Step[];
 }
 
-/** The week in one page, as the morning brief sees it. */
+/** One rate carried to the goal weight. `on` is null when it never gets there. */
+export interface WeightPath {
+  name: string;
+  kgPerWeek: number;
+  on: string | null;
+  /** The two-in-three range, on the expected rate alone. */
+  earliest: string | null;
+  latest: string | null;
+}
+
+/** The weigh-ins since the plan began and the day the goal weight is reached. */
+export interface WeightTrajectory {
+  reading: string;
+  notes: string[];
+  goalKg: number;
+  /** Where every path starts. Null with no weigh-in since the plan began. */
+  levelOn: string | null;
+  levelKg: number | null;
+  weighIns: { date: string; kg: number }[];
+  paths: WeightPath[];
+  steps: Step[];
+}
+
+/** What Lose It says he eats against its budget. */
+export interface Calories {
+  reading: string;
+  notes: string[];
+  steps: Step[];
+}
+
+/** The findings as one line and as a page of text. */
 export interface Digest {
   date: string;
-  weekStart: string;
+  bottomLine: string;
   text: string;
   lines: string[];
 }
 
-export const fetchDigest = () => get<Digest>("/api/fitness/digest");
-
 export interface Summary {
+  digest: Digest | null;
+  /** Null when no Lose It plan is on the profile. */
+  calories?: Calories | null;
+  /** Null when no weight plan is on the profile. */
+  weight?: WeightTrajectory | null;
   settings: SettingsDto;
   aerobicTrend: AerobicPoint[];
   weeklyVolume: WeekVolume[];
   dailyVolume: DayVolume[];
-  aerobicOutlook?: AerobicOutlook | null;
   anchor?: AnchorInfo | null;
   efforts?: EffortInfo[];
   skippedTests?: SkippedTestInfo[];
@@ -790,6 +799,39 @@ export async function logDxaScan(
 
 export async function deleteDxaScan(id: string): Promise<void> {
   const response = await fetch(`/api/fitness/dxa-scans/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text());
+  }
+}
+
+/** One measured resting metabolic rate. */
+export interface RestingRate {
+  id: string;
+  date: string;
+  kcalPerDay: number;
+}
+
+export const fetchRestingRates = () =>
+  get<RestingRate[]>("/api/fitness/resting-rates");
+
+export async function logRestingRate(
+  date: string,
+  kcalPerDay: number,
+): Promise<void> {
+  const response = await fetch("/api/fitness/resting-rates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date, kcalPerDay }),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text());
+  }
+}
+
+export async function deleteRestingRate(id: string): Promise<void> {
+  const response = await fetch(`/api/fitness/resting-rates/${id}`, {
     method: "DELETE",
   });
   if (!response.ok) {
@@ -1445,7 +1487,7 @@ export function fetchGoals(signal?: AbortSignal): Promise<Goals> {
 /** Where the browser goes to grant OneDrive; a full navigation, not a fetch. */
 export const oneDriveConnectUrl = "/api/fitness/onedrive/connect";
 
-/** The plan a filing forecasts, from the Training tab's mileage build. */
+/** The plan a filing forecasts, as the Training tab's calendar holds it. */
 export interface FilingPlanRequest {
   name: string;
   startHours: number;

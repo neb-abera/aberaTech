@@ -74,17 +74,29 @@ public static class CalendarAdminEndpoints
 
     private static async Task<IResult> StatusAsync(
         SchedulingDbContext database,
+        GoogleCalendarBusySource google,
         CancellationToken cancellationToken)
     {
         var credential = await database.HostCalendarCredentials
             .AsNoTracking()
             .FirstOrDefaultAsync(cancellationToken);
 
+        var problem = credential is null ? null : await google.ProblemAsync(credential, cancellationToken);
+
         return Results.Ok(new
         {
             connected = credential is not null,
             email = credential?.ConnectedEmail,
             calendarId = credential?.CalendarId,
+            // Why busy times are not being read, or null while they are. The
+            // booking page goes on offering times, so this is where the host
+            // learns that some of them may clash.
+            problem = problem switch
+            {
+                CalendarProblem.Refused => "refused",
+                CalendarProblem.Unreadable => "unreadable",
+                _ => null
+            },
             // False for a credential stored before the events scope was
             // requested. The remedy is shown by the admin page: disconnect and
             // connect again, which asks for the fuller grant.

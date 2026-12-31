@@ -122,7 +122,24 @@ public static class SmsReceiptEndpoint
                     : $"Twilio reported {reported} with error {error}.";
                 message.SentAt = null;
 
-                var next = DeliveryPolicy.NextAttemptAt(message.Attempts, now);
+                // The codes that settle it, read as the dispatcher reads them
+                // when Twilio refuses at once. A landline stays a landline, and
+                // a number that replied STOP is remembered.
+                var code = int.TryParse(error, out var parsed) ? parsed : (int?)null;
+                var (kind, reason) = TwilioFailure.Classify(code, httpStatus: null);
+                var permanent = kind == FailureKind.Permanent;
+                if (permanent)
+                {
+                    message.LastError = reason;
+                }
+
+                if (TwilioFailure.IsOptOut(code))
+                {
+                    await OutboxDispatcher.RecordOptOutAsync(
+                        database, message.ToPhoneE164, reason, now, cancellationToken);
+                }
+
+                var next = permanent ? null : DeliveryPolicy.NextAttemptAt(message.Attempts, now);
                 if (next is null)
                 {
                     message.State = DeliveryState.DeadLettered;

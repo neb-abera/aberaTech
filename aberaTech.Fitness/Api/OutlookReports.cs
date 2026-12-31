@@ -98,8 +98,7 @@ internal static class OutlookReports
             readings.Histories.ToDictionary(h => h.Key, h => (IReadOnlyList<DatedValue>)h.Value),
             today,
             ModelFactors.IsOn(row.DisabledFactors, ModelFactors.RaceWeight)
-            && row is { WeightPlanStartedOn: { } started, WeightPlanKgPerWeek: { } perWeek, GoalWeightKg: { } goalKg }
-                ? new WeightPlan(started, perWeek * BodyMass.PoundsPerKg, goalKg * BodyMass.PoundsPerKg)
+                ? FitnessReports.WeightPlanOf(row)
                 : null,
             row.DisabledFactors,
             alongside.Scale(compliance));
