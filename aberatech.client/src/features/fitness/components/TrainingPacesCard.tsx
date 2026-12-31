@@ -6,13 +6,14 @@ import Typography from "@mui/material/Typography";
 import { kmhFromSecPerKm, speedLabel } from "../../pace/core/scale";
 import type { Summary } from "../core/api";
 import { formatPace } from "../core/format";
-import { paceRows } from "../core/paceRows";
+import { bandEnds, paceRows } from "../core/paceRows";
 import { useInPart } from "./Part";
 import { beltPace, DEFAULT_GRADE_PERCENT } from "./TreadmillGradeCard";
 
 /**
  * The pace each kind of session should be run at, on the Calculators tab. The
  * rows and their order come from paceRows, the same as on the Training tab.
+ * Each band reads faster end first in min per km and in km/h, from bandEnds.
  * His logged lactate threshold pace follows T. It is a measurement, so it is
  * one pace and no band, and its caption says where it falls against T.
  */
@@ -53,11 +54,9 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
                 </>
               ) : (
                 <>
-                  {formatPace(row.slowSecPerKm)} to{" "}
-                  {formatPace(row.fastSecPerKm)}{" "}
+                  {bandEnds(row).map(formatPace).join(" to ")}{" "}
                   <Box component="span" sx={{ whiteSpace: "nowrap" }}>
-                    · {beltSpeed(row.slowSecPerKm)} to{" "}
-                    {beltSpeed(row.fastSecPerKm)} km/h
+                    · {bandEnds(row).map(beltSpeed).join(" to ")} km/h
                   </Box>
                 </>
               )}{" "}

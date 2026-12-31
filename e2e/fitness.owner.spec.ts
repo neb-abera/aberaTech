@@ -1299,6 +1299,20 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
     .filter({ hasText: "LT · Lactate threshold:" });
   await expect(lactate).toContainText(/5:40\/km · 10(\.\d)? km\/h/);
   await expect(lactate).toContainText(AGAINST_T_CAPTION);
+  // Each band reads faster end first here too, in min per km and in km/h,
+  // the same direction as the Training tab's table.
+  const lines = await list.locator("p").allTextContents();
+  const ranges = lines.flatMap((line) => {
+    const found = line.match(
+      /(\d+):(\d\d)\/km to (\d+):(\d\d)\/km · ([\d.]+) to ([\d.]+) km\/h/,
+    );
+    return found ? [found.slice(1).map(Number)] : [];
+  });
+  expect(ranges).toHaveLength(6);
+  for (const [min, sec, toMin, toSec, kmh, toKmh] of ranges) {
+    expect(min * 60 + sec).toBeLessThan(toMin * 60 + toSec);
+    expect(kmh).toBeGreaterThan(toKmh);
+  }
   await page.getByRole("button", { name: "Pace scale" }).click();
   const scale = page.locator('svg[aria-label^="Running pace scale"]');
   await expect(scale.getByText("Lactate threshold pace")).toBeVisible({
