@@ -520,7 +520,8 @@ test("the forecast's charts draw the chosen scheme's colors, light and dark", as
       };
     });
     expect(painted.cells).toBeGreaterThan(100);
-    expect(painted.labels).toBeGreaterThan(20);
+    // An empty database draws 17.
+    expect(painted.labels).toBeGreaterThan(10);
     // The slowest cell is nearly the card. The fastest stands off it.
     expect
       .soft(
@@ -541,6 +542,144 @@ test("the forecast's charts draw the chosen scheme's colors, light and dark", as
       .soft(painted.strays, `${mode} scheme: labels in another scheme's color`)
       .toEqual([]);
   }
+});
+
+/** Picks the scheme from the bar's menu, as a visitor does, with no reload. */
+async function pickScheme(page: Page, mode: "light" | "dark") {
+  await page.getByRole("button", { name: "Color scheme" }).first().click();
+  await page
+    .getByRole("menuitem", { name: mode === "light" ? "Light" : "Dark" })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-mui-color-scheme",
+    mode,
+  );
+}
+
+async function openRow(title: Locator) {
+  await expect(title).toBeVisible({ timeout: 15_000 });
+  if ((await title.getAttribute("aria-expanded")) === "false") {
+    await title.click();
+  }
+}
+
+/**
+ * Every fill and stroke the chart sets is one of the scheme's colors, as the
+ * engine paints it.
+ */
+async function expectSchemeColors(page: Page, mode: string, label: string) {
+  const chart = page.getByRole("img", { name: label, exact: true });
+  await expect(chart).toBeVisible({ timeout: 15_000 });
+  const paint = await chart.evaluate((svg) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("no 2d canvas");
+    // The browser parses the color, whatever syntax the style uses.
+    const parse = (css: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = "#000";
+      context.fillStyle = css;
+      context.fillRect(0, 0, 1, 1);
+      return Array.from(context.getImageData(0, 0, 1, 1).data);
+    };
+    const root = getComputedStyle(document.documentElement);
+    const scheme = [
+      "text-primary",
+      "text-secondary",
+      "text-disabled",
+      "primary-main",
+      "success-main",
+      "warning-main",
+      "divider",
+      "background-paper",
+    ].map((name) => parse(root.getPropertyValue(`--template-palette-${name}`)));
+    let marks = 0;
+    const strays = new Set<string>();
+    for (const mark of svg.querySelectorAll("*")) {
+      for (const paint of ["fill", "stroke"] as const) {
+        const set = mark.getAttribute(paint);
+        if (!set || set === "none" || set === "transparent") continue;
+        marks += 1;
+        const painted = getComputedStyle(mark)[paint];
+        const ink = parse(painted);
+        // A see-through color loses up to 3 of 255 a channel on the canvas.
+        if (!scheme.some((c) => c.every((v, i) => Math.abs(v - ink[i]) <= 3))) {
+          strays.add(`${mark.tagName} ${paint} ${painted}`);
+        }
+      }
+    }
+    return { marks, strays: [...strays] };
+  });
+  expect(paint.marks, `${label}: colors set`).toBeGreaterThan(2);
+  expect
+    .soft(paint.strays, `${mode} scheme, ${label}: another scheme's color`)
+    .toEqual([]);
+}
+
+// The charts the test above does not reach read the palette the same way. The
+// approach chart shows once the forecast solves for something other than the
+// race time.
+test("the approach chart draws the chosen scheme's colors, light and dark", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators&open=projection");
+  await page.getByRole("combobox", { name: "Solve for" }).click();
+  await page.getByRole("option", { name: "Weekly hours" }).click();
+  await openRow(page.getByRole("button", { name: "The approach" }));
+  for (const mode of ["light", "dark"] as const) {
+    await pickScheme(page, mode);
+    await expectSchemeColors(
+      page,
+      mode,
+      "Predicted race time over the coming months, with its 80% interval",
+    );
+  }
+});
+
+// The trends are empty with no activity on file, so the test brings a run and
+// removes it.
+test("the training trends' charts draw the chosen scheme's colors, light and dark", async ({
+  page,
+}, info) => {
+  const day = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+  const name = `E2E colors ${info.project.name}`;
+  await importRun(page, name, day);
+
+  await page.goto("/fitness?tab=training&open=trends");
+  const trends = page.getByRole("region", {
+    name: "This week and your trends",
+  });
+  await openRow(trends.getByRole("button", { name: /^Endurance/ }));
+  await openRow(trends.getByRole("button", { name: /^Training load/ }));
+  await openRow(trends.getByRole("button", { name: /^Easy pace at \d+ bpm/ }));
+  // The monthly chart waits for two months of runs, and opens on request.
+  const monthly = "Monthly median heart-rate-normalized pace, faster on top";
+  const anyway = trends.getByRole("button", { name: "Show anyway" });
+  await expect(
+    anyway.or(page.getByRole("img", { name: monthly, exact: true })),
+  ).toBeVisible({ timeout: 15_000 });
+  if (await anyway.isVisible()) await anyway.click();
+
+  for (const mode of ["light", "dark"] as const) {
+    await pickScheme(page, mode);
+    await trends.getByRole("button", { name: "Rolling" }).click();
+    await expectSchemeColors(
+      page,
+      mode,
+      "Rolling seven-day and 28-day endurance minutes",
+    );
+    await trends.getByRole("button", { name: "By week" }).click();
+    await expectSchemeColors(page, mode, "Weekly endurance minutes");
+    await expectSchemeColors(
+      page,
+      mode,
+      "Daily training load over the last 28 days",
+    );
+    await expectSchemeColors(page, mode, monthly);
+  }
+  await removeRun(page, name, day);
 });
 
 // A filing keeps what every model said today, read only, and shows it under

@@ -76,9 +76,8 @@ describe("a color drawn in script", () => {
     expect(reads(files, /\bpalette\.mode\b/g)).toEqual([]);
   });
 
-  it("reads theme.vars ?? theme outside the theme's own folder", () => {
-    const outside = files.filter((file) => !file.path.startsWith("theme/"));
-    expect(reads(outside, RAW_PALETTE, afterVarsChoice)).toEqual([]);
+  it("reads the palette off theme.vars ?? theme", () => {
+    expect(reads(files, RAW_PALETTE, afterVarsChoice)).toEqual([]);
   });
 
   it("catches each way to write the read, and passes the two that follow the scheme", () => {
