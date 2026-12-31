@@ -1237,6 +1237,19 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
     "LT is the lactate threshold pace you logged from your test, on the Data tab.",
   );
   await expect(card).toContainText(AGAINST_T_NOTE);
+  // Every speed is to one decimal, as a treadmill shows it, and so is the
+  // VDOT. The Calculators tab prints the same strings, checked below.
+  const trainingSpeeds = await table
+    .locator("tbody tr td:last-child")
+    .allTextContents();
+  expect(trainingSpeeds).toHaveLength(7);
+  for (const speed of trainingSpeeds) {
+    expect(speed).toMatch(/^\d{1,2}\.\d( to \d{1,2}\.\d)?$/);
+  }
+  const trainingVdot = /VDOT today, (\d+\.\d),/.exec(
+    (await card.textContent()) ?? "",
+  )?.[1];
+  expect(trainingVdot).toBeTruthy();
   // Seven rows still fit a phone's width.
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 812 });
@@ -1274,8 +1287,18 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
   const lactate = list
     .locator("p")
     .filter({ hasText: "LT · Lactate threshold:" });
-  await expect(lactate).toContainText(/5:40\/km · 10(\.\d)? km\/h/);
+  await expect(lactate).toContainText(/5:40\/km · 10\.\d km\/h/);
   await expect(lactate).toContainText(AGAINST_T_CAPTION);
+  // Neb, 2026-12-31: "fix the rounding mismatches too". This tab dropped the
+  // ".0" of a whole speed and named the VDOT to no decimal.
+  const listed = await list
+    .locator("p")
+    .filter({ has: page.locator("strong") })
+    .allTextContents();
+  expect(
+    listed.map((line) => / · ([\d.]+(?: to [\d.]+)?) km\/h/.exec(line)?.[1]),
+  ).toEqual(trainingSpeeds);
+  await expect(list).toContainText(`from your current VDOT ${trainingVdot}.`);
   await page.getByRole("button", { name: "Pace scale" }).click();
   const scale = page.locator('svg[aria-label^="Running pace scale"]');
   await expect(scale.getByText("Lactate threshold pace")).toBeVisible({

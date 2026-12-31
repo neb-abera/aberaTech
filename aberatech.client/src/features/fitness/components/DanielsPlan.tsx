@@ -50,7 +50,7 @@ import {
 } from "../core/runPlan";
 import { useInPart } from "./Part";
 import {
-  beltPace,
+  beltKmh,
   COST_RATIO,
   DEFAULT_GRADE_PERCENT,
 } from "./TreadmillGradeCard";
@@ -224,11 +224,6 @@ function Plan({
 function minutes(seconds: number): string {
   const whole = Math.round(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
-
-/** The belt speed at an incline that costs the same as a road pace. */
-function beltKmh(secPerKm: number, gradePercent: number): string {
-  return (3600 / beltPace(secPerKm, gradePercent)).toFixed(1);
 }
 
 /** "Treadmill at 1% incline, km/h", the head of a speed column. */

@@ -42,7 +42,7 @@ describe("TrainingPacesCard", () => {
 
   it("follows the saved incline, 0% included", () => {
     render(<TrainingPacesCard summary={summary(2)} />);
-    screen.getByText(/7\.6 to 9 km\/h/);
+    screen.getByText(/7\.6 to 9\.0 km\/h/);
     screen.getByText(/treadmill speed at 2% incline/);
     cleanup();
 
@@ -57,7 +57,7 @@ describe("TrainingPacesCard", () => {
     render(<TrainingPacesCard summary={summary(1)} />);
     const line = screen.getByText("Mod · Moderate:").closest("p");
     expect(line?.textContent).toContain("6:29/km to 6:22/km");
-    expect(line?.textContent).toContain("8.9 to 9 km/h");
+    expect(line?.textContent).toContain("8.9 to 9.0 km/h");
   });
 
   it("gives his logged LT pace with its treadmill speed at the saved incline", () => {
