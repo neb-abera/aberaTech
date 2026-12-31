@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Durability } from "../../core/api";
@@ -55,4 +56,37 @@ describe("LoadTrend", () => {
 
     expect(screen.getByText(/needs 4 weeks of log/)).toBeTruthy();
   });
+
+  // An accent's main shade is a line's color. As 12 px words on the light
+  // page success.main measured 2.36 to 1 and warning.main 2.72 to 1 on
+  // 2026-12-31, under the 4.5 to 1 that WCAG 2.2 asks of small text.
+  it.each([
+    [1.0, "in the safe band", "success"],
+    [1.4, "ramping", "warning"],
+    [0.5, "well below your usual", "warning"],
+    [1.6, "spike", "error"],
+  ] as const)(
+    "writes a ratio of %s (%s) in the %s accent's dark shade on light and its light shade on dark",
+    (acwr, label, accent) => {
+      const shades = {
+        light: "rgb(1, 2, 3)",
+        main: "rgb(4, 5, 6)",
+        dark: "rgb(7, 8, 9)",
+      };
+      for (const mode of ["light", "dark"] as const) {
+        render(
+          <ThemeProvider
+            theme={createTheme({ palette: { mode, [accent]: shades } })}
+          >
+            <LoadTrend durability={{ ...durability, acwr }} />
+          </ThemeProvider>,
+        );
+        const verdict = screen.getByText(new RegExp(`, ${label}$`));
+        expect(getComputedStyle(verdict).color).toBe(
+          mode === "light" ? shades.dark : shades.light,
+        );
+        cleanup();
+      }
+    },
+  );
 });

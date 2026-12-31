@@ -434,91 +434,96 @@ test("the forecast's charts draw the chosen scheme's colors, light and dark", as
         mode === "light" ? /^Darker is faster\./ : /^Brighter is faster\./,
       );
 
-    const painted = await field.first().evaluate((svg) => {
-      type Rgba = [number, number, number, number];
-      const canvas = document.createElement("canvas");
-      canvas.width = 1;
-      canvas.height = 1;
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      if (!context) throw new Error("no 2d canvas");
-      // The browser parses the color, whatever syntax the style uses.
-      const parse = (css: string): Rgba => {
-        context.clearRect(0, 0, 1, 1);
-        context.fillStyle = "#000";
-        context.fillStyle = css;
-        context.fillRect(0, 0, 1, 1);
-        const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
-        return [r, g, b, a / 255];
-      };
-      const over = (top: Rgba, under: Rgba): Rgba => [
-        top[0] * top[3] + under[0] * (1 - top[3]),
-        top[1] * top[3] + under[1] * (1 - top[3]),
-        top[2] * top[3] + under[2] * (1 - top[3]),
-        1,
-      ];
-      const luminance = ([r, g, b]: Rgba) => {
-        const linear = (c: number) => {
-          const v = c / 255;
-          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    const painted = await field.first().evaluate(
+      (svg, shade) => {
+        type Rgba = [number, number, number, number];
+        const canvas = document.createElement("canvas");
+        canvas.width = 1;
+        canvas.height = 1;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) throw new Error("no 2d canvas");
+        // The browser parses the color, whatever syntax the style uses.
+        const parse = (css: string): Rgba => {
+          context.clearRect(0, 0, 1, 1);
+          context.fillStyle = "#000";
+          context.fillStyle = css;
+          context.fillRect(0, 0, 1, 1);
+          const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+          return [r, g, b, a / 255];
         };
-        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-      };
-      const root = getComputedStyle(document.documentElement);
-      const scheme = (name: string) =>
-        parse(root.getPropertyValue(`--template-palette-${name}`));
+        const over = (top: Rgba, under: Rgba): Rgba => [
+          top[0] * top[3] + under[0] * (1 - top[3]),
+          top[1] * top[3] + under[1] * (1 - top[3]),
+          top[2] * top[3] + under[2] * (1 - top[3]),
+          1,
+        ];
+        const luminance = ([r, g, b]: Rgba) => {
+          const linear = (c: number) => {
+            const v = c / 255;
+            return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+        };
+        const root = getComputedStyle(document.documentElement);
+        const scheme = (name: string) =>
+          parse(root.getPropertyValue(`--template-palette-${name}`));
 
-      // What is behind the field: the page color, then each box around it.
-      let card = scheme("background-default");
-      const around: Element[] = [];
-      for (let el = svg.parentElement; el; el = el.parentElement) {
-        around.unshift(el);
-      }
-      for (const el of around) {
-        card = over(parse(getComputedStyle(el).backgroundColor), card);
-      }
-      // A cell's share of blue is in its fill: 86% at the fastest, 12% at
-      // the slowest.
-      const cells = [...svg.querySelectorAll("rect")].flatMap((rect) => {
-        const share = /(\d+)%/.exec(rect.getAttribute("fill") ?? "");
-        return share ? [{ rect, share: Number(share[1]) }] : [];
-      });
-      cells.sort((a, b) => a.share - b.share);
-      const light = (rect: Element) =>
-        luminance(over(parse(getComputedStyle(rect).fill), card));
-
-      // Every label on every chart of the page is one of the scheme's
-      // colors, as the page's own variables give them.
-      const allowed = [
-        "text-primary",
-        "text-secondary",
-        "text-disabled",
-        "primary-main",
-        "success-main",
-        "warning-main",
-      ].map(scheme);
-      const strays = new Set<string>();
-      for (const text of document.querySelectorAll("svg text")) {
-        const ink = parse(getComputedStyle(text).fill);
-        const known = allowed.some(
-          (color) =>
-            color.slice(0, 3).every((c, i) => Math.abs(c - ink[i]) <= 1) &&
-            Math.abs(color[3] - ink[3]) <= 0.01,
-        );
-        if (!known) {
-          strays.add(
-            `${text.closest("svg")?.getAttribute("aria-label")}: ${getComputedStyle(text).fill}`,
-          );
+        // What is behind the field: the page color, then each box around it.
+        let card = scheme("background-default");
+        const around: Element[] = [];
+        for (let el = svg.parentElement; el; el = el.parentElement) {
+          around.unshift(el);
         }
-      }
-      return {
-        cells: cells.length,
-        slowest: light(cells[0].rect),
-        fastest: light(cells[cells.length - 1].rect),
-        card: luminance(card),
-        labels: document.querySelectorAll("svg text").length,
-        strays: [...strays],
-      };
-    });
+        for (const el of around) {
+          card = over(parse(getComputedStyle(el).backgroundColor), card);
+        }
+        // A cell's share of blue is in its fill: 86% at the fastest, 12% at
+        // the slowest.
+        const cells = [...svg.querySelectorAll("rect")].flatMap((rect) => {
+          const share = /(\d+)%/.exec(rect.getAttribute("fill") ?? "");
+          return share ? [{ rect, share: Number(share[1]) }] : [];
+        });
+        cells.sort((a, b) => a.share - b.share);
+        const light = (rect: Element) =>
+          luminance(over(parse(getComputedStyle(rect).fill), card));
+
+        // Every label on every chart of the page is one of the scheme's
+        // colors, as the page's own variables give them. An accent word is
+        // the accent's dark shade on the light page and its light shade on the
+        // dark one (AccentWord.tsx).
+        const allowed = [
+          "text-primary",
+          "text-secondary",
+          "text-disabled",
+          `primary-${shade}`,
+          `success-${shade}`,
+          `warning-${shade}`,
+        ].map(scheme);
+        const strays = new Set<string>();
+        for (const text of document.querySelectorAll("svg text")) {
+          const ink = parse(getComputedStyle(text).fill);
+          const known = allowed.some(
+            (color) =>
+              color.slice(0, 3).every((c, i) => Math.abs(c - ink[i]) <= 1) &&
+              Math.abs(color[3] - ink[3]) <= 0.01,
+          );
+          if (!known) {
+            strays.add(
+              `${text.closest("svg")?.getAttribute("aria-label")}: ${getComputedStyle(text).fill}`,
+            );
+          }
+        }
+        return {
+          cells: cells.length,
+          slowest: light(cells[0].rect),
+          fastest: light(cells[cells.length - 1].rect),
+          card: luminance(card),
+          labels: document.querySelectorAll("svg text").length,
+          strays: [...strays],
+        };
+      },
+      mode === "light" ? "dark" : "light",
+    );
     expect(painted.cells).toBeGreaterThan(100);
     // An empty database draws 17.
     expect(painted.labels).toBeGreaterThan(10);
@@ -643,6 +648,9 @@ test("the approach chart draws the chosen scheme's colors, light and dark", asyn
 test("the training trends' charts draw the chosen scheme's colors, light and dark", async ({
   page,
 }, info) => {
+  // WebKit took 29.5 s here on 2026-12-31 with other jobs on the machine,
+  // against 3.5 s on Chromium. The default limit is 30 s.
+  test.setTimeout(90_000);
   const day = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
   const name = `E2E colors ${info.project.name}`;
   await importRun(page, name, day);
@@ -678,6 +686,212 @@ test("the training trends' charts draw the chosen scheme's colors, light and dar
       "Daily training load over the last 28 days",
     );
     await expectSchemeColors(page, mode, monthly);
+  }
+  await removeRun(page, name, day);
+});
+
+/**
+ * Every word the chart draws is 4.5 to 1 or more against what the engine
+ * paints behind it. A chart that leaves out one of the `named` words fails, so
+ * no chart passes for lack of its accent labels.
+ */
+async function expectReadableWords(
+  chart: Locator,
+  about: string,
+  named: RegExp[] = [],
+) {
+  await expect(chart).toBeVisible({ timeout: 15_000 });
+  const words = await chart.evaluate((svg) => {
+    type Rgba = [number, number, number, number];
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("no 2d canvas");
+    // The browser parses the color, whatever syntax the style uses.
+    const parse = (css: string): Rgba => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = "#000";
+      context.fillStyle = css;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const over = (top: Rgba, under: Rgba): Rgba => [
+      top[0] * top[3] + under[0] * (1 - top[3]),
+      top[1] * top[3] + under[1] * (1 - top[3]),
+      top[2] * top[3] + under[2] * (1 - top[3]),
+      1,
+    ];
+    const luminance = ([r, g, b]: Rgba) => {
+      const linear = (c: number) => {
+        const v = c / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    };
+    // An element's opacity with every ancestor's, up to the chart.
+    const opacity = (el: Element) => {
+      let all = 1;
+      for (
+        let at: Element | null = el;
+        at && at !== svg.parentElement;
+        at = at.parentElement
+      ) {
+        all *= Number.parseFloat(getComputedStyle(at).opacity);
+      }
+      return all;
+    };
+    const root = getComputedStyle(document.documentElement);
+    const page = parse(
+      root.getPropertyValue("--template-palette-background-default"),
+    );
+    const found: { said: string; ratio: number }[] = [];
+    for (const text of svg.querySelectorAll("text")) {
+      const said = (text.textContent ?? "").trim();
+      if (!said) continue;
+      text.scrollIntoView({ block: "center", inline: "center" });
+      const box = text.getBoundingClientRect();
+      if (box.width === 0) continue;
+      // What the engine painted under the word's middle, lowest first.
+      const stack = document.elementsFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      const at = stack.findIndex((el) => el.closest("text") === text);
+      let behind = page;
+      for (const el of stack.slice(at + 1).reverse()) {
+        const style = getComputedStyle(el);
+        let paint: Rgba;
+        if (el instanceof SVGGeometryElement) {
+          paint = parse(style.fill === "none" ? "transparent" : style.fill);
+          paint[3] *= Number.parseFloat(style.fillOpacity) * opacity(el);
+        } else if (el instanceof SVGElement) {
+          continue;
+        } else {
+          paint = parse(style.backgroundColor);
+        }
+        behind = over(paint, behind);
+      }
+      const style = getComputedStyle(text);
+      const ink = parse(style.fill);
+      ink[3] *= Number.parseFloat(style.fillOpacity) * opacity(text);
+      const [light, dark] = [
+        luminance(over(ink, behind)),
+        luminance(behind),
+      ].sort((a, b) => b - a);
+      found.push({ said, ratio: (light + 0.05) / (dark + 0.05) });
+    }
+    return found;
+  });
+  expect(words.length, `${about}: words drawn`).toBeGreaterThan(0);
+  for (const name of named) {
+    expect(
+      words.some((word) => name.test(word.said)),
+      `${about}: draws ${name}`,
+    ).toBe(true);
+  }
+  expect
+    .soft(
+      [
+        ...new Set(
+          words
+            .filter((word) => word.ratio < 4.5)
+            .map((word) => `${word.said}: ${word.ratio.toFixed(2)} to 1`),
+        ),
+      ],
+      `${about}: words under 4.5 to 1`,
+    )
+    .toEqual([]);
+}
+
+// The scheme's main accent is a line's color. As 11 px words on 2026-12-31 it
+// measured 2.72 to 1 for "target" and 4.04 to 1 for the seven-day label on
+// the light page, under the 4.5 to 1 that WCAG 2.2 asks of small text.
+test("every word on the forecast's charts stands out from the page, light and dark", async ({
+  page,
+}) => {
+  // WebKit took 23.9 s here on 2026-12-31 with other jobs on the machine.
+  test.setTimeout(90_000);
+  await page.goto("/fitness?tab=calculators&open=projection");
+  // The forecast opens solving for the race time, which draws the fitness
+  // curve. Solving for a factor replaces it with the target's line.
+  for (const mode of ["light", "dark"] as const) {
+    await pickScheme(page, mode);
+    await expectReadableWords(
+      page.locator('svg[aria-label^="Projected VDOT over the coming months"]'),
+      `${mode} scheme, projected fitness`,
+    );
+  }
+  await page.getByRole("combobox", { name: "Solve for" }).click();
+  await page.getByRole("option", { name: "Weekly hours" }).click();
+  for (const part of ["Where the time goes", "Two at once", "The approach"]) {
+    await openRow(page.getByRole("button", { name: part }));
+  }
+  for (const mode of ["light", "dark"] as const) {
+    await pickScheme(page, mode);
+    await expectReadableWords(
+      page.locator('svg[aria-label^="Race time moved by each factor"]'),
+      `${mode} scheme, where the time goes`,
+    );
+    await expectReadableWords(
+      page.locator('svg[aria-label$="with the line that hits the target"]'),
+      `${mode} scheme, two at once`,
+      [/^target \d+:\d\d$/],
+    );
+    await expectReadableWords(
+      page.locator('svg[aria-label$="with its 80% interval"]'),
+      `${mode} scheme, the approach`,
+      [/^target$/],
+    );
+  }
+});
+
+test("every word on the training trends' charts stands out from the page, light and dark", async ({
+  page,
+}, info) => {
+  // WebKit ran out of the default 30 s here on 2026-12-31 with other jobs on
+  // the machine, while it removed its run.
+  test.setTimeout(90_000);
+  const day = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+  const name = `E2E words ${info.project.name}`;
+  await importRun(page, name, day);
+
+  await page.goto("/fitness?tab=training&open=trends");
+  const trends = page.getByRole("region", {
+    name: "This week and your trends",
+  });
+  await openRow(trends.getByRole("button", { name: /^Endurance/ }));
+  await openRow(trends.getByRole("button", { name: /^Training load/ }));
+  await openRow(trends.getByRole("button", { name: /^Easy pace at \d+ bpm/ }));
+  // The monthly chart waits for two months of runs, and opens on request.
+  const monthly = "Monthly median heart-rate-normalized pace, faster on top";
+  const anyway = trends.getByRole("button", { name: "Show anyway" });
+  await expect(
+    anyway.or(page.getByRole("img", { name: monthly, exact: true })),
+  ).toBeVisible({ timeout: 15_000 });
+  if (await anyway.isVisible()) await anyway.click();
+
+  const chart = (label: string) =>
+    page.getByRole("img", { name: label, exact: true });
+  for (const mode of ["light", "dark"] as const) {
+    await pickScheme(page, mode);
+    await trends.getByRole("button", { name: "Rolling" }).click();
+    await expectReadableWords(
+      chart("Rolling seven-day and 28-day endurance minutes"),
+      `${mode} scheme, rolling minutes`,
+      [/^7 d \d+m$/],
+    );
+    await trends.getByRole("button", { name: "By week" }).click();
+    await expectReadableWords(
+      chart("Weekly endurance minutes"),
+      `${mode} scheme, weekly minutes`,
+    );
+    await expectReadableWords(
+      chart("Daily training load over the last 28 days"),
+      `${mode} scheme, training load`,
+    );
+    await expectReadableWords(chart(monthly), `${mode} scheme, monthly pace`);
   }
   await removeRun(page, name, day);
 });

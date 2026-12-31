@@ -1,4 +1,5 @@
 import { useTheme } from "@mui/material/styles";
+import AccentWord from "../../../components/AccentWord";
 import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
 import type { ProjectionPoint } from "../core/api";
 import { formatSeconds } from "../core/format";
@@ -113,14 +114,14 @@ export default function FanChart({
             stroke={palette.warning.main}
             strokeDasharray="4 4"
           />
-          <text
+          <AccentWord
+            accent="warning"
             x={WIDTH - MARGIN.right + 6}
             y={y(targetSeconds) + 4}
             fontSize={11}
-            fill={palette.warning.main}
           >
             target
-          </text>
+          </AccentWord>
         </g>
       )}
 

@@ -1,4 +1,5 @@
 import { useTheme } from "@mui/material/styles";
+import AccentWord from "../../../components/AccentWord";
 import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
 import type {
   AerobicPoint,
@@ -304,14 +305,14 @@ export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
         strokeDasharray="2 3"
       />
       {seven[last] !== null && (
-        <text
+        <AccentWord
+          accent="primary"
           x={WIDTH - MARGIN.right + 6}
           y={y(seven[last] ?? 0) + 4}
           fontSize={11}
-          fill={palette.primary.main}
         >
           7 d {Math.round(seven[last] ?? 0)}m
-        </text>
+        </AccentWord>
       )}
       <HoverReadout
         width={WIDTH}
@@ -447,14 +448,14 @@ export function ProjectionChart({
             stroke={palette.success.main}
             strokeDasharray="8 4"
           />
-          <text
+          <AccentWord
+            accent="success"
             x={WIDTH - MARGIN.right + 6}
             y={y(reclaimVdot) + 4}
             fontSize={11}
-            fill={palette.success.main}
           >
             past peak {reclaimVdot.toFixed(1)}
-          </text>
+          </AccentWord>
         </g>
       )}
       {goals.map((goal) => (
@@ -467,14 +468,14 @@ export function ProjectionChart({
             stroke={palette.warning.main}
             strokeDasharray="5 4"
           />
-          <text
+          <AccentWord
+            accent="warning"
             x={WIDTH - MARGIN.right + 6}
             y={y(goal.vdot) + 4}
             fontSize={11}
-            fill={palette.warning.main}
           >
             {goal.label}
-          </text>
+          </AccentWord>
         </g>
       ))}
       <path

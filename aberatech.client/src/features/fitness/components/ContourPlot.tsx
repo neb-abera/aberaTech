@@ -1,4 +1,5 @@
 import { useTheme } from "@mui/material/styles";
+import AccentWord from "../../../components/AccentWord";
 import HoverReadout from "../../../components/HoverReadout";
 import type { FactorName, SurfaceResult } from "../core/api";
 import { formatSeconds } from "../core/format";
@@ -276,14 +277,14 @@ export default function ContourPlot({
         {formatSeconds(slowest)}
       </text>
       {surface.targetSeconds !== null && (
-        <text
+        <AccentWord
+          accent="warning"
           x={WIDTH - MARGIN.right + 10}
           y={HEIGHT / 2}
           fontSize={11}
-          fill={palette.warning.main}
         >
           target {formatSeconds(surface.targetSeconds)}
-        </text>
+        </AccentWord>
       )}
       <HoverReadout
         axis="xy"
