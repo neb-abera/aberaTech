@@ -1,4 +1,8 @@
 
 # cargo-vet audits file
 
-[audits]
+[[audits.windows-link]]
+who = "Neb Abera <29741322+neb-abera@users.noreply.github.com>"
+criteria = "safe-to-deploy"
+delta = "0.2.1 -> 0.101.0"
+notes = "Source diff read by a Claude Code session at Neb's request. One no_std file of macro_rules that expand to extern declarations. No build script, no proc macro, no dependencies, no code that runs on its own. New: an ordinal import form, unsafe extern blocks for edition 2024, and a type alias per function."

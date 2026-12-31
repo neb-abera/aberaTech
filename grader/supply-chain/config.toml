@@ -295,7 +295,7 @@ version = "0.3.18"
 criteria = "safe-to-deploy"
 
 [[exemptions.mio]]
-version = "1.2.4"
+version = "1.2.6"
 criteria = "safe-to-deploy"
 
 [[exemptions.once_cell]]
@@ -511,7 +511,7 @@ version = "0.8.5"
 criteria = "safe-to-deploy"
 
 [[exemptions.tokio]]
-version = "1.54.2"
+version = "1.55.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.tokio-macros]]
