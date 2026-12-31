@@ -15,6 +15,7 @@ export default function PaceScaleCard({ summary }: { summary: Summary }) {
     fieldTests: summary.fieldTests,
     efforts: summary.efforts ?? [],
     trainingPaces: summary.trainingPaces,
+    ltSecPerKm: summary.settings.ltSecondsPerKm,
   });
 
   return (
@@ -38,8 +39,8 @@ export default function PaceScaleCard({ summary }: { summary: Summary }) {
         Faster is higher. Bold paces are the anchors to memorize. The gray band
         is a typical gym treadmill’s top speed, 20 to 25 km/h. My marks come
         from the fitness console: the newest aerobic threshold test, the three
-        newest races or AFT 2-miles, and the training paces it sets from them.
-        Records are men’s, as of 2026.
+        newest races or AFT 2-miles, the training paces it sets from them, and
+        the lactate threshold pace I logged. Records are men’s, as of 2026.
       </Typography>
     </Stack>
   );

@@ -3,13 +3,16 @@ import {
   clock,
   geometry,
   kmhFromSecPerKm,
+  LABEL_GAP,
   mph,
+  ownLabelYs,
   ownMarks,
   paces,
   records,
   secPerMileFromSecPerKm,
   speedLabel,
   spread,
+  treadmillLabelY,
   y,
 } from "../scale";
 
@@ -55,6 +58,42 @@ describe("spread", () => {
 
   it("pulls the last labels back up when they would run off the bottom", () => {
     expect(spread([100, 110], 34, 120)).toEqual([86, 120]);
+  });
+
+  it("runs past the bottom when the top label would rise above the floor", () => {
+    expect(spread([100, 110], 34, 120, 90)).toEqual([90, 124]);
+    expect(spread([100, 110], 34, 200, 90)).toEqual([100, 134]);
+  });
+});
+
+describe("ownLabelYs", () => {
+  const stack = (count: number) =>
+    // Paces from 4:30 to 7:30 /km, fastest first, as his marks are.
+    ownLabelYs(
+      Array.from({ length: count }, (_, i) => ({
+        kmh: kmhFromSecPerKm(270 + (180 * i) / (count - 1)),
+        title: `Mark ${i}`,
+        detail: "",
+      })),
+    );
+
+  it("keeps eight marks on the scale, the last at its foot", () => {
+    const ys = stack(8);
+    expect(ys[7]).toBe(geometry.bottom - 8);
+    expect(ys[0]).toBe(geometry.bottom - 8 - 7 * LABEL_GAP);
+  });
+
+  it("keeps the top label clear of the treadmill band's label", () => {
+    // Ten marks, with Mod and the LT pace, reached the treadmill label and
+    // the top leader ran through its letters. The treadmill label's two
+    // lines end 15 units under its y, and a mark's title starts 13 above
+    // its own.
+    for (const count of [9, 10, 11, 12]) {
+      const ys = stack(count);
+      expect(ys[0]).toBeGreaterThanOrEqual(treadmillLabelY + 28);
+      for (let i = 1; i < ys.length; i++)
+        expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(LABEL_GAP);
+    }
   });
 });
 
@@ -118,6 +157,21 @@ describe("ownMarks", () => {
     expect(marks[0].detail).toBe("5:13 /km · 8:25 /mi");
     expect(marks[1].detail).toBe("6:40 to 6:00 /km · 10:44 to 9:39 /mi");
     expect(marks[2].detail).toBe("8:17 /km · 13:20 /mi · 159 bpm");
+  });
+
+  it("draws his logged lactate threshold pace as a point", () => {
+    // Neb, 2026-12-31: "add my lactate threshold pace also".
+    const marks = ownMarks({
+      fieldTests: [],
+      efforts: [],
+      trainingPaces: [],
+      ltSecPerKm: 340,
+    });
+    expect(marks).toHaveLength(1);
+    expect(marks[0].title).toBe("Lactate threshold pace");
+    expect(marks[0].detail).toBe("5:40 /km · 9:07 /mi");
+    expect(marks[0].slowKmh).toBeUndefined();
+    expect(marks[0].kmh).toBeCloseTo(3600 / 340, 6);
   });
 
   it("draws nothing when the console has nothing", () => {

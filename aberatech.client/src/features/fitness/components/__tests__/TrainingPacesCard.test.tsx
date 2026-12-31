@@ -6,9 +6,12 @@ import TrainingPacesCard from "../TrainingPacesCard";
 
 afterEach(cleanup);
 
-const summary = (treadmillGradePercent: number | null) =>
+const summary = (
+  treadmillGradePercent: number | null,
+  ltSecondsPerKm: number | null = null,
+) =>
   ({
-    settings: { startVdot: 38, treadmillGradePercent },
+    settings: { startVdot: 38, treadmillGradePercent, ltSecondsPerKm },
     trainingPaces: [
       {
         zone: "E",
@@ -16,6 +19,13 @@ const summary = (treadmillGradePercent: number | null) =>
         purpose: "aerobic base",
         fastSecPerKm: 366,
         slowSecPerKm: 437,
+      },
+      {
+        zone: "Mod",
+        name: "Moderate",
+        purpose: "steady runs",
+        fastSecPerKm: 382,
+        slowSecPerKm: 389,
       },
     ],
   }) as unknown as Summary;
@@ -38,5 +48,35 @@ describe("TrainingPacesCard", () => {
     render(<TrainingPacesCard summary={summary(0)} />);
     expect(screen.getByText(/8\.2 to 9\.8 km\/h/)).toBeTruthy();
     screen.getByText(/treadmill speed at 0% incline/);
+  });
+
+  it("lists the Mod pace the server sends, with its treadmill speed", () => {
+    // Neb, 2026-12-31: "add the MOD pace ... on the plan and calculator
+    // portions, and add my lactate threshold pace also".
+    render(<TrainingPacesCard summary={summary(1)} />);
+    const line = screen.getByText("Mod · Moderate:").closest("p");
+    expect(line?.textContent).toContain("6:29/km to 6:22/km");
+    expect(line?.textContent).toContain("8.9 to 9 km/h");
+  });
+
+  it("gives his logged LT pace with its treadmill speed at the saved incline", () => {
+    render(<TrainingPacesCard summary={summary(1, 340)} />);
+    const line = screen.getByText("LT · Lactate threshold:").closest("p");
+    expect(line?.textContent).toContain("5:40/km");
+    expect(line?.textContent).toContain("10.1 km/h");
+    expect(line?.textContent).toContain(
+      "the pace you logged from your test, on the Data tab",
+    );
+    cleanup();
+
+    render(<TrainingPacesCard summary={summary(0, 340)} />);
+    expect(
+      screen.getByText("LT · Lactate threshold:").closest("p")?.textContent,
+    ).toContain("10.6 km/h");
+  });
+
+  it("leaves the LT line out when no LT pace is logged", () => {
+    render(<TrainingPacesCard summary={summary(1)} />);
+    expect(screen.queryByText("LT · Lactate threshold:")).toBe(null);
   });
 });

@@ -19,7 +19,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
-import type { Summary } from "../core/api";
+import type { Summary, TrainingPace } from "../core/api";
 import { basisOf } from "../core/basis";
 import { formatPace } from "../core/format";
 import {
@@ -30,19 +30,29 @@ import {
   localToday,
   type PlannedRun,
   type PlannedSet,
+  type PlannedStep,
   type PlanWeek,
   paceLabel,
+  planIncline,
   planLevels,
   planPaces,
   planWeeks,
+  qualityOf,
   type RunPlan,
   shortDay,
   speedLabel,
   speedName,
+  stepIncline,
   stepLabel,
   treadmillSpeeds,
   weekFor,
 } from "../core/runPlan";
+import { useInPart } from "./Part";
+import {
+  beltPace,
+  COST_RATIO,
+  DEFAULT_GRADE_PERCENT,
+} from "./TreadmillGradeCard";
 
 const NOTION_PLAN = "https://app.notion.com/p/4453731a4cfa81cbb792e4d4b2249f8c";
 
@@ -80,7 +90,13 @@ function useToday(): string {
  * The Daniels plan: what to run today, then the week, with no taps. It is
  * read live from the intervals.icu calendar, which also feeds the watch.
  * Time leads, the treadmill speed follows, and distance is an estimate.
- * Neb, 2026-12-29.
+ * Neb, 2026-12-29. On the Training tab it sits in the section box every
+ * other section has, which carries its title (Neb, 2026-12-30).
+ *
+ * Every treadmill speed is at his incline, 1%, and says so. The pace beside
+ * it is the road and track pace, unchanged. A quality session carries
+ * Daniels' Q1 to Q3 label, and a day with no run gives his E day rule in
+ * place of "rest" (Neb, 2026-12-30).
  */
 export default function DanielsPlan({
   plan,
@@ -93,12 +109,18 @@ export default function DanielsPlan({
 }) {
   const today = useToday();
   const heading = React.useId();
+  const inPart = useInPart();
 
   return (
-    <Box component="section" aria-labelledby={heading}>
-      <Typography id={heading} variant="h6" component="h2" sx={{ mb: 1 }}>
-        Daniels plan
-      </Typography>
+    <Box
+      component={inPart ? "div" : "section"}
+      aria-labelledby={inPart ? undefined : heading}
+    >
+      {!inPart && (
+        <Typography id={heading} variant="h6" component="h2" sx={{ mb: 1 }}>
+          Daniels plan
+        </Typography>
+      )}
       {plan.status === "loading" && (
         <Typography
           role="status"
@@ -150,7 +172,13 @@ function Plan({
   const current = weekFor(weeks, today);
   const shown = weeks.find((w) => w.start === picked) ?? current;
   if (!shown || !current) return null;
+  const paces = summary.trainingPaces.some((p) => ZONES.includes(p.zone));
+  // The slowest pace on the calendar is the E pace an E day is run at.
+  const easy = planPaces(runs)[0]?.step ?? null;
+  const incline = planIncline(runs);
 
+  // A wide screen puts his paces under today's run, beside the week. A phone
+  // stacks today's run, the week, then the paces.
   return (
     <>
       <Box
@@ -158,24 +186,192 @@ function Plan({
           display: "grid",
           gap: 2,
           gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "5fr 7fr" },
+          gridTemplateRows: { md: "auto 1fr" },
+          gridTemplateAreas: {
+            xs: paces ? '"today" "week" "paces"' : '"today" "week"',
+            md: paces ? '"today week" "paces week"' : '"today week"',
+          },
           alignItems: "start",
           mb: 1,
         }}
       >
-        <Today runs={runs} today={today} />
-        <Week
-          week={shown}
-          total={weeks.length}
-          today={today}
-          current={current}
-          onMove={(by) =>
-            setPicked(weeks[shown.number - 1 + by]?.start ?? shown.start)
-          }
-          onCurrent={() => setPicked(null)}
-        />
+        <Box sx={{ gridArea: "today", minWidth: 0 }}>
+          <Today runs={runs} today={today} easy={easy} />
+        </Box>
+        <Box sx={{ gridArea: "week", minWidth: 0 }}>
+          <Week
+            week={shown}
+            total={weeks.length}
+            today={today}
+            current={current}
+            easy={easy}
+            incline={incline}
+            onMove={(by) =>
+              setPicked(weeks[shown.number - 1 + by]?.start ?? shown.start)
+            }
+            onCurrent={() => setPicked(null)}
+          />
+        </Box>
+        <Paces summary={summary} />
       </Box>
-      <Details weeks={weeks} runs={runs} summary={summary} />
+      <Details weeks={weeks} runs={runs} summary={summary} incline={incline} />
     </>
+  );
+}
+
+/**
+ * Daniels' training paces in the order his plan tables use them: the five
+ * bands, with his moderate pace (Mod) after Easy.
+ */
+const ZONES = ["E", "Mod", "M", "T", "I", "R"];
+
+/** "6:06" for 366 seconds per km, and "1:46" for a 106 second repeat. */
+function minutes(seconds: number): string {
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/** The belt speed at an incline that costs the same as a road pace. */
+function beltKmh(secPerKm: number, gradePercent: number): string {
+  return (3600 / beltPace(secPerKm, gradePercent)).toFixed(1);
+}
+
+/** "Treadmill at 1% incline, km/h", the head of a speed column. */
+const beltHead = (incline: number | null) =>
+  incline === null
+    ? "Treadmill, km/h"
+    : `Treadmill at ${incline}% incline, km/h`;
+
+/** Daniels' rule for a day with no run, at the calendar's E speed and pace. */
+function easyDayRule(easy: PlannedStep | null): string {
+  const speed = easy && speedLabel(easy);
+  const pace = easy && paceLabel(easy);
+  if (!easy || !speed) return "an E run of 30 minutes or more";
+  const incline = stepIncline(easy);
+  const belt =
+    incline === null
+      ? `${speed} on the treadmill`
+      : `${speed} on ${incline}% incline`;
+  return `an E run of 30 minutes or more at ${belt}${pace ? `, or ${pace} on the road` : ""}`;
+}
+
+/** A repeat's time at the Repetition pace: "200 m in 53 to 55 s". */
+function repeat(pace: TrainingPace, meters: number): string {
+  const fast = Math.round((pace.fastSecPerKm * meters) / 1000);
+  const slow = Math.round((pace.slowSecPerKm * meters) / 1000);
+  return slow < 100
+    ? `${meters} m in ${fast} to ${slow} s`
+    : `${meters} m in ${minutes(fast)} to ${minutes(slow)}`;
+}
+
+/**
+ * His Daniels paces, in sight with no taps: Easy, Moderate, Marathon,
+ * Threshold, Interval, and Repetition. Min per km is the road and track pace.
+ * The treadmill speed is at his saved incline, 1% when none is saved, by the
+ * rule the Calculators tab uses. Neb, 2026-12-30.
+ *
+ * His lactate threshold pace sits under T when he has logged one. It is the
+ * one row that comes from a test of his own and no formula. Neb, 2026-12-31.
+ */
+function Paces({ summary }: { summary: Summary }) {
+  const paces = ZONES.map((zone) =>
+    summary.trainingPaces.find((p) => p.zone === zone),
+  ).filter((p): p is TrainingPace => p !== undefined);
+  if (paces.length === 0) return null;
+  const repetition = paces.find((p) => p.zone === "R");
+  const moderate = paces.some((p) => p.zone === "Mod");
+  const lactate = summary.settings.ltSecondsPerKm;
+  const grade = summary.settings.treadmillGradePercent ?? DEFAULT_GRADE_PERCENT;
+  const vdot = summary.anchor?.vdot?.toFixed(1) ?? summary.settings.startVdot;
+  return (
+    <Card
+      variant="outlined"
+      component="section"
+      aria-label="Your training paces"
+      sx={{ gridArea: "paces", minWidth: 0 }}
+    >
+      <CardContent>
+        <Typography component="h3" sx={{ fontWeight: 600 }}>
+          Your training paces
+        </Typography>
+        <Table
+          size="small"
+          aria-label="Your training paces"
+          sx={{
+            ...TABLE_FIT,
+            // A pace's name stays on one line. Its row starts with a header
+            // cell, so the first data cell keeps its gap.
+            "& tbody th": { whiteSpace: "nowrap" },
+            "& tbody td:first-of-type": { pl: { xs: 0.5, sm: 1 } },
+          }}
+        >
+          <TableHead>
+            <TableRow>
+              <TableCell>Pace</TableCell>
+              <TableCell>Min per km</TableCell>
+              <TableCell>{beltHead(grade)}</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {paces.map((pace) => (
+              <React.Fragment key={pace.zone}>
+                <TableRow>
+                  <TableCell component="th" scope="row">
+                    <strong>{pace.zone}</strong> {pace.name}
+                  </TableCell>
+                  <TableCell>
+                    {minutes(pace.fastSecPerKm)} to {minutes(pace.slowSecPerKm)}
+                  </TableCell>
+                  <TableCell>
+                    {beltKmh(pace.slowSecPerKm, grade)} to{" "}
+                    {beltKmh(pace.fastSecPerKm, grade)}
+                  </TableCell>
+                </TableRow>
+                {pace.zone === "T" && lactate != null && (
+                  <TableRow>
+                    {/* The longest name wraps on a phone. The others set the
+                        column's width. */}
+                    <TableCell
+                      component="th"
+                      scope="row"
+                      sx={{ "&&": { whiteSpace: "normal" } }}
+                    >
+                      <strong>LT</strong> Lactate threshold
+                    </TableCell>
+                    <TableCell>{minutes(lactate)}</TableCell>
+                    <TableCell>{beltKmh(lactate, grade)}</TableCell>
+                  </TableRow>
+                )}
+              </React.Fragment>
+            ))}
+          </TableBody>
+        </Table>
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          From your VDOT today, {vdot}, by the Daniels and Gilbert formula.
+          {repetition &&
+            ` Repetition: ${repeat(repetition, 200)}, ${repeat(repetition, 400)}.`}
+        </Typography>
+        {moderate && (
+          <Typography variant="body2">
+            Mod is 12 to 19 s per km (20 to 30 s per mile) faster than the
+            middle of your E band.
+          </Typography>
+        )}
+        {lactate != null && (
+          <Typography variant="body2">
+            LT is the lactate threshold pace you logged from your test, on the
+            Data tab.
+          </Typography>
+        )}
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Min per km is the pace on road or track. The treadmill speed is the
+          one at {grade}% incline that costs the same
+          {grade > 0 &&
+            `, ${(COST_RATIO * grade).toFixed(1)}% under the road speed`}
+          . Change the incline on the Data tab.
+        </Typography>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -186,7 +382,15 @@ function relativeDay(date: string, today: string): string {
   return dayName(date);
 }
 
-function Today({ runs, today }: { runs: PlannedRun[]; today: string }) {
+function Today({
+  runs,
+  today,
+  easy,
+}: {
+  runs: PlannedRun[];
+  today: string;
+  easy: PlannedStep | null;
+}) {
   const next = runs.find((r) => r.date >= today);
   const day = next ? runs.filter((r) => r.date === next.date) : [];
   const started = runs[0].date <= today;
@@ -202,7 +406,7 @@ function Today({ runs, today }: { runs: PlannedRun[]; today: string }) {
         {next && next.date !== today && (
           <Typography sx={{ mb: 1 }}>
             {started
-              ? `No run today, ${dayName(today)}. Next:`
+              ? `E day, ${dayName(today)}. No run is needed: the week reaches its time on the other days. To run anyway, take ${easyDayRule(easy)}. Next:`
               : `The plan starts ${dayName(next.date)}.`}
           </Typography>
         )}
@@ -222,12 +426,38 @@ function Today({ runs, today }: { runs: PlannedRun[]; today: string }) {
   );
 }
 
+/** A run's name, with Daniels' Q1 to Q3 label set apart on a quality day. */
+function RunName({ run }: { run: PlannedRun }) {
+  const { label, name } = qualityOf(run);
+  return (
+    <>
+      {label && (
+        <>
+          <Box
+            component="span"
+            sx={{
+              px: 0.75,
+              borderRadius: 1,
+              bgcolor: "primary.main",
+              color: "primary.contrastText",
+              fontWeight: 700,
+            }}
+          >
+            {label}
+          </Box>{" "}
+        </>
+      )}
+      {name}
+    </>
+  );
+}
+
 function RunInFull({ run }: { run: PlannedRun }) {
   const speeds = treadmillSpeeds(run);
   return (
     <div>
       <Typography variant="h6" component="h3">
-        {run.kind}
+        <RunName run={run} />
       </Typography>
       {run.minutes !== null && (
         <Typography
@@ -242,8 +472,15 @@ function RunInFull({ run }: { run: PlannedRun }) {
             {speedLabel(step)}
           </Typography>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {[speedName(step), paceLabel(step)].filter(Boolean).join(", ")}
+            {speedName(step)}
+            {stepIncline(step) !== null &&
+              `, treadmill at ${stepIncline(step)}% incline`}
           </Typography>
+          {paceLabel(step) && (
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              {paceLabel(step)} on road or track
+            </Typography>
+          )}
         </Box>
       ))}
       {run.kilometers !== null && (
@@ -309,6 +546,8 @@ function Week({
   total,
   today,
   current,
+  easy,
+  incline,
   onMove,
   onCurrent,
 }: {
@@ -316,10 +555,19 @@ function Week({
   total: number;
   today: string;
   current: PlanWeek;
+  /** The calendar's E step, for a day with no run. */
+  easy: PlannedStep | null;
+  /** The incline the calendar's treadmill speeds are for. */
+  incline: number | null;
   onMove: (by: number) => void;
   onCurrent: () => void;
 }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(week.start, i));
+  const quality = week.runs
+    .map((run) => ({ label: qualityOf(run).label, date: run.date }))
+    .filter((q) => q.label !== null)
+    .map((q) => `${q.label} ${dayName(q.date).slice(0, 3)}`);
+  const easySpeed = easy && speedLabel(easy);
   return (
     <Card variant="outlined" component="section" aria-label="The week">
       <CardContent>
@@ -343,9 +591,26 @@ function Week({
             </Typography>
             <Typography>
               <strong>{duration(week.minutes)}</strong> on {week.runs.length}{" "}
-              {week.runs.length === 1 ? "run" : "runs"}, about{" "}
-              {Math.round(week.kilometers)} km
+              {week.runs.length === 1 ? "run" : "runs"},{" "}
+              <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                about {Math.round(week.kilometers)} km
+              </Box>
             </Typography>
+            {quality.length > 0 && (
+              <Typography variant="body2">
+                Quality days:{" "}
+                {quality.map((day, i) => (
+                  <React.Fragment key={day}>
+                    {i > 0 && ", "}
+                    {/* A label and its day stay on one line. */}
+                    <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                      {day}
+                    </Box>
+                  </React.Fragment>
+                ))}
+                .
+              </Typography>
+            )}
           </Box>
           <IconButton
             aria-label="Week after"
@@ -362,13 +627,34 @@ function Week({
             </Button>
           </Box>
         )}
+        {incline !== null && (
+          <Typography
+            variant="body2"
+            sx={{ mt: 1, color: "text.secondary", textAlign: "center" }}
+          >
+            Treadmill km/h is at {incline}% incline. Min per km is for road or
+            track.
+          </Typography>
+        )}
         {/* Keyed by week, so a day opened in one week is closed in the next. */}
         <Box key={week.start} sx={{ mt: 1 }}>
           {days.map((date) => {
             const runs = week.runs.filter((r) => r.date === date);
             return runs.length === 0 ? (
               <DayLine key={date} date={date} today={today}>
-                <Typography sx={{ color: "text.secondary" }}>Rest</Typography>
+                <Box component="span" sx={{ minWidth: 0 }}>
+                  <Typography component="span" sx={{ display: "block" }}>
+                    E day
+                  </Typography>
+                  <Typography
+                    component="span"
+                    variant="body2"
+                    sx={{ display: "block", color: "text.secondary" }}
+                  >
+                    No run needed, or 30 min or more
+                    {easySpeed && ` at ${easySpeed}`}
+                  </Typography>
+                </Box>
               </DayLine>
             ) : (
               runs.map((run, i) => (
@@ -441,7 +727,8 @@ function RunWords({ run }: { run: PlannedRun }) {
   return (
     <Box component="span" sx={{ minWidth: 0 }}>
       <Typography component="span" sx={{ display: "block" }}>
-        {run.minutes !== null && <strong>{run.minutes} min</strong>} {run.kind}
+        {run.minutes !== null && <strong>{run.minutes} min</strong>}{" "}
+        <RunName run={run} />
       </Typography>
       {treadmillSpeeds(run).map((step) => (
         <Typography
@@ -520,7 +807,17 @@ function RunLine({ run, today }: { run: PlannedRun; today: string }) {
 }
 
 /** Each value stays on one line on a phone. The headings may wrap. */
-const TABLE_FIT = { "& th, & td": { px: 1 }, "& td": { whiteSpace: "nowrap" } };
+/**
+ * A table fits a 375 px phone inside the section box: the outer cells line up
+ * with the text around the table, the gaps between columns narrow, and a
+ * value stays on one line.
+ */
+const TABLE_FIT = {
+  "& th, & td": { px: { xs: 0.5, sm: 1 } },
+  "& td": { whiteSpace: "nowrap" },
+  "& tr > :first-of-type": { pl: 0 },
+  "& tr > :last-of-type": { pr: 0 },
+};
 
 function SubPart({
   title,
@@ -552,12 +849,27 @@ function Details({
   weeks,
   runs,
   summary,
+  incline,
 }: {
   weeks: PlanWeek[];
   runs: PlannedRun[];
   summary: Summary;
+  incline: number | null;
 }) {
   const levels = planLevels(weeks);
+  // "a", "a and b", "a, b, and c".
+  const inWords = (items: string[]) =>
+    items.length < 3
+      ? items.join(" and ")
+      : `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+  // Daniels holds a level at least 4 weeks. The calendar may hold one for fewer.
+  const short = levels
+    .filter(({ first, last }) => last.number - first.number < 3)
+    .map(({ first, last }) =>
+      first === last
+        ? `week ${first.number}`
+        : `weeks ${first.number} to ${last.number}`,
+    );
   const easy = summary.trainingPaces.find((p) => p.zone === "E");
   const basis = basisOf(summary.anchor);
   const paces = planPaces(runs);
@@ -599,12 +911,12 @@ function Details({
           </TableBody>
         </Table>
       </SubPart>
-      <SubPart title="Your paces per km">
-        <Table size="small" aria-label="Your paces per km" sx={TABLE_FIT}>
+      <SubPart title="Paces on the calendar">
+        <Table size="small" aria-label="Paces on the calendar" sx={TABLE_FIT}>
           <TableHead>
             <TableRow>
               <TableCell>Run</TableCell>
-              <TableCell>Treadmill, km/h</TableCell>
+              <TableCell>{beltHead(incline)}</TableCell>
               <TableCell>Pace, min/km</TableCell>
             </TableRow>
           </TableHead>
@@ -637,16 +949,64 @@ function Details({
             A step up adds at most 1.6 km (1 mile) for each run in the week, and
             at most 16 km (10 miles). Each level holds at least 4 weeks (V.O2
             video).
+            {short.length > 0 &&
+              ` The calendar holds these levels for fewer: ${inWords(short)}.`}
           </li>
           <li>
-            The week has three quality days: the long run on Sunday, then
-            Tuesday and Friday. The other days are easy runs or rest.
+            Daniels names each week's quality sessions Q1, Q2, and Q3. Q1 is the
+            long run, usually Sunday. Q2 and Q3 sit on Tuesday and Friday, one
+            of the two pairs of days he calls best, with two E days between them
+            (3rd ed. p. 168).
           </li>
-          <li>An easy run lasts at least 30 minutes (4th ed. p. 181).</li>
-          <li>The long run never passes 150 minutes (3rd ed. p. 243).</li>
           <li>
-            Treadmill km/h is 3,600 divided by the pace in seconds per km. 6:06
-            per km is 366 seconds: 3,600 ÷ 366 = 9.8 km/h.
+            Phase I has no demanding Q session. Each is a Q session only because
+            it holds more than an E run: a long or Mod run, strides, or R 200s
+            (4th ed. p. 184). Phase II is a weekly long run and two R workouts
+            (4th ed. p. 179).
+          </li>
+          <li>
+            Every other day is an E day: an E run of at least 30 minutes. An E
+            day may be no running when the week reaches its mileage without it
+            (4th ed. p. 181). A day with no run on the calendar is one of those.
+          </li>
+          <li>
+            Strides (ST) are 15 to 20 s, light and quick, with full recovery, on
+            the flat or up a gradual hill. In phase II he adds 6 to 8 strides to
+            the E day after the long run and to two other E days (3rd ed. p.
+            168).
+          </li>
+          <li>
+            Mod is about 12 to 19 s per km (20 to 30 s per mile) faster than
+            your typical E and L pace (4th ed. pp. 181 and 184). He gives no
+            number for typical. This page takes the middle of your E band, which
+            is the site's reading. The 4th edition writes Mod where the 3rd
+            edition's tables wrote M.
+          </li>
+          <li>
+            Every second or third week he allows a fourth Q session, a repeat of
+            Q1 (3rd ed. p. 168). The calendar holds none.
+          </li>
+          <li>
+            Phase I adds light resistance or circuit training, done after the
+            run or several hours before it (4th ed. p. 179). It is off the
+            calendar.
+          </li>
+          <li>
+            The long run never passes 150 minutes or 25% of the week. R work
+            stays under 5% of the week or 8 km, I under 8% or 10 km, and T under
+            10% (3rd ed. p. 243).
+          </li>
+          <li>
+            The 3rd edition's 45 and 60 mile tables give miles. The calendar
+            turns each into minutes at your E pace: 10 miles of L is 105
+            minutes.
+          </li>
+          <li>
+            Treadmill km/h is at 1% incline: 3,600 divided by the road pace in
+            seconds per km, then by 1.045. 6:06 per km is 366 seconds: 3,600 ÷
+            366 ÷ 1.045 = 9.4 km/h. Each 1% of incline costs 4.5% by the ACSM
+            running equation (0.9 ÷ 0.2), the rule the Calculators tab uses. On
+            the treadmill a repetition ends on its time.
           </li>
           <li>
             Distance is an estimate: each step's time at the middle of its pace.

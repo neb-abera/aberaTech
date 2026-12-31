@@ -1,4 +1,5 @@
-import { useTheme } from "@mui/material/styles";
+import Box from "@mui/material/Box";
+import { type Theme, useTheme } from "@mui/material/styles";
 import * as React from "react";
 import HoverReadout from "../../../components/HoverReadout";
 import {
@@ -8,11 +9,13 @@ import {
   geometry,
   kmhFromSecPerKm,
   kmTicks,
+  LABEL_GAP,
   MILE_M,
   midpoint,
   mileTicks,
   mph,
   type OwnMark,
+  ownLabelYs,
   paces,
   records,
   runSectionTop,
@@ -21,6 +24,7 @@ import {
   speedLabel,
   spread,
   treadmillBand,
+  treadmillLabelY,
   y,
 } from "../core/scale";
 
@@ -30,17 +34,36 @@ const HEIGHT = geometry.bottom + 24;
 const X = 365;
 const LEFT_TEXT = 212;
 const RIGHT_TEXT = 484;
-const GAP = 34;
+const GAP = LABEL_GAP;
 
 /**
  * Colors by job, from the site's chart palette: slot 1 for the owner,
- * slot 2 for the records, slot 3 for the cars, each stepped for the mode.
+ * slot 2 for the records, slot 3 for the cars, each stepped for the scheme.
+ * CSS picks the step, from the scheme on the page. The theme object in
+ * script holds the scheme the site opens in, whatever the visitor picked,
+ * and on 2026-12-31 that drew white words on the light page.
  */
-function colors(dark: boolean) {
-  return dark
-    ? { own: "#338ced", record: "#e76624", car: "#00a888" }
-    : { own: "#257de0", record: "#f47230", car: "#00b894" };
-}
+const c = {
+  own: "var(--pace-own)",
+  record: "var(--pace-record)",
+  car: "var(--pace-car)",
+};
+const rail = "var(--pace-rail)";
+const band = "var(--pace-band)";
+const schemeColors = (theme: Theme) => ({
+  "--pace-own": "#257de0",
+  "--pace-record": "#f47230",
+  "--pace-car": "#00b894",
+  "--pace-rail": "#ececec",
+  "--pace-band": "#cdcdcd",
+  ...theme.applyStyles("dark", {
+    "--pace-own": "#338ced",
+    "--pace-record": "#e76624",
+    "--pace-car": "#00a888",
+    "--pace-rail": "#2a2f36",
+    "--pace-band": "#454c55",
+  }),
+});
 
 interface Callout {
   key: string;
@@ -65,13 +88,11 @@ interface Callout {
  */
 export default function PaceScale({ own }: { own: OwnMark[] }) {
   const theme = useTheme();
-  const dark = theme.palette.mode === "dark";
-  const c = colors(dark);
-  const ink = theme.palette.text.primary;
-  const muted = theme.palette.text.secondary;
-  const rail = dark ? "#2a2f36" : "#ececec";
-  const band = dark ? "#454c55" : "#cdcdcd";
-  const halo = theme.palette.background.default;
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
+  const ink = palette.text.primary;
+  const muted = palette.text.secondary;
+  const halo = palette.background.default;
 
   const callouts: Callout[] = [];
 
@@ -122,11 +143,7 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
   }
 
   // The owner's marks on the left, below the cars, spread apart.
-  const ownYs = spread(
-    own.map((mark) => y(midpoint(mark))),
-    GAP,
-    geometry.bottom - 8,
-  );
+  const ownYs = ownLabelYs(own);
   own.forEach((mark, i) => {
     const dotY = y(midpoint(mark));
     callouts.push({
@@ -216,7 +233,9 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
   const viewBox = `${frame.left} ${frame.top} ${frame.right - frame.left} ${frame.bottom - frame.top}`;
 
   return (
-    <svg
+    <Box
+      component="svg"
+      sx={schemeColors}
       ref={ref}
       viewBox={viewBox}
       width="100%"
@@ -311,7 +330,7 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
       />
       <text
         x={X - 94}
-        y={(y(treadmillBand.to) + y(treadmillBand.from)) / 2 - 2}
+        y={treadmillLabelY - 2}
         fontSize={11}
         fill={muted}
         textAnchor="end"
@@ -320,7 +339,7 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
       </text>
       <text
         x={X - 94}
-        y={(y(treadmillBand.to) + y(treadmillBand.from)) / 2 + 12}
+        y={treadmillLabelY + 12}
         fontSize={11}
         fill={muted}
         textAnchor="end"
@@ -472,6 +491,6 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
           }),
         )}
       />
-    </svg>
+    </Box>
   );
 }

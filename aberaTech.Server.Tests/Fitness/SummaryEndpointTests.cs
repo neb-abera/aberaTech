@@ -155,6 +155,35 @@ public sealed class SummaryEndpointTests : IDisposable
         Assert.DoesNotContain(lines, l => l!.Contains("plan 160", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Daniels' Mod pace sits in the list the Training tab and the Calculators
+    /// tab both read, after Easy. Neb, 2026-12-31.
+    /// </summary>
+    [Fact]
+    public async Task The_summary_lists_the_moderate_pace_after_easy()
+    {
+        await _app.SeedAsync(FitnessSeed.AthleteAsync);
+        using var client = _app.Factory.CreateClient();
+
+        using var summary = JsonDocument.Parse(await client.GetStringAsync("/api/fitness/summary"));
+        var paces = summary.RootElement.GetProperty("trainingPaces").EnumerateArray().ToArray();
+
+        Assert.Equal(
+            ["E", "Mod", "M", "T", "I", "R"],
+            paces.Select(p => p.GetProperty("zone").GetString()).ToArray());
+
+        double Fast(JsonElement pace) => pace.GetProperty("fastSecPerKm").GetDouble();
+        double Slow(JsonElement pace) => pace.GetProperty("slowSecPerKm").GetDouble();
+        var (easy, moderate) = (paces[0], paces[1]);
+
+        // 20 to 30 s a mile is 12.4 to 18.6 s a km, under the middle of Easy.
+        // Each end is rounded to a second, so each may sit 1 s off.
+        var middle = (Fast(easy) + Slow(easy)) / 2;
+        Assert.InRange(Fast(moderate), middle - 18.64 - 1, middle - 18.64 + 1);
+        Assert.InRange(Slow(moderate), middle - 12.43 - 1, middle - 12.43 + 1);
+        Assert.Equal("Moderate", moderate.GetProperty("name").GetString());
+    }
+
     /// <summary>The page and the copied text are one report: same findings, same order.</summary>
     [Fact]
     public async Task The_summary_carries_the_digest_it_is_read_with()

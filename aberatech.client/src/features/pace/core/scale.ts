@@ -83,11 +83,14 @@ export const runSectionTop = runTopY;
 /**
  * Move label positions apart, keeping order, so no two sit closer than
  * `gap`. Pushes down first, then back up if the last one passes `max`.
+ * No label rises above `min`: when the stack is too tall for both, it
+ * runs past `max`.
  */
 export function spread(
   targets: number[],
   gap: number,
   max = Number.POSITIVE_INFINITY,
+  min = Number.NEGATIVE_INFINITY,
 ): number[] {
   const out: number[] = [];
   for (const target of targets) {
@@ -99,6 +102,10 @@ export function spread(
   for (let i = out.length - 1; i >= 0; i--) {
     const limit = i === out.length - 1 ? max : out[i + 1] - gap;
     if (out[i] > limit) out[i] = limit;
+  }
+  for (let i = 0; i < out.length; i++) {
+    const limit = i === 0 ? min : out[i - 1] + gap;
+    if (out[i] < limit) out[i] = limit;
   }
   return out;
 }
@@ -226,14 +233,17 @@ const shortName = (name: string) => name.replace(/\s*\([^)]*\)/g, "").trim();
 
 /**
  * The owner's marks from the fitness console's own data: the newest
- * aerobic threshold test, the three newest races and AFT 2-miles, and the
- * training pace zones the console derives from his fitness. Nothing here
- * is a reading of a training run as a test.
+ * aerobic threshold test, the three newest races and AFT 2-miles, the
+ * training pace zones the console derives from his fitness, and the lactate
+ * threshold pace he logged. Nothing here is a reading of a training run as
+ * a test.
  */
 export function ownMarks(input: {
   fieldTests: FieldTest[];
   efforts: EffortInfo[];
   trainingPaces: TrainingPace[];
+  /** His logged lactate threshold pace, when he has one. */
+  ltSecPerKm?: number | null;
 }): OwnMark[] {
   const marks: OwnMark[] = [];
 
@@ -248,6 +258,11 @@ export function ownMarks(input: {
         secPerMileFromSecPerKm(zone.slowSecPerKm),
       )} to ${clock(secPerMileFromSecPerKm(zone.fastSecPerKm))} /mi`,
     });
+  }
+
+  if (input.ltSecPerKm != null) {
+    const kmh = kmhFromSecPerKm(input.ltSecPerKm);
+    marks.push({ kmh, title: "Lactate threshold pace", detail: paces(kmh) });
   }
 
   const aet = input.fieldTests
@@ -280,3 +295,26 @@ export function ownMarks(input: {
 /** The y a mark's label points at: a point, or the middle of a range. */
 export const midpoint = (mark: OwnMark): number =>
   mark.slowKmh === undefined ? mark.kmh : (mark.kmh + mark.slowKmh) / 2;
+
+/** The least distance between two labels on one side, in SVG units. */
+export const LABEL_GAP = 34;
+
+/** The y of the treadmill band's label, the middle of the band. */
+export const treadmillLabelY =
+  (y(treadmillBand.to) + y(treadmillBand.from)) / 2;
+
+/**
+ * Where the owner's labels sit, top to bottom, for marks sorted fastest
+ * first. They are spread apart and end at the foot of the scale. The top
+ * one stays under the treadmill band's label, which shares their side: a
+ * stack of nine or more runs past the foot instead, and the frame grows
+ * to hold it.
+ */
+export function ownLabelYs(marks: OwnMark[]): number[] {
+  return spread(
+    marks.map((mark) => y(midpoint(mark))),
+    LABEL_GAP,
+    geometry.bottom - 8,
+    treadmillLabelY + 32,
+  );
+}

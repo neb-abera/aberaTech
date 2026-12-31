@@ -46,15 +46,23 @@ test("the open tab is in the address and survives a reload", async ({
 const sectionsOf = (page: Page) =>
   page.locator('[id^="part-"][aria-expanded]:visible');
 
-async function expectClosed(page: Page, count: number) {
+// The Daniels plan is the one section that loads open, so today's run shows
+// with no taps (Neb, 2026-12-30). A refresh opens it again.
+const OPEN_AT_LOAD = "part-training-daniels-header";
+
+async function expectAsLoaded(page: Page, count: number) {
   await expect(sectionsOf(page)).toHaveCount(count, { timeout: 15_000 });
   for (const section of await sectionsOf(page).all()) {
-    await expect(section).toHaveAttribute("aria-expanded", "false");
+    const id = await section.getAttribute("id");
+    await expect(section).toHaveAttribute(
+      "aria-expanded",
+      id === OPEN_AT_LOAD ? "true" : "false",
+    );
   }
 }
 
 for (const [tab, count] of [
-  ["training", 5],
+  ["training", 6],
   ["calculators", 5],
   ["data", 5],
 ] as const) {
@@ -62,13 +70,18 @@ for (const [tab, count] of [
     page,
   }) => {
     await page.goto(`/fitness?tab=${tab}`);
-    await expectClosed(page, count);
-    for (const section of await sectionsOf(page).all()) await section.click();
+    await expectAsLoaded(page, count);
+    // Flip every section: the closed ones open, and the open one closes.
     for (const section of await sectionsOf(page).all()) {
-      await expect(section).toHaveAttribute("aria-expanded", "true");
+      const id = await section.getAttribute("id");
+      await section.click();
+      await expect(section).toHaveAttribute(
+        "aria-expanded",
+        id === OPEN_AT_LOAD ? "false" : "true",
+      );
     }
     await page.reload();
-    await expectClosed(page, count);
+    await expectAsLoaded(page, count);
   });
 }
 
@@ -82,13 +95,13 @@ test("a link opens its section once, and a refresh or a return closes it", async
   });
   await expect(page).toHaveURL(/\/fitness\?tab=calculators$/);
   await page.reload();
-  await expectClosed(page, 5);
+  await expectAsLoaded(page, 5);
 
   await scale.click();
   await expect(scale).toHaveAttribute("aria-expanded", "true");
   await page.goto("/projects");
   await page.goBack();
-  await expectClosed(page, 5);
+  await expectAsLoaded(page, 5);
 });
 
 test("a Garmin export becomes an activity, and a wrong one can be removed", async ({
@@ -811,12 +824,18 @@ function dayFromToday(days: number): string {
 }
 
 // Local compose holds no intervals.icu key, so the calendar is stubbed.
-// The runs are invented.
-function invented(date: string, minutes: number, steps = ["Easy", "Easy"]) {
+// The runs are invented, in the calendar's shape: each speed names its
+// treadmill incline, and a quality session is named Q1 to Q3.
+function invented(
+  date: string,
+  minutes: number,
+  steps = ["Easy, incline 1", "Easy, incline 1"],
+  kind = "E day",
+) {
   const pace = { kmhLow: 8, kmhHigh: 9, paceFast: 400, paceSlow: 450 };
   return {
     date,
-    kind: "Easy",
+    kind,
     minutes,
     kilometers: 7,
     sets: [10, minutes - 10].map((part, i) => ({
@@ -834,9 +853,24 @@ function invented(date: string, minutes: number, steps = ["Easy", "Easy"]) {
   };
 }
 
+/** Removes every logged LT pace, so a run starts from none whatever an
+ *  earlier run left in the database. */
+async function clearLtPace(page: Page) {
+  const held = await page.request.get("/api/fitness/thresholds");
+  expect(held.ok()).toBe(true);
+  for (const entry of (await held.json()) as { id: string; kind: string }[]) {
+    if (entry.kind !== "lt-pace") continue;
+    const gone = await page.request.delete(
+      `/api/fitness/thresholds/${entry.id}`,
+    );
+    expect(gone.ok()).toBe(true);
+  }
+}
+
 test("the Training tab opens on today's run and the week, with no taps", async ({
   page,
 }) => {
+  await clearLtPace(page);
   await page.route("**/api/fitness/plan", (route) =>
     route.fulfill({
       json: {
@@ -844,10 +878,12 @@ test("the Training tab opens on today's run and the week, with no taps", async (
         runs: [
           invented(dayFromToday(0), 50),
           invented(dayFromToday(7), 65),
-          invented(dayFromToday(7), 20, [
-            "Run 200 in 54 s",
-            "Run 600 in 162 s",
-          ]),
+          invented(
+            dayFromToday(7),
+            20,
+            ["Run 200 in 54 s, incline 1", "Run 600 in 162 s, incline 1"],
+            "Q2 Repetitions",
+          ),
         ],
       },
     }),
@@ -859,16 +895,86 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   await expect(today).toContainText("50 min");
   await expect(today).toContainText("8.0 to 9.0 km/h");
   await expect(today).toContainText("About 7 km");
+  // Each treadmill speed says its incline, and the pace is the road's.
+  await expect(today).toContainText("Easy, treadmill at 1% incline");
+  await expect(today).toContainText("6:40 to 7:30/km on road or track");
+  await expect(today).not.toContainText("incline 1");
+
+  // The plan sits in the section box the section under it has, and is open.
+  const header = page.locator("#part-training-daniels-header");
+  await expect(header).toHaveAttribute("aria-expanded", "true");
+  const frames = await page
+    .locator("#part-training-daniels-header, #part-training-trends-header")
+    .evaluateAll((headers) =>
+      headers.map((h) => {
+        const box = h.closest(".MuiAccordion-root") as HTMLElement;
+        const { left, width } = box.getBoundingClientRect();
+        const { borderLeftWidth, borderLeftColor, backgroundColor } =
+          getComputedStyle(box);
+        return [
+          Math.round(left),
+          Math.round(width),
+          borderLeftWidth,
+          borderLeftColor,
+          backgroundColor,
+        ].join(" ");
+      }),
+    );
+  expect(frames).toHaveLength(2);
+  expect(frames[0]).toBe(frames[1]);
+  expect(frames[0]).toMatch(/ 1px /);
+
+  // His Daniels paces, Mod included, show with no taps, and fit a phone's
+  // width. No LT pace is logged here, so the table has no LT row.
+  const paces = plan.getByRole("table", { name: "Your training paces" });
+  await expect(paces.getByRole("rowheader")).toHaveText([
+    "E Easy",
+    "Mod Moderate",
+    "M Marathon",
+    "T Threshold",
+    "I Interval",
+    "R Repetition",
+  ]);
+  await expect(paces.getByRole("row").nth(1)).toContainText(
+    /\d:\d\d to \d:\d\d\d{1,2}\.\d to \d{1,2}\.\d/,
+  );
+  await expect(paces.getByRole("columnheader").nth(2)).toHaveText(
+    /^Treadmill at \d{1,2}(\.\d)?% incline, km\/h$/,
+  );
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 812 });
+  const fit = await paces.evaluate((table) => {
+    const card = table.closest(".MuiCardContent-root") as HTMLElement;
+    const style = getComputedStyle(card);
+    const inner =
+      card.getBoundingClientRect().right -
+      Number.parseFloat(style.paddingRight);
+    return table.getBoundingClientRect().right - inner;
+  });
+  expect(fit).toBeLessThanOrEqual(0.5);
+  if (desktop) await page.setViewportSize(desktop);
 
   const week = plan.getByRole("region", { name: "The week" });
   await expect(week).toContainText("Week 1 of 2");
-  await expect(week.getByText("Rest")).toHaveCount(6);
-  await week.getByRole("button", { name: /50 min Easy/ }).click();
+  // A day with no run is an E day with Daniels' rule, never "Rest".
+  await expect(week.getByText("Rest")).toHaveCount(0);
+  await expect(
+    week.getByText("No run needed, or 30 min or more at 8.0 to 9.0 km/h"),
+  ).toHaveCount(6);
+  await expect(week).toContainText(
+    "Treadmill km/h is at 1% incline. Min per km is for road or track.",
+  );
+  await week.getByRole("button", { name: /50 min E day/ }).click();
   await expect(week.getByRole("list", { name: "Steps" })).toBeVisible();
 
   await week.getByRole("button", { name: "Week after" }).click();
   await expect(week).toContainText("Week 2 of 2");
   await expect(week).toContainText("1 h 25 min");
+  // A quality day carries Daniels' label.
+  await expect(week).toContainText("20 min Q2 Repetitions");
+  await expect(week).toContainText(
+    /Quality days: Q2 (Sun|Mon|Tue|Wed|Thu|Fri|Sat)\./,
+  );
   await week.getByRole("button", { name: /^Back to/ }).click();
   await expect(week).toContainText("Week 1 of 2");
 
@@ -876,14 +982,17 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   await expect(
     plan.getByRole("table", { name: "How the mileage climbs" }),
   ).toBeVisible();
-  await plan.getByRole("button", { name: "Your paces per km" }).click();
+  await plan.getByRole("button", { name: "Paces on the calendar" }).click();
   await expect(
-    plan.getByRole("table", { name: "Your paces per km" }),
+    plan.getByRole("table", { name: "Paces on the calendar" }),
   ).toContainText("6:40 to 7:30");
   await plan
     .getByRole("button", { name: "Rules, sources, and arithmetic" })
     .click();
-  await expect(plan.getByText(/3,600 ÷ 366/)).toBeVisible();
+  await expect(
+    plan.getByText(/3,600 ÷ 366 ÷ 1\.045 = 9\.4 km\/h/),
+  ).toBeVisible();
+  await expect(plan.getByText(/Q1, Q2, and Q3/)).toBeVisible();
 
   // A day that opens lines up with a rest day.
   const lefts = await week
@@ -914,6 +1023,276 @@ test("the Training tab opens on today's run and the week, with no taps", async (
     }),
   );
   expect(Math.max(...spill)).toBeLessThanOrEqual(0);
+});
+
+// Neb, 2026-12-31: "add the MOD pace that is mentioned to abera.tech on the
+// plan and calculator portions, and add my lactate threshold pace also". The
+// LT pace is logged where he logs it, on the Thresholds card, and read on both
+// tabs. The test removes its entry, and one a stopped run left behind.
+test("ten marks on the Pace scale stay clear of the treadmill label", async ({
+  page,
+}) => {
+  // His real page holds ten marks: six paces, the LT pace, an aerobic test,
+  // and three efforts. The test database holds six, so the rest are added
+  // to the summary on its way to the page.
+  await page.route("**/api/fitness/summary", async (route) => {
+    const response = await route.fetch();
+    const summary = await response.json();
+    summary.settings.ltSecondsPerKm = 340;
+    summary.fieldTests = [
+      {
+        kind: "aet",
+        activityId: "e2e-aet",
+        date: "2026-04-06",
+        secPerKm: 434,
+        averageHr: 149,
+        driftPercent: 2,
+        indoor: true,
+        evidence: "",
+      },
+    ];
+    summary.efforts = [300, 310, 313].map((secPerKm, i) => ({
+      id: null,
+      kind: "Race",
+      date: `2026-1${i}-03`,
+      name: `E2E effort ${i}`,
+      distanceMeters: 5000,
+      seconds: secPerKm * 5,
+      altitudeMeters: 0,
+      vdot: 40,
+      isAnchor: i === 0,
+      removable: false,
+      note: null,
+    }));
+    await route.fulfill({ response, json: summary });
+  });
+  await page.goto("/fitness?tab=calculators&open=scale");
+  const scale = page.locator('svg[aria-label^="Running pace scale"]');
+  await expect(scale.getByText("Lactate threshold pace")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(scale.getByText("E2E effort 2, Dec 3, 2026")).toBeVisible();
+
+  const found = await scale.evaluate((svg) => {
+    const texts = [...svg.querySelectorAll("text")].map((text) => ({
+      words: text.textContent ?? "",
+      box: text.getBoundingClientRect(),
+    }));
+    const frame = svg.getBoundingClientRect();
+    const fixed = texts.filter((t) =>
+      ["Gym treadmill", "top speed"].includes(t.words),
+    );
+    const overlaps = (a: { box: DOMRect }, b: { box: DOMRect }) =>
+      Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) >
+        0.5 &&
+      Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) >
+        0.5;
+    return {
+      fixed: fixed.length,
+      onTreadmillLabel: texts
+        .filter((t) => !fixed.includes(t) && fixed.some((f) => overlaps(t, f)))
+        .map((t) => t.words),
+      outside: texts
+        .filter(
+          (t) =>
+            t.box.left < frame.left - 0.5 ||
+            t.box.top < frame.top - 0.5 ||
+            t.box.right > frame.right + 0.5 ||
+            t.box.bottom > frame.bottom + 0.5,
+        )
+        .map((t) => t.words),
+    };
+  });
+  expect(found.fixed).toBe(2);
+  expect(found.onTreadmillLabel).toEqual([]);
+  expect(found.outside).toEqual([]);
+});
+
+// On 2026-12-31 the live page drew the scale's words white on the light page.
+// The scale read its colors from the theme object, which holds the scheme the
+// site opens in, so a visitor who picked light got the dark scheme's ink.
+test("the words on the Pace scale stand out from the page in light and in dark", async ({
+  page,
+}) => {
+  for (const mode of ["light", "dark"] as const) {
+    // MUI keeps the choice in localStorage. The last script added wins.
+    await page.addInitScript((m) => localStorage.setItem("mui-mode", m), mode);
+    await page.goto("/fitness?tab=calculators&open=scale");
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-mui-color-scheme",
+      mode,
+    );
+    const scale = page.locator('svg[aria-label^="Running pace scale"]');
+    await expect(scale.getByText("Easy pace").first()).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const faint = await scale.evaluate((svg) => {
+      type Rgba = [number, number, number, number];
+      const canvas = document.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("no 2d canvas");
+      // The browser parses the color, whatever syntax the style uses.
+      const parse = (css: string): Rgba => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = "#000";
+        context.fillStyle = css;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, a / 255];
+      };
+      const over = (top: Rgba, under: Rgba): Rgba => [
+        top[0] * top[3] + under[0] * (1 - top[3]),
+        top[1] * top[3] + under[1] * (1 - top[3]),
+        top[2] * top[3] + under[2] * (1 - top[3]),
+        1,
+      ];
+      const luminance = ([r, g, b]: Rgba) => {
+        const linear = (c: number) => {
+          const v = c / 255;
+          return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+      };
+      // What is behind the scale: the page color, then each box around it.
+      const root = getComputedStyle(document.documentElement);
+      let behind = parse(
+        root.getPropertyValue("--template-palette-background-default"),
+      );
+      const around: Element[] = [];
+      for (let el = svg.parentElement; el; el = el.parentElement) {
+        around.unshift(el);
+      }
+      for (const el of around) {
+        behind = over(parse(getComputedStyle(el).backgroundColor), behind);
+      }
+      const found = new Set<string>();
+      for (const text of svg.querySelectorAll("text")) {
+        const ink = over(parse(getComputedStyle(text).fill), behind);
+        const [light, dark] = [luminance(ink), luminance(behind)].sort(
+          (a, b) => b - a,
+        );
+        const ratio = (light + 0.05) / (dark + 0.05);
+        if (ratio < 4.5) {
+          found.add(`${text.textContent}: ${ratio.toFixed(1)} to 1`);
+        }
+      }
+      return [...found];
+    });
+    expect(faint, `${mode} scheme`).toEqual([]);
+  }
+});
+
+test("a logged LT pace and the Mod pace show on the Training and Calculators tabs", async ({
+  page,
+}) => {
+  const day = dayFromToday(-4);
+  await clearLtPace(page);
+  await page.route("**/api/fitness/plan", (route) =>
+    route.fulfill({
+      json: { configured: true, runs: [invented(dayFromToday(0), 50)] },
+    }),
+  );
+
+  await page.goto("/fitness?tab=data&open=thresholds");
+  await page.getByLabel("LT pace (m:ss per km)").fill("5:40");
+  await page.getByLabel("LT pace test date").fill(day);
+  await page.getByRole("button", { name: "Log LT pace" }).click();
+  await expect(
+    page.getByText(`LT pace 5:40/km from ${day} logged and in use.`),
+  ).toBeVisible({ timeout: 15_000 });
+
+  // The Training tab: Mod after E, and LT after T, each with its belt speed.
+  await page.goto("/fitness?tab=training");
+  const table = page
+    .getByRole("region", { name: "Daniels plan" })
+    .getByRole("table", { name: "Your training paces" });
+  await expect(table.getByRole("rowheader")).toHaveText(
+    [
+      "E Easy",
+      "Mod Moderate",
+      "M Marathon",
+      "T Threshold",
+      "LT Lactate threshold",
+      "I Interval",
+      "R Repetition",
+    ],
+    { timeout: 15_000 },
+  );
+  // 340 s per km is 10.6 km/h on the flat. The belt is slower on an incline.
+  await expect(table.getByRole("row").nth(5)).toHaveText(
+    /^LT Lactate threshold5:4010\.\d$/,
+  );
+  await expect(table.getByRole("row").nth(2)).toHaveText(
+    /^Mod Moderate\d:\d\d to \d:\d\d\d{1,2}\.\d to \d{1,2}\.\d$/,
+  );
+  const card = page.getByRole("region", { name: "Your training paces" });
+  await expect(card).toContainText("faster than the middle of your E band");
+  await expect(card).toContainText(
+    "LT is the lactate threshold pace you logged from your test, on the Data tab.",
+  );
+  // Seven rows still fit a phone's width.
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 812 });
+  const fit = await table.evaluate((element) => {
+    const content = element.closest(".MuiCardContent-root") as HTMLElement;
+    const inner =
+      content.getBoundingClientRect().right -
+      Number.parseFloat(getComputedStyle(content).paddingRight);
+    return element.getBoundingClientRect().right - inner;
+  });
+  expect(fit).toBeLessThanOrEqual(0.5);
+  if (desktop) await page.setViewportSize(desktop);
+
+  // The Calculators tab: the same two paces in the training paces list, and
+  // the LT pace as a mark on the scale.
+  await page.goto("/fitness?tab=calculators");
+  await page
+    .getByRole("button", { name: "Today's training paces (Daniels)" })
+    .click();
+  const list = page.getByRole("region", {
+    name: "Today's training paces (Daniels)",
+  });
+  await expect(list.getByText("Mod · Moderate:")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    list.locator("p").filter({ hasText: "LT · Lactate threshold:" }),
+  ).toContainText(/5:40\/km · 10(\.\d)? km\/h/);
+  await page.getByRole("button", { name: "Pace scale" }).click();
+  const scale = page.locator('svg[aria-label^="Running pace scale"]');
+  await expect(scale.getByText("Lactate threshold pace")).toBeVisible({
+    timeout: 15_000,
+  });
+  const outside = await scale.evaluate((svg) => {
+    const box = (svg as SVGSVGElement).viewBox.baseVal;
+    return [...svg.querySelectorAll("text")]
+      .filter((text) => {
+        const b = (text as SVGTextElement).getBBox();
+        return (
+          b.x < box.x ||
+          b.y < box.y ||
+          b.x + b.width > box.x + box.width ||
+          b.y + b.height > box.y + box.height
+        );
+      })
+      .map((text) => text.textContent);
+  });
+  expect(outside).toEqual([]);
+  // Removing the entry takes the LT row and line away again.
+  await page.goto("/fitness?tab=data&open=thresholds");
+  const remove = page.getByRole("button", {
+    name: `Remove LT pace 5:40/km from ${day}`,
+  });
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+  await page.goto("/fitness?tab=training");
+  await expect(table.getByRole("rowheader")).toHaveCount(6, {
+    timeout: 15_000,
+  });
+  await expect(table.getByText("LT Lactate threshold")).toHaveCount(0);
 });
 
 test("a calendar that does not answer says so and reads again", async ({
