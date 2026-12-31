@@ -5,7 +5,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { Summary } from "../core/api";
 import { formatPace } from "../core/format";
-import { bandEnds, paceRows } from "../core/paceRows";
+import { paceRows, paceText } from "../core/paceRows";
 import { useInPart } from "./Part";
 import { beltKmh, DEFAULT_GRADE_PERCENT } from "./TreadmillGradeCard";
 
@@ -29,7 +29,7 @@ const DOT = {
 /**
  * The pace each kind of session should be run at, on the Calculators tab. The
  * rows and their order come from paceRows, the same as on the Training tab.
- * Each band reads faster end first in min per km and in km/h, from bandEnds.
+ * Each band reads faster end first in min per km and in km/h, from paceText.
  * His logged lactate threshold pace follows T. It is a measurement, so it is
  * one pace and no band, and its caption says where it falls against T.
  */
@@ -61,18 +61,13 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
                 {row.zone} · {row.name}:
               </strong>{" "}
               <Box component="span" sx={{ pr: DOT_ROOM }}>
-                {row.kind === "lactate"
-                  ? formatPace(row.secPerKm)
-                  : bandEnds(row).map(formatPace).join(" to ")}
+                {paceText(row, formatPace)}
               </Box>{" "}
               <Box component="span" sx={SPEED}>
                 <Box component="span" sx={DOT}>
                   {"· "}
                 </Box>
-                {row.kind === "lactate"
-                  ? beltSpeed(row.secPerKm)
-                  : bandEnds(row).map(beltSpeed).join(" to ")}{" "}
-                km/h
+                {paceText(row, beltSpeed)} km/h
               </Box>{" "}
               <Typography
                 component="span"

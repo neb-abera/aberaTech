@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bandEnds, type PaceRow, paceRows } from "../paceRows";
+import { bandEnds, type PaceRow, paceRows, paceText } from "../paceRows";
 import { pacesSummary, scrambledBands } from "./paces.fixture";
 
 const zones = (rows: PaceRow[]) => rows.map((row) => row.zone);
@@ -94,6 +94,26 @@ describe("bandEnds", () => {
       expect(second).toBe(band.slowSecPerKm);
       expect(first).toBeLessThan(second);
     }
+  });
+});
+
+describe("paceText", () => {
+  const seconds = (secPerKm: number) => `${secPerKm} s`;
+
+  it("writes a band faster end first, in any format", () => {
+    const rows = paceRows(pacesSummary(null));
+    for (const row of rows) {
+      if (row.kind !== "band") continue;
+      expect(paceText(row, seconds)).toBe(
+        `${row.fastSecPerKm} s to ${row.slowSecPerKm} s`,
+      );
+    }
+    expect(rows.length).toBeGreaterThan(0);
+  });
+
+  it("writes the logged pace once, with no range", () => {
+    const logged = lactate(paceRows(pacesSummary(306)));
+    expect(logged && paceText(logged, seconds)).toBe("306 s");
   });
 });
 

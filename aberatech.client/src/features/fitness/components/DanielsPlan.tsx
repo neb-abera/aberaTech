@@ -22,7 +22,7 @@ import * as React from "react";
 import type { Summary, TrainingPace } from "../core/api";
 import { basisOf } from "../core/basis";
 import { formatPace } from "../core/format";
-import { bandEnds, bandRow, lactateRow, paceRows } from "../core/paceRows";
+import { bandRow, lactateRow, paceRows, paceText } from "../core/paceRows";
 import {
   addDays,
   dayName,
@@ -264,8 +264,10 @@ function repeat(pace: TrainingPace, meters: number): string {
  * one row that comes from a test of his own and no formula. Neb, 2026-12-31.
  *
  * The rows and their order come from paceRows, the same as on the Calculators
- * tab. Each band reads faster end first in both columns, from bandEnds.
+ * tab. Each band reads faster end first in both columns, from paceText.
  */
+const NAME_WRAPS = { "&&": { whiteSpace: "normal" } };
+
 function Paces({ summary }: { summary: Summary }) {
   const rows = paceRows(summary);
   if (rows.length === 0) return null;
@@ -302,37 +304,23 @@ function Paces({ summary }: { summary: Summary }) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.map((row) =>
-              row.kind === "lactate" ? (
-                <TableRow key={row.zone}>
-                  {/* The longest name wraps on a phone. The others set the
-                      column's width. */}
-                  <TableCell
-                    component="th"
-                    scope="row"
-                    sx={{ "&&": { whiteSpace: "normal" } }}
-                  >
-                    <strong>{row.zone}</strong> {row.name}
-                  </TableCell>
-                  <TableCell>{minutes(row.secPerKm)}</TableCell>
-                  <TableCell>{beltKmh(row.secPerKm, grade)}</TableCell>
-                </TableRow>
-              ) : (
-                <TableRow key={row.zone}>
-                  <TableCell component="th" scope="row">
-                    <strong>{row.zone}</strong> {row.name}
-                  </TableCell>
-                  <TableCell>
-                    {bandEnds(row).map(minutes).join(" to ")}
-                  </TableCell>
-                  <TableCell>
-                    {bandEnds(row)
-                      .map((end) => beltKmh(end, grade))
-                      .join(" to ")}
-                  </TableCell>
-                </TableRow>
-              ),
-            )}
+            {rows.map((row) => (
+              <TableRow key={row.zone}>
+                {/* The longest name wraps on a phone. The others set the
+                    column's width. */}
+                <TableCell
+                  component="th"
+                  scope="row"
+                  sx={row.kind === "lactate" ? NAME_WRAPS : undefined}
+                >
+                  <strong>{row.zone}</strong> {row.name}
+                </TableCell>
+                <TableCell>{paceText(row, minutes)}</TableCell>
+                <TableCell>
+                  {paceText(row, (end) => beltKmh(end, grade))}
+                </TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
         <Typography variant="body2" sx={{ mt: 1 }}>
