@@ -357,7 +357,8 @@ function Points({ value }: { value: number | null }) {
 interface PageContext {
   goals: Goals;
   /** The newest filed prediction; null before the first. */
-  filing: Filing | null;
+  /** Null when none is filed, undefined when the filings did not load. */
+  filing: Filing | null | undefined;
   summary: Summary | null;
   onChanged: () => void;
   onGoalSaved: (row: number, value: number | null) => void;
@@ -548,7 +549,7 @@ function GoalLine({
                   filedParts={
                     <FiledBlock
                       filing={page.filing}
-                      row={filedRowFor(page.filing, row.metric)}
+                      row={filedRowFor(page.filing ?? null, row.metric)}
                       live={forecast}
                       format={formatGoalValue}
                     />
@@ -1255,19 +1256,43 @@ export default function GoalsPanel({
   const [error, setError] = React.useState<string | null>(null);
 
   const [version, setVersion] = React.useState(0);
-  const [filing, setFiling] = React.useState<Filing | null>(null);
+  const [filing, setFiling] = React.useState<Filing | null | undefined>();
+  const [filingsError, setFilingsError] = React.useState<string | null>(null);
+  const [filingsRead, setFilingsRead] = React.useState(0);
+  const [readingFilings, setReadingFilings] = React.useState(true);
 
   // A filing never changes, so it is read once a visit and replaced only
-  // when a new one is filed.
+  // when a new one is filed. A failed read is tried again on request. The
+  // goals wait for this read, so it counts as failed after 10 seconds.
   React.useEffect(() => {
+    void filingsRead;
     const controller = new AbortController();
+    setReadingFilings(true);
+    const failed = (why: string) => {
+      if (controller.signal.aborted) return;
+      clearTimeout(limit);
+      setFilingsError(why);
+      setReadingFilings(false);
+    };
+    const limit = setTimeout(() => {
+      failed("no answer in 10 seconds");
+      controller.abort();
+    }, 10_000);
     fetchFilings(controller.signal)
-      .then((all) => setFiling(all[0] ?? null))
-      .catch(() => {
-        // No filing shown is the same as none filed.
-      });
-    return () => controller.abort();
-  }, []);
+      .then((all) => {
+        clearTimeout(limit);
+        setFiling(all[0] ?? null);
+        setFilingsError(null);
+        setReadingFilings(false);
+      })
+      .catch((e: unknown) =>
+        failed(e instanceof Error ? e.message : String(e)),
+      );
+    return () => {
+      clearTimeout(limit);
+      controller.abort();
+    };
+  }, [filingsRead]);
 
   React.useEffect(() => {
     void version;
@@ -1317,7 +1342,9 @@ export default function GoalsPanel({
 
   if (error)
     return <Alert severity="error">The goals did not load: {error}</Alert>;
-  if (!goals || !page) {
+  // The filings line sits above the goals. Drawn before it is known, it would
+  // state what is not yet read, then change height and move every goal.
+  if (!goals || !page || (filing === undefined && filingsError === null)) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
         <CircularProgress aria-label="Loading the goals" />
@@ -1328,12 +1355,31 @@ export default function GoalsPanel({
   return (
     <Stack spacing={2}>
       <SourceLine goals={goals} onHoursSaved={() => setVersion((v) => v + 1)} />
-      <FilingLine
-        filing={filing}
-        live={liveForecasts(goals)}
-        plan={summary ? filingPlan(summary, plan) : null}
-        onFiled={setFiling}
-      />
+      {filing === undefined ? (
+        <Alert
+          severity="error"
+          action={
+            <Button
+              size="small"
+              color="inherit"
+              disabled={readingFilings}
+              sx={{ whiteSpace: "nowrap", flexShrink: 0 }}
+              onClick={() => setFilingsRead((n) => n + 1)}
+            >
+              Try again
+            </Button>
+          }
+        >
+          The filed predictions did not load: {filingsError}
+        </Alert>
+      ) : (
+        <FilingLine
+          filing={filing}
+          live={liveForecasts(goals)}
+          plan={summary ? filingPlan(summary, plan) : null}
+          onFiled={setFiling}
+        />
+      )}
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         Open a goal to change it, see where you are and its forecast, and log
         what feeds it. The forecasts use the model factors set in the{" "}

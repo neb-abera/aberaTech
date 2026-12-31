@@ -118,6 +118,7 @@ export function FilingLine({
       variant="outlined"
       onClick={file}
       disabled={status === "Filing"}
+      sx={{ whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {filing ? "File again" : "File predictions"}
     </Button>
@@ -215,7 +216,8 @@ export function FiledBlock({
   live,
   format,
 }: {
-  filing: Filing | null;
+  /** Null when none is filed, undefined when the filings did not load. */
+  filing: Filing | null | undefined;
   row: FiledRow | null;
   live: GoalForecast | null | undefined;
   format: Format;
@@ -227,7 +229,9 @@ export function FiledBlock({
           ? "The filing of " +
             filedDay(filing) +
             " holds no forecast for this goal."
-          : "Not filed yet. File predictions above the goals to keep today's forecast."}
+          : filing === null
+            ? "Not filed yet. File predictions above the goals to keep today's forecast."
+            : "The filed predictions did not load."}
       </Typography>
     );
   }
