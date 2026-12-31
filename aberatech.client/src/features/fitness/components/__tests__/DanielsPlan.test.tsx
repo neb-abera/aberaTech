@@ -228,8 +228,9 @@ describe("DanielsPlan", () => {
     expect(card.textContent).toContain(
       "Mod is 12 to 19 s per km (20 to 30 s per mile) faster than the middle of your E band.",
     );
+    // The logged LT is 6 s per km slower than the slow end of the T band.
     expect(card.textContent).toContain(
-      "LT is the lactate threshold pace you logged from your test, on the Data tab.",
+      "LT is the lactate threshold pace you logged from your test, on the Data tab. It is 6 s per km slower than your T band.",
     );
   });
 

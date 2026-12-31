@@ -22,6 +22,7 @@ import * as React from "react";
 import type { Summary, TrainingPace } from "../core/api";
 import { basisOf } from "../core/basis";
 import { formatPace } from "../core/format";
+import { bandRow, lactateRow, paceRows } from "../core/paceRows";
 import {
   addDays,
   dayName,
@@ -49,7 +50,7 @@ import {
 } from "../core/runPlan";
 import { useInPart } from "./Part";
 import {
-  beltPace,
+  beltKmh,
   COST_RATIO,
   DEFAULT_GRADE_PERCENT,
 } from "./TreadmillGradeCard";
@@ -172,7 +173,7 @@ function Plan({
   const current = weekFor(weeks, today);
   const shown = weeks.find((w) => w.start === picked) ?? current;
   if (!shown || !current) return null;
-  const paces = summary.trainingPaces.some((p) => ZONES.includes(p.zone));
+  const paces = paceRows(summary).length > 0;
   // The slowest pace on the calendar is the E pace an E day is run at.
   const easy = planPaces(runs)[0]?.step ?? null;
   const incline = planIncline(runs);
@@ -219,21 +220,10 @@ function Plan({
   );
 }
 
-/**
- * Daniels' training paces in the order his plan tables use them: the five
- * bands, with his moderate pace (Mod) after Easy.
- */
-const ZONES = ["E", "Mod", "M", "T", "I", "R"];
-
 /** "6:06" for 366 seconds per km, and "1:46" for a 106 second repeat. */
 function minutes(seconds: number): string {
   const whole = Math.round(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
-
-/** The belt speed at an incline that costs the same as a road pace. */
-function beltKmh(secPerKm: number, gradePercent: number): string {
-  return (3600 / beltPace(secPerKm, gradePercent)).toFixed(1);
 }
 
 /** "Treadmill at 1% incline, km/h", the head of a speed column. */
@@ -272,15 +262,16 @@ function repeat(pace: TrainingPace, meters: number): string {
  *
  * His lactate threshold pace sits under T when he has logged one. It is the
  * one row that comes from a test of his own and no formula. Neb, 2026-12-31.
+ *
+ * The rows and their order come from paceRows, the same as on the Calculators
+ * tab.
  */
 function Paces({ summary }: { summary: Summary }) {
-  const paces = ZONES.map((zone) =>
-    summary.trainingPaces.find((p) => p.zone === zone),
-  ).filter((p): p is TrainingPace => p !== undefined);
-  if (paces.length === 0) return null;
-  const repetition = paces.find((p) => p.zone === "R");
-  const moderate = paces.some((p) => p.zone === "Mod");
-  const lactate = summary.settings.ltSecondsPerKm;
+  const rows = paceRows(summary);
+  if (rows.length === 0) return null;
+  const repetition = bandRow(rows, "R");
+  const moderate = bandRow(rows, "Mod") !== undefined;
+  const lactate = lactateRow(rows);
   const grade = summary.settings.treadmillGradePercent ?? DEFAULT_GRADE_PERCENT;
   const vdot = summary.anchor?.vdot?.toFixed(1) ?? summary.settings.startVdot;
   return (
@@ -313,37 +304,36 @@ function Paces({ summary }: { summary: Summary }) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {paces.map((pace) => (
-              <React.Fragment key={pace.zone}>
-                <TableRow>
+            {rows.map((row) =>
+              row.kind === "lactate" ? (
+                <TableRow key={row.zone}>
+                  {/* The longest name wraps on a phone. The others set the
+                      column's width. */}
+                  <TableCell
+                    component="th"
+                    scope="row"
+                    sx={{ "&&": { whiteSpace: "normal" } }}
+                  >
+                    <strong>{row.zone}</strong> {row.name}
+                  </TableCell>
+                  <TableCell>{minutes(row.secPerKm)}</TableCell>
+                  <TableCell>{beltKmh(row.secPerKm, grade)}</TableCell>
+                </TableRow>
+              ) : (
+                <TableRow key={row.zone}>
                   <TableCell component="th" scope="row">
-                    <strong>{pace.zone}</strong> {pace.name}
+                    <strong>{row.zone}</strong> {row.name}
                   </TableCell>
                   <TableCell>
-                    {minutes(pace.fastSecPerKm)} to {minutes(pace.slowSecPerKm)}
+                    {minutes(row.fastSecPerKm)} to {minutes(row.slowSecPerKm)}
                   </TableCell>
                   <TableCell>
-                    {beltKmh(pace.slowSecPerKm, grade)} to{" "}
-                    {beltKmh(pace.fastSecPerKm, grade)}
+                    {beltKmh(row.slowSecPerKm, grade)} to{" "}
+                    {beltKmh(row.fastSecPerKm, grade)}
                   </TableCell>
                 </TableRow>
-                {pace.zone === "T" && lactate != null && (
-                  <TableRow>
-                    {/* The longest name wraps on a phone. The others set the
-                        column's width. */}
-                    <TableCell
-                      component="th"
-                      scope="row"
-                      sx={{ "&&": { whiteSpace: "normal" } }}
-                    >
-                      <strong>LT</strong> Lactate threshold
-                    </TableCell>
-                    <TableCell>{minutes(lactate)}</TableCell>
-                    <TableCell>{beltKmh(lactate, grade)}</TableCell>
-                  </TableRow>
-                )}
-              </React.Fragment>
-            ))}
+              ),
+            )}
           </TableBody>
         </Table>
         <Typography variant="body2" sx={{ mt: 1 }}>
@@ -357,10 +347,11 @@ function Paces({ summary }: { summary: Summary }) {
             middle of your E band.
           </Typography>
         )}
-        {lactate != null && (
+        {lactate && (
           <Typography variant="body2">
             LT is the lactate threshold pace you logged from your test, on the
             Data tab.
+            {lactate.againstThreshold && ` It is ${lactate.againstThreshold}.`}
           </Typography>
         )}
         <Typography variant="body2" sx={{ color: "text.secondary" }}>

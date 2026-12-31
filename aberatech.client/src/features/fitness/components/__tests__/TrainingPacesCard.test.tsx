@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { pacesSummary } from "../../core/__tests__/paces.fixture";
 import type { Summary } from "../../core/api";
 import TrainingPacesCard from "../TrainingPacesCard";
 
@@ -41,7 +42,7 @@ describe("TrainingPacesCard", () => {
 
   it("follows the saved incline, 0% included", () => {
     render(<TrainingPacesCard summary={summary(2)} />);
-    screen.getByText(/7\.6 to 9 km\/h/);
+    screen.getByText(/7\.6 to 9\.0 km\/h/);
     screen.getByText(/treadmill speed at 2% incline/);
     cleanup();
 
@@ -56,7 +57,7 @@ describe("TrainingPacesCard", () => {
     render(<TrainingPacesCard summary={summary(1)} />);
     const line = screen.getByText("Mod · Moderate:").closest("p");
     expect(line?.textContent).toContain("6:29/km to 6:22/km");
-    expect(line?.textContent).toContain("8.9 to 9 km/h");
+    expect(line?.textContent).toContain("8.9 to 9.0 km/h");
   });
 
   it("gives his logged LT pace with its treadmill speed at the saved incline", () => {
@@ -78,5 +79,47 @@ describe("TrainingPacesCard", () => {
   it("leaves the LT line out when no LT pace is logged", () => {
     render(<TrainingPacesCard summary={summary(1)} />);
     expect(screen.queryByText("LT · Lactate threshold:")).toBe(null);
+  });
+
+  it("draws nothing when the server sends no bands, a logged LT pace included", () => {
+    const { container } = render(
+      <TrainingPacesCard summary={pacesSummary(306, [])} />,
+    );
+    expect(container.textContent).toBe("");
+  });
+
+  it("lists LT directly after T, in Daniels' order, whatever order the server sends", () => {
+    // Neb, 2026-12-31: "LT pace isn't in a spot that makes sense". It was
+    // the last line, under R.
+    const { container } = render(
+      <TrainingPacesCard summary={pacesSummary(306)} />,
+    );
+    expect(
+      [...container.querySelectorAll("p strong")].map((s) => s.textContent),
+    ).toEqual([
+      "E · Easy:",
+      "Mod · Moderate:",
+      "M · Marathon:",
+      "T · Threshold:",
+      "LT · Lactate threshold:",
+      "I · Interval:",
+      "R · Repetition:",
+    ]);
+  });
+
+  it("says where the LT pace falls against the T band", () => {
+    const line = (lt: number) => {
+      cleanup();
+      render(<TrainingPacesCard summary={pacesSummary(lt)} />);
+      return screen.getByText("LT · Lactate threshold:").closest("p")
+        ?.textContent;
+    };
+    expect(line(306)).toContain(
+      "the pace you logged from your test, on the Data tab, 6 s per km slower than your T band",
+    );
+    expect(line(293)).toContain("on the Data tab, inside your T band");
+    expect(line(278)).toContain(
+      "on the Data tab, 8 s per km faster than your T band",
+    );
   });
 });
