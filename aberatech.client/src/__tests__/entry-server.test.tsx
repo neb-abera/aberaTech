@@ -7,7 +7,7 @@
  * should fail here rather than in the Docker build.
  */
 import { Suspense } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { render, renderTree } from "../entry-server";
 import { heroAvatar } from "../site/meta";
 import { checkPage } from "../site/prerenderCheck";
@@ -20,6 +20,13 @@ function Broken(): never {
 }
 
 describe("build-time rendering", () => {
+  // The fitness view is the largest page. Its first import took 13 s of the
+  // 15 s test limit in a full run on 16 cores. It is loaded here once, so the
+  // /fitness case below times the render.
+  beforeAll(async () => {
+    await import("../views/Fitness");
+  }, 60_000);
+
   it("renders the home page with its content, not a loading fallback", async () => {
     const html = await render("/");
 
