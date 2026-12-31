@@ -891,7 +891,8 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   const today = plan.getByRole("region", { name: "Today's run" });
   await expect(today).toContainText("Today, ", { timeout: 15_000 });
   await expect(today).toContainText("50 min");
-  await expect(today).toContainText("8.0 to 9.0 km/h");
+  // A step's speed and pace both read faster end first.
+  await expect(today).toContainText("9.0 to 8.0 km/h");
   await expect(today).toContainText("About 7 km");
   // Each treadmill speed says its incline, and the pace is the road's.
   await expect(today).toContainText("Easy, treadmill at 1% incline");
@@ -939,6 +940,28 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   await expect(paces.getByRole("columnheader").nth(2)).toHaveText(
     /^Treadmill at \d{1,2}(\.\d)?% incline, km\/h$/,
   );
+  // Each band reads faster end first in both columns: the lower min per km
+  // sits beside the higher km/h. Daniels prints a band that way (Daniels'
+  // Running Formula, 4th edition, Table 5.2, page 80).
+  const bands = await paces
+    .getByRole("row")
+    .evaluateAll((rows) =>
+      rows
+        .slice(1)
+        .map((row) =>
+          [...row.querySelectorAll("td")].map((cell) => cell.textContent ?? ""),
+        ),
+    );
+  expect(bands).toHaveLength(6);
+  for (const [pace, speed] of bands) {
+    const [first, second] = pace.split(" to ").map((clock) => {
+      const [min, sec] = clock.split(":").map(Number);
+      return min * 60 + sec;
+    });
+    const [kmhFirst, kmhSecond] = speed.split(" to ").map(Number);
+    expect(first, pace).toBeLessThan(second);
+    expect(kmhFirst, speed).toBeGreaterThan(kmhSecond);
+  }
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 812 });
   const fit = await paces.evaluate((table) => {
@@ -957,7 +980,7 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   // A day with no run is an E day with Daniels' rule, never "Rest".
   await expect(week.getByText("Rest")).toHaveCount(0);
   await expect(
-    week.getByText("No run needed, or 30 min or more at 8.0 to 9.0 km/h"),
+    week.getByText("No run needed, or 30 min or more at 9.0 to 8.0 km/h"),
   ).toHaveCount(6);
   await expect(week).toContainText(
     "Treadmill km/h is at 1% incline. Min per km is for road or track.",
@@ -983,7 +1006,7 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   await plan.getByRole("button", { name: "Paces on the calendar" }).click();
   await expect(
     plan.getByRole("table", { name: "Paces on the calendar" }),
-  ).toContainText("6:40 to 7:30");
+  ).toContainText("9.0 to 8.06:40 to 7:30");
   await plan
     .getByRole("button", { name: "Rules, sources, and arithmetic" })
     .click();

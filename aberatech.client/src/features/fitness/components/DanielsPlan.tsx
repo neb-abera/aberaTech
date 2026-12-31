@@ -22,7 +22,7 @@ import * as React from "react";
 import type { Summary, TrainingPace } from "../core/api";
 import { basisOf } from "../core/basis";
 import { formatPace } from "../core/format";
-import { bandRow, lactateRow, paceRows } from "../core/paceRows";
+import { bandEnds, bandRow, lactateRow, paceRows } from "../core/paceRows";
 import {
   addDays,
   dayName,
@@ -269,7 +269,7 @@ function repeat(pace: TrainingPace, meters: number): string {
  * one row that comes from a test of his own and no formula. Neb, 2026-12-31.
  *
  * The rows and their order come from paceRows, the same as on the Calculators
- * tab.
+ * tab. Each band reads faster end first in both columns, from bandEnds.
  */
 function Paces({ summary }: { summary: Summary }) {
   const rows = paceRows(summary);
@@ -330,11 +330,12 @@ function Paces({ summary }: { summary: Summary }) {
                     <strong>{row.zone}</strong> {row.name}
                   </TableCell>
                   <TableCell>
-                    {minutes(row.fastSecPerKm)} to {minutes(row.slowSecPerKm)}
+                    {bandEnds(row).map(minutes).join(" to ")}
                   </TableCell>
                   <TableCell>
-                    {beltKmh(row.slowSecPerKm, grade)} to{" "}
-                    {beltKmh(row.fastSecPerKm, grade)}
+                    {bandEnds(row)
+                      .map((end) => beltKmh(end, grade))
+                      .join(" to ")}
                   </TableCell>
                 </TableRow>
               ),
