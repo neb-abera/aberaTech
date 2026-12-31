@@ -54,21 +54,31 @@ export const TAB_SLUGS: readonly string[] = [
  * naming its slug in the address as `open`.
  */
 const PARTS: Readonly<Record<string, readonly string[]>> = {
-  // The Daniels plan stands above these, always open (Neb, 2026-12-29). His
-  // trends come next, then the routes on his watch (Neb, 2026-12-22).
-  training: ["trends", "routes", "research", "lessons", "tests"],
+  // The Daniels plan comes first, in the same section box as the rest
+  // (Neb, 2026-12-30). His trends come next, then the routes on his watch
+  // (Neb, 2026-12-22).
+  training: ["daniels", "trends", "routes", "research", "lessons", "tests"],
   calculators: ["projection", "calculator", "paces", "scale", "benchmarks"],
   data: ["intake", "efforts", "places", "thresholds", "readiness"],
 };
 
 /**
- * Which sections are open when the page loads: none, except the only one on
- * a tab. Nothing is remembered between loads (Neb, 2026-12-29).
+ * The one section that loads open among others: the Daniels plan, so today's
+ * run shows with no taps (Neb, 2026-12-29).
+ */
+const OPEN_AT_LOAD = "training/daniels";
+
+/**
+ * Which sections are open when the page loads: the Daniels plan, and the
+ * only one on a tab. Nothing is remembered between loads (Neb, 2026-12-29).
  */
 function initialParts(): Record<string, boolean> {
   const open: Record<string, boolean> = {};
   for (const [tab, parts] of Object.entries(PARTS)) {
-    for (const part of parts) open[`${tab}/${part}`] = parts.length === 1;
+    for (const part of parts) {
+      const key = `${tab}/${part}`;
+      open[key] = parts.length === 1 || key === OPEN_AT_LOAD;
+    }
   }
   return open;
 }
@@ -342,7 +352,9 @@ export default function FitnessPanel() {
       </Section>
       <Section index={1} tab={tab} visited={visited}>
         <Stack spacing={2}>
-          <DanielsPlan plan={plan} summary={summary} onRetry={loadPlan} />
+          <Part title="Daniels plan" {...part("training", "daniels")}>
+            <DanielsPlan plan={plan} summary={summary} onRetry={loadPlan} />
+          </Part>
           <Part
             title="This week and your trends"
             {...part("training", "trends")}

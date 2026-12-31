@@ -9,13 +9,18 @@ import { formatPace } from "../core/format";
 import { useInPart } from "./Part";
 import { beltPace, DEFAULT_GRADE_PERCENT } from "./TreadmillGradeCard";
 
-/** The pace each kind of session should be run at: a prescription, so it lives on the Plan tab. */
+/**
+ * The pace each kind of session should be run at: a prescription, so it lives
+ * on the Plan tab. His logged lactate threshold pace follows the bands. It is
+ * a measurement, so it is one pace and no band.
+ */
 export default function TrainingPacesCard({ summary }: { summary: Summary }) {
   const inPart = useInPart();
   if (summary.trainingPaces.length === 0) return null;
   const grade = summary.settings.treadmillGradePercent ?? DEFAULT_GRADE_PERCENT;
   const beltSpeed = (flatSecPerKm: number) =>
     speedLabel(kmhFromSecPerKm(beltPace(flatSecPerKm, grade)));
+  const lactate = summary.settings.ltSecondsPerKm;
   return (
     <Card variant="outlined">
       <CardContent>
@@ -51,6 +56,21 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
               </Typography>
             </Typography>
           ))}
+          {lactate != null && (
+            <Typography variant="body2">
+              <strong>LT · Lactate threshold:</strong> {formatPace(lactate)}{" "}
+              <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                · {beltSpeed(lactate)} km/h
+              </Box>{" "}
+              <Typography
+                component="span"
+                variant="caption"
+                sx={{ color: "text.secondary" }}
+              >
+                the pace you logged from your test, on the Data tab
+              </Typography>
+            </Typography>
+          )}
         </Stack>
       </CardContent>
     </Card>

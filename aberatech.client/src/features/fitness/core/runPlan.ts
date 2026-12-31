@@ -165,20 +165,63 @@ export function paceLabel(step: PlannedStep): string | null {
 
 const REPEAT = /^(Run|Jog) (\d+) in (\d+) s$/;
 
+/** A step with a treadmill speed ends ", incline 1": the grade of that speed. */
+const INCLINE = /, incline (\d{1,2}(?:\.\d)?)$/;
+
+/** The treadmill incline a step's km/h is for, in percent. Null when it names none. */
+export function stepIncline(step: PlannedStep): number | null {
+  const incline = INCLINE.exec(step.text);
+  return incline ? Number(incline[1]) : null;
+}
+
+/** A step's words without its incline: "Easy", or "Run 200 in 54 s". */
+const stepText = (step: PlannedStep) => step.text.replace(INCLINE, "");
+
+/**
+ * The one incline every treadmill speed in the plan is for. Null when a
+ * speed names none, or two speeds name different ones.
+ */
+export function planIncline(runs: PlannedRun[]): number | null {
+  const inclines = new Set(
+    runs
+      .flatMap((run) => run.sets.flatMap((set) => set.steps))
+      .filter((step) => step.kmhLow !== null)
+      .map(stepIncline),
+  );
+  const [only] = inclines;
+  return inclines.size === 1 ? (only ?? null) : null;
+}
+
+const QUALITY = /^(Q[1-9]) (\S.*)$/;
+
+/**
+ * Daniels' label for a quality session, Q1 to Q3, apart from what the run
+ * is. An E day carries no label.
+ */
+export function qualityOf(run: PlannedRun): {
+  label: string | null;
+  name: string;
+} {
+  const quality = QUALITY.exec(run.kind);
+  return quality
+    ? { label: quality[1], name: quality[2] }
+    : { label: null, name: run.kind };
+}
+
 /**
  * A step's amount and its name, time first. A repetition is written "Run 200
  * in 54 s" and ends at 200 m, so it reads "54 s" and "Run 200 m".
  */
 export function stepLabel(step: PlannedStep): { amount: string; name: string } {
-  const repeat = REPEAT.exec(step.text);
+  const text = stepText(step);
+  const repeat = REPEAT.exec(text);
   if (repeat)
     return { amount: `${repeat[3]} s`, name: `${repeat[1]} ${repeat[2]} m` };
-  if (step.meters !== null)
-    return { amount: `${step.meters} m`, name: step.text };
+  if (step.meters !== null) return { amount: `${step.meters} m`, name: text };
   const seconds = step.seconds ?? 0;
   return {
     amount: seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`,
-    name: step.text,
+    name: text,
   };
 }
 
@@ -269,7 +312,7 @@ export function planPaces(
     const key = `${speedLabel(step)} ${paceLabel(step)}`;
     const pace = seen.get(key) ?? { step, meters: [] };
     seen.set(key, pace);
-    const repeat = REPEAT.exec(step.text);
+    const repeat = REPEAT.exec(stepText(step));
     if (repeat) pace.meters.push(Number(repeat[2]));
   }
   return [...seen.values()]

@@ -5,12 +5,15 @@ import {
   duration,
   fetchRunPlan,
   paceLabel,
+  planIncline,
   planLevels,
   plannedThisWeek,
   planPaces,
   planWeeks,
+  qualityOf,
   type RunPlan,
   speedLabel,
+  stepIncline,
   stepLabel,
   treadmillSpeeds,
   weekFor,
@@ -119,9 +122,51 @@ describe("labels", () => {
     const run = repsRun("2026-06-09");
     expect(planPaces([run]).map((p) => p.name)).toEqual(["Easy", "Run 200 m"]);
     const [rep, jog] = run.sets[1].steps;
-    const longer = { ...rep, text: "Run 600 in 180 s", meters: 600 };
+    const longer = { ...rep, text: "Run 600 in 180 s, incline 1", meters: 600 };
     const mixed = { ...run, sets: [{ times: 1, steps: [longer, jog, rep] }] };
     expect(planPaces([mixed]).map((p) => p.name)).toEqual(["Run 200 to 600 m"]);
+  });
+});
+
+describe("the treadmill incline", () => {
+  // Neb, 2026-12-30: "I do the majority of my training on the treadmill at
+  // 1% incline so the treadmill km/h should show that pace by default".
+  it("is read from each step, and leaves the step's name", () => {
+    const [run, jog] = repsRun("2026-06-09").sets[1].steps;
+    expect(stepIncline(easyStep(20))).toBe(1);
+    expect(stepIncline(run)).toBe(1);
+    expect(stepIncline(easyStep(20, "Easy, incline 1.5"))).toBe(1.5);
+    expect(stepIncline(easyStep(20, "Easy"))).toBeNull();
+    expect(stepLabel(easyStep(20)).name).toBe("Easy");
+    expect(stepLabel(jog)).toEqual({ amount: "90 s", name: "Jog 200 m" });
+  });
+
+  it("is one number for the plan, and none when its steps disagree", () => {
+    expect(planIncline(twoWeeks)).toBe(1);
+    expect(planIncline([easyRun("2026-06-07", 30, 4)])).toBe(1);
+    const flat = {
+      ...easyRun("2026-06-08", 30, 4),
+      sets: [{ times: 1, steps: [easyStep(30, "Easy")] }],
+    };
+    expect(planIncline([flat])).toBeNull();
+    expect(planIncline([...twoWeeks, flat])).toBeNull();
+    expect(planIncline([])).toBeNull();
+  });
+});
+
+describe("quality days", () => {
+  // Neb, 2026-12-30: "Where is the identification of \"Q\" quality training
+  // days".
+  it("carry Daniels' label, and an E day carries none", () => {
+    expect(qualityOf(twoWeeks[0])).toEqual({ label: "Q1", name: "Long run" });
+    expect(qualityOf(repsRun("2026-06-09"))).toEqual({
+      label: "Q2",
+      name: "Repetitions",
+    });
+    expect(qualityOf(easyRun("2026-06-11", 40, 6))).toEqual({
+      label: null,
+      name: "E day",
+    });
   });
 });
 

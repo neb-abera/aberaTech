@@ -1,7 +1,7 @@
 namespace aberaTech.Fitness.Domain;
 
-/// <summary>One of Daniels' five training intensities, as a pace band.</summary>
-/// <param name="Zone">E, M, T, I or R.</param>
+/// <summary>One of Daniels' training intensities, as a pace band.</summary>
+/// <param name="Zone">E, M, T, I or R, or Mod for his moderate pace.</param>
 /// <param name="Name">The zone's full name.</param>
 /// <param name="Purpose">What the zone is for, in one clause.</param>
 /// <param name="FastSecPerKm">The fast end of the band.</param>
@@ -43,6 +43,41 @@ public static class TrainingPaces
             Band(vdot, "R", "Repetition", "speed and economy, where strides live", 1.05, 1.10)
         ];
     }
+
+    /// <summary>
+    /// The paces a plan is run at: the five bands with Daniels' moderate
+    /// pace after Easy, in the order his plan tables use them.
+    /// </summary>
+    public static IReadOnlyList<TrainingPace> ForPlan(double vdot)
+    {
+        var bands = For(vdot);
+        return [bands[0], Moderate(vdot), .. bands.Skip(1)];
+    }
+
+    /// <summary>
+    /// Daniels' moderate pace, Mod in the 4th edition's 1,500 m to 2-mile
+    /// tables: about 20 to 30 seconds per mile faster than the runner's
+    /// typical Easy and long-run pace (4th ed. pp. 181 and 184).
+    /// </summary>
+    /// <remarks>
+    /// Daniels gives no number for "typical". Taking it as the middle of the
+    /// Easy band is this site's reading. 20 to 30 s per mile is 12.4 to
+    /// 18.6 s per km.
+    /// </remarks>
+    public static TrainingPace Moderate(double vdot)
+    {
+        var easy = For(vdot)[0];
+        var typical = (easy.FastSecPerKm + easy.SlowSecPerKm) / 2;
+
+        return new TrainingPace(
+            "Mod", "Moderate", "steady running, 12 to 19 s per km faster than the middle of Easy",
+            FastSecPerKm: typical - ModerateFastSecPerMile / KmPerMile,
+            SlowSecPerKm: typical - ModerateSlowSecPerMile / KmPerMile);
+    }
+
+    private const double ModerateFastSecPerMile = 30;
+    private const double ModerateSlowSecPerMile = 20;
+    private const double KmPerMile = 1.609344;
 
     private static TrainingPace Band(
         double vdot, string zone, string name, string purpose, double lowFraction, double highFraction)

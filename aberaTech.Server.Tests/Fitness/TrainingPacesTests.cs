@@ -23,6 +23,37 @@ public sealed class TrainingPacesTests
     }
 
     [Fact]
+    public void The_plan_paces_put_moderate_after_easy()
+    {
+        var paces = TrainingPaces.ForPlan(37);
+
+        Assert.Equal(["E", "Mod", "M", "T", "I", "R"], paces.Select(p => p.Zone).ToArray());
+        // The five bands themselves are unchanged.
+        Assert.Equal(TrainingPaces.For(37), paces.Where(p => p.Zone != "Mod").ToArray());
+    }
+
+    [Fact]
+    public void Moderate_is_20_to_30_seconds_a_mile_faster_than_the_middle_of_easy()
+    {
+        // An invented runner between two whole VDOT values.
+        const double vdot = 40.5;
+        var easy = TrainingPaces.For(vdot)[0];
+        var middle = (easy.FastSecPerKm + easy.SlowSecPerKm) / 2;
+
+        var mod = TrainingPaces.Moderate(vdot);
+
+        Assert.Equal("Moderate", mod.Name);
+        Assert.Equal(30, (middle - mod.FastSecPerKm) * 1.609344, 6);
+        Assert.Equal(20, (middle - mod.SlowSecPerKm) * 1.609344, 6);
+        // The two ends are 10 s per mile apart, which is 6.2 s per km.
+        Assert.Equal(363, Math.Round(mod.FastSecPerKm));
+        Assert.Equal(6.2, mod.SlowSecPerKm - mod.FastSecPerKm, 1);
+        // It sits inside the Easy band.
+        Assert.InRange(mod.FastSecPerKm, easy.FastSecPerKm, easy.SlowSecPerKm);
+        Assert.InRange(mod.SlowSecPerKm, easy.FastSecPerKm, easy.SlowSecPerKm);
+    }
+
+    [Fact]
     public void Vdot_50_threshold_lands_near_daniels_published_tables()
     {
         // Daniels' printed T pace for VDOT 50 is about 4:31/km; the band

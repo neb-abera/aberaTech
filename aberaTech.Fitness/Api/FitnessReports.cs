@@ -119,7 +119,7 @@ public static class FitnessReports
             spread = AerobicAnalysis.DeficiencySpread(trend[^1].MedianNormalizedSecPerKm, lt);
         }
 
-        var paces = TrainingPaces.For(settings.StartVdot)
+        var paces = TrainingPaces.ForPlan(settings.StartVdot)
             .Select(p => new TrainingPaceDto(
                 p.Zone, p.Name, p.Purpose,
                 Math.Round(p.FastSecPerKm), Math.Round(p.SlowSecPerKm)))

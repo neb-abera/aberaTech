@@ -349,16 +349,16 @@ describe("FitnessPanel", () => {
     const headings = Array.from(
       document.querySelectorAll('[id^="part-"][aria-expanded]'),
     );
-    expect(headings).toHaveLength(15);
+    expect(headings).toHaveLength(16);
     expect(
       headings
         .filter((h) => h.getAttribute("aria-expanded") !== "false")
         .map((h) => h.textContent),
-    ).toEqual([]);
+    ).toEqual(["Daniels plan"]);
     localStorage.clear();
   });
 
-  it("puts the Daniels plan first, open, then the trends and the routes", async () => {
+  it("puts the Daniels plan first, open in its own section box, then the trends and the routes", async () => {
     // Neb, 2026-12-29: the plan, then trends, then routes on his watch.
     mockOwner();
     mount("/fitness?tab=training");
@@ -368,21 +368,21 @@ describe("FitnessPanel", () => {
         '[id^="part-training-"][aria-expanded]',
       ),
     );
+    // Neb, 2026-12-30: the plan sits in the same section box as the rest.
     expect(headings.map((heading) => heading.textContent)).toEqual([
+      "Daniels plan",
       "This week and your trends",
       "Routes on your watch",
       "Plan research: 2-mile and 5K",
       "Lessons learned",
       "How to run a threshold test",
     ]);
-    for (const heading of headings) {
-      expect(heading.getAttribute("aria-expanded")).toBe("false");
-    }
-    const plan = screen.getByRole("region", { name: "Daniels plan" });
+    expect(headings[0].id).toBe("part-training-daniels-header");
     expect(
-      plan.compareDocumentPosition(headings[0]) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      headings.map((heading) => heading.getAttribute("aria-expanded")),
+    ).toEqual(["true", "false", "false", "false", "false", "false"]);
+    fireEvent.click(headings[0]);
+    expect(headings[0].getAttribute("aria-expanded")).toBe("false");
   });
 
   it("opens the good times on the Calculators tab", async () => {

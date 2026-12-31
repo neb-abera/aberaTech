@@ -1328,6 +1328,13 @@
       "slowSecPerKm": 389
     },
     {
+      "zone": "Mod",
+      "name": "Moderate",
+      "purpose": "steady running, 12 to 19 s per km faster than the middle of Easy",
+      "fastSecPerKm": 339,
+      "slowSecPerKm": 345
+    },
+    {
       "zone": "M",
       "name": "Marathon",
       "purpose": "steady long efforts and ruck-pace calibration",
