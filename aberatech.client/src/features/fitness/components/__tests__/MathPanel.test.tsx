@@ -18,6 +18,12 @@ describe("the arithmetic panel", () => {
     screen.getByRole("button", { name: "Show the math" });
   });
 
+  it("shows the arrow the rows around it show", () => {
+    render(<MathPanel steps={[step]} />);
+    const button = screen.getByRole("button", { name: "Show the math" });
+    expect(button.querySelector("svg")).not.toBeNull();
+  });
+
   it("draws nothing without steps", () => {
     const { container } = render(<MathPanel steps={[]} />);
     expect(container.childElementCount).toBe(0);

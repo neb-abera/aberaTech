@@ -334,6 +334,8 @@ public sealed class CalorieCheckTests
         Assert.Contains(read.Steps, s => s.Expression == "1,200 ÷ 60.0" && s.Value == "20.0 kcal per kg a day" && s.CitationId == Citations.JurovEnergy.Id);
         Assert.Contains(read.Steps, s => s.Expression == "2,300 + 600 − 1,800" && s.Value == "1,100 kcal a day");
         Assert.Contains(read.Steps, s => s.Expression == "1,200 ÷ 1,800" && s.Value == "67%");
+        // 1,100 × 27% is 297, so the share carries the decimal that gives 299.
+        Assert.Contains(read.Steps, s => s.Expression == "1,100 × 27.2%" && s.Value == "299 kcal a day");
         Assert.All(read.Steps, s => Assert.True(s.CitationId is null || Citations.All.Any(c => c.Id == s.CitationId)));
     }
 

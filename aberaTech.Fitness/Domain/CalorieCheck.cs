@@ -126,7 +126,7 @@ public static class CalorieCheck
         {
             new("Days that count", Text($"{LoggedDay.MinimumFood:N0} kcal of food or more"), Text($"{logged.Length} of {span}"), Citations.TurnerMcGrievyLogging.Id),
             new("Food less exercise", Text($"{food:N0} − {exercise:N0}"), Text($"{net:N0} kcal a day"), null),
-            new("Miss that warns", Text($"{plannedDeficit:N0} × {MissShare * 100:0}%"), Text($"{bar:N0} kcal a day"), Citations.ThomasWeightLoss.Id)
+            new("Miss that warns", Text($"{plannedDeficit:N0} × {MissShare * 100:0.0}%"), Text($"{bar:N0} kcal a day"), Citations.ThomasWeightLoss.Id)
         };
         var findings = new List<Highlight>();
 
