@@ -18,7 +18,7 @@ import type { Step } from "../core/api";
  */
 export default function MathPanel({
   steps,
-  title = "Show the maths",
+  title = "Show the math",
 }: {
   steps: Step[];
   title?: string;
