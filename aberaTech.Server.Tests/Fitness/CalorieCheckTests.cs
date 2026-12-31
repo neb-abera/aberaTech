@@ -61,14 +61,17 @@ public sealed class CalorieCheckTests
 
         Assert.Equal("No daily figures read from Lose It yet", read.Reading);
         Assert.Empty(read.Findings);
-        Assert.Empty(read.Notes);
+        Assert.Equal("The iPhone sends each finished day's food. The budget comes with the dev box's next read of Lose It, at least once a week.", Assert.Single(read.Notes));
     }
 
     [Fact]
-    public void Food_with_no_budget_ever_read_says_what_is_missing() =>
-        Assert.Equal(
-            "Food arrives from the iPhone, and no budget has been read from Lose It yet",
-            CalorieCheck.Read(Plan, [], [], null, null, Today, foodOnly: true)!.Reading);
+    public void Food_with_no_budget_ever_read_says_what_is_missing_and_when_it_comes()
+    {
+        var read = CalorieCheck.Read(Plan, [], [], null, null, Today, foodOnly: true)!;
+
+        Assert.Equal("Food arrives from the iPhone, and no budget has been read from Lose It yet", read.Reading);
+        Assert.Equal("The budget comes with the dev box's next read of Lose It, at least once a week.", Assert.Single(read.Notes));
+    }
 
     [Theory]
     [InlineData(150, "plus 150 kcal, what Lose It adds to them on an average day")]
@@ -130,6 +133,7 @@ public sealed class CalorieCheckTests
         var read = Read(Days(2, 4000), lean: Lean);
 
         Assert.Equal("2 full days logged from 2026-12-14 to 2026-12-20, and a reading needs 3", read.Reading);
+        Assert.Equal("A full day has 800 kcal of food or more logged.", Assert.Single(read.Notes));
         Assert.Empty(read.Findings);
     }
 
@@ -145,6 +149,7 @@ public sealed class CalorieCheckTests
         var read = Read(days, lean: Lean);
 
         Assert.Equal("Not read since 2026-12-13", read.Reading);
+        Assert.Equal("The iPhone sends each finished day's food. Its last sync is on the Data tab, under Apple Health.", Assert.Single(read.Notes));
         Assert.Empty(read.Findings);
     }
 

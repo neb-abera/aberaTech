@@ -189,6 +189,7 @@ public sealed class WeightTrajectoryTests
 
         var read = WeightTrajectory.Read(Plan, [new(Began.PlusDays(-3), Lb(80))], Began)!;
         Assert.Equal("No weigh-in since the plan began on 1 November", read.Reading);
+        Assert.Equal("The iPhone sends each weigh-in in Lose It. Its last sync is on the Data tab, under Apple Health.", Assert.Single(read.Notes));
         Assert.Empty(read.WeighIns);
         Assert.Empty(read.Paths);
         Assert.Empty(read.Steps);
