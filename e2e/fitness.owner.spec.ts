@@ -1183,6 +1183,11 @@ test("the words on the Pace scale stand out from the page in light and in dark",
   }
 });
 
+// Where the logged LT pace falls against the T band, in the words of each tab.
+const AGAINST_T = "(\\d+ s per km (slower|faster) than|inside) your T band";
+const AGAINST_T_NOTE = new RegExp(`on the Data tab\\. It is ${AGAINST_T}\\.`);
+const AGAINST_T_CAPTION = new RegExp(`on the Data tab, ${AGAINST_T}$`);
+
 test("a logged LT pace and the Mod pace show on the Training and Calculators tabs", async ({
   page,
 }) => {
@@ -1231,6 +1236,7 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
   await expect(card).toContainText(
     "LT is the lactate threshold pace you logged from your test, on the Data tab.",
   );
+  await expect(card).toContainText(AGAINST_T_NOTE);
   // Seven rows still fit a phone's width.
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 812 });
@@ -1244,8 +1250,8 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
   expect(fit).toBeLessThanOrEqual(0.5);
   if (desktop) await page.setViewportSize(desktop);
 
-  // The Calculators tab: the same two paces in the training paces list, and
-  // the LT pace as a mark on the scale.
+  // The Calculators tab: the same rows in the same order as the Training
+  // tab, LT directly after T, and the LT pace as a mark on the scale.
   await page.goto("/fitness?tab=calculators");
   await page
     .getByRole("button", { name: "Today's training paces (Daniels)" })
@@ -1253,12 +1259,23 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
   const list = page.getByRole("region", {
     name: "Today's training paces (Daniels)",
   });
-  await expect(list.getByText("Mod · Moderate:")).toBeVisible({
-    timeout: 15_000,
-  });
-  await expect(
-    list.locator("p").filter({ hasText: "LT · Lactate threshold:" }),
-  ).toContainText(/5:40\/km · 10(\.\d)? km\/h/);
+  await expect(list.locator("p strong")).toHaveText(
+    [
+      "E · Easy:",
+      "Mod · Moderate:",
+      "M · Marathon:",
+      "T · Threshold:",
+      "LT · Lactate threshold:",
+      "I · Interval:",
+      "R · Repetition:",
+    ],
+    { timeout: 15_000 },
+  );
+  const lactate = list
+    .locator("p")
+    .filter({ hasText: "LT · Lactate threshold:" });
+  await expect(lactate).toContainText(/5:40\/km · 10(\.\d)? km\/h/);
+  await expect(lactate).toContainText(AGAINST_T_CAPTION);
   await page.getByRole("button", { name: "Pace scale" }).click();
   const scale = page.locator('svg[aria-label^="Running pace scale"]');
   await expect(scale.getByText("Lactate threshold pace")).toBeVisible({
