@@ -147,15 +147,18 @@ export function duration(minutes: number): string {
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
-/** "8.3 to 9.8 km/h", and null for a step run by feel. */
+/**
+ * "9.0 to 8.0 km/h", and null for a step run by feel. The faster end is
+ * first, as in paceLabel, so a step's speed and pace read in one direction.
+ */
 export function speedLabel(step: PlannedStep): string | null {
   if (step.kmhLow === null || step.kmhHigh === null) return null;
   const low = step.kmhLow.toFixed(1);
   const high = step.kmhHigh.toFixed(1);
-  return low === high ? `${low} km/h` : `${low} to ${high} km/h`;
+  return low === high ? `${low} km/h` : `${high} to ${low} km/h`;
 }
 
-/** "6:06 to 7:16/km". */
+/** "6:40 to 7:30/km", the faster end first as Daniels prints a band. */
 export function paceLabel(step: PlannedStep): string | null {
   if (step.paceFast === null || step.paceSlow === null) return null;
   const fast = clock(step.paceFast);

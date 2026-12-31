@@ -128,8 +128,8 @@ const emptySummary = {
       zone: "E",
       name: "Easy",
       purpose: "aerobic base",
-      fastSecPerKm: 373,
-      slowSecPerKm: 446,
+      fastSecPerKm: 340,
+      slowSecPerKm: 400,
     },
   ],
   highlights: [
@@ -291,9 +291,10 @@ describe("FitnessPanel", () => {
     });
     expect(paces.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(paces);
-    await screen.findByText(/7:26\/km to 6:13\/km/);
-    // No incline is saved, so the speeds are for 1%: 3600 / 446 / 1.045.
-    screen.getByText(/7\.7 to 9\.2 km\/h/);
+    // The band is invented. It reads faster end first.
+    await screen.findByText(/5:40\/km to 6:40\/km/);
+    // No incline is saved, so the speeds are for 1%: 3600 / 400 / 1.045.
+    screen.getByText(/10\.1 to 8\.6 km\/h/);
     expect(paces.getAttribute("aria-expanded")).toBe("true");
 
     fireEvent.click(screen.getByRole("tab", { name: "Data" }));
