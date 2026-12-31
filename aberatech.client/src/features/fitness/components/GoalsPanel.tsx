@@ -1262,23 +1262,36 @@ export default function GoalsPanel({
   const [readingFilings, setReadingFilings] = React.useState(true);
 
   // A filing never changes, so it is read once a visit and replaced only
-  // when a new one is filed. A failed read is tried again on request.
+  // when a new one is filed. A failed read is tried again on request. The
+  // goals wait for this read, so it counts as failed after 10 seconds.
   React.useEffect(() => {
     void filingsRead;
     const controller = new AbortController();
     setReadingFilings(true);
+    const failed = (why: string) => {
+      if (controller.signal.aborted) return;
+      clearTimeout(limit);
+      setFilingsError(why);
+      setReadingFilings(false);
+    };
+    const limit = setTimeout(() => {
+      failed("no answer in 10 seconds");
+      controller.abort();
+    }, 10_000);
     fetchFilings(controller.signal)
       .then((all) => {
+        clearTimeout(limit);
         setFiling(all[0] ?? null);
         setFilingsError(null);
         setReadingFilings(false);
       })
-      .catch((e: unknown) => {
-        if (controller.signal.aborted) return;
-        setFilingsError(e instanceof Error ? e.message : String(e));
-        setReadingFilings(false);
-      });
-    return () => controller.abort();
+      .catch((e: unknown) =>
+        failed(e instanceof Error ? e.message : String(e)),
+      );
+    return () => {
+      clearTimeout(limit);
+      controller.abort();
+    };
   }, [filingsRead]);
 
   React.useEffect(() => {

@@ -196,6 +196,32 @@ describe("GoalsPanel", () => {
     expect(screen.getByTestId("modeled-at")).toBeTruthy();
   });
 
+  it("draws the goals after 10 seconds when the filed predictions never answer", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      serve(connected);
+      const answer = vi.mocked(globalThis.fetch).getMockImplementation();
+      vi.mocked(globalThis.fetch).mockImplementation((input, init) =>
+        String(input).startsWith("/api/fitness/predictions/filings")
+          ? new Promise<Response>(() => {})
+          : (answer?.(input, init) as Promise<Response>),
+      );
+      render(<GoalsPanel />);
+
+      await act(() => vi.advanceTimersByTimeAsync(9_900));
+      expect(screen.queryByTestId("modeled-at")).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(screen.getByTestId("modeled-at")).toBeTruthy();
+      expect(
+        screen.getByText(
+          "The filed predictions did not load: no answer in 10 seconds",
+        ),
+      ).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says the filed predictions did not load, and reads them again", async () => {
     serve(connected);
     const answer = vi.mocked(globalThis.fetch).getMockImplementation();
