@@ -43,6 +43,12 @@ HOST_GID := $(shell id -g)
 export HOST_UID
 export HOST_GID
 
+# Git Bash on Windows rewrites an argument that starts with a slash, so
+# `docker run -w /repo` reaches Docker as "C:/Program Files/Git/repo". This
+# turns the rewrite off for every recipe and every script a recipe runs.
+# Linux and macOS ignore it. scripts/check-container-paths.sh holds it.
+export MSYS_NO_PATHCONV := 1
+
 # The local image is tagged per worktree for the same reason: one shared
 # `abera-tech` tag is how a reader ends up running whichever session built
 # last, believing it to be theirs.
@@ -113,10 +119,12 @@ lint: ## biome lint and format check, against the working tree
 # the Dockerfile, so the version lives in one FROM line Dependabot bumps.
 LINT_IMAGE := $(shell sed -n 's|^FROM \(rhysd/actionlint:[^ ]*\) AS actionlint$$|\1|p' $(DOCKERFILE))
 
-lint-ci: ## actionlint on the workflows and their run: blocks, shellcheck on scripts and tools, workflow concurrency, version numbers
+lint-ci: ## actionlint on the workflows and their run: blocks, shellcheck on scripts and tools, container paths, workflow concurrency, version numbers
 	@test -n "$(LINT_IMAGE)" || { echo "error: no 'FROM rhysd/actionlint:... AS actionlint' stage in $(DOCKERFILE)" >&2; exit 1; }
 	$(DOCKER) run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR):/repo:ro -w /repo --entrypoint actionlint $(LINT_IMAGE) -color
 	$(DOCKER) run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR):/repo:ro -w /repo --entrypoint shellcheck $(LINT_IMAGE) scripts/*.sh tools/lighthouse/*.sh grader/scripts/*.sh
+	./scripts/check-container-paths.sh --self-test
+	./scripts/check-container-paths.sh
 	./scripts/check-concurrency.sh --self-test
 	./scripts/check-concurrency.sh
 	./scripts/check-version.sh --self-test
