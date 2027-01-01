@@ -891,7 +891,8 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   const today = plan.getByRole("region", { name: "Today's run" });
   await expect(today).toContainText("Today, ", { timeout: 15_000 });
   await expect(today).toContainText("50 min");
-  await expect(today).toContainText("8.0 to 9.0 km/h");
+  // A step's speed and pace both read faster end first.
+  await expect(today).toContainText("9.0 to 8.0 km/h");
   await expect(today).toContainText("About 7 km");
   // Each treadmill speed says its incline, and the pace is the road's.
   await expect(today).toContainText("Easy, treadmill at 1% incline");
@@ -939,6 +940,28 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   await expect(paces.getByRole("columnheader").nth(2)).toHaveText(
     /^Treadmill at \d{1,2}(\.\d)?% incline, km\/h$/,
   );
+  // Each band reads faster end first in both columns: the lower min per km
+  // sits beside the higher km/h. Daniels prints a band that way (Daniels'
+  // Running Formula, 4th edition, Table 5.2, page 80).
+  const bands = await paces
+    .getByRole("row")
+    .evaluateAll((rows) =>
+      rows
+        .slice(1)
+        .map((row) =>
+          [...row.querySelectorAll("td")].map((cell) => cell.textContent ?? ""),
+        ),
+    );
+  expect(bands).toHaveLength(6);
+  for (const [pace, speed] of bands) {
+    const [first, second] = pace.split(" to ").map((clock) => {
+      const [min, sec] = clock.split(":").map(Number);
+      return min * 60 + sec;
+    });
+    const [kmhFirst, kmhSecond] = speed.split(" to ").map(Number);
+    expect(first, pace).toBeLessThan(second);
+    expect(kmhFirst, speed).toBeGreaterThan(kmhSecond);
+  }
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 812 });
   const fit = await paces.evaluate((table) => {
@@ -957,7 +980,7 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   // A day with no run is an E day with Daniels' rule, never "Rest".
   await expect(week.getByText("Rest")).toHaveCount(0);
   await expect(
-    week.getByText("No run needed, or 30 min or more at 8.0 to 9.0 km/h"),
+    week.getByText("No run needed, or 30 min or more at 9.0 to 8.0 km/h"),
   ).toHaveCount(6);
   await expect(week).toContainText(
     "Treadmill km/h is at 1% incline. Min per km is for road or track.",
@@ -983,7 +1006,7 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   await plan.getByRole("button", { name: "Paces on the calendar" }).click();
   await expect(
     plan.getByRole("table", { name: "Paces on the calendar" }),
-  ).toContainText("6:40 to 7:30");
+  ).toContainText("9.0 to 8.06:40 to 7:30");
   await plan
     .getByRole("button", { name: "Rules, sources, and arithmetic" })
     .click();
@@ -1261,6 +1284,44 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
     return element.getBoundingClientRect().right - inner;
   });
   expect(fit).toBeLessThanOrEqual(0.5);
+  // Each pace's name keeps the gap to its first value that the values keep
+  // between themselves. "Mod Moderate" is the longest name on one line, and
+  // it stood 4 px from its pace on his iPhone.
+  const gaps = await table.locator("tbody tr").evaluateAll((rows) =>
+    rows.map((row) => {
+      const edges = [...(row as HTMLTableRowElement).cells].map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const rects = [...range.getClientRects()];
+        return {
+          left: Math.min(...rects.map((r) => r.left)),
+          right: Math.max(...rects.map((r) => r.right)),
+        };
+      });
+      return {
+        afterName: edges[1].left - edges[0].right,
+        betweenValues: edges[2].left - edges[1].right,
+      };
+    }),
+  );
+  expect(gaps).toHaveLength(7);
+  const betweenValues = Math.min(...gaps.map((gap) => gap.betweenValues));
+  expect(betweenValues).toBeGreaterThanOrEqual(7.5);
+  expect(Math.min(...gaps.map((gap) => gap.afterName))).toBeGreaterThanOrEqual(
+    betweenValues - 0.5,
+  );
+  // The table's own edges carry no padding, in the heading row too.
+  const outer = await table.locator("tr").evaluateAll((rows) =>
+    rows.map((row) => {
+      const cells = [...(row as HTMLTableRowElement).cells];
+      return [
+        getComputedStyle(cells[0]).paddingLeft,
+        getComputedStyle(cells[cells.length - 1]).paddingRight,
+      ];
+    }),
+  );
+  expect(outer).toHaveLength(8);
+  for (const edge of outer) expect(edge).toEqual(["0px", "0px"]);
   if (desktop) await page.setViewportSize(desktop);
 
   // The Calculators tab: the same rows in the same order as the Training
@@ -1289,6 +1350,20 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
     .filter({ hasText: "LT · Lactate threshold:" });
   await expect(lactate).toContainText(/5:40\/km · 10\.\d km\/h/);
   await expect(lactate).toContainText(AGAINST_T_CAPTION);
+  // Each band reads faster end first here too, in min per km and in km/h,
+  // the same direction as the Training tab's table.
+  const lines = await list.locator("p").allTextContents();
+  const ranges = lines.flatMap((line) => {
+    const found = line.match(
+      /(\d+):(\d\d)\/km to (\d+):(\d\d)\/km · ([\d.]+) to ([\d.]+) km\/h/,
+    );
+    return found ? [found.slice(1).map(Number)] : [];
+  });
+  expect(ranges).toHaveLength(6);
+  for (const [min, sec, toMin, toSec, kmh, toKmh] of ranges) {
+    expect(min * 60 + sec).toBeLessThan(toMin * 60 + toSec);
+    expect(kmh).toBeGreaterThan(toKmh);
+  }
   // Neb, 2026-12-31: "fix the rounding mismatches too". This tab dropped the
   // ".0" of a whole speed and named the VDOT to no decimal.
   const listed = await list
@@ -1331,6 +1406,94 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
     timeout: 15_000,
   });
   await expect(table.getByText("LT Lactate threshold")).toHaveCount(0);
+});
+
+// On his iPhone five of the card's lines wrapped before the speed, and each
+// second line began with the dot that joins a pace to its speed.
+test("a pace line that wraps on a phone starts its second line with the speed", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators");
+  await page
+    .getByRole("button", { name: "Today's training paces (Daniels)" })
+    .click();
+  const list = page.getByRole("region", {
+    name: "Today's training paces (Daniels)",
+  });
+  const rows = list.locator("p").filter({ has: page.locator("strong") });
+  // Six bands, and a seventh line while an LT pace is logged.
+  await expect(rows.nth(5)).toBeVisible({ timeout: 15_000 });
+  const measure = () =>
+    rows.evaluateAll((elements) =>
+      elements.map((row) => {
+        // One entry per character of the line, in reading order.
+        const chars: { node: Text; offset: number; char: string }[] = [];
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? "";
+          for (let offset = 0; offset < text.length; offset += 1) {
+            chars.push({ node: node as Text, offset, char: text[offset] });
+          }
+        }
+        const box = (index: number) => {
+          const range = document.createRange();
+          range.setStart(chars[index].node, chars[index].offset);
+          range.setEnd(chars[index].node, chars[index].offset + 1);
+          return range.getBoundingClientRect();
+        };
+        // The first dot is in the name. The second joins pace and speed.
+        const dotAt = chars.flatMap((entry, index) =>
+          entry.char === "·" ? [index] : [],
+        )[1];
+        let paceEndAt = dotAt - 1;
+        while (chars[paceEndAt].char.trim() === "") paceEndAt -= 1;
+        let speedAt = dotAt + 1;
+        while (chars[speedAt].char.trim() === "") speedAt += 1;
+        const dot = box(dotAt);
+        const paceEnd = box(paceEndAt);
+        const speed = box(speedAt);
+        const left = row.getBoundingClientRect().left;
+        return {
+          wrapped: speed.top > paceEnd.top + 3,
+          // A dot left of the row's edge is clipped, so nobody sees it.
+          dotShows: dot.right > left + 0.5,
+          clips: getComputedStyle(row).overflowX !== "visible",
+          dotOnPaceLine: Math.abs(dot.top - paceEnd.top) <= 3,
+          dotAfterPace: dot.left - paceEnd.right,
+          speedAfterDot: speed.left - dot.right,
+          speedFromEdge: speed.left - left,
+        };
+      }),
+    );
+
+  // On a desktop every line is one line, with the dot between the two.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const wide = await measure();
+  for (const line of wide) {
+    expect(line.wrapped).toBe(false);
+    expect(line.dotShows).toBe(true);
+    expect(line.dotOnPaceLine).toBe(true);
+    expect(line.dotAfterPace).toBeGreaterThanOrEqual(2);
+    expect(line.speedAfterDot).toBeGreaterThanOrEqual(2);
+  }
+
+  // On a phone a line that wraps starts its second line with the speed,
+  // flush with the edge. A line that still fits keeps its dot.
+  await page.setViewportSize({ width: 375, height: 812 });
+  const narrow = await measure();
+  expect(narrow.filter((line) => line.wrapped).length).toBeGreaterThan(0);
+  for (const line of narrow) {
+    if (line.wrapped) {
+      expect(line.dotShows).toBe(false);
+      expect(line.clips).toBe(true);
+      expect(Math.abs(line.speedFromEdge)).toBeLessThanOrEqual(0.5);
+    } else {
+      expect(line.dotShows).toBe(true);
+      expect(line.dotOnPaceLine).toBe(true);
+      expect(line.dotAfterPace).toBeGreaterThanOrEqual(2);
+      expect(line.speedAfterDot).toBeGreaterThanOrEqual(2);
+    }
+  }
 });
 
 test("a calendar that does not answer says so and reads again", async ({

@@ -5,13 +5,31 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { Summary } from "../core/api";
 import { formatPace } from "../core/format";
-import { paceRows } from "../core/paceRows";
+import { paceRows, paceText } from "../core/paceRows";
 import { useInPart } from "./Part";
 import { beltKmh, DEFAULT_GRADE_PERCENT } from "./TreadmillGradeCard";
+
+// A dot joins a pace to its speed. The dot hangs to the left of the speed, in
+// the room the pace leaves after itself. When the speed wraps to a new line
+// the dot falls outside the line's left edge, and the line clips it there, so
+// no line starts with a dot.
+const DOT_ROOM = "0.5em";
+const LINE = { overflow: "hidden" } as const;
+const SPEED = {
+  position: "relative",
+  display: "inline-block",
+  whiteSpace: "nowrap",
+} as const;
+const DOT = {
+  position: "absolute",
+  right: "100%",
+  whiteSpace: "pre",
+} as const;
 
 /**
  * The pace each kind of session should be run at, on the Calculators tab. The
  * rows and their order come from paceRows, the same as on the Training tab.
+ * Each band reads faster end first in min per km and in km/h, from paceText.
  * His logged lactate threshold pace follows T. It is a measurement, so it is
  * one pace and no band, and its caption says where it falls against T.
  */
@@ -38,27 +56,19 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
         </Typography>
         <Stack spacing={0.5}>
           {rows.map((row) => (
-            <Typography key={row.zone} variant="body2">
+            <Typography key={row.zone} variant="body2" sx={LINE}>
               <strong>
                 {row.zone} · {row.name}:
               </strong>{" "}
-              {row.kind === "lactate" ? (
-                <>
-                  {formatPace(row.secPerKm)}{" "}
-                  <Box component="span" sx={{ whiteSpace: "nowrap" }}>
-                    · {beltSpeed(row.secPerKm)} km/h
-                  </Box>
-                </>
-              ) : (
-                <>
-                  {formatPace(row.slowSecPerKm)} to{" "}
-                  {formatPace(row.fastSecPerKm)}{" "}
-                  <Box component="span" sx={{ whiteSpace: "nowrap" }}>
-                    · {beltSpeed(row.slowSecPerKm)} to{" "}
-                    {beltSpeed(row.fastSecPerKm)} km/h
-                  </Box>
-                </>
-              )}{" "}
+              <Box component="span" sx={{ pr: DOT_ROOM }}>
+                {paceText(row, formatPace)}
+              </Box>{" "}
+              <Box component="span" sx={SPEED}>
+                <Box component="span" sx={DOT}>
+                  {"· "}
+                </Box>
+                {paceText(row, beltSpeed)} km/h
+              </Box>{" "}
               <Typography
                 component="span"
                 variant="caption"

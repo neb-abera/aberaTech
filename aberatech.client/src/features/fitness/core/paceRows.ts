@@ -70,6 +70,30 @@ export function paceRows(
   return rows.sort((a, b) => place(a.zone) - place(b.zone));
 }
 
+/**
+ * The two ends of a band in the order every list prints them: the faster end
+ * first. Daniels prints a band that way, "7:27-8:14" per km for Easy at VDOT
+ * 30 (Daniels' Running Formula, 4th edition, Table 5.2, page 80). A pace
+ * range and its speed range both come from this pair, so the two read in one
+ * direction.
+ */
+export function bandEnds(band: TrainingPace): [number, number] {
+  return [band.fastSecPerKm, band.slowSecPerKm];
+}
+
+/**
+ * A row's pace as text, each end written by one format: "4:50 to 5:10" for a
+ * band and "4:44" for the logged pace. Both tabs write min per km and km/h
+ * through this, so no list holds an order of its own.
+ */
+export function paceText(
+  row: PaceRow,
+  format: (secPerKm: number) => string,
+): string {
+  const ends = row.kind === "lactate" ? [row.secPerKm] : bandEnds(row);
+  return ends.map((end) => format(end)).join(" to ");
+}
+
 /** The band of one zone among the rows. */
 export function bandRow(rows: PaceRow[], zone: string): BandRow | undefined {
   const row = rows.find((r) => r.kind === "band" && r.zone === zone);
