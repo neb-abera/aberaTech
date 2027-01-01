@@ -35,6 +35,13 @@ public static partial class TreadmillGrade
     /// </summary>
     public const double DriftTestPercent = 2;
 
+    /// <summary>
+    /// The incline training runs are set to when none is saved. The plan's
+    /// speeds and the pace table are for this grade until a setting says
+    /// otherwise.
+    /// </summary>
+    public const double TrainingPercent = 1;
+
     /// <summary>The ACSM equation's vertical cost over its horizontal cost: 0.9 / 0.2.</summary>
     public const double CostRatio = 0.9 / 0.2;
 

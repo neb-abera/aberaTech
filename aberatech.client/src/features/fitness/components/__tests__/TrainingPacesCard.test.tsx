@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { pacesSummary } from "../../core/__tests__/paces.fixture";
+import {
+  pacesSummary,
+  scrambledBands,
+} from "../../core/__tests__/paces.fixture";
 import type { Summary } from "../../core/api";
 import TrainingPacesCard from "../TrainingPacesCard";
 
@@ -20,23 +23,33 @@ function summary(
 }
 
 describe("TrainingPacesCard", () => {
-  it("gives belt speeds at 1% when no incline is saved", () => {
+  it("names 1% incline when none is saved", () => {
     render(<TrainingPacesCard summary={summary(null)} />);
-    // The pace stays the flat one. The belt runs 1.045 times slower.
     screen.getByText(/5:40\/km to 6:40\/km/);
     screen.getByText(/10\.1 to 8\.6 km\/h/);
     screen.getByText(/treadmill speed at 1% incline/);
   });
 
-  it("follows the saved incline, 0% included", () => {
-    render(<TrainingPacesCard summary={summary(2)} />);
-    screen.getByText(/9\.7 to 8\.3 km\/h/);
+  it("prints the server's speed for each band, and converts none itself", () => {
+    // The plan's steps carry the server's speeds. A card that converted the
+    // band here could round another way and print a second number.
+    const bands = scrambledBands.map((band) =>
+      band.zone === "E" ? { ...band, kmhLow: 7.1, kmhHigh: 9.9 } : band,
+    );
+    const paces = pacesSummary(null, bands);
+    render(
+      <TrainingPacesCard
+        summary={{
+          ...paces,
+          settings: { ...paces.settings, treadmillGradePercent: 2 },
+        }}
+      />,
+    );
+    const line = screen.getByText("E · Easy:").closest("p");
+    // 5:40 to 6:40 per km is 10.1 to 8.6 km/h by this file's own arithmetic.
+    expect(line?.textContent).toContain("5:40/km to 6:40/km");
+    expect(line?.textContent).toContain("9.9 to 7.1 km/h");
     screen.getByText(/treadmill speed at 2% incline/);
-    cleanup();
-
-    render(<TrainingPacesCard summary={summary(0)} />);
-    expect(screen.getByText(/10\.6 to 9\.0 km\/h/)).toBeTruthy();
-    screen.getByText(/treadmill speed at 0% incline/);
   });
 
   it("reads each band faster end first, in min per km and in km/h", () => {
