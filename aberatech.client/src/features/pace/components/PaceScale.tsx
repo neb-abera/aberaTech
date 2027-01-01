@@ -76,11 +76,14 @@ function measureIn(family: string): Measure {
 const RAIL_X = columns.rail + columns.railWidth / 2;
 /**
  * A pace per mile number: its font size, the room its plate leaves beside
- * the digits, and the plate's height, all in px. Firefox gives the number a
- * box 18 px tall. The plate clears it by 2 px above and below, and stays
- * under the 23 px between the two closest numbers.
+ * the digits, and the plate's height, all in px. The digits stand 8 px
+ * tall, so the plate clears them by 2 px on every side. A plate 22 px tall
+ * cut the steep leaders near the bottom of the scale into pieces 7 px long
+ * on his iPhone. At 12 px a leader loses 12 px of its height at a number
+ * and shows for 11 px between the two closest numbers, which are 23 px
+ * apart.
  */
-const MILE_TICK = { size: 11.5, pad: 4, plate: 22 } as const;
+const MILE_TICK = { size: 11.5, pad: 2, plate: 12 } as const;
 const RAIL_RIGHT = columns.rail + columns.railWidth;
 
 /**

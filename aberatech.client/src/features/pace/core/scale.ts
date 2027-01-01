@@ -12,6 +12,7 @@ import type {
   FieldTest,
   TrainingPace,
 } from "../../fitness/core/api";
+import { bandEnds } from "../../fitness/core/paceRows";
 
 /** Meters in a statute mile. */
 export const MILE_M = 1609.344;
@@ -238,13 +239,15 @@ export function ownMarks(input: {
   for (const zone of input.trainingPaces) {
     const fast = kmhFromSecPerKm(zone.fastSecPerKm);
     const slow = kmhFromSecPerKm(zone.slowSecPerKm);
+    // The faster end first, in the order the Training tab prints a band.
+    const [first, second] = bandEnds(zone);
     marks.push({
       kmh: fast,
       slowKmh: slow,
       title: `${zone.name} pace`,
-      detail: `${clock(zone.slowSecPerKm)} to ${clock(zone.fastSecPerKm)} /km · ${clock(
-        secPerMileFromSecPerKm(zone.slowSecPerKm),
-      )} to ${clock(secPerMileFromSecPerKm(zone.fastSecPerKm))} /mi`,
+      detail: `${clock(first)} to ${clock(second)} /km · ${clock(
+        secPerMileFromSecPerKm(first),
+      )} to ${clock(secPerMileFromSecPerKm(second))} /mi`,
     });
   }
 

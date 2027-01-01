@@ -331,7 +331,8 @@ describe("ownMarks", () => {
     ]);
     // 1009 s over 2 miles is 504.5 s a mile, which rounds up.
     expect(marks[0].detail).toBe("5:13 /km · 8:25 /mi");
-    expect(marks[1].detail).toBe("6:40 to 6:00 /km · 10:44 to 9:39 /mi");
+    // A band reads faster end first, as the Training tab prints it.
+    expect(marks[1].detail).toBe("6:00 to 6:40 /km · 9:39 to 10:44 /mi");
     expect(marks[2].detail).toBe("8:17 /km · 13:20 /mi · 159 bpm");
   });
 

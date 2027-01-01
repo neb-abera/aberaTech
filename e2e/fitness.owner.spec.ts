@@ -1091,6 +1091,17 @@ async function elevenOwnMarks(page: Page) {
   });
 }
 
+// Draws the page in one named font. A style sheet made in script passes the
+// content security policy, and it is in place before the scale measures its
+// letters.
+async function drawnIn(page: Page, family: string) {
+  await page.addInitScript((name) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`* { font-family: "${name}" !important; }`);
+    document.adoptedStyleSheets = [sheet];
+  }, family);
+}
+
 // What the scale draws, measured on the page in screen pixels.
 function scaleGeometry(scale: Locator) {
   return scale.evaluate((svg) => {
@@ -1104,9 +1115,7 @@ function scaleGeometry(scale: Locator) {
       box.right <= frame.right + 0.5 &&
       box.top >= frame.top - 0.5 &&
       box.bottom <= frame.bottom + 0.5;
-    // The letters' own box, on the screen. Firefox adds a stroke's width to
-    // getBoundingClientRect, and a tick number carries a halo in the page
-    // color that is no part of the number.
+    // The letters' own box, on the screen, from the text's own measure.
     const letters = (text: SVGTextElement) => {
       const box = text.getBBox();
       const onScreen = text.getScreenCTM();
@@ -1228,10 +1237,13 @@ test("the Pace scale opens whole on a 393 px phone, with eleven marks of his own
 
 // On 2026-12-31 his iPhone showed the colored leader lines running through
 // 3:30, 4:00, 4:30, 7:00, 8:00, 12:00, and 15:00 in the min/mile column. A
-// leader has to cross that column to reach its label, so each number stands
-// on a plate in the page color. The proof is in pixels: the page is drawn
-// with the leaders and without them, and no pixel of a number's box differs.
-test("no leader line shows inside a pace per mile number on the Pace scale", async ({
+// leader has to cross that column to reach its label, so each number sits
+// on a plate in the page color. The first plates were 22 px tall, and on
+// his iPhone they cut the steep leaders between 12:00 and 18:00 into pieces
+// too short to follow. A plate now clears the digits by 2 px. The proof is
+// in pixels, from pictures of the drawing with and without its leaders,
+// its plates, and everything else.
+test("no leader line touches a pace per mile number on the Pace scale, and the plates hide a tenth of the leaders", async ({
   page,
 }) => {
   await elevenOwnMarks(page);
@@ -1248,124 +1260,299 @@ test("no leader line shows inside a pace per mile number on the Pace scale", asy
       scale.locator("text", { hasText: "Hains" }).first(),
     ).toBeVisible({ timeout: 15_000 });
 
-    // Each number's letters, on the page, with a pixel around them.
     const boxes = await scale.evaluate((svg) => {
-      const onPage = (box: DOMRect, matrix: DOMMatrix) => ({
-        left: Math.floor(matrix.a * box.x + matrix.e + window.scrollX) - 1,
-        top: Math.floor(matrix.d * box.y + matrix.f + window.scrollY) - 1,
-        right:
-          Math.ceil(
-            matrix.a * (box.x + box.width) + matrix.e + window.scrollX,
-          ) + 1,
-        bottom:
-          Math.ceil(
-            matrix.d * (box.y + box.height) + matrix.f + window.scrollY,
-          ) + 1,
+      // Each box in CSS pixels from the drawing's own corner, a pixel wider
+      // on every side. The pictures below are of the drawing alone.
+      const zoom = (svg as SVGSVGElement).getScreenCTM()?.a ?? 1;
+      const onPicture = (box: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      }) => ({
+        left: Math.floor(zoom * box.x) - 1,
+        top: Math.floor(zoom * box.y) - 1,
+        right: Math.ceil(zoom * (box.x + box.width)) + 1,
+        bottom: Math.ceil(zoom * (box.y + box.height)) + 1,
       });
-      const frame = svg.getBoundingClientRect();
+      const view = (svg as SVGSVGElement).viewBox.baseVal;
+      // A leader runs level, slants across the column, and runs level again.
+      const slant = (
+        svg.querySelector("polyline")?.getAttribute("points") ?? ""
+      )
+        .split(" ")
+        .map((point) => Number(point.split(",")[0]));
       return {
-        frame: {
-          left: Math.floor(frame.left + window.scrollX),
-          top: Math.floor(frame.top + window.scrollY),
-          right: Math.ceil(frame.right + window.scrollX),
-          bottom: Math.ceil(frame.bottom + window.scrollY),
-        },
+        width: svg.getBoundingClientRect().width,
+        frame: onPicture(view),
+        // The part of the drawing the leaders slant across, top to bottom.
+        column: onPicture({
+          x: slant[1],
+          y: view.y,
+          width: slant[2] - slant[1],
+          height: view.height,
+        }),
         ticks: [
           ...svg.querySelectorAll<SVGTextElement>('[data-tick="min/mile"]'),
         ].map((text) => ({
           words: text.textContent ?? "",
-          ...onPage(text.getBBox(), text.getScreenCTM() ?? new DOMMatrix()),
+          ...onPicture(text.getBBox()),
         })),
       };
     });
     expect(boxes.ticks).toHaveLength(13);
+    expect(boxes.column.right - boxes.column.left).toBeGreaterThan(30);
 
     const shot = async () =>
-      (
-        await page.screenshot({ fullPage: true, animations: "disabled" })
-      ).toString("base64");
-    const hide = (selector: string) =>
-      scale.evaluate((svg, chosen) => {
-        for (const el of svg.querySelectorAll<SVGElement>(chosen)) {
-          el.style.visibility = "hidden";
-        }
-      }, selector);
-    const drawn = await shot();
-    await hide("polyline");
-    const noLeaders = await shot();
-    await hide("[data-plate]");
-    const noPlates = await shot();
-
-    // How many pixels of each box differ between two pictures of the page.
-    const differ = (a: string, b: string) =>
-      page.evaluate(
-        async ({ a, b, boxes }) => {
-          const pixels = async (base64: string) => {
-            const bytes = Uint8Array.from(atob(base64), (ch) =>
-              ch.charCodeAt(0),
-            );
-            const picture = await createImageBitmap(
-              new Blob([bytes], { type: "image/png" }),
-            );
-            const canvas = document.createElement("canvas");
-            canvas.width = picture.width;
-            canvas.height = picture.height;
-            const context = canvas.getContext("2d", {
-              willReadFrequently: true,
-            });
-            if (!context) throw new Error("no 2d canvas");
-            context.drawImage(picture, 0, 0);
-            return { context, width: picture.width };
-          };
-          const [first, second] = [await pixels(a), await pixels(b)];
-          // A picture may be drawn at more than one pixel to the CSS pixel.
-          const zoom = first.width / document.documentElement.scrollWidth;
-          const count = (box: {
-            left: number;
-            top: number;
-            right: number;
-            bottom: number;
-          }) => {
-            const x = Math.round(box.left * zoom);
-            const y = Math.round(box.top * zoom);
-            const w = Math.round((box.right - box.left) * zoom);
-            const h = Math.round((box.bottom - box.top) * zoom);
-            const one = first.context.getImageData(x, y, w, h).data;
-            const two = second.context.getImageData(x, y, w, h).data;
-            let changed = 0;
-            // Where the first changed pixel is, counted from the box's corner.
-            let where = "";
-            for (let i = 0; i < one.length; i += 4) {
-              if (
-                Math.abs(one[i] - two[i]) +
-                  Math.abs(one[i + 1] - two[i + 1]) +
-                  Math.abs(one[i + 2] - two[i + 2]) >
-                12
-              ) {
-                changed++;
-                where ||= `${(i / 4) % w},${Math.floor(i / 4 / w)} of ${w} by ${h}`;
-              }
-            }
-            return { changed, where };
-          };
-          return {
-            frame: count(boxes.frame).changed,
-            ticks: boxes.ticks
-              .map((tick) => ({ words: tick.words, ...count(tick) }))
-              .filter((tick) => tick.changed > 0),
-          };
+      (await scale.screenshot({ animations: "disabled" })).toString("base64");
+    const style = (selector: string, property: string, value: string) =>
+      scale.evaluate(
+        (svg, [chosen, name, to]) => {
+          for (const el of svg.querySelectorAll<SVGElement>(chosen)) {
+            el.style.setProperty(name, to);
+          }
         },
-        { a, b, boxes },
+        [selector, property, value],
       );
+    const drawn = await shot();
+    await style("polyline", "visibility", "hidden");
+    const noLeaders = await shot();
+    await style("[data-plate]", "visibility", "hidden");
+    const noPlates = await shot();
+    // Every other part of the drawing goes, so nothing stands over a leader.
+    await style("*:not(polyline):not(g)", "visibility", "hidden");
+    const blank = await shot();
+    await style("polyline", "visibility", "visible");
+    const leadersOnly = await shot();
 
-    const leaders = await differ(drawn, noLeaders);
+    const seen = await page.evaluate(
+      async ({ shots, boxes }) => {
+        const pixels = async (base64: string) => {
+          const bytes = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
+          const picture = await createImageBitmap(
+            new Blob([bytes], { type: "image/png" }),
+          );
+          const canvas = document.createElement("canvas");
+          canvas.width = picture.width;
+          canvas.height = picture.height;
+          const context = canvas.getContext("2d", {
+            willReadFrequently: true,
+          });
+          if (!context) throw new Error("no 2d canvas");
+          context.drawImage(picture, 0, 0);
+          return {
+            data: context.getImageData(0, 0, picture.width, picture.height)
+              .data,
+            width: picture.width,
+            height: picture.height,
+          };
+        };
+        type Picture = Awaited<ReturnType<typeof pixels>>;
+        const p: Record<string, Picture> = {};
+        for (const [name, base64] of Object.entries(shots)) {
+          p[name] = await pixels(base64);
+        }
+        // A picture may be drawn at more than one pixel to the CSS pixel.
+        const zoom = p.drawn.width / boxes.width;
+        type Box = { left: number; top: number; right: number; bottom: number };
+        const scaled = (box: Box) => ({
+          x0: Math.max(0, Math.round(box.left * zoom)),
+          y0: Math.max(0, Math.round(box.top * zoom)),
+          x1: Math.min(p.drawn.width, Math.round(box.right * zoom)),
+          y1: Math.min(p.drawn.height, Math.round(box.bottom * zoom)),
+        });
+        // How far one pixel's color is from the same pixel of another picture.
+        const apart = (a: Picture, b: Picture, x: number, y: number) => {
+          const i = (y * a.width + x) * 4;
+          return (
+            Math.abs(a.data[i] - b.data[i]) +
+            Math.abs(a.data[i + 1] - b.data[i + 1]) +
+            Math.abs(a.data[i + 2] - b.data[i + 2])
+          );
+        };
+        const count = (a: Picture, b: Picture, box: Box) => {
+          const { x0, y0, x1, y1 } = scaled(box);
+          let changed = 0;
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+              if (apart(a, b, x, y) > 12) changed++;
+            }
+          }
+          return changed;
+        };
+        // A digit's own pixels, and how many of them have a pixel of a
+        // leader on them or within one CSS pixel of them. A pixel counts
+        // as a digit's or a leader's when it is plainly drawn, past the
+        // faint edge that smoothing leaves.
+        const reach = Math.max(1, Math.round(zoom));
+        const touched = boxes.ticks.map((tick) => {
+          const { x0, y0, x1, y1 } = scaled(tick);
+          let digits = 0;
+          let met = 0;
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+              if (apart(p.noLeaders, p.blank, x, y) <= 90) continue;
+              digits++;
+              let near = false;
+              for (let dy = -reach; dy <= reach && !near; dy++) {
+                for (let dx = -reach; dx <= reach && !near; dx++) {
+                  const nx = x + dx;
+                  const ny = y + dy;
+                  if (
+                    nx >= 0 &&
+                    ny >= 0 &&
+                    nx < p.drawn.width &&
+                    ny < p.drawn.height &&
+                    apart(p.drawn, p.noLeaders, nx, ny) > 90
+                  ) {
+                    near = true;
+                  }
+                }
+              }
+              if (near) met++;
+            }
+          }
+          return { words: tick.words, digits, met };
+        });
+        return {
+          leaders: count(p.drawn, p.noLeaders, boxes.frame),
+          plates: count(p.noLeaders, p.noPlates, boxes.frame),
+          shown: count(p.drawn, p.noLeaders, boxes.column),
+          whole: count(p.leadersOnly, p.blank, boxes.column),
+          numbersDrawn: touched.filter((tick) => tick.digits > 20).length,
+          touched: touched.filter((tick) => tick.met > 0),
+        };
+      },
+      { shots: { drawn, noLeaders, noPlates, blank, leadersOnly }, boxes },
+    );
+
     // The leaders are drawn: taking them away changes the picture.
-    expect(leaders.frame, mode).toBeGreaterThan(500);
-    expect(leaders.ticks, mode).toEqual([]);
+    expect(seen.leaders, mode).toBeGreaterThan(500);
+    // Every number is found in the picture, and no leader touches a digit.
+    expect(seen.numbersDrawn, mode).toBe(13);
+    expect(seen.touched, mode).toEqual([]);
     // A plate is the color of the page and covers nothing but leaders: with
     // the leaders gone, taking the plates away changes no pixel.
-    expect((await differ(noLeaders, noPlates)).frame, mode).toBe(0);
+    expect(seen.plates, mode).toBe(0);
+    // Where the leaders slant across the column, 0.90 of their pixels show
+    // on each engine. Under the 22 px plates 0.80 showed.
+    expect(seen.whole, mode).toBeGreaterThan(500);
+    expect(seen.shown / seen.whole, mode).toBeGreaterThanOrEqual(0.88);
   }
+});
+
+// The scale wraps a label by the letters the device draws. On 2026-12-31 his
+// iPhone drew the 5 mile label on four lines where this suite's browsers
+// drew three, and the first build split a date there that no browser here
+// split. So the scale is drawn in two more fonts. Liberation Sans has
+// Arial's widths and wraps his labels as his iPhone does, and every check
+// runs in it. Liberation Mono is wider than any phone's letters. The tick
+// columns are sized for a proportional font's digits, so in Mono the checks
+// are the labels' own: whole dates, no overlap, and no line past the edge.
+for (const family of ["Liberation Sans", "Liberation Mono"]) {
+  test(`the Pace scale holds on a 393 px phone drawn in ${family}`, async ({
+    page,
+  }) => {
+    await elevenOwnMarks(page);
+    await drawnIn(page, family);
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto("/fitness?tab=calculators&open=scale");
+    const scale = page.locator('svg[aria-label^="Running pace scale"]');
+    await expect(
+      scale.locator("text", { hasText: "Hains" }).first(),
+    ).toBeVisible({ timeout: 15_000 });
+    // The page is drawn in the font asked for.
+    expect(
+      await scale.evaluate((svg) =>
+        getComputedStyle(svg.querySelector("text") ?? svg)
+          .fontFamily.replaceAll('"', "")
+          .replaceAll("'", ""),
+      ),
+    ).toBe(family);
+    const geometry = await scaleGeometry(scale);
+    if (family === "Liberation Sans") {
+      expect(geometry).toEqual({
+        railsInView: 2,
+        ticksInView: { "min/km": 12, "km/h": 12, "min/mile": 13 },
+        wordsPastTheEdge: [],
+        smallestTextPx: 11,
+        overlaps: [],
+        scrollsSideways: [],
+      });
+    }
+    expect(geometry.overlaps).toEqual([]);
+    expect(geometry.scrollsSideways).toEqual([]);
+    const labels = await scale.evaluate((svg) => {
+      const edge = (svg as SVGSVGElement).viewBox.baseVal.width;
+      return [...svg.querySelectorAll("[data-mark]")].map((mark) => {
+        const lines = [...mark.querySelectorAll("text")];
+        return {
+          title: mark.getAttribute("data-title") ?? "",
+          lines: lines.map((text) => text.textContent ?? ""),
+          pastTheEdge: lines
+            .filter((text) => {
+              const box = text.getBBox();
+              return box.x < 0 || box.x + box.width > edge + 0.5;
+            })
+            .map((text) => text.textContent ?? ""),
+        };
+      });
+    });
+    expect(labels).toHaveLength(24);
+    expect(labels.flatMap((label) => label.pastTheEdge)).toEqual([]);
+    // No date is split across two lines: none ends at its month or its day.
+    expect(
+      labels
+        .map((label) => label.lines.join("\n"))
+        .filter((text) =>
+          /[A-Z][a-z]{2}\n\d{1,2}, \d{4}|[A-Z][a-z]{2} \d{1,2},\n\d{4}/.test(
+            text,
+          ),
+        ),
+    ).toEqual([]);
+    if (family === "Liberation Sans") {
+      // The four lines his iPhone drew: three of the title, one of the pace.
+      const fiveMile = labels.find((label) => label.title.startsWith("5 mile"));
+      expect(fiveMile?.lines.slice(0, 3)).toEqual([
+        "5 mile time trial, Hains",
+        "Point certified course,",
+        "Dec 3, 2026",
+      ]);
+      expect(fiveMile?.lines).toHaveLength(4);
+    }
+  });
+}
+
+// Neb chose on 2026-12-31, for the Training and Calculators tabs, that a
+// band reads faster end first, as Daniels prints it. The scale wrote the
+// slower end first.
+test("a band on the Pace scale reads faster end first", async ({ page }) => {
+  await elevenOwnMarks(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/fitness?tab=calculators&open=scale");
+  const scale = page.locator('svg[aria-label^="Running pace scale"]');
+  await expect(scale.locator("text", { hasText: "Hains" }).first()).toBeVisible(
+    { timeout: 15_000 },
+  );
+  const words = await scale.evaluate((svg) =>
+    [...svg.querySelectorAll("[data-mark]")].map((mark) =>
+      [...mark.querySelectorAll("text")]
+        .map((text) => text.textContent ?? "")
+        .join(" "),
+    ),
+  );
+  const bands = words.flatMap((label) =>
+    [...label.matchAll(/(\d+):(\d\d) to (\d+):(\d\d) \/(km|mi)/g)].map(
+      (found) => ({
+        label,
+        first: Number(found[1]) * 60 + Number(found[2]),
+        second: Number(found[3]) * 60 + Number(found[4]),
+      }),
+    ),
+  );
+  // His paces hold a band, and it is written per km and per mile.
+  expect(bands.length).toBeGreaterThanOrEqual(2);
+  expect(bands.filter((band) => band.first >= band.second)).toEqual([]);
 });
 
 // On his iPhone "km/h" sat a line below "min/km" and "min/mile".
