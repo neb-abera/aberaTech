@@ -129,6 +129,9 @@ test("Race paces sits closed after the training paces and opens on one tap", asy
     .click();
   await expect(tip).toContainText("Esteve-Lanao");
   await card.getByText("What to hold in a race").click();
+  // The tip fades for 200 ms where it was placed. It is gone before the page
+  // is measured, or its old place counts as width.
+  await expect(tip).toHaveCount(0);
 
   // The arithmetic and the sources are one tap away.
   await card.getByRole("button", { name: "Show the math" }).click();
@@ -154,6 +157,22 @@ test("Race paces sits closed after the training paces and opens on one tap", asy
         document.documentElement.clientWidth,
     ),
   ).toBeLessThanOrEqual(0);
+  // A heading's tip opens inside the screen there too.
+  await table.getByRole("button", { name: "What Distance means" }).click();
+  await expect(tip).toHaveText(/.{20,}/);
+  const tipBox = await tip.boundingBox();
+  expect(tipBox).not.toBeNull();
+  expect(tipBox?.x).toBeGreaterThanOrEqual(0);
+  expect((tipBox?.x ?? 0) + (tipBox?.width ?? 0)).toBeLessThanOrEqual(375);
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  await card.getByText("What to hold in a race").click();
+  await expect(tip).toHaveCount(0);
   const box = await scroller.boundingBox();
   expect(box).not.toBeNull();
   expect(box?.x).toBeGreaterThanOrEqual(0);
