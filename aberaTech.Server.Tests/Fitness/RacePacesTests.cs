@@ -244,6 +244,18 @@ public sealed class RacePacesTests
     }
 
     [Fact]
+    public void The_heart_rate_arithmetic_names_the_race_by_its_own_time()
+    {
+        var table = RacePaces.For(Vdot50, 1, Lt, Max);
+
+        var race = Row(table, "3,200 m");
+        var step = table.Steps.Single(s => s.Label == "3,200 m: average heart rate");
+        var clock = TimeSpan.FromSeconds(Math.Round(race.Seconds)).ToString(@"m\:ss", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal($"190 × (93.819 - 50.250 × {clock} ÷ 24 h) ÷ 100", step.Expression);
+        Assert.DoesNotContain(table.Steps, s => s.Expression.Contains("days", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Every_step_cites_a_source_on_file_or_says_whose_it_is()
     {
         var table = RacePaces.For(Vdot50, 1, Lt, Max, new MeasuredRace(8046.72, 171, 183));

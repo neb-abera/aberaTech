@@ -20,6 +20,7 @@ import {
   type RaceHeartRate,
   type RacePaces,
 } from "../core/racePaces";
+import { Beside, cellPadding, Label, scrollBox } from "./BesideCell";
 import Heading, { pinned } from "./ColumnHeading";
 import MathPanel from "./MathPanel";
 import { useInPart } from "./Part";
@@ -39,37 +40,6 @@ type Column = (typeof RACE_PACE_COLUMNS)[number];
 
 /** Where the Thresholds card is: the Data tab, with its section open. */
 const THRESHOLDS_LINK = "/fitness?tab=data&open=thresholds";
-
-/**
- * The width of a Distance label. It is stated, so every other cell can be
- * held to the room beside the pinned column.
- */
-const LABEL_WIDTH = "6rem";
-
-/** A cell of the pinned Distance column: its label at the stated width. */
-function Label({ children }: { children: React.ReactNode }) {
-  return <Box sx={{ width: LABEL_WIDTH }}>{children}</Box>;
-}
-
-/**
- * A cell's content, held to the room beside the pinned Distance column. On
- * a desktop that is the whole text on one line. On a phone a long cell
- * wraps, so a swipe brings all of it into view next to its distance.
- * 100cqi is the width of the table's scroll box, and each of the two cells
- * has a padding on both sides.
- */
-function Beside({ children }: { children: React.ReactNode }) {
-  return (
-    <Box
-      sx={{
-        width: "max-content",
-        maxWidth: `calc(100cqi - ${LABEL_WIDTH} - 4 * var(--cell-pad))`,
-      }}
-    >
-      {children}
-    </Box>
-  );
-}
 
 /** A column's heading. The belt speed names the incline it was worked at. */
 function headingOf(column: Column, incline: string): string {
@@ -240,19 +210,14 @@ export default function RacePacesCard({ summary }: { summary: Summary }) {
             )}
 
             <Box
-              // A container, so a cell can be sized against this box.
-              sx={{ overflowX: "auto", containerType: "inline-size" }}
+              sx={scrollBox}
               onScroll={(e) => setScrolled(e.currentTarget.scrollLeft > 0)}
             >
               <Table
                 size="small"
                 aria-label="Race paces"
                 // A narrow screen scrolls, with less padding between columns.
-                sx={{
-                  "--cell-pad": "16px",
-                  "@container (max-width: 30rem)": { "--cell-pad": "8px" },
-                  "& th, & td": { paddingInline: "var(--cell-pad)" },
-                }}
+                sx={cellPadding}
               >
                 <TableHead>
                   <TableRow>
