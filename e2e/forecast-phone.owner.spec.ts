@@ -71,6 +71,57 @@ for (const width of [393, 1280]) {
   });
 }
 
+// On 2027-01-01 the cards between Two at once and The model behind it had no
+// bottom line and square corners, with 24 px between them.
+test("a card that stands apart has a whole border, and cards that touch share a line", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  let apart = 0;
+  for (const tab of ["training", "calculators"]) {
+    await page.goto(`/fitness?tab=${tab}`);
+    const closed = page.locator('[id^="part-"][aria-expanded="false"]:visible');
+    await expect(closed.first()).toBeVisible({ timeout: 15_000 });
+    await expect(async () => {
+      for (let i = (await closed.count()) - 1; i >= 0; i -= 1)
+        await closed.nth(i).click({ timeout: 2_000 });
+      expect(await closed.count()).toBe(0);
+    }).toPass({ timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
+    const cards = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".MuiAccordion-root")]
+        // A planned run's row draws one line over itself and is no card.
+        .filter((card) => card.offsetParent && card.closest("h3, h4") === null)
+        .filter((card) => getComputedStyle(card).borderLeftWidth !== "0px")
+        .map((card) => {
+          const { bottom } = card.getBoundingClientRect();
+          const next = card.nextElementSibling;
+          const touches =
+            next?.matches(".MuiAccordion-root") === true &&
+            Math.abs(next.getBoundingClientRect().top - bottom) < 1;
+          const style = getComputedStyle(card);
+          return {
+            said: (card.textContent ?? "").slice(0, 30),
+            touches,
+            line: style.borderBottomWidth,
+            corner: style.borderBottomLeftRadius,
+          };
+        }),
+    );
+    for (const { said, touches, line, corner } of cards) {
+      if (!touches) apart += 1;
+      expect
+        .soft({ line, corner }, `${tab}: ${said}`)
+        .toEqual(
+          touches
+            ? { line: "0px", corner: "0px" }
+            : { line: "1px", corner: "8px" },
+        );
+    }
+  }
+  expect(apart, "cards that stand apart").toBeGreaterThan(10);
+});
+
 test("each line of the Forecast's chips starts at the same edge on a phone", async ({
   page,
 }) => {
