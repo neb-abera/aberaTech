@@ -125,6 +125,53 @@ export default function AlertsPanel({
     };
   }, [refresh, ringing]);
 
+  // Presses are numbered in the order they are made. Their answers can
+  // come back in another order.
+  const pressed = React.useRef(0);
+  const messageFrom = React.useRef(0);
+  const inFlight = React.useRef(0);
+  const overlapped = React.useRef(false);
+
+  /**
+   * Sends one press and applies its answer. Two rules cover answers that
+   * come back out of order. A message never replaces the message of a
+   * newer press. After two presses were out together, the state is read
+   * again once both have answered, because either answer may have been
+   * written before the other's change.
+   */
+  const answer = async (
+    press: () => Promise<ActionResult>,
+    done: () => string,
+  ): Promise<ActionResult | null> => {
+    pressed.current += 1;
+    const mine = pressed.current;
+    if (inFlight.current > 0) overlapped.current = true;
+    inFlight.current += 1;
+    let result: ActionResult;
+    try {
+      result = await press();
+    } finally {
+      inFlight.current -= 1;
+    }
+    if (!alive.current) return null;
+    if (result.ok) {
+      const state = result.state;
+      if (state) {
+        setView({ status: "owner", state });
+        setCalendarWrite(state.calendarWrite ?? null);
+      }
+      if (mine > messageFrom.current) {
+        messageFrom.current = mine;
+        setNotice(done());
+      }
+    }
+    if (overlapped.current && inFlight.current === 0) {
+      overlapped.current = false;
+      void refresh();
+    }
+    return result;
+  };
+
   const act = async (
     press: () => Promise<ActionResult>,
     done: () => string,
@@ -132,19 +179,10 @@ export default function AlertsPanel({
     setBusy(true);
     setProblem(null);
     setNotice(null);
-    const result = await press();
-    if (!alive.current) return;
+    const result = await answer(press, done);
+    if (!result) return;
     setBusy(false);
-    if (result.ok) {
-      const state = result.state;
-      if (state) {
-        setView({ status: "owner", state });
-        setCalendarWrite(state.calendarWrite ?? null);
-      }
-      setNotice(done());
-      return;
-    }
-    setProblem(explain(result));
+    if (!result.ok) setProblem(explain(result));
   };
 
   /**
@@ -155,17 +193,8 @@ export default function AlertsPanel({
     press: () => Promise<ActionResult>,
     done: () => string,
   ): Promise<SendOutcome> => {
-    const result = await press();
-    if (!alive.current) return { ok: true };
-    if (result.ok) {
-      const state = result.state;
-      if (state) {
-        setView({ status: "owner", state });
-        setCalendarWrite(state.calendarWrite ?? null);
-      }
-      setNotice(done());
-      return { ok: true };
-    }
+    const result = await answer(press, done);
+    if (!result || result.ok) return { ok: true };
     if (isUnreachable(result)) return { ok: false, offline: true };
     return { ok: false, offline: false, problem: explain(result) };
   };
