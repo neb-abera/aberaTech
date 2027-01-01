@@ -32,9 +32,9 @@ describe("labelRows", () => {
 
 describe("weightTicks", () => {
   it("steps in whole kilograms above the goal and never crowds it", () => {
-    expect(weightTicks(68, 78.7)).toEqual([70, 72, 74, 76, 78]);
+    expect(weightTicks(70, 80.4)).toEqual([72, 74, 76, 78, 80]);
     expect(weightTicks(72, 75)).toEqual([73, 74, 75]);
-    expect(weightTicks(68, 100)).toEqual([70, 75, 80, 85, 90, 95, 100]);
+    expect(weightTicks(70, 100)).toEqual([75, 80, 85, 90, 95, 100]);
     expect(weightTicks(60, 210)).toEqual([100, 150, 200]);
   });
 });
@@ -55,7 +55,7 @@ describe("monthTicks", () => {
   const day = (iso: string) => Date.parse(iso) / 86_400_000;
 
   it("marks the first of each month inside the range", () => {
-    expect(monthTicks(day("2026-12-16"), day("2027-03-19"), 6)).toEqual([
+    expect(monthTicks(day("2026-12-12"), day("2027-03-19"), 6)).toEqual([
       { day: day("2027-01-01"), label: "Jan" },
       { day: day("2027-02-01"), label: "Feb" },
       { day: day("2027-03-01"), label: "Mar" },
@@ -63,7 +63,7 @@ describe("monthTicks", () => {
   });
 
   it("skips months when there is no room for each", () => {
-    const ticks = monthTicks(day("2026-12-16"), day("2027-12-31"), 4);
+    const ticks = monthTicks(day("2026-12-12"), day("2027-12-31"), 4);
     expect(ticks.map((t) => t.label)).toEqual(["Jan", "Apr", "Jul", "Oct"]);
   });
 });

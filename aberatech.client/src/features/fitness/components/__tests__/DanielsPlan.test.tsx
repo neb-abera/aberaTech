@@ -465,6 +465,11 @@ describe("DanielsPlan", () => {
     const rules = screen.getByRole("button", {
       name: "Rules, sources, and arithmetic",
     }).parentElement?.parentElement;
+    // The worked example divides out to the speed it states.
+    const [, seconds, kmh] =
+      rules?.textContent?.match(/3,600 ÷ (\d+) ÷ 1\.045 = ([\d.]+) km\/h/) ??
+      [];
+    expect((3600 / Number(seconds) / 1.045).toFixed(1)).toBe(kmh);
     for (const words of [
       "5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.045 = 10.1 km/h",
       "each step's time at the speed halfway between the two ends of its pace. For Easy that is 9.8 km/h on the road, so 60 minutes is about 10 km.",
