@@ -14,6 +14,7 @@ import {
   type PaceRow,
   type RaceInput,
 } from "../core/paceTable";
+import { Beside, cellPadding, Label, scrollBox } from "./BesideCell";
 import Heading, { pinned } from "./ColumnHeading";
 
 /**
@@ -140,25 +141,40 @@ export default function PaceTable({
   return (
     <>
       <Box
-        sx={{ overflowX: "auto" }}
+        sx={scrollBox}
         onScroll={(e) => setScrolled(e.currentTarget.scrollLeft > 0)}
       >
         <Table
           size="small"
           aria-label="Paces"
-          // A heading or a distance never wraps. A narrow screen scrolls.
-          sx={{ "& th, & td": { whiteSpace: "nowrap" } }}
+          // A heading or a distance stays on one line. A narrow screen
+          // scrolls. Under 15rem the longest headings have no room for one.
+          sx={[
+            cellPadding,
+            {
+              "& th, & td:first-of-type": { whiteSpace: "nowrap" },
+              "@container (max-width: 15rem)": {
+                "& th:not(:first-of-type)": { whiteSpace: "normal" },
+              },
+            },
+          ]}
         >
           <TableHead>
             <TableRow>
-              {columns.map((column) => (
-                <TableCell
-                  key={column}
-                  sx={column === "Distance" ? pinned(scrolled) : undefined}
-                >
-                  <Heading column={column} meaning={meanings[column]} />
-                </TableCell>
-              ))}
+              {columns.map((column) => {
+                const first = column === "Distance";
+                const Fit = first ? Label : Beside;
+                return (
+                  <TableCell
+                    key={column}
+                    sx={first ? pinned(scrolled) : undefined}
+                  >
+                    <Fit>
+                      <Heading column={column} meaning={meanings[column]} />
+                    </Fit>
+                  </TableCell>
+                );
+              })}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -168,8 +184,10 @@ export default function PaceTable({
                   if (column === "Distance") {
                     return (
                       <TableCell key={column} sx={pinned(scrolled)}>
-                        {row.label}
-                        {row.extrapolated ? " †" : ""}
+                        <Label>
+                          {row.label}
+                          {row.extrapolated ? " †" : ""}
+                        </Label>
                       </TableCell>
                     );
                   }
@@ -186,11 +204,13 @@ export default function PaceTable({
                             : undefined
                       }
                     >
-                      {CELLS[column].strong && !empty ? (
-                        <strong>{text}</strong>
-                      ) : (
-                        text
-                      )}
+                      <Beside>
+                        {CELLS[column].strong && !empty ? (
+                          <strong>{text}</strong>
+                        ) : (
+                          text
+                        )}
+                      </Beside>
                     </TableCell>
                   );
                 })}
