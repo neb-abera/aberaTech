@@ -24,7 +24,8 @@
     "anchorSeconds": null,
     "weightPlanStartedOn": null,
     "weightPlanKgPerWeek": null,
-    "disabledFactors": []
+    "disabledFactors": [],
+    "heightCm": null
   },
   "aerobicTrend": [
     {
@@ -2993,5 +2994,6 @@
     ]
   },
   "calories": null,
-  "weight": null
+  "weight": null,
+  "budget": null
 }

@@ -252,12 +252,17 @@ public static class CalorieCheck
         var rate = BodyMass.Kg(lb);
         var sd = Math.Sqrt(Math.Pow(BodyMass.Kg(lbSd), 2) + Math.Pow(StandardError(deficits, span) * 7 / LoseItKcalPerKg, 2));
 
-        if (rate >= low - 2 * sd && rate <= high + 2 * sd)
+        if (rate >= low && rate <= high)
         {
             return (Text($"The scale agrees with the log: {Signed(rate)} ± {sd:0.0} kg a week lost, and the log predicts {Signed(low)} to {Signed(high)}."), null);
         }
 
         var less = rate < low;
+        if (rate >= low - 2 * sd && rate <= high + 2 * sd)
+        {
+            return (Text($"The scale shows {(less ? "less" : "more")} loss than the log predicts, within the scale's error: {Signed(rate)} kg a week, or {Signed(rate - 2 * sd)} to {Signed(rate + 2 * sd)} with that error, against {Signed(low)} to {Signed(high)} from {state.FirstWeighIn:yyyy-MM-dd} to {state.LevelOn:yyyy-MM-dd}. More weigh-ins narrow it."), null);
+        }
+
         return (null, new Highlight("deficit-gap",
             Text($"The scale shows {(less ? "less" : "more")} loss than the food log predicts"),
             Text($"The log predicts {Signed(low)} to {Signed(high)} kg a week from {state.FirstWeighIn:yyyy-MM-dd} to {state.LevelOn:yyyy-MM-dd}. The scale shows {Signed(rate)} ± {sd:0.0}. ")

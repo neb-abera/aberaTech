@@ -220,10 +220,24 @@ function Plan({
   );
 }
 
-/** "6:06" for 366 seconds per km, and "1:46" for a 106 second repeat. */
+/** "5:40" for 340 seconds per km, and "1:46" for a 106 second repeat. */
 function minutes(seconds: number): string {
   const whole = Math.round(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/** 1.045 at 1% incline: what the road speed is divided by for the belt's. */
+const beltFactor = (gradePercent: number) =>
+  Number((1 + (COST_RATIO * gradePercent) / 100).toFixed(4));
+
+/**
+ * The belt speed of one road pace, worked in full: the pace, its seconds,
+ * and the division. The rules work it from the athlete's own E pace. Until
+ * 2026-12-31 they quoted one athlete's.
+ */
+export function beltExample(secPerKm: number, gradePercent: number): string {
+  const seconds = Math.round(secPerKm);
+  return `${minutes(seconds)} per km is ${seconds} seconds: 3,600 ÷ ${seconds} ÷ ${beltFactor(gradePercent)} = ${beltKmh(seconds, gradePercent)} km/h.`;
 }
 
 /** "Treadmill at 1% incline, km/h", the head of a speed column. */
@@ -864,6 +878,9 @@ function Details({
         : `weeks ${first.number} to ${last.number}`,
     );
   const easy = summary.trainingPaces.find((p) => p.zone === "E");
+  // The rules' worked examples, from this athlete's own E pace and incline.
+  const grade = incline ?? DEFAULT_GRADE_PERCENT;
+  const middle = easy ? (easy.fastSecPerKm + easy.slowSecPerKm) / 2 : null;
   const basis = basisOf(summary.anchor);
   const paces = planPaces(runs);
   const slowest = paces[0]?.step;
@@ -991,19 +1008,18 @@ function Details({
           </li>
           <li>
             The 3rd edition's 45 and 60 mile tables give miles. The calendar
-            turns each into minutes at your E pace: 10 miles of L is 105
-            minutes.
+            turns each into minutes at your E pace.
           </li>
           <li>
-            Treadmill km/h is at 1% incline: 3,600 divided by the road pace in
-            seconds per km, then by 1.045. 6:06 per km is 366 seconds: 3,600 ÷
-            366 ÷ 1.045 = 9.4 km/h. Each 1% of incline costs 4.5% by the ACSM
-            running equation (0.9 ÷ 0.2), the rule the Calculators tab uses. On
-            the treadmill a repetition ends on its time.
+            {`Treadmill km/h is at ${grade}% incline: 3,600 divided by the road pace in seconds per km, then by ${beltFactor(grade)}. ${easy ? `${beltExample(easy.fastSecPerKm, grade)} ` : ""}`}
+            Each 1% of incline costs {COST_RATIO}% by the ACSM running equation
+            (0.9 ÷ 0.2), the rule the Calculators tab uses. On the treadmill a
+            repetition ends on its time.
           </li>
           <li>
             Distance is an estimate: each step's time at the middle of its pace.
-            60 minutes at 6:41 per km is about 9 km.
+            {middle !== null &&
+              ` 60 minutes at ${minutes(middle)} per km is about ${Math.round(3600 / middle)} km.`}
           </li>
         </Typography>
         <Typography component="ul" variant="body2" sx={{ pl: 2.5, mt: 1 }}>

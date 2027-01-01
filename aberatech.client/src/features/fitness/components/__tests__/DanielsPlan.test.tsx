@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import {
   cleanup,
   fireEvent,
@@ -12,7 +13,7 @@ import { pacesSummary } from "../../core/__tests__/paces.fixture";
 import { twoWeeks } from "../../core/__tests__/plan.fixture";
 import type { Summary } from "../../core/api";
 import type { RunPlan } from "../../core/runPlan";
-import DanielsPlan from "../DanielsPlan";
+import DanielsPlan, { beltExample } from "../DanielsPlan";
 import Part from "../Part";
 
 const summary = {
@@ -394,12 +395,11 @@ describe("DanielsPlan", () => {
     const rules = screen.getByRole("button", {
       name: "Rules, sources, and arithmetic",
     }).parentElement?.parentElement;
-    // The worked example divides out to the speed it states.
-    const [, seconds, kmh] =
-      rules?.textContent?.match(/3,600 ÷ (\d+) ÷ 1\.045 = ([\d.]+) km\/h/) ??
-      [];
-    expect((3600 / Number(seconds) / 1.045).toFixed(1)).toBe(kmh);
     for (const words of [
+      // The worked examples use this athlete's E pace, 5:40 to 6:40 per km.
+      "Treadmill km/h is at 1% incline: 3,600 divided by the road pace in seconds per km, then by 1.045. 5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.045 = 10.1 km/h.",
+      "60 minutes at 6:10 per km is about 10 km.",
+      "The calendar turns each into minutes at your E pace.",
       "Q1, Q2, and Q3",
       "an E run of at least 30 minutes",
       "may be no running",
@@ -407,6 +407,39 @@ describe("DanielsPlan", () => {
     ])
       expect(rules?.textContent).toContain(words);
     screen.getByText(/VDOT today, 45, gives Easy 5:40\/km to 6:40\/km/);
+  });
+
+  it("works the rules' examples from the athlete's own E pace, or leaves them out", () => {
+    expect(beltExample(340, 1)).toBe(
+      "5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.045 = 10.1 km/h.",
+    );
+    expect(beltExample(340, 2)).toBe(
+      "5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.09 = 9.7 km/h.",
+    );
+    on("2026-06-09", ready, () => {}, { ...summary, trainingPaces: [] });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Rules, sources, and arithmetic" }),
+    );
+    const rules = screen.getByRole("button", {
+      name: "Rules, sources, and arithmetic",
+    }).parentElement?.parentElement;
+    expect(rules?.textContent).toContain(
+      "Treadmill km/h is at 1% incline: 3,600 divided by the road pace in seconds per km, then by 1.045. Each 1% of incline",
+    );
+    expect(rules?.textContent).not.toMatch(/60 minutes at/);
+    expect(rules?.textContent).not.toMatch(/per km is/);
+  });
+
+  it("holds no worked pace of one athlete in its source", () => {
+    // Until 2026-12-31 the rules quoted the owner's E pace, so the public
+    // bundle served it.
+    const source = readFileSync(
+      `${process.cwd()}/src/features/fitness/components/DanielsPlan.tsx`,
+      "utf8",
+    );
+    expect(source).not.toMatch(/\d:\d\d per km is/);
+    expect(source).not.toMatch(/÷\s+\d{3} ÷/);
+    expect(source).not.toMatch(/of L is \d/);
   });
 
   it("says when the calendar's paces match his fitness today, to 2 s", () => {
