@@ -84,7 +84,8 @@ public static class FitnessEndpoints
         FitnessOptions options,
         bool requireOwnerSignIn = true,
         IntervalsIcuOptions? intervalsIcu = null,
-        OneDrive.OneDriveOptions? oneDrive = null)
+        OneDrive.OneDriveOptions? oneDrive = null,
+        bool madeUpCalendar = false)
     {
         intervalsIcu ??= new IntervalsIcuOptions();
         oneDrive ??= new OneDrive.OneDriveOptions();
@@ -203,7 +204,7 @@ public static class FitnessEndpoints
         api.MapPredictionLedger();
         api.MapPredictionFilings();
         api.MapIngestEndpoints(intervalsIcu, options.HasHevyApi);
-        api.MapRunPlan(intervalsIcu);
+        api.MapRunPlan(intervalsIcu, madeUpCalendar);
 
         // The DXA scans that set the scale's body fat offset.
         api.MapBodyFatCalibrationEndpoints();

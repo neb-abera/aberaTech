@@ -60,6 +60,16 @@ sourced predictions out.
   intervals.icu's text format, one step to a line, with the treadmill speed
   in the step's name. The answer is cached for the owner. It needs
   `IntervalsIcu:ApiKey`, and without one it answers `configured: false`.
+  A run dated today or later is answered at the VDOT and the incline on
+  file: `PlanSpeeds` gives each step the speed, pace, and repetition time of
+  its pace letter from `PlanTargets`, the function the pace table's rows
+  come from. `StepNames` maps a step's name to its letter. A step whose name
+  it does not know keeps the calendar's numbers and is marked `unknown`. A
+  run before today keeps the calendar's text. `behind` counts the runs the
+  calendar still holds at older numbers. `?today=yyyy-MM-dd` is the reader's
+  day, taken when it is within 1 day of the server's UTC date. In
+  Development with no key, `IntervalsIcu:Fake` serves a made-up calendar
+  (`FakeIntervalsIcu`).
 - **Reads the pack**: a ruck's load is parsed from the activity name
   ("Ruck 45lb", "12 mi @ 20 kg") or typed per ruck on the page, kept in
   kilograms and shown in both units. Rucks are trended as pace at the

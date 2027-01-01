@@ -24,4 +24,14 @@ public sealed class IntervalsIcuOptions
     public string AthleteId { get; set; } = "0";
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
+
+    /// <summary>
+    /// `make up` and `make e2e`: the running plan is read from a made-up
+    /// calendar in memory (<see cref="FakeIntervalsIcu"/>). Development only,
+    /// and only with no key. Nothing is synced from it.
+    /// </summary>
+    public bool Fake { get; set; }
+
+    /// <summary>Whether the plan is read from the made-up calendar.</summary>
+    public bool ReadsFake(bool development) => development && Fake && !IsConfigured;
 }

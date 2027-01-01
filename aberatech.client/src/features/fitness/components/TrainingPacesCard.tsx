@@ -5,7 +5,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { Summary } from "../core/api";
 import { formatPace } from "../core/format";
-import { paceRows, paceText } from "../core/paceRows";
+import { paceRows, paceText, speedText } from "../core/paceRows";
 import { useInPart } from "./Part";
 import { beltKmh, DEFAULT_GRADE_PERCENT } from "./TreadmillGradeCard";
 
@@ -29,7 +29,9 @@ const DOT = {
 /**
  * The pace each kind of session should be run at, on the Calculators tab. The
  * rows and their order come from paceRows, the same as on the Training tab.
- * Each band reads faster end first in min per km and in km/h, from paceText.
+ * Each band reads faster end first in min per km and in km/h, from paceText
+ * and speedText. A band's km/h is the server's, the number a planned run of
+ * that pace shows on the Training tab.
  * His logged lactate threshold pace follows T. It is a measurement, so it is
  * one pace and no band, and its caption says where it falls against T.
  */
@@ -67,7 +69,7 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
                 <Box component="span" sx={DOT}>
                   {"· "}
                 </Box>
-                {paceText(row, beltSpeed)} km/h
+                {speedText(row, beltSpeed)} km/h
               </Box>{" "}
               <Typography
                 component="span"

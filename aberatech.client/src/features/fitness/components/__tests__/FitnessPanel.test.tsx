@@ -130,6 +130,8 @@ const emptySummary = {
       purpose: "aerobic base",
       fastSecPerKm: 340,
       slowSecPerKm: 400,
+      kmhLow: 8.6,
+      kmhHigh: 10.1,
     },
   ],
   highlights: [
@@ -456,6 +458,87 @@ describe("FitnessPanel", () => {
     // The goals did not answer here, and the calculator still opens.
     await screen.findByLabelText("Race time");
     expect(asked().length).toBe(1);
+  });
+
+  /** The owner, a summary at one VDOT, and a plan that says which VDOT it used. */
+  function mockVdots(summaryVdot: () => number, planVdot: () => number) {
+    const asked = { summary: 0, plan: 0 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo) => {
+        const url = String(input);
+        if (url.endsWith("/me")) {
+          return Promise.resolve(
+            json({
+              configured: true,
+              signedIn: true,
+              hevyApi: false,
+              intervalsIcu: true,
+            }),
+          );
+        }
+        if (url.endsWith("/summary")) {
+          asked.summary += 1;
+          return Promise.resolve(
+            json({
+              ...emptySummary,
+              settings: { ...emptySummary.settings, startVdot: summaryVdot() },
+            }),
+          );
+        }
+        if (url.includes("/api/fitness/plan")) {
+          asked.plan += 1;
+          return Promise.resolve(
+            json({
+              configured: true,
+              runs: [],
+              vdot: planVdot(),
+              gradePercent: 1,
+            }),
+          );
+        }
+        return Promise.reject(new Error(`unexpected ${url}`));
+      }),
+    );
+    return asked;
+  }
+
+  it("reads the week and the pace table again when they come from two VDOTs", async () => {
+    // Neb, 2026-12-31: the week and the table on one page gave two speeds for
+    // Easy. Each answer names the VDOT it was made from. The first summary
+    // here is an older page than the plan, so the panel asks for both again.
+    const asked = mockVdots(
+      () => (asked.summary === 1 ? 37 : 39),
+      () => 39,
+    );
+    mount("/fitness");
+    await waitFor(() => expect(asked.summary).toBe(2));
+    await waitFor(() => expect(asked.plan).toBe(2));
+    // The second answers agree, and it asks no more.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asked).toEqual({ summary: 2, plan: 2 });
+  });
+
+  it("asks once more and stops when the two VDOTs never agree", async () => {
+    const asked = mockVdots(
+      () => 37,
+      () => 39,
+    );
+    mount("/fitness");
+    await waitFor(() => expect(asked.plan).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asked).toEqual({ summary: 2, plan: 2 });
+  });
+
+  it("asks once when the week and the pace table come from one VDOT", async () => {
+    const asked = mockVdots(
+      () => 37,
+      () => 37,
+    );
+    mount("/fitness");
+    await waitFor(() => expect(asked.plan).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asked).toEqual({ summary: 1, plan: 1 });
   });
 
   it("keeps the console standing when a refresh fails", async () => {

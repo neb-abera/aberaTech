@@ -1,4 +1,4 @@
-import type { PlannedRun, PlannedStep } from "../runPlan";
+import type { CalendarLag, PlannedRun, PlannedStep } from "../runPlan";
 
 // Every run here is invented. The athlete's plan stays on his calendar.
 // The shape is the calendar's: each speed names its treadmill incline, a
@@ -13,6 +13,8 @@ const step = (partial: Partial<PlannedStep>): PlannedStep => ({
   paceFast: null,
   paceSlow: null,
   intensity: null,
+  zone: null,
+  unknown: false,
   ...partial,
 });
 
@@ -24,7 +26,39 @@ export const easyStep = (minutes: number, text = "Easy, incline 1") =>
     kmhHigh: 9,
     paceFast: 400,
     paceSlow: 450,
+    zone: "E",
   });
+
+/**
+ * What the server says of the calendar's own numbers: how many runs from
+ * today on it has at older speeds, and an Easy step then and now.
+ */
+export const lag = (partial: Partial<CalendarLag> = {}): CalendarLag => ({
+  runs: 0,
+  unknownSteps: 0,
+  was: null,
+  now: easyStep(0, "Easy"),
+  ...partial,
+});
+
+/** An Easy step at other speeds than the fixture's runs carry. */
+export const fasterEasy = step({
+  text: "Easy, incline 1",
+  kmhLow: 8.4,
+  kmhHigh: 9.7,
+  paceFast: 355,
+  paceSlow: 410,
+  zone: "E",
+});
+
+/** A step whose name the site does not know. */
+export const unknownStep = step({
+  text: "Surge, incline 1",
+  seconds: 120,
+  kmhLow: 11,
+  kmhHigh: 11,
+  unknown: true,
+});
 
 export const easyRun = (
   date: string,
@@ -58,6 +92,7 @@ export const repsRun = (date: string): PlannedRun => ({
           paceFast: 295,
           paceSlow: 305,
           intensity: "interval",
+          zone: "R",
         }),
         step({
           text: "Jog 200 in 90 s, incline 1",

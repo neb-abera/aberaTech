@@ -1,6 +1,7 @@
 using System.Globalization;
 using aberaTech.Fitness.Data;
 using aberaTech.Fitness.Domain;
+using aberaTech.Fitness.Plan;
 using aberaTech.Fitness.Sync;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
@@ -119,10 +120,11 @@ public static class FitnessReports
             spread = AerobicAnalysis.DeficiencySpread(trend[^1].MedianNormalizedSecPerKm, lt);
         }
 
-        var paces = TrainingPaces.ForPlan(settings.StartVdot)
+        var paces = PlanTargets.For(settings.StartVdot, PlanTargets.Grade(row.TreadmillGradePercent))
             .Select(p => new TrainingPaceDto(
                 p.Zone, p.Name, p.Purpose,
-                Math.Round(p.FastSecPerKm), Math.Round(p.SlowSecPerKm)))
+                p.PaceFast, p.PaceSlow, p.KmhLow, p.KmhHigh,
+                p.Zone == "R" ? [.. PlanTargets.RepeatMeters.Select(p.Repeat)] : null))
             .ToArray();
 
         var (measured, sessions, lapSplit) = MeasuredDose(history.Activities, row, now);

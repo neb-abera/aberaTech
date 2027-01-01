@@ -144,6 +144,8 @@ describe("ownMarks", () => {
           purpose: "",
           fastSecPerKm: 360,
           slowSecPerKm: 400,
+          kmhLow: 8.6,
+          kmhHigh: 9.6,
         },
       ],
     });
