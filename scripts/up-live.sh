@@ -45,7 +45,7 @@ setting() {
 # refresh token away. The file is written outside the repository and mounted
 # read only. Nothing writes back. With neither, up-live stops: the fixture is
 # never served under the live name. On 2026-12-19 a preview on the box showed
-# the fixture's Baseline 15% body fat, while production read 26.6%.
+# the fixture's Baseline body fat in place of production's.
 fixture="aberaTech.Server.Tests/Fitness/Fixtures/goals.xlsx"
 site="${LIVE_SITE:-https://abera.tech}"
 

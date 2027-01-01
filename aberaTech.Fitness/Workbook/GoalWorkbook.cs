@@ -19,7 +19,7 @@ public sealed record WorkbookCell(double? Number, string? Text, string? Formula 
 /// One essential row of the goals workbook, read as the athlete wrote it.
 /// </summary>
 /// <param name="Row">The sheet's row number, so a finding can point at the cell.</param>
-/// <param name="Group">The label in column A that opened this row's group ("Run calculator", "AFT 428 on 04APR26", "FBI", "Body comp").</param>
+/// <param name="Group">The label in column A that opened this row's group ("Run calculator", "AFT 420 on 18APR26", "FBI", "Body comp").</param>
 /// <param name="Label">Column B, the exercise.</param>
 /// <param name="Multiple">A number in column A: the bodyweight multiple the row's goal is set at.</param>
 /// <param name="Baseline">The "Baseline" column.</param>
