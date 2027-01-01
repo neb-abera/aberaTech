@@ -213,7 +213,8 @@ public static class FitnessReports
             (history.Skipped ?? []).Select(s => new SkippedTestDto(s.ActivityId.ToString(), IsoDate(s.Date), s.Name, s.Reason)).ToArray(),
             PlacesOf(history, today),
             Calories: calories is null ? null : new CaloriesDto(calories.Reading, calories.Notes, Steps(calories.Steps)),
-            Weight: trajectory is null ? null : WeightOf(trajectory));
+            Weight: trajectory is null ? null : WeightOf(trajectory),
+            Budget: BudgetOf(loseItDays));
 
         return summary with { Digest = DigestReports.Compose(summary, today) };
     }
@@ -1203,8 +1204,17 @@ public static class FitnessReports
             row.AnchorSeconds,
             row.WeightPlanStartedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             row.WeightPlanKgPerWeek,
-            row.DisabledFactors);
+            row.DisabledFactors,
+            row.HeightCm);
     }
+
+    /// <summary>The newest day Lose It gave a budget for; null when none has been read.</summary>
+    private static BudgetDto? BudgetOf(IReadOnlyList<LoseItDay>? days) =>
+        (days ?? [])
+            .Where(d => d.BudgetKcal is not null)
+            .OrderByDescending(d => d.Date)
+            .Select(d => new BudgetDto(d.BudgetKcal!.Value, IsoDate(d.Date)))
+            .FirstOrDefault();
 
     /// <summary>Days kept for the rolling windows: 26 weeks, the span the weekly chart shows.</summary>
     internal const int DailyVolumeDays = 182;

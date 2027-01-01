@@ -488,6 +488,14 @@ public class AthleteSettings
     public double? GoalWeightKg { get; set; }
 
     /// <summary>
+    /// Standing height in centimeters, entered on the profile. The body
+    /// composition card divides lean mass by its square. The page's script is
+    /// public, so the height is served to the signed-in athlete and is never
+    /// written into the page.
+    /// </summary>
+    public double? HeightCm { get; set; }
+
+    /// <summary>
     /// The first day of a deliberate weight change toward <see cref="GoalWeightKg"/>.
     /// Weigh-ins before it say nothing about its rate, so the forecast leaves
     /// them out. Null when no plan is stated.

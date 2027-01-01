@@ -659,6 +659,42 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Height_is_saved_alone_and_served_with_the_profile()
+    {
+        using var owner = Owner_();
+
+        using var saved = await owner.PatchAsJsonAsync("/api/fitness/settings", new { heightCm = 181.5 });
+        using var tooShort = await owner.PatchAsJsonAsync("/api/fitness/settings", new { heightCm = 99 });
+        using var tooTall = await owner.PatchAsJsonAsync("/api/fitness/settings", new { heightCm = 231 });
+
+        Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, tooShort.StatusCode);
+        Assert.Equal("Height is 100-230 cm.", await tooShort.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(HttpStatusCode.BadRequest, tooTall.StatusCode);
+
+        var summary = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/summary", TestContext.Current.CancellationToken);
+        Assert.Equal(181.5, summary.GetProperty("settings").GetProperty("heightCm").GetDouble());
+
+        // Another card's save leaves it, and a cleared box removes it.
+        using var weight = await owner.PatchAsJsonAsync("/api/fitness/settings", new { goalWeightKg = 71.7 });
+        Assert.Equal(HttpStatusCode.NoContent, weight.StatusCode);
+        using (var scope = _app.Factory.Services.CreateScope())
+        {
+            var settings = await scope.ServiceProvider.GetRequiredService<FitnessDbContext>().Settings.SingleAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(181.5, settings.HeightCm);
+            Assert.Equal(1992, settings.BirthYear);
+        }
+
+        using var cleared = await owner.PatchAsJsonAsync("/api/fitness/settings", new { heightCm = (double?)null });
+        Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
+        using (var scope = _app.Factory.Services.CreateScope())
+        {
+            var settings = await scope.ServiceProvider.GetRequiredService<FitnessDbContext>().Settings.SingleAsync(TestContext.Current.CancellationToken);
+            Assert.Null(settings.HeightCm);
+        }
+    }
+
+    [Fact]
     public async Task Settings_are_saved_and_never_touch_the_thresholds()
     {
         using var owner = Owner_();

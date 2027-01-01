@@ -39,7 +39,8 @@ public sealed record SettingsUpdate(
     string? TreadmillGradeSince = null,
     string? WeightPlanStartedOn = null,
     double? WeightPlanKgPerWeek = null,
-    IReadOnlyList<string>? DisabledFactors = null);
+    IReadOnlyList<string>? DisabledFactors = null,
+    double? HeightCm = null);
 
 public sealed record BodyMetricUpdate(string Date, double WeightKg, double? BodyFatPercent);
 
@@ -605,6 +606,11 @@ public static class FitnessEndpoints
                 return Fail("A weight plan loses more than 0 and at most 1.5 kg a week.");
             }
 
+            if (update.HeightCm is < 100 or > 230 || update.HeightCm is { } height && double.IsNaN(height))
+            {
+                return Fail("Height is 100-230 cm.");
+            }
+
             if (update.WeightPlanKgPerWeek is not null && update.GoalWeightKg is null)
             {
                 return Fail("A weight plan needs a goal weight on the profile.");
@@ -623,6 +629,7 @@ public static class FitnessEndpoints
             row.PastPeakYear = update.PastPeakYear;
             row.PastPeakWeightKg = update.PastPeakWeightKg;
             row.GoalWeightKg = update.GoalWeightKg;
+            row.HeightCm = update.HeightCm;
             row.HomeAltitudeMeters = update.HomeAltitudeMeters;
             row.TreadmillGradePercent = update.TreadmillGradePercent;
             row.TreadmillGradeSince = ParseDate(update.TreadmillGradeSince);
@@ -859,7 +866,8 @@ public static class FitnessEndpoints
         row.TreadmillGradeSince?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         row.WeightPlanStartedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         row.WeightPlanKgPerWeek,
-        row.DisabledFactors);
+        row.DisabledFactors,
+        row.HeightCm);
 
     /// <summary>The fastest weight plan the profile accepts, in kilograms a week.</summary>
     internal const double MaxWeightPlanKgPerWeek = 1.5;

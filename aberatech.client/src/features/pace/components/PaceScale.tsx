@@ -182,8 +182,9 @@ export default function PaceScale({ own }: { own: OwnMark[] }) {
     strokeLinejoin: "round",
   } as const;
 
-  // A label's length is known only once it is drawn. On 14 Dec 2026
-  // "Hains Point certified course, Dec 3, 2026" ran past the left edge.
+  // A label's length is known only once it is drawn. On 14 Dec 2026 a
+  // label as long as "Riverside certified course, Jun 9, 2026" ran past
+  // the left edge.
   // So the labels are measured after drawing, and the frame widens to hold
   // every one.
   //
