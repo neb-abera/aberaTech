@@ -9,15 +9,25 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pacesSummary } from "../../core/__tests__/paces.fixture";
-import { twoWeeks } from "../../core/__tests__/plan.fixture";
+import {
+  pacesSummary,
+  scrambledBands,
+} from "../../core/__tests__/paces.fixture";
+import {
+  easyStep,
+  fasterEasy,
+  lag,
+  twoWeeks,
+  unknownStep,
+} from "../../core/__tests__/plan.fixture";
 import type { Summary } from "../../core/api";
 import type { RunPlan } from "../../core/runPlan";
-import DanielsPlan, { beltExample } from "../DanielsPlan";
+import DanielsPlan from "../DanielsPlan";
 import Part from "../Part";
 
+// Invented: the Easy band of the pace fixture.
 const summary = {
-  trainingPaces: [{ zone: "E", fastSecPerKm: 340, slowSecPerKm: 400 }],
+  trainingPaces: scrambledBands.filter((band) => band.zone === "E"),
   settings: { startVdot: 45 },
   anchor: null,
 } as unknown as Summary;
@@ -310,27 +320,88 @@ describe("DanielsPlan", () => {
     ).toContain("LT Lactate threshold5:0611.8");
   });
 
-  it("sets the treadmill speeds to his saved incline, and to 1% with none saved", () => {
-    const easyRow = () =>
-      within(screen.getByRole("table", { name: "Your training paces" }))
-        .getAllByRole("row")
-        .map((row) => row.textContent);
-    const at = (treadmillGradePercent: number | null) =>
-      on("2026-06-09", ready, () => {}, atIncline(treadmillGradePercent));
+  it("names his saved incline over the speeds, and 1% with none saved", () => {
+    const head = () =>
+      within(
+        screen.getByRole("table", { name: "Your training paces" }),
+      ).getAllByRole("row")[0].textContent;
+    for (const [saved, shown] of [
+      [null, 1],
+      [0, 0],
+      [2, 2],
+    ] as const) {
+      on("2026-06-09", ready, () => {}, atIncline(saved));
+      expect(head()).toContain(`Treadmill at ${shown}% incline, km/h`);
+      cleanup();
+    }
+  });
 
-    at(null);
-    expect(easyRow()[0]).toContain("Treadmill at 1% incline, km/h");
-    expect(easyRow()[1]).toBe("E Easy5:40 to 6:4010.1 to 8.6");
-    cleanup();
+  it("prints the server's speed in each band's row, and converts none itself", () => {
+    // 5:40 to 6:40 per km is 10.1 to 8.6 km/h by the client's arithmetic.
+    // The server's numbers differ here, and the table prints the server's.
+    const bands = scrambledBands.map((band) =>
+      band.zone === "E" ? { ...band, kmhLow: 7.1, kmhHigh: 9.9 } : band,
+    );
+    on("2026-06-09", ready, () => {}, pacesSummary(null, bands));
+    const rows = within(
+      screen.getByRole("table", { name: "Your training paces" }),
+    )
+      .getAllByRole("row")
+      .map((row) => row.textContent);
+    expect(rows[1]).toBe("E Easy5:40 to 6:409.9 to 7.1");
+  });
 
-    at(0);
-    expect(easyRow()[0]).toContain("Treadmill at 0% incline, km/h");
-    expect(easyRow()[1]).toBe("E Easy5:40 to 6:4010.6 to 9.0");
-    cleanup();
+  it("prints one speed for a pace letter in the week and in the pace table", () => {
+    // Neb, 2026-12-31: the week listed Easy at one pair of speeds above a
+    // table that gave another. Both now print what the server sends: the
+    // step's speeds in the week, the band's in the table.
+    const bands = scrambledBands.map((band) =>
+      band.zone === "E" ? { ...band, kmhLow: 8.0, kmhHigh: 9.0 } : band,
+    );
+    on("2026-06-11", ready, () => {}, pacesSummary(null, bands));
+    const table = within(
+      screen.getByRole("table", { name: "Your training paces" }),
+    ).getAllByRole("row")[1].textContent;
+    expect(table).toContain("9.0 to 8.0");
+    expect(today().textContent).toContain("9.0 to 8.0 km/h");
+  });
 
-    at(2);
-    expect(easyRow()[0]).toContain("Treadmill at 2% incline, km/h");
-    expect(easyRow()[1]).toBe("E Easy5:40 to 6:409.7 to 8.3");
+  it("takes the repetition times from the server", () => {
+    const bands = scrambledBands.map((band) =>
+      band.zone === "R"
+        ? {
+            ...band,
+            repeats: [{ meters: 300, fastSeconds: 61, slowSeconds: 63 }],
+          }
+        : band,
+    );
+    on("2026-06-09", ready, () => {}, pacesSummary(null, bands));
+    const card = screen.getByRole("region", { name: "Your training paces" });
+    expect(card.textContent).toContain("Repetition: 300 m in 61 to 63 s.");
+    expect(card.textContent).not.toContain("200 m in");
+  });
+
+  it("gives the E day rule at today's Easy speed", () => {
+    on("2026-06-10", { ...ready, behind: lag({ now: fasterEasy }) });
+    expect(today().textContent).toContain(
+      "take an E run of 30 minutes or more at 9.7 to 8.4 km/h on 1% incline, or 5:55 to 6:50/km on the road.",
+    );
+  });
+
+  it("marks a step whose name it does not know", () => {
+    const run = {
+      ...twoWeeks[1],
+      sets: [{ times: 1, steps: [easyStep(20), unknownStep] }],
+    };
+    on("2026-06-09", { status: "ready", runs: [run], behind: lag() });
+    const steps = within(today()).getByRole("list", { name: "Steps" });
+    const [easy, unknown] = within(steps)
+      .getAllByText(/km\/h/)
+      .map((line) => line.closest("p")?.textContent);
+    expect(unknown).toContain(
+      "Not a step this page knows. These are the calendar's numbers.",
+    );
+    expect(easy).not.toContain("Not a step this page knows");
   });
 
   it("leaves the paces out when the summary has none", () => {
@@ -386,7 +457,7 @@ describe("DanielsPlan", () => {
     expect(within(climb).getAllByRole("row")[2].textContent).toBe(
       "214 Jun 20263 h 20 min30",
     );
-    const paces = screen.getByRole("table", { name: "Paces on the calendar" });
+    const paces = screen.getByRole("table", { name: "Paces from today on" });
     expect(paces.textContent).toContain("Run 200 m12.04:55 to 5:05");
     expect(paces.textContent).toContain("Easy9.0 to 8.06:40 to 7:30");
     expect(within(paces).getAllByRole("columnheader")[1].textContent).toBe(
@@ -395,10 +466,22 @@ describe("DanielsPlan", () => {
     const rules = screen.getByRole("button", {
       name: "Rules, sources, and arithmetic",
     }).parentElement?.parentElement;
+    // The worked example divides out to the speed it states.
+    const [, seconds, kmh] =
+      rules?.textContent?.match(/3,600 ÷ (\d+) ÷ 1\.045 = ([\d.]+) km\/h/) ??
+      [];
+    expect((3600 / Number(seconds) / 1.045).toFixed(1)).toBe(kmh);
+    // An hour at a speed covers that many kilometers, to the same decimal
+    // the run's own estimate prints.
+    const [, perHour, inAnHour] =
+      rules?.textContent?.match(
+        /For Easy that is ([\d.]+) km\/h on the road, so 60 minutes is about ([\d.]+) km/,
+      ) ?? [];
+    expect(Number(inAnHour)).toBe(Number(perHour));
     for (const words of [
-      // The worked examples use this athlete's E pace, 5:40 to 6:40 per km.
-      "Treadmill km/h is at 1% incline: 3,600 divided by the road pace in seconds per km, then by 1.045. 5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.045 = 10.1 km/h.",
-      "60 minutes at 6:10 per km is about 10 km.",
+      "5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.045 = 10.1 km/h",
+      "each step's time at the speed halfway between the two ends of its pace. For Easy that is 9.8 km/h on the road, so 60 minutes is about 9.8 km.",
+      "A repetition runs at one belt speed, the slow end of R. Its name gives the time at that speed.",
       "The calendar turns each into minutes at your E pace.",
       "Q1, Q2, and Q3",
       "an E run of at least 30 minutes",
@@ -406,16 +489,99 @@ describe("DanielsPlan", () => {
       "Each level holds at least 4 weeks (V.O2 video). The calendar holds these levels for fewer: week 1 and week 2.",
     ])
       expect(rules?.textContent).toContain(words);
-    screen.getByText(/VDOT today, 45, gives Easy 5:40\/km to 6:40\/km/);
   });
 
-  it("works the rules' examples from the athlete's own E pace, or leaves them out", () => {
-    expect(beltExample(340, 1)).toBe(
-      "5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.045 = 10.1 km/h.",
+  const lagWords = () => {
+    const part = screen.getByRole("button", { name: "Paces on the calendar" });
+    fireEvent.click(part);
+    return part.parentElement?.parentElement?.textContent ?? "";
+  };
+
+  it("says the calendar matches when the server counts no run behind", () => {
+    on("2026-06-09", { ...ready, behind: lag() });
+    expect(lagWords()).toContain(
+      "The calendar's paces match your VDOT today, 45.",
     );
-    expect(beltExample(340, 2)).toBe(
-      "5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.09 = 9.7 km/h.",
+  });
+
+  it("says how many runs the calendar is behind, with both Easy speeds", () => {
+    on("2026-06-09", {
+      ...ready,
+      behind: lag({
+        runs: 4,
+        was: easyStep(0, "Long, easy, incline 1"),
+        gives: fasterEasy,
+        now: fasterEasy,
+      }),
+    });
+    expect(lagWords()).toContain(
+      "The calendar still has Easy at 9.0 to 8.0 km/h on 4 runs from today on. Your VDOT today, 45, gives Easy at 9.7 to 8.4 km/h. This page shows the new numbers. Your watch shows the calendar's.",
     );
+    cleanup();
+
+    on("2026-06-09", {
+      ...ready,
+      behind: lag({
+        runs: 1,
+        was: easyStep(0, "Easy"),
+        gives: fasterEasy,
+        now: fasterEasy,
+      }),
+    });
+    expect(lagWords()).toContain("on 1 run from today on.");
+  });
+
+  it("names a repetition when its time alone is behind", () => {
+    const repetition = (seconds: number) => ({
+      ...easyStep(0, `Run 400 in ${seconds} s, incline 1`),
+      meters: 400,
+      kmhLow: 12,
+      kmhHigh: 12,
+      zone: "R",
+    });
+    on("2026-06-09", {
+      ...ready,
+      behind: lag({ runs: 3, was: repetition(121), gives: repetition(120) }),
+    });
+    expect(lagWords()).toContain(
+      "The calendar still has Run 400 in 121 s at 12.0 km/h on 3 runs from today on. Your VDOT today, 45, gives Run 400 in 120 s at 12.0 km/h. This page shows the new numbers. Your watch shows the calendar's.",
+    );
+  });
+
+  it("counts the steps it does not know, and says nothing with none", () => {
+    on("2026-06-09", { ...ready, behind: lag({ unknownSteps: 2 }) });
+    expect(lagWords()).toContain(
+      "2 steps from today on have a name this page does not know, and keep the calendar's numbers.",
+    );
+    cleanup();
+
+    on("2026-06-09", { ...ready, behind: lag() });
+    expect(lagWords()).not.toContain("does not know");
+  });
+
+  it("lists the paces of the runs from today on, and a past run's are left out", () => {
+    // Runs before today print the calendar's text. Their speeds would sit in
+    // the table beside today's as a second Easy.
+    const past = {
+      ...twoWeeks[0],
+      sets: [
+        { times: 1, steps: [{ ...easyStep(60), kmhLow: 7, kmhHigh: 7.5 }] },
+      ],
+    };
+    on("2026-06-09", {
+      status: "ready",
+      runs: [past, ...twoWeeks.slice(1)],
+      behind: lag(),
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Paces on the calendar" }),
+    );
+    const paces = screen.getByRole("table", { name: "Paces from today on" });
+    expect(paces.textContent).toContain("Easy9.0 to 8.0");
+    expect(paces.textContent).not.toContain("7.5 to 7.0");
+  });
+
+  it("leaves the rules' examples out when no E pace is on file", () => {
     on("2026-06-09", ready, () => {}, { ...summary, trainingPaces: [] });
     fireEvent.click(
       screen.getByRole("button", { name: "Rules, sources, and arithmetic" }),
@@ -423,11 +589,8 @@ describe("DanielsPlan", () => {
     const rules = screen.getByRole("button", {
       name: "Rules, sources, and arithmetic",
     }).parentElement?.parentElement;
-    expect(rules?.textContent).toContain(
-      "Treadmill km/h is at 1% incline: 3,600 divided by the road pace in seconds per km, then by 1.045. Each 1% of incline",
-    );
-    expect(rules?.textContent).not.toMatch(/60 minutes at/);
-    expect(rules?.textContent).not.toMatch(/per km is/);
+    expect(rules?.textContent).toContain("then by 1.045. Each 1% of incline");
+    expect(rules?.textContent).not.toMatch(/For Easy that is|per km is/);
   });
 
   it("holds no worked pace of one athlete in its source", () => {
@@ -440,28 +603,6 @@ describe("DanielsPlan", () => {
     expect(source).not.toMatch(/\d:\d\d per km is/);
     expect(source).not.toMatch(/÷\s+\d{3} ÷/);
     expect(source).not.toMatch(/of L is \d/);
-  });
-
-  it("says when the calendar's paces match his fitness today, to 2 s", () => {
-    for (const [fastSecPerKm, slowSecPerKm, matches] of [
-      [401, 452, true],
-      [403, 450, false],
-      [400, 453, false],
-    ] as const) {
-      on("2026-06-09", ready, () => {}, {
-        ...summary,
-        trainingPaces: [{ zone: "E", fastSecPerKm, slowSecPerKm }],
-      } as unknown as Summary);
-      fireEvent.click(
-        screen.getByRole("button", { name: "Paces on the calendar" }),
-      );
-      expect(
-        screen.queryByText(
-          /The calendar's paces match your VDOT today, 45\./,
-        ) !== null,
-      ).toBe(matches);
-      cleanup();
-    }
   });
 
   it("says what is wrong when there is no plan, and tries again", () => {
