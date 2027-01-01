@@ -107,14 +107,16 @@ public static partial class PlannedRuns
 
         var amount = Whole(step.Groups["amount"]);
         var unit = step.Groups["unit"].Value;
-        var low = Number(step.Groups["low"]);
+        // A speed band is written faster end first. Older text has the slower end first.
+        var first = Number(step.Groups["first"]);
+        var second = Number(step.Groups["second"]) ?? first;
         var fast = Clock(step.Groups["fast"]);
         return new PlannedStep(
             step.Groups["text"].Value,
             unit switch { "h" => amount * 3600, "m" => amount * 60, "s" => amount, _ => null },
             unit switch { "km" => amount * 1000, "mtr" => amount, _ => null },
-            low,
-            Number(step.Groups["high"]) ?? low,
+            first < second ? first : second,
+            first < second ? second : first,
             fast,
             Clock(step.Groups["slow"]) ?? fast,
             step.Groups["intensity"] is { Success: true } intensity ? intensity.Value : null);
@@ -141,7 +143,7 @@ public static partial class PlannedRuns
     private static partial Regex Repeat();
 
     [GeneratedRegex(
-        @"^- (?<text>\S.*?)(, (?<low>[0-9]{1,2}(\.[0-9])?)(-(?<high>[0-9]{1,2}(\.[0-9])?))? km/h)? (?<amount>[0-9]{1,5})(?<unit>h|m|s|km|mtr)( (?<fast>[0-9]{1,2}:[0-9]{2})(-(?<slow>[0-9]{1,2}:[0-9]{2}))?/km Pace)?(?<lap> press lap)?( intensity=(?<intensity>[a-z]{1,20}))?$",
+        @"^- (?<text>\S.*?)(, (?<first>[0-9]{1,2}(\.[0-9])?)(-(?<second>[0-9]{1,2}(\.[0-9])?))? km/h)? (?<amount>[0-9]{1,5})(?<unit>h|m|s|km|mtr)( (?<fast>[0-9]{1,2}:[0-9]{2})(-(?<slow>[0-9]{1,2}:[0-9]{2}))?/km Pace)?(?<lap> press lap)?( intensity=(?<intensity>[a-z]{1,20}))?$",
         RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking)]
     internal static partial Regex StepFormat();
 }

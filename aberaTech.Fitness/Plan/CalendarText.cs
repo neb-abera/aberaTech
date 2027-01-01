@@ -91,17 +91,17 @@ public static partial class CalendarText
         return string.Join('\n', lines);
     }
 
-    /// <summary>A lettered step as the calendar states it: name and incline, speed, amount, pace.</summary>
+    /// <summary>A lettered step as the site states it: name and incline, speed, amount, pace, each band faster end first.</summary>
     private static string Step(PlannedStep step, Match was) => string.Create(
         CultureInfo.InvariantCulture,
-        $"- {step.Text}, {Range(step.KmhLow, step.KmhHigh, Kmh)} km/h {was.Groups["amount"].Value}{was.Groups["unit"].Value} {Range(step.PaceFast, step.PaceSlow, Clock)}/km Pace{was.Groups["lap"].Value}{Intensity(was)}");
+        $"- {step.Text}, {Range(step.KmhHigh, step.KmhLow, Kmh)} km/h {was.Groups["amount"].Value}{was.Groups["unit"].Value} {Range(step.PaceFast, step.PaceSlow, Clock)}/km Pace{was.Groups["lap"].Value}{Intensity(was)}");
 
     private static string Intensity(Match was) =>
         was.Groups["intensity"] is { Success: true } intensity ? $" intensity={intensity.Value}" : "";
 
-    private static string Range<T>(T? low, T? high, Func<T, string> print)
+    private static string Range<T>(T? faster, T? slower, Func<T, string> print)
         where T : struct, IEquatable<T> =>
-        low is not { } first ? "" : high is { } second && !second.Equals(first) ? $"{print(first)}-{print(second)}" : print(first);
+        faster is not { } first ? "" : slower is { } second && !second.Equals(first) ? $"{print(first)}-{print(second)}" : print(first);
 
     private static string Kmh(double kmh) => kmh.ToString("0.0", CultureInfo.InvariantCulture);
 

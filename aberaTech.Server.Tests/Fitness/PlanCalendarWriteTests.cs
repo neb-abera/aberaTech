@@ -139,6 +139,39 @@ public sealed partial class PlanCalendarWriteTests
         Assert.NotEqual(was[6], now[6]);
     }
 
+    /// <summary>The site prints each band faster end first, in the speed and in the pace.</summary>
+    [Fact]
+    public void A_written_band_reads_faster_end_first_and_reads_back_the_same()
+    {
+        var edit = CalendarText.Edits(Events(), 50, 1, Today).Single(e => e.Id == 3);
+        foreach (var name in new[] { "Easy", "Moderate" })
+        {
+            var line = edit.Description.Split('\n').Single(l => l.StartsWith($"- {name},", StringComparison.Ordinal));
+            var speeds = System.Text.RegularExpressions.Regex.Match(line, @"(\d+\.\d)-(\d+\.\d) km/h");
+            Assert.True(
+                double.Parse(speeds.Groups[1].Value, CultureInfo.InvariantCulture)
+                    > double.Parse(speeds.Groups[2].Value, CultureInfo.InvariantCulture),
+                line);
+        }
+
+        var written = Events().Select(e => e.Id == 3 ? e with { Name = edit.Name, Description = edit.Description } : e);
+        Assert.DoesNotContain(CalendarText.Edits(written, 50, 1, Today), e => e.Id == 3);
+    }
+
+    /// <summary>A past run keeps the order it was written in, so both orders are read.</summary>
+    [Fact]
+    public void A_speed_band_reads_the_same_in_either_order()
+    {
+        static PlannedStep Easy(string speeds) => PlannedRuns.Pairs(
+        [
+            Events().First() with { Description = $"- Easy, incline 1, {speeds} km/h 20m 6:40-7:30/km Pace" },
+        ]).Single().Run.Sets.Single().Steps.Single();
+
+        var step = Easy("9.0-8.0");
+        Assert.Equal((8.0, 9.0), (step.KmhLow, step.KmhHigh));
+        Assert.Equal(Easy("8.0-9.0"), step);
+    }
+
     [Fact]
     public void A_stride_a_walk_and_a_step_renamed_by_hand_keep_their_lines()
     {
@@ -241,7 +274,7 @@ public sealed partial class PlanCalendarWriteTests
         var easy = summary.RootElement.GetProperty("trainingPaces").EnumerateArray().Single(p => p.GetProperty("zone").GetString() == "E");
         var speeds = string.Create(
             CultureInfo.InvariantCulture,
-            $", {easy.GetProperty("kmhLow").GetDouble():0.0}-{easy.GetProperty("kmhHigh").GetDouble():0.0} km/h 30m ");
+            $", {easy.GetProperty("kmhHigh").GetDouble():0.0}-{easy.GetProperty("kmhLow").GetDouble():0.0} km/h 30m ");
         Assert.Contains(speeds, body.RootElement.GetProperty("description").GetString());
 
         // The plan now reads a calendar that is not behind.
