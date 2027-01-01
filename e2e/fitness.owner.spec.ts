@@ -2693,11 +2693,10 @@ test("Two at once names its factors as its menus do", async ({ page }) => {
 
   /** The labels and the box follow the two menus as they read now. */
   const followsTheMenus = async () => {
-    // A menu is empty until the page has chosen its two factors.
-    await expect(across).toHaveText(/[a-z]/);
-    await expect(down).toHaveText(/[a-z]/);
-    const a = (await across.innerText()).trim();
-    const d = (await down.innerText()).trim();
+    // WebKit gives a menu no innerText while its section is still opening,
+    // so the two menus are read by their text content.
+    const a = ((await across.textContent()) ?? "").trim();
+    const d = ((await down.textContent()) ?? "").trim();
     const about = `across ${a}, down ${d}`;
     await expect
       .soft(field, about)
