@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NodaTime;
 using Xunit;
 
 namespace aberaTech.Server.Tests.Fitness;
@@ -685,6 +686,93 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
             3600 / marathon.GetProperty("secPerKm").GetDouble() / 1.09,
             marathon.GetProperty("beltKmh").GetDouble(),
             6);
+    }
+
+    /// <summary>
+    /// A 10 km entered by hand 5 days ago in 45:00, and the watch recording of
+    /// a run that day. The recording carries no test name, as a certified
+    /// course logged at its course distance does not.
+    /// </summary>
+    private async Task<JsonElement> TenKmRowAfterAsync(HttpClient owner, Action<Activity> shape)
+    {
+        using var max = await owner.PostAsJsonAsync("/api/fitness/thresholds", new { kind = "max-hr", value = 190.0, measuredOn = Day(-3), source = "max test" });
+        using var raced = await owner.PostAsJsonAsync("/api/fitness/races", new
+        {
+            date = Day(-5), name = "Certified 10 km", distanceMeters = 10_000.0, seconds = 2700.0, altitudeMeters = 0.0,
+        });
+        await _app.SeedAsync(async database =>
+        {
+            var run = new Activity
+            {
+                Id = Guid.NewGuid(),
+                Source = "test",
+                Sport = "run",
+                Name = "Morning Run",
+                StartedAt = FitnessApp.Now.InUtc().Date.PlusDays(-5).AtMidnight().InUtc().ToInstant() + Duration.FromHours(12),
+                DurationSeconds = 2700.4,
+                DistanceMeters = 9_870,
+                AverageHr = 171,
+                MaxHr = 183,
+            };
+            shape(run);
+            database.Activities.Add(run);
+            await database.SaveChangesAsync();
+        });
+
+        var answer = await owner.GetFromJsonAsync<JsonElement>("/api/fitness/race-paces");
+        return answer.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("label").GetString() == "10 km");
+    }
+
+    [Fact]
+    public async Task A_race_entered_by_hand_reads_its_heart_rate_from_the_recording_of_that_run()
+    {
+        using var owner = Owner_();
+
+        var heartRate = (await TenKmRowAfterAsync(owner, _ => { })).GetProperty("heartRate");
+
+        Assert.Equal("measured", heartRate.GetProperty("kind").GetString());
+        Assert.Equal(171, heartRate.GetProperty("average").GetInt32());
+        Assert.Equal(183, heartRate.GetProperty("peak").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_recording_of_an_entered_race_is_read_between_its_warm_up_and_its_cool_down()
+    {
+        using var owner = Owner_();
+
+        var row = await TenKmRowAfterAsync(owner, run =>
+        {
+            run.DurationSeconds = 4500;
+            run.DistanceMeters = 14_000;
+            run.AverageHr = 160;
+            run.Laps.Add(new Lap { Id = Guid.NewGuid(), ActivityId = run.Id, Index = 0, Seconds = 900, DistanceMeters = 2000, AverageHr = 140, Intensity = "warmup" });
+            run.Laps.Add(new Lap { Id = Guid.NewGuid(), ActivityId = run.Id, Index = 1, Seconds = 2701, DistanceMeters = 9_870, AverageHr = 172, Intensity = "active" });
+            run.Laps.Add(new Lap { Id = Guid.NewGuid(), ActivityId = run.Id, Index = 2, Seconds = 899, DistanceMeters = 2130, AverageHr = 150, Intensity = "cooldown" });
+        });
+
+        var heartRate = row.GetProperty("heartRate");
+        Assert.Equal("measured", heartRate.GetProperty("kind").GetString());
+        Assert.Equal(172, heartRate.GetProperty("average").GetInt32());
+    }
+
+    [Theory]
+    [InlineData(2760.0, 0)]
+    [InlineData(2700.4, 2)]
+    public async Task A_run_that_is_not_the_entered_race_leaves_its_heart_rate_an_estimate(double seconds, int dayOff)
+    {
+        using var owner = Owner_();
+
+        var row = await TenKmRowAfterAsync(owner, run =>
+        {
+            run.DurationSeconds = seconds;
+            run.StartedAt += Duration.FromDays(dayOff);
+        });
+
+        var heartRate = row.GetProperty("heartRate");
+        Assert.Equal("estimated", heartRate.GetProperty("kind").GetString());
+        Assert.Equal(
+            (int)Math.Round(190 * (93.819 - 50.250 * 2700 / 86_400) / 100, MidpointRounding.AwayFromZero),
+            heartRate.GetProperty("average").GetInt32());
     }
 
     private async Task<JsonElement> SummaryAsync(HttpClient owner) =>

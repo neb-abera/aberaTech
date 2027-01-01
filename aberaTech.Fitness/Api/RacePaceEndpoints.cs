@@ -86,22 +86,50 @@ public static class RacePaceEndpoints
         Citations.EsteveLanaoRaceHeartRate.Id);
 
     /// <summary>
+    /// A race entered by hand is the run recorded that day whose timed part
+    /// lasted as long as the entered time, within this many seconds.
+    /// </summary>
+    internal const double SameRunSeconds = 3;
+
+    /// <summary>
     /// The heart rate of the race the VDOT comes from, when the watch recorded
-    /// it: the average over the timed part, and the highest reading.
+    /// it: the average over the timed part, and the highest reading. A race
+    /// entered by hand, as a certified course is, reads the recording of the
+    /// same run.
     /// </summary>
     private static MeasuredRace? MeasuredOf(TrainingHistory history)
     {
-        if (history.Anchor?.Effort is not { Kind: EffortKind.Recording, Id: { } id } effort) return null;
-        if (history.Activities.FirstOrDefault(a => a.Id == id) is not { } activity) return null;
+        if (history.Anchor?.Effort is not { } effort) return null;
+        var activity = effort.Kind switch
+        {
+            EffortKind.Recording when effort.Id is { } id => history.Activities.FirstOrDefault(a => a.Id == id),
+            EffortKind.Entered => RecordingOf(effort, history.Activities),
+            _ => null,
+        };
+        if (activity is null) return null;
 
-        var test = TestSpans.Of(activity.Laps
-            .OrderBy(l => l.Index)
-            .Select(l => new LoggedLap(l.DistanceMeters, l.Seconds, l.AverageHr, l.Intensity))
-            .ToArray());
-        return (test?.AverageHr ?? activity.AverageHr) is { } average
+        return (TimedPartOf(activity)?.AverageHr ?? activity.AverageHr) is { } average
             ? new MeasuredRace(effort.DistanceMeters, average, activity.MaxHr)
             : null;
     }
+
+    /// <summary>The one run of the entered race's day that lasted as long. Two such runs name neither.</summary>
+    private static Activity? RecordingOf(Effort entered, IReadOnlyList<Activity> activities)
+    {
+        var runs = activities
+            .Where(a => a.Sport == "run" && a.StartedAt.InUtc().Date == entered.Date)
+            .Where(a => Math.Abs((TimedPartOf(a)?.Seconds ?? a.DurationSeconds) - entered.Seconds) <= SameRunSeconds)
+            .Take(2)
+            .ToArray();
+        return runs.Length == 1 ? runs[0] : null;
+    }
+
+    /// <summary>The laps between the warm-up and the cool-down, when the recording marks them.</summary>
+    private static TestSpan? TimedPartOf(Activity activity) =>
+        TestSpans.Of(activity.Laps
+            .OrderBy(l => l.Index)
+            .Select(l => new LoggedLap(l.DistanceMeters, l.Seconds, l.AverageHr, l.Intensity))
+            .ToArray());
 
     private static Citation[] SourcesOf(IEnumerable<CalculationStep> steps) =>
         steps

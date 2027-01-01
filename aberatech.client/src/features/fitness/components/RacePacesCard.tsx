@@ -56,13 +56,22 @@ function shortDate(iso: string): string {
   });
 }
 
+/**
+ * A race's name without its detail: the part before the first comma or
+ * bracket. A test logged by hand carries its course and its watch readings
+ * in the name, and the Tests list shows those in full.
+ */
+function shortName(name: string | null): string {
+  return name?.split(/[,(]/)[0].trim() || "race";
+}
+
 /** Where the VDOT came from, to finish "at VDOT 50.0 ...". */
 function basisOf(anchor: AnchorInfo | null | undefined): string {
   const when = anchor?.on ? ` on ${shortDate(anchor.on)}` : "";
   switch (anchor?.kind) {
     case "Recording":
     case "Entered":
-      return `from the ${anchor.name ?? "race"}${when}`;
+      return `from the ${shortName(anchor.name)}${when}`;
     case "Aft2Mile":
       return `from the Army Fitness Test (AFT) 2-mile${when}, which sets a floor`;
     case "TypedVdot":

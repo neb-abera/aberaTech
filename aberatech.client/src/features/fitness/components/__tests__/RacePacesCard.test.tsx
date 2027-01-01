@@ -243,6 +243,25 @@ describe("RacePacesCard", () => {
     expect(intro).toContain("It settles near the average within 10 minutes.");
   });
 
+  it("names the race by its name up to the first comma or bracket", async () => {
+    stub(answer());
+    const entered = {
+      ...summary,
+      anchor: {
+        ...summary.anchor,
+        kind: "Entered",
+        name: "5 mile time trial, Riverside certified course (watch 33:10; GPS read 4.9 mi)",
+      },
+    } as unknown as Summary;
+    render(<RacePacesCard summary={entered} />);
+    await table();
+    const intro = screen.getByText(/What to hold in a race/).textContent;
+    expect(intro).toContain(
+      "at VDOT 50.0 from the 5 mile time trial on Nov 2, 2026.",
+    );
+    expect(intro).not.toContain("Riverside");
+  });
+
   it("closes with the thresholds and the marathon caveat", async () => {
     stub(answer());
     render(<RacePacesCard summary={summary} />);
