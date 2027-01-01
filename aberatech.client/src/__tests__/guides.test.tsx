@@ -226,6 +226,9 @@ describe("what a crawler reads", () => {
   // drops a word from the HTML shows up here as a line lost, which is the
   // measurement the design baseline asks for before anything is hidden.
   // Deliberate copy edits update the file with `vitest -u`.
+  //
+  // The two pages were rendered as this file loaded, with the clock held in
+  // 2026, the year the committed counts hold.
   it.each([
     ["/transition", "transition"],
     ["/technical", "technical"],
