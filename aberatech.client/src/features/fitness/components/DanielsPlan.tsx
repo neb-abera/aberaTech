@@ -294,6 +294,13 @@ function Paces({ summary }: { summary: Summary }) {
             ...TABLE_FIT,
             // A pace's name stays on one line.
             "& tbody th": { whiteSpace: "nowrap" },
+            // Under 375 px, the narrowest phone the site is laid out for,
+            // the three columns can be wider than the card. There a name
+            // wraps between its words and the text is caption size.
+            "@media (max-width: 374.98px)": {
+              "& th, & td": { fontSize: "0.75rem" },
+              "& tbody th": { whiteSpace: "normal" },
+            },
           }}
         >
           <TableHead>
