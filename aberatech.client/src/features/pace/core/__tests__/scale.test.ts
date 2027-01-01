@@ -126,10 +126,10 @@ describe("ownMarks", () => {
         {
           id: null,
           kind: "Aft2Mile",
-          date: "2026-04-03",
+          date: "2026-04-17",
           name: "AFT 2-mile (watch GPS read 2.01 mi)",
           distanceMeters: 2 * 1609.344,
-          seconds: 1009,
+          seconds: 989,
           altitudeMeters: 1200,
           vdot: 40,
           isAnchor: true,
@@ -149,12 +149,12 @@ describe("ownMarks", () => {
     });
 
     expect(marks.map((m) => m.title)).toEqual([
-      "AFT 2-mile, Apr 3, 2026",
+      "AFT 2-mile, Apr 17, 2026",
       "Easy pace",
       "Aerobic threshold, Nov 23, 2026",
     ]);
-    // 1009 s over 2 miles is 504.5 s a mile, which rounds up.
-    expect(marks[0].detail).toBe("5:13 /km · 8:25 /mi");
+    // 989 s over 2 miles is 494.5 s a mile, which rounds up.
+    expect(marks[0].detail).toBe("5:07 /km · 8:15 /mi");
     expect(marks[1].detail).toBe("6:40 to 6:00 /km · 10:44 to 9:39 /mi");
     expect(marks[2].detail).toBe("8:17 /km · 13:20 /mi · 159 bpm");
   });
