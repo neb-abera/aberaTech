@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SolveResult } from "../../core/api";
+import type { FactorName, SolveResult } from "../../core/api";
 import { weekText } from "../../core/format";
 import { NumberInput } from "../NumberInput";
-import { Answer, plotAxes, type WorkbenchState } from "../Workbench";
+import {
+  Answer,
+  factorLabel,
+  plotAxes,
+  UNKNOWNS,
+  type WorkbenchState,
+} from "../Workbench";
 
 afterEach(() => {
   cleanup();
@@ -32,6 +38,23 @@ describe("NumberInput", () => {
     expect(box.value).toBe("9");
     fireEvent.change(box, { target: { value: "99" } });
     expect(commits).toEqual([9]);
+  });
+});
+
+describe("factorLabel", () => {
+  it("gives each factor the name its menu shows", () => {
+    expect(factorLabel("RaceMassKg")).toBe("Race weight");
+    expect(factorLabel("Months")).toBe("Date");
+    for (const { key, label } of UNKNOWNS) {
+      if (key !== "RaceTime") expect(factorLabel(key)).toBe(label);
+    }
+  });
+
+  it("gives no factor the chart can draw its name in the code", () => {
+    const axes = plotAxes("RaceTime", "WeeklyHours", "Months", true);
+    for (const { key } of [...axes.acrossOptions, ...axes.downOptions]) {
+      expect(factorLabel(key as FactorName), key).not.toMatch(/[a-z][A-Z]/);
+    }
   });
 });
 
