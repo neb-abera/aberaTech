@@ -1912,3 +1912,123 @@ test("a long race name stays inside the pace scale", async ({ page }) => {
     }
   }
 });
+
+// On 2026-12-31 the sentence over Two at once described an orange line while
+// the chart drew none, and the chart drew the word "target" and its time
+// beside no line. The target was faster than every time on the field. The
+// checks are soft, so one run names every case that is wrong.
+test("Two at once names the target's line only when the field draws one", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto("/fitness?tab=calculators&open=projection");
+  const row = page.getByRole("button", { name: "Two at once" });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  // A click that lands before the page hydrates opens nothing.
+  await expect(async () => {
+    if ((await row.getAttribute("aria-expanded")) === "false") {
+      await row.click();
+    }
+    await expect(row).toHaveAttribute("aria-expanded", "true", {
+      timeout: 1_000,
+    });
+  }).toPass({ timeout: 15_000 });
+
+  const field = page.locator(
+    'svg[aria-label^="Predicted race time over"][aria-label*=" and "]',
+  );
+  const note = page.getByText(/is faster\..*Click the field to move both/);
+  const line = field.locator('path[fill="none"][stroke-width="2.5"]');
+  const word = field.locator("text").filter({ hasText: /^target / });
+  const clock = (seconds: number) =>
+    `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+  const seconds = (said: string) =>
+    said.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
+  /** The field's fastest and slowest times, from its two corner labels. */
+  const range = async () => {
+    const said = await field
+      .locator("text")
+      .filter({ hasText: /^\d+:\d\d(:\d\d)?$/ })
+      .allTextContents();
+    const times = said.map(seconds);
+    return { fastest: Math.min(...times), slowest: Math.max(...times) };
+  };
+  const setTarget = async (value: number) => {
+    const box = page.getByLabel("Target time");
+    await box.fill(clock(value));
+    await box.blur();
+  };
+
+  // The forecast opens solving for the race time, which sets no target.
+  await expect(field).toBeVisible({ timeout: 15_000 });
+  await expect(line, "race time is the answer").toHaveCount(0);
+  await expect(word, "race time is the answer").toHaveCount(0);
+  await expect
+    .soft(note, "race time is the answer")
+    .toHaveText(
+      /^(Darker|Brighter) is faster\. Click the field to move both factors there\.$/,
+    );
+  await expect
+    .soft(field, "race time is the answer")
+    .not.toHaveAttribute("aria-label", /line that hits the target/);
+
+  // Solving for a factor sets the target and takes that factor off the axes.
+  await page.getByRole("combobox", { name: "Solve for" }).click();
+  await page.getByRole("option", { name: "Weekly hours" }).click();
+  await expect(field).toHaveAttribute(
+    "aria-label",
+    /^Predicted race time over Months and /,
+    { timeout: 15_000 },
+  );
+  const { fastest, slowest } = await range();
+  expect(slowest - fastest, "the field spans a range").toBeGreaterThan(20);
+  // With the target the page opens on, the word is there only with its line.
+  expect
+    .soft(
+      (await word.count()) > 0,
+      `the target the page opens on, on a field of ${clock(fastest)} to ${clock(slowest)}: the word is drawn`,
+    )
+    .toBe((await line.count()) > 0);
+
+  // A target on the field: the line, its word, and the sentence that names it.
+  const inside = Math.round((fastest + slowest) / 2);
+  await setTarget(inside);
+  await expect(word, "a target on the field").toHaveText(
+    `target ${clock(inside)}`,
+    { timeout: 15_000 },
+  );
+  // WebKit reports a segment a tenth of a pixel long as hidden, so the check
+  // counts the line's segments.
+  await expect
+    .poll(() => line.count(), { message: "a target on the field" })
+    .toBeGreaterThan(0);
+  await expect
+    .soft(note, "a target on the field")
+    .toContainText(
+      "The orange line is every combination that hits your target exactly.",
+    );
+  await expect
+    .soft(field, "a target on the field")
+    .toHaveAttribute("aria-label", /with the line that hits the target$/);
+
+  // A target outside the field: the numbers, no line, and no word.
+  for (const [target, said] of [
+    [fastest - 60, "No combination on this field reaches your target of"],
+    [slowest + 60, "Every combination on this field beats your target of"],
+  ] as const) {
+    const about = `a target of ${clock(target)} on a field of ${clock(fastest)} to ${clock(slowest)}`;
+    await setTarget(target);
+    await expect(line, about).toHaveCount(0, { timeout: 15_000 });
+    const now = await range();
+    await expect
+      .soft(note, about)
+      .toContainText(
+        `${said} ${clock(target)}. Its times run from ${clock(now.fastest)} to ${clock(now.slowest)}.`,
+      );
+    await expect.soft(note, about).not.toContainText("orange line");
+    await expect.soft(word, about).toHaveCount(0);
+    await expect
+      .soft(field, about)
+      .not.toHaveAttribute("aria-label", /line that hits the target/);
+  }
+});

@@ -63,7 +63,13 @@ function isoline(
         });
       }
 
-      if (crossings.length >= 2) {
+      // A target that sits on one corner crosses both of its edges at that
+      // corner. That is a point, and it draws nothing.
+      const drawn =
+        crossings.length >= 2 &&
+        (Math.abs(crossings[0].x - crossings[1].x) > 1e-9 ||
+          Math.abs(crossings[0].y - crossings[1].y) > 1e-9);
+      if (drawn) {
         segments.push(
           `M${crossings[0].x.toFixed(1)} ${crossings[0].y.toFixed(1)}L${crossings[1].x.toFixed(1)} ${crossings[1].y.toFixed(1)}`,
         );
@@ -72,6 +78,57 @@ function isoline(
   }
 
   return segments;
+}
+
+const asIs = (index: number) => index;
+
+/**
+ * Where the target sits against the field's race times. Only "line" draws the
+ * orange line and the word that names it.
+ *
+ * On 2026-12-31 the target was faster than every time on the field. The chart
+ * drew the word "target" and its time beside no line, and the sentence over it
+ * described an orange line.
+ */
+export function targetOnField(surface: SurfaceResult): {
+  target: "none" | "line" | "faster" | "slower";
+  fastest: number;
+  slowest: number;
+} {
+  const flat = surface.seconds.flat();
+  const fastest = Math.min(...flat);
+  const slowest = Math.max(...flat);
+  const goal = surface.targetSeconds;
+  if (goal === null || flat.length === 0) {
+    return { target: "none", fastest, slowest };
+  }
+  if (isoline(surface.seconds, goal, asIs, asIs).length > 0) {
+    return { target: "line", fastest, slowest };
+  }
+  if (goal < fastest) return { target: "faster", fastest, slowest };
+  if (goal > slowest) return { target: "slower", fastest, slowest };
+  return { target: "none", fastest, slowest };
+}
+
+/**
+ * The sentence about the target, for the text over the field. It is empty
+ * when no target is set, which is the case when the race time is the answer.
+ */
+export function fieldNote(surface: SurfaceResult | null): string {
+  if (!surface || surface.targetSeconds === null) return "";
+  const { target, fastest, slowest } = targetOnField(surface);
+  const goal = formatSeconds(surface.targetSeconds);
+  const range = `Its times run from ${formatSeconds(fastest)} to ${formatSeconds(slowest)}.`;
+  switch (target) {
+    case "line":
+      return "The orange line is every combination that hits your target exactly.";
+    case "faster":
+      return `No combination on this field reaches your target of ${goal}. ${range}`;
+    case "slower":
+      return `Every combination on this field beats your target of ${goal}. ${range}`;
+    default:
+      return "";
+  }
 }
 
 /**
@@ -184,6 +241,12 @@ export default function ContourPlot({
     onPick(currentAcross + move[0], currentDown + move[1]);
   };
 
+  // The word and the label follow the line. Neither is drawn without it.
+  const line =
+    surface.targetSeconds !== null && targetOnField(surface).target === "line"
+      ? isoline(seconds, surface.targetSeconds, x, y)
+      : [];
+
   const ticks = [0, Math.floor((columns - 1) / 2), columns - 1];
   const downTicks = [0, Math.floor((rows - 1) / 2), rows - 1];
 
@@ -192,7 +255,7 @@ export default function ContourPlot({
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       width="100%"
       role="img"
-      aria-label={`Predicted race time over ${surface.across} and ${surface.down}, with the line that hits the target`}
+      aria-label={`Predicted race time over ${surface.across} and ${surface.down}${line.length > 0 ? ", with the line that hits the target" : ""}`}
       style={{ display: "block" }}
     >
       {seconds.map((row, rowIndex) =>
@@ -210,16 +273,15 @@ export default function ContourPlot({
         ),
       )}
 
-      {surface.targetSeconds !== null &&
-        isoline(seconds, surface.targetSeconds, x, y).map((segment) => (
-          <path
-            key={segment}
-            d={segment}
-            stroke={theme.palette.warning.main}
-            strokeWidth={2.5}
-            fill="none"
-          />
-        ))}
+      {line.map((segment) => (
+        <path
+          key={segment}
+          d={segment}
+          stroke={theme.palette.warning.main}
+          strokeWidth={2.5}
+          fill="none"
+        />
+      ))}
 
       <circle
         cx={acrossAt(currentAcross)}
@@ -271,7 +333,7 @@ export default function ContourPlot({
       >
         {formatSeconds(slowest)}
       </text>
-      {surface.targetSeconds !== null && (
+      {surface.targetSeconds !== null && line.length > 0 && (
         <text
           x={WIDTH - MARGIN.right + 10}
           y={HEIGHT / 2}

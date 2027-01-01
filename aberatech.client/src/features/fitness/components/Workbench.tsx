@@ -42,7 +42,7 @@ import {
   weekText,
 } from "../core/format";
 import Background from "./Background";
-import ContourPlot from "./ContourPlot";
+import ContourPlot, { fieldNote } from "./ContourPlot";
 import FanChart from "./FanChart";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
@@ -258,6 +258,8 @@ export default function Workbench({
   ) => setStart((previous) => ({ ...previous, [key]: value }));
 
   const axes = plotAxes(unknown, across, down, currentMassKg !== null);
+  // The sentence over the field says what the field draws.
+  const note = fieldNote(surface);
   const plotAcross = axes.across;
   const plotDown = axes.down;
 
@@ -489,9 +491,8 @@ export default function Workbench({
             <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
               {/* The ramp mixes the theme's blue into the card, so a faster
                     cell is darker on a light card and brighter on a dark one. */}
-              {theme.palette.mode === "dark" ? "Brighter" : "Darker"} is faster.
-              The orange line is every combination that hits your target
-              exactly. Click the field to move both factors there.
+              {theme.palette.mode === "dark" ? "Brighter" : "Darker"} is faster.{" "}
+              {note && `${note} `}Click the field to move both factors there.
             </Typography>
             {surface && (
               <ContourPlot
