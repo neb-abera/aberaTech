@@ -177,6 +177,7 @@ export default function CourseCard({ code, pinned, onClose }: CourseCardProps) {
         <Stack
           direction="row"
           spacing={1}
+          useFlexGap
           sx={{ mt: 1.5, flexWrap: "wrap", gap: 1 }}
         >
           {course.gradeable && term !== undefined && (

@@ -420,6 +420,7 @@ function SelectionActions({
       <Stack
         direction="row"
         spacing={1}
+        useFlexGap
         sx={{ mt: 1, flexWrap: "wrap", gap: 1 }}
       >
         <Button

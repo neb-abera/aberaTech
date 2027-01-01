@@ -23,7 +23,7 @@ export default function BrowserPanel() {
       <Typography variant="subtitle2" gutterBottom>
         From any browser
       </Typography>
-      <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
         <Button
           href={browserTerminalUrl}
           target="_blank"

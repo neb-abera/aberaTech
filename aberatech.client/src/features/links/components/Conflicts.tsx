@@ -98,7 +98,12 @@ export default function Conflicts({
                 ))}
               </tbody>
             </Box>
-            <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{ flexWrap: "wrap" }}
+            >
               <Button
                 variant="outlined"
                 size="small"

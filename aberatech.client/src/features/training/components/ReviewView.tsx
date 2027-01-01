@@ -92,6 +92,7 @@ export default function ReviewView({
             <Stack
               direction="row"
               spacing={1}
+              useFlexGap
               sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
             >
               <Chip
@@ -180,6 +181,7 @@ export function Grades({
     <Stack
       direction="row"
       spacing={1}
+      useFlexGap
       sx={{ flexWrap: "wrap", rowGap: 1 }}
       role="group"
       aria-label="How did it go?"
