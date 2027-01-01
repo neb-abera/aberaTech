@@ -329,20 +329,20 @@ public sealed class AlertRoutineStepRouteTests : IDisposable
     // ------------------------------------------------------------------ steps every N days
 
     private static readonly Guid Wash = Guid.Parse("5a1e0000-0000-4000-8000-000000000011");
-    private static readonly Guid Tretinoin = Guid.Parse("5a1e0000-0000-4000-8000-000000000012");
+    private static readonly Guid Treatment = Guid.Parse("5a1e0000-0000-4000-8000-000000000012");
     private static readonly Guid Serum = Guid.Parse("5a1e0000-0000-4000-8000-000000000013");
-    private static readonly Guid Murad = Guid.Parse("5a1e0000-0000-4000-8000-000000000014");
+    private static readonly Guid Moisturizer = Guid.Parse("5a1e0000-0000-4000-8000-000000000014");
 
     /// <summary>
-    /// Neb's night routine as one alarm, asked for on 2026-11-26: tretinoin
+    /// A night routine as one alarm, asked for on 2026-11-26: a treatment
     /// 24 minutes after washing on one night, night serum 3 minutes after on
     /// the next, then the moisturizer.
     /// </summary>
     private static readonly string Night =
         $"[{{\"id\":\"{Wash}\",\"label\":\"Wash face\",\"offsetMinutes\":1}}," +
-        $"{{\"id\":\"{Tretinoin}\",\"label\":\"Tretinoin\",\"offsetMinutes\":24,\"everyDays\":2,\"startsOn\":\"2026-10-28\"}}," +
+        $"{{\"id\":\"{Treatment}\",\"label\":\"Treatment\",\"offsetMinutes\":24,\"everyDays\":2,\"startsOn\":\"2026-10-28\"}}," +
         $"{{\"id\":\"{Serum}\",\"label\":\"Night serum\",\"offsetMinutes\":3,\"everyDays\":2,\"startsOn\":\"2026-10-29\"}}," +
-        $"{{\"id\":\"{Murad}\",\"label\":\"Moisturizer\",\"offsetMinutes\":3}}]";
+        $"{{\"id\":\"{Moisturizer}\",\"label\":\"Moisturizer\",\"offsetMinutes\":3}}]";
 
     [Fact]
     public async Task A_step_every_other_day_rings_on_its_days_and_a_day_it_skips_takes_no_time()
@@ -361,7 +361,7 @@ public sealed class AlertRoutineStepRouteTests : IDisposable
 
         Assert.Equal(
             [("Wash face", Noon + Duration.FromMinutes(1)),
-             ("Tretinoin", Noon + Duration.FromMinutes(25)),
+             ("Treatment", Noon + Duration.FromMinutes(25)),
              ("Moisturizer", Noon + Duration.FromMinutes(28))],
             await StepsBefore(Noon + Duration.FromHours(2)));
 
@@ -397,13 +397,13 @@ public sealed class AlertRoutineStepRouteTests : IDisposable
         _clock.Now = Noon - Duration.FromMinutes(30);
         // First day Friday 30 October: Wednesday 28 October is two days before it.
         var id = await CreateAsync(phone,
-            steps: $"[{{\"id\":\"{Tretinoin}\",\"label\":\"Tretinoin\",\"offsetMinutes\":5,\"everyDays\":2,\"startsOn\":\"2026-10-30\"}}]");
+            steps: $"[{{\"id\":\"{Treatment}\",\"label\":\"Treatment\",\"offsetMinutes\":5,\"everyDays\":2,\"startsOn\":\"2026-10-30\"}}]");
 
-        Assert.Contains(Key(id, "2026-10-28T12:00", Tretinoin), (await RingsIn(phone)).Select(ring => ring.GetProperty("key").GetString()));
+        Assert.Contains(Key(id, "2026-10-28T12:00", Treatment), (await RingsIn(phone)).Select(ring => ring.GetProperty("key").GetString()));
         _clock.Now = Noon + Duration.FromDays(1) - Duration.FromMinutes(30);
         var thursday = (await RingsIn(phone)).Select(ring => ring.GetProperty("key").GetString()).ToList();
         Assert.Contains(Key(id, "2026-10-29T12:00"), thursday);
-        Assert.DoesNotContain(Key(id, "2026-10-29T12:00", Tretinoin), thursday);
+        Assert.DoesNotContain(Key(id, "2026-10-29T12:00", Treatment), thursday);
     }
 
     [Fact]

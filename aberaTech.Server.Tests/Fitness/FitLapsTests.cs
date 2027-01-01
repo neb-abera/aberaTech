@@ -129,24 +129,24 @@ public sealed class FitLapsTests
     [Fact]
     public void The_halves_leave_out_the_climb_after_each_start()
     {
-        // Neb's drift test of 2026-11-23 in outline. The heart rate climbs
-        // from 110 to 158 over four minutes, holds 158 to minute 36 and 161
-        // to minute 60, when the treadmill stops. The watch is paused for a
-        // minute. The heart rate then climbs from 148 to 158 over 90 seconds
-        // and holds 161 to minute 70.
-        var start = new System.DateTime(2026, 11, 23, 11, 20, 0, DateTimeKind.Utc);
+        // A drift test in outline. The heart rate climbs from 108 to 154
+        // over four minutes, holds 154 to minute 36 and 157 to minute 60,
+        // when the treadmill stops. The watch is paused for a minute. The
+        // heart rate then climbs from 144 to 154 over 90 seconds and holds
+        // 157 to minute 70.
+        var start = new System.DateTime(2026, 11, 25, 11, 20, 0, DateTimeKind.Utc);
         var records = new List<RecordMesg>();
         var meters = 0.0;
-        Records(records, start, 0, 3600, s => s < 240 ? 110 + 48.0 * s / 240 : s < 2170 ? 158 : 161, ref meters);
-        Records(records, start, 3660, 4260, s => s < 3750 ? 148 + 10.0 * (s - 3660) / 90 : 161, ref meters);
+        Records(records, start, 0, 3600, s => s < 240 ? 108 + 46.0 * s / 240 : s < 2170 ? 154 : 157, ref meters);
+        Records(records, start, 3660, 4260, s => s < 3750 ? 144 + 10.0 * (s - 3660) / 90 : 157, ref meters);
 
         var activity = new aberaTech.Fitness.Data.Activity { Id = Guid.NewGuid(), Source = "test", Sport = "run", Name = "", Indoor = true };
         FitImport.Halves(records, activity);
 
         // Read whole, the first half holds both climbs' worth of low heart
-        // rate: about 155 bpm. Read settled, it is the 158 he held.
-        Assert.InRange(activity.FirstHalfHr!.Value, 157.9, 158.1);
-        Assert.InRange(activity.SecondHalfHr!.Value, 160.9, 161.0);
+        // rate: about 151 bpm. Read settled, it is the 154 held.
+        Assert.InRange(activity.FirstHalfHr!.Value, 153.9, 154.1);
+        Assert.InRange(activity.SecondHalfHr!.Value, 156.9, 157.0);
 
         // 71 minutes recorded, about 5.5 of them climbing: about 64 settled.
         Assert.InRange(activity.HalvesSeconds!.Value, 63 * 60, 65.5 * 60);

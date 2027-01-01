@@ -5,16 +5,16 @@ namespace aberaTech.Server.Tests.Fitness;
 
 /// <summary>
 /// The Daniels-Gilbert equations against independently computed values,
-/// including the athlete's own measured performances, so a regression here is
+/// including two worked performances, so a regression here is
 /// a regression in every prediction the site shows.
 /// </summary>
 public sealed class VdotTests
 {
     [Theory]
-    // 2 miles in 16:49: the measured Apr 2026 outdoor time trial.
-    [InlineData(2 * Vdot.MileMeters, 16 + 49 / 60.0, 35.5, 0.15)]
-    // 5 miles in 39:00: the spreadsheet's (stale) anchor.
-    [InlineData(5 * Vdot.MileMeters, 39.0, 40.9, 0.15)]
+    // 2 miles in 16:30.
+    [InlineData(2 * Vdot.MileMeters, 16 + 30 / 60.0, 36.15, 0.15)]
+    // 5 miles in 41:00.
+    [InlineData(5 * Vdot.MileMeters, 41.0, 38.56, 0.15)]
     // 5K in 20:38 sits near VDOT 48 in Daniels' published tables.
     [InlineData(5000, 20 + 38 / 60.0, 48.0, 0.25)]
     public void Scores_known_performances(double meters, double minutes, double expected, double tolerance)
