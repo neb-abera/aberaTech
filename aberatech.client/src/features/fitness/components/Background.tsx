@@ -2,8 +2,8 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography from "../../../components/Words";
 
 /**
  * A section of background the answer does not need: how the model works,

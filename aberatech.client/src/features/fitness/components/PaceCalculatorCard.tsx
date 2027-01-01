@@ -8,8 +8,8 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography from "../../../components/Words";
 import type { Citation, GoalRow, Summary } from "../core/api";
 import { basisOf } from "../core/basis";
 import {

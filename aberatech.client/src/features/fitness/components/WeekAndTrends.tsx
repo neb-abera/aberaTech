@@ -1,8 +1,8 @@
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography from "../../../components/Words";
 import type { AerobicPoint, Summary } from "../core/api";
 import { formatKg, formatPace } from "../core/format";
 import { localToday, plannedThisWeek, type RunPlan } from "../core/runPlan";

@@ -9,8 +9,8 @@ import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography from "../../../components/Words";
 import type { FieldTest, SettingsDto, ThresholdSuggestion } from "../core/api";
 import { formatPace } from "../core/format";
 import {

@@ -1,8 +1,8 @@
 import Stack from "@mui/material/Stack";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography from "../../../components/Words";
 import type { DayVolume, WeekVolume } from "../core/api";
 import { RollingVolumeChart, rollingSums, VolumeChart } from "./charts";
 

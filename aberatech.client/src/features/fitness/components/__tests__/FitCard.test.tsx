@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { reads } from "../../../../test/reads";
 import type { Fit, Prediction } from "../../core/api";
 import FitCard from "../FitCard";
 
@@ -78,7 +79,7 @@ describe("FitCard", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "The evidence starts at your 5 mile time trial of 2026-08-15.",
+        reads("The evidence starts at your 5 mile time trial of 2026-08-15."),
       ),
     ).toBeTruthy();
     expect(screen.getByText("Which months count (1 of 2)")).toBeTruthy();

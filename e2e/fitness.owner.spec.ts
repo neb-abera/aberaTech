@@ -1324,12 +1324,42 @@ test("every word on each fitness tab is 4.5 to 1 or more, light and dark", async
           timeout: 3_000,
         })
         .toEqual([]);
+      const split = new Set<string>();
+      for (const width of [330, 350, 375, 390, 402, 430]) {
+        await page.setViewportSize({ width, height: 874 });
+        for (const date of await page.evaluate(splitDates)) split.add(date);
+      }
+      expect
+        .soft([...split], `${tab} tab: dates split between two lines`)
+        .toEqual([]);
       if (size) await page.setViewportSize(size);
     }
   }
   await page.unroute("**/api/fitness/summary");
   await removeRun(page, name, day);
 });
+
+/** Dates such as 2030-01-31 that start on one line and end on the next. */
+function splitDates(): string[] {
+  const found: string[] = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const text = walk.currentNode.textContent ?? "";
+    for (const match of text.matchAll(/\d{4}-\d\d-\d\d/g)) {
+      const range = document.createRange();
+      range.setStart(walk.currentNode, match.index);
+      range.setEnd(walk.currentNode, match.index + match[0].length);
+      const tops = [...range.getClientRects()].map((box) =>
+        Math.round(box.top),
+      );
+      if (new Set(tops).size > 1)
+        found.push(
+          text.slice(Math.max(0, match.index - 24), match.index + 10).trim(),
+        );
+    }
+  }
+  return found;
+}
 
 /**
  * Rows that wrap and start a later line to the right of their first. On
