@@ -567,8 +567,8 @@ const TWO_AT_ONCE =
 
 /**
  * Sets a target that the Two at once field holds, so the field draws the
- * target's line. The field's range is its two corner labels. On 2026-12-31
- * his field ran 11:21 to 14:04 against a target of 9:30, and drew no line.
+ * target's line. The field's range is its two corner labels. A target
+ * faster than every time on the field draws no line.
  */
 async function targetOnTheField(page: Page) {
   const field = page.locator(TWO_AT_ONCE);
