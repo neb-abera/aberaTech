@@ -111,7 +111,7 @@ public static partial class PlannedRuns
     private static double? Number(Group group) =>
         double.TryParse(group.ValueSpan, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : null;
 
-    /// <summary>"6:06" as 366 seconds.</summary>
+    /// <summary>"5:40" as 340 seconds.</summary>
     private static int? Clock(Group group)
     {
         if (!group.Success) return null;

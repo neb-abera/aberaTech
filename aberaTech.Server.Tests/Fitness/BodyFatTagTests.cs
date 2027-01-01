@@ -13,31 +13,31 @@ namespace aberaTech.Server.Tests.Fitness;
 /// </summary>
 public sealed class BodyFatTagTests
 {
-    private static readonly LocalDate ScanDay = new(2026, 12, 16);
+    private static readonly LocalDate ScanDay = new(2026, 12, 12);
 
     private static BodyMetric Reading(double fat, string? source) =>
-        new() { Id = Guid.NewGuid(), Date = new LocalDate(2026, 12, 18), WeightKg = 78.267, BodyFatPercent = fat, BodyFatSource = source };
+        new() { Id = Guid.NewGuid(), Date = new LocalDate(2026, 12, 14), WeightKg = 79.5, BodyFatPercent = fat, BodyFatSource = source };
 
     [Fact]
     public void CorrectedScaleReadingNamesTheScanAndTheRawValue()
     {
-        // 16 Dec 2026: DXA 26.6%, the scale 21.72% that morning.
-        var offset = new BodyFatOffset(ScanDay, 26.6, ScanDay, 21.72);
-        var corrected = BodyFatCalibration.Apply([Reading(20.46, BodyFatCalibration.Withings)], offset)[0];
+        // A scan of 24.0% against a scale reading of 19.5% that morning.
+        var offset = new BodyFatOffset(ScanDay, 24.0, ScanDay, 19.5);
+        var corrected = BodyFatCalibration.Apply([Reading(19.1, BodyFatCalibration.Withings)], offset)[0];
 
         var tag = ReadinessReports.FatTag(corrected, offset);
 
         Assert.Equal("scale-corrected", tag.Kind);
-        Assert.Equal(20.46, tag.RawPercent);
-        Assert.Equal(4.88, tag.OffsetPoints);
-        Assert.Equal("2026-12-16", tag.DxaDate);
-        Assert.Equal("Withings scale, corrected +4.88 points to the DXA scan of 2026-12-16", tag.Label);
+        Assert.Equal(19.1, tag.RawPercent);
+        Assert.Equal(4.5, tag.OffsetPoints);
+        Assert.Equal("2026-12-12", tag.DxaDate);
+        Assert.Equal("Withings scale, corrected +4.5 points to the DXA scan of 2026-12-12", tag.Label);
     }
 
     [Fact]
     public void ScaleReadingWithNoScanSaysItIsNotCorrected()
     {
-        var tag = ReadinessReports.FatTag(Reading(20.46, BodyFatCalibration.Withings), null);
+        var tag = ReadinessReports.FatTag(Reading(19.1, BodyFatCalibration.Withings), null);
 
         Assert.Equal("scale", tag.Kind);
         Assert.Contains("not corrected", tag.Label);

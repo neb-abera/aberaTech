@@ -52,8 +52,8 @@ public sealed record EvidenceWindow(
 ///
 /// An AFT 2-mile is run after four other events and only ever sets a floor
 /// (Neb, 2026-11-13), so it never starts or enters the evidence. A VDOT typed
-/// into the profile is not a test he ran. Neb set the 5-mile time trial of
-/// 2026-12-03 as the start on 2026-12-14: "the 5 mile time trial should be
+/// into the profile is not a test he ran. Neb set his newest time trial as
+/// the start on 2026-12-14: "the 5 mile time trial should be
 /// treated as such, and that should be the anchor that the predictions base
 /// off of as I go forward and grow more consistent."
 /// </remarks>

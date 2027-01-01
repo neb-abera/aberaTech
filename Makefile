@@ -44,10 +44,11 @@ export HOST_UID
 export HOST_GID
 
 # Git Bash on Windows rewrites an argument that starts with a slash, so
-# `docker run -w /repo` reaches Docker as "C:/Program Files/Git/repo". This
-# turns the rewrite off for every recipe and every script a recipe runs.
-# Linux and macOS ignore it. scripts/check-container-paths.sh holds it.
-export MSYS_NO_PATHCONV := 1
+# `docker run -w /repo` reaches Docker as "C:/Program Files/Git/repo".
+# MSYS_NO_PATHCONV=1 on a docker run line turns the rewrite off for that
+# command alone. An export here would also reach git and curl, which then
+# cannot open a Git Bash path such as /tmp/x. Linux and macOS ignore the
+# setting. scripts/check-container-paths.sh holds it.
 
 # The local image is tagged per worktree for the same reason: one shared
 # `abera-tech` tag is how a reader ends up running whichever session built
@@ -121,8 +122,8 @@ LINT_IMAGE := $(shell sed -n 's|^FROM \(rhysd/actionlint:[^ ]*\) AS actionlint$$
 
 lint-ci: ## actionlint on the workflows and their run: blocks, shellcheck on scripts and tools, container paths, workflow concurrency, version numbers
 	@test -n "$(LINT_IMAGE)" || { echo "error: no 'FROM rhysd/actionlint:... AS actionlint' stage in $(DOCKERFILE)" >&2; exit 1; }
-	$(DOCKER) run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR):/repo:ro -w /repo --entrypoint actionlint $(LINT_IMAGE) -color
-	$(DOCKER) run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR):/repo:ro -w /repo --entrypoint shellcheck $(LINT_IMAGE) scripts/*.sh tools/lighthouse/*.sh grader/scripts/*.sh
+	MSYS_NO_PATHCONV=1 $(DOCKER) run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR):/repo:ro -w /repo --entrypoint actionlint $(LINT_IMAGE) -color
+	MSYS_NO_PATHCONV=1 $(DOCKER) run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR):/repo:ro -w /repo --entrypoint shellcheck $(LINT_IMAGE) scripts/*.sh tools/lighthouse/*.sh grader/scripts/*.sh
 	./scripts/check-container-paths.sh --self-test
 	./scripts/check-container-paths.sh
 	./scripts/check-concurrency.sh --self-test
@@ -130,6 +131,7 @@ lint-ci: ## actionlint on the workflows and their run: blocks, shellcheck on scr
 	./scripts/check-version.sh --self-test
 	./scripts/check-version.sh
 	./scripts/deploy-grader.sh --self-test
+	./scripts/wait-for-revision.sh --self-test
 	./scripts/up-live.sh --self-test
 
 fmt: ## Rewrite files to match biome
@@ -180,7 +182,7 @@ E2E_ARGS ?=
 
 e2e-pass:
 	$(DOCKER) rm -f $(E2E_CONTAINER) > /dev/null 2>&1 || true
-	$(DOCKER) run --name $(E2E_CONTAINER) \
+	MSYS_NO_PATHCONV=1 $(DOCKER) run --name $(E2E_CONTAINER) \
 	  --network "$$($(COMPOSE) config --format json | sed -n 's/.*"name": *"\([^"]*\)".*/\1/p' | head -1)_default" \
 	  -v $(CURDIR)/e2e:/src:ro -v $(subst :,-,$(IMAGE))-npm:/npm-cache \
 	  -e npm_config_cache=/npm-cache -e E2E_BASE_URL=http://app-under-test:8080 \
@@ -212,7 +214,7 @@ LHCI_ENV := LHCI_TOKEN LHCI_SERVER_BASE_URL LHCI_BASIC_AUTH__PASSWORD LHCI_PROJE
   LHCI_BUILD_CONTEXT__COMMIT_TIME LHCI_BUILD_CONTEXT__AUTHOR LHCI_BUILD_CONTEXT__AVATAR_URL \
   LHCI_BUILD_CONTEXT__COMMIT_MESSAGE LHCI_BUILD_CONTEXT__ANCESTOR_HASH \
   LHCI_BUILD_CONTEXT__EXTERNAL_BUILD_URL
-LIGHTHOUSE_RUN = mkdir -p lighthouse-results && $(DOCKER) run --rm --shm-size=1g \
+LIGHTHOUSE_RUN = mkdir -p lighthouse-results && MSYS_NO_PATHCONV=1 $(DOCKER) run --rm --shm-size=1g \
   --user $(HOST_UID):$(HOST_GID) -e HOME=/tmp \
   -v $(CURDIR)/tools/lighthouse:/src:ro -v $(CURDIR)/scripts/page-budgets.json:/budgets.json:ro \
   -v $(CURDIR)/lighthouse-results:/out $(foreach v,$(LHCI_ENV),-e $(v))
@@ -233,13 +235,13 @@ GRADER_TOOLCHAIN := $(subst abera-tech:,aberatech-grader-toolchain:,$(IMAGE))
 
 grader-verify: ## The grader's verification suite: tests, coverage, clippy, Miri, Kani, cargo-deny, cargo-vet, fuzz smoke, size
 	$(DOCKER) build --target toolchain -t $(GRADER_TOOLCHAIN) grader
-	$(DOCKER) run --rm -v $(CURDIR)/grader:/src:ro $(GRADER_TOOLCHAIN) bash -c 'set -eu; mkdir "$$HOME/project"; \
+	MSYS_NO_PATHCONV=1 $(DOCKER) run --rm -v $(CURDIR)/grader:/src:ro $(GRADER_TOOLCHAIN) bash -c 'set -eu; mkdir "$$HOME/project"; \
 	  tar -C /src --exclude=./target --exclude=./fuzz/target -cf - . | tar -xf - -C "$$HOME/project"; \
 	  cd "$$HOME/project" && ./scripts/verify.sh'
 
 grader-fuzz: ## Fuzz the grader's request and output handling for 60 seconds
 	$(DOCKER) build --target toolchain -t $(GRADER_TOOLCHAIN) grader
-	$(DOCKER) run --rm -v $(CURDIR)/grader:/src:ro $(GRADER_TOOLCHAIN) bash -c 'set -eu; mkdir "$$HOME/project"; \
+	MSYS_NO_PATHCONV=1 $(DOCKER) run --rm -v $(CURDIR)/grader:/src:ro $(GRADER_TOOLCHAIN) bash -c 'set -eu; mkdir "$$HOME/project"; \
 	  tar -C /src --exclude=./target --exclude=./fuzz/target -cf - . | tar -xf - -C "$$HOME/project"; \
 	  cd "$$HOME/project" && cargo +"$$NIGHTLY_TOOLCHAIN" fuzz run inputs \
 	    --target "$$(rustc +"$$NIGHTLY_TOOLCHAIN" -vV | sed -n "s/^host: //p")" -- -max_total_time=60'

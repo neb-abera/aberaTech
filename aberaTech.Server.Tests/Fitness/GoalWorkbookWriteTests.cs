@@ -49,7 +49,7 @@ public sealed class GoalWorkbookWriteTests
         var edited = GoalWorkbook.SetNumber(WorkbookFixture.Build(), 8, "F", 70);
 
         Assert.Equal(70, Row(edited, 8).Goal.Number);
-        Assert.Equal(44, Row(edited, 8).Baseline.Number);
+        Assert.Equal(40, Row(edited, 8).Baseline.Number);
     }
 
     [Fact]

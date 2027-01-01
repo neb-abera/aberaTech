@@ -98,17 +98,17 @@ public sealed class PosteriorTests(ITestOutputHelper output)
     [Fact]
     public void One_time_trial_leaves_rate_and_responsiveness_where_the_prior_put_them()
     {
-        // His record on 2026-12-14: the 5-mile and nothing after it yet.
+        // One time trial and nothing after it yet.
         var dose = DoseResponse.Allocate(4).Dose;
         var posterior = Posterior.Sample(
-            [new FitObservation(0, 38.0, dose, ObservationKind.TimeTrial)],
-            new Posterior.Priors(38.0, ResponsivenessSd: ModelFit.AverageResponderSd));
+            [new FitObservation(0, 43.0, dose, ObservationKind.TimeTrial)],
+            new Posterior.Priors(43.0, ResponsivenessSd: ModelFit.AverageResponderSd));
 
         output.WriteLine($"r {posterior.ResponsivenessShift}, k {posterior.RateShift}");
         Assert.False(posterior.ResponsivenessShift!.Moved);
         Assert.False(posterior.RateShift!.Moved);
         Assert.Contains(posterior.Steps, s => s.Label == "Responsiveness" && s.Value.Contains("has not yet moved this from the average"));
-        Assert.Equal(38.0, posterior.Summary(d => d.StartVdot).Median, 0);
+        Assert.Equal(43.0, posterior.Summary(d => d.StartVdot).Median, 0);
     }
 
     [Fact]
