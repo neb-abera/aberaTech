@@ -33,10 +33,12 @@ services:
       Notion__FitnessLessonsPageId: ${LIVE_NOTION_FITNESS_LESSONS:?run make up-live}
       Notion__MarksmanshipPlanPageId: ${LIVE_NOTION_MARKSMANSHIP:?run make up-live}
       Notion__CareerPlanPageId: ${LIVE_NOTION_CAREER_PLAN:?run make up-live}
-      # The running plan is read from the owner's calendar. The site only
-      # reads it, and intervals.icu gives an account one key.
+      # The running plan is read from the owner's calendar, and intervals.icu
+      # gives an account one key. Production writes the plan's speeds back.
+      # This copy holds the same key and never writes.
       IntervalsIcu__ApiKey: ${LIVE_INTERVALS_ICU_KEY:-}
       IntervalsIcu__Fake: "false"
+      IntervalsIcu__WriteCalendar: "false"
     volumes:
       - ${LIVE_PGPASS:?run make up-live}:/run/live/pgpass:ro
       - ${LIVE_GOALS_WORKBOOK:?run make up-live}:/fixtures/goals.xlsx:ro

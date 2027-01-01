@@ -34,4 +34,15 @@ public sealed class IntervalsIcuOptions
 
     /// <summary>Whether the plan is read from the made-up calendar.</summary>
     public bool ReadsFake(bool development) => development && Fake && !IsConfigured;
+
+    /// <summary>
+    /// Whether the server writes the plan's speeds to the calendar
+    /// (PlanCalendarWrite). Unset means production only. A development copy
+    /// that holds the real key reads the calendar and never writes it.
+    /// </summary>
+    public bool? WriteCalendar { get; set; }
+
+    /// <summary>Whether the plan's speeds are written to the calendar this deployment reads.</summary>
+    public bool WritesCalendar(bool production, bool development) =>
+        (IsConfigured || ReadsFake(development)) && (WriteCalendar ?? (production && IsConfigured));
 }

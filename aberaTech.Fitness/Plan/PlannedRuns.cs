@@ -44,17 +44,21 @@ public sealed record PlannedRun(
 /// </summary>
 public static partial class PlannedRuns
 {
-    public static IReadOnlyList<PlannedRun> Read(IEnumerable<IcuEvent> events)
+    public static IReadOnlyList<PlannedRun> Read(IEnumerable<IcuEvent> events) =>
+        [.. Pairs(events).Select(pair => pair.Run)];
+
+    /// <summary>Each run of the plan beside the calendar entry it was read from, oldest first.</summary>
+    internal static IReadOnlyList<(IcuEvent Event, PlannedRun Run)> Pairs(IEnumerable<IcuEvent> events)
     {
         var runs = events
             .Where(e => e is { Category: "WORKOUT", Type: "Run", Name: not null, StartDateLocal.Length: >= 10 })
             .OrderBy(e => e.StartDateLocal, StringComparer.Ordinal)
-            .Select(One)
+            .Select(e => (Event: e, Run: One(e)))
             .ToList();
 
         // The plan begins at its first run named with minutes and kilometers.
         // An older workout on the calendar would move week 1.
-        var first = runs.FindIndex(run => run.Minutes is not null);
+        var first = runs.FindIndex(pair => pair.Run.Minutes is not null);
         return first < 0 ? [] : runs[first..];
     }
 
@@ -124,13 +128,13 @@ public static partial class PlannedRuns
     }
 
     [GeneratedRegex(@"^(?<kind>\S.*?) (?<min>[0-9]{1,4}) min \((?<km>[0-9]{1,3}(\.[0-9]{1,2})?) km\)\s*$", RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking)]
-    private static partial Regex NameFormat();
+    internal static partial Regex NameFormat();
 
     [GeneratedRegex(@"(^|\s)(?<times>[0-9]{1,3})x$", RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking)]
     private static partial Regex Repeat();
 
     [GeneratedRegex(
-        @"^- (?<text>\S.*?)(, (?<low>[0-9]{1,2}(\.[0-9])?)(-(?<high>[0-9]{1,2}(\.[0-9])?))? km/h)? (?<amount>[0-9]{1,5})(?<unit>h|m|s|km|mtr)( (?<fast>[0-9]{1,2}:[0-9]{2})(-(?<slow>[0-9]{1,2}:[0-9]{2}))?/km Pace)?( press lap)?( intensity=(?<intensity>[a-z]{1,20}))?$",
+        @"^- (?<text>\S.*?)(, (?<low>[0-9]{1,2}(\.[0-9])?)(-(?<high>[0-9]{1,2}(\.[0-9])?))? km/h)? (?<amount>[0-9]{1,5})(?<unit>h|m|s|km|mtr)( (?<fast>[0-9]{1,2}:[0-9]{2})(-(?<slow>[0-9]{1,2}:[0-9]{2}))?/km Pace)?(?<lap> press lap)?( intensity=(?<intensity>[a-z]{1,20}))?$",
         RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking)]
-    private static partial Regex StepFormat();
+    internal static partial Regex StepFormat();
 }

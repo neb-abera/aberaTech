@@ -169,6 +169,7 @@ export default function DanielsPlan({
         <Plan
           runs={plan.runs}
           behind={plan.behind ?? null}
+          write={plan.writes ? { failed: plan.writeFailed ?? null } : null}
           summary={summary}
           today={today}
         />
@@ -177,14 +178,22 @@ export default function DanielsPlan({
   );
 }
 
+/** The site's write to the calendar, on a copy that makes one. */
+interface CalendarWrite {
+  /** The words of the last pass, when it failed. */
+  failed: string | null;
+}
+
 function Plan({
   runs,
   behind,
+  write,
   summary,
   today,
 }: {
   runs: PlannedRun[];
   behind: CalendarLag | null;
+  write: CalendarWrite | null;
   summary: Summary;
   today: string;
 }) {
@@ -239,6 +248,7 @@ function Plan({
         weeks={weeks}
         runs={runs}
         behind={behind}
+        write={write}
         summary={summary}
         today={today}
         incline={incline}
@@ -873,13 +883,22 @@ const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 /**
  * Whether the calendar's own text is behind his VDOT today. The server counts
  * the runs. His watch gets the calendar's text, so it shows the calendar's
- * numbers until they are rewritten there.
+ * numbers until they are rewritten there. A copy of the site that writes the
+ * calendar says so, and says when its last write failed.
  */
-function calendarLag(behind: CalendarLag, vdot: string | number): string {
+function calendarLag(
+  behind: CalendarLag,
+  vdot: string | number,
+  write: CalendarWrite | null,
+): string {
   const { was, gives } = behind;
   if (!was || !gives)
-    return `The calendar's paces match your VDOT today, ${vdot}.`;
-  return `The calendar still has ${atSpeed(was)} on ${count(behind.runs, "run")} from today on. Your VDOT today, ${vdot}, gives ${atSpeed(gives)}. This page shows the new numbers. Your watch shows the calendar's.`;
+    return `The calendar's paces match your VDOT today, ${vdot}.${write ? " This site writes them there when your VDOT or your incline changes." : ""}`;
+  const lag = `The calendar still has ${atSpeed(was)} on ${count(behind.runs, "run")} from today on. Your VDOT today, ${vdot}, gives ${atSpeed(gives)}. This page shows the new numbers. Your watch shows the calendar's.`;
+  if (!write) return lag;
+  return write.failed
+    ? `${lag} The last write to the calendar did not finish: ${write.failed}`
+    : `${lag} This site starts writing the new numbers to the calendar within 10 minutes of a change.`;
 }
 
 /** "Easy at 9.0 to 8.0 km/h", or "Run 400 in 111 s at 12.5 km/h". */
@@ -890,6 +909,7 @@ function Details({
   weeks,
   runs,
   behind,
+  write,
   summary,
   today,
   incline,
@@ -897,6 +917,7 @@ function Details({
   weeks: PlanWeek[];
   runs: PlannedRun[];
   behind: CalendarLag | null;
+  write: CalendarWrite | null;
   summary: Summary;
   today: string;
   incline: number | null;
@@ -979,7 +1000,7 @@ function Details({
         </Table>
         {behind && (
           <Typography variant="body2" sx={{ mt: 1 }}>
-            {calendarLag(behind, vdot)} Fitness from: {basis.words}.
+            {calendarLag(behind, vdot, write)} Fitness from: {basis.words}.
           </Typography>
         )}
         {behind && behind.unknownSteps > 0 && (

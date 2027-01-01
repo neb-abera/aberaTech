@@ -6,7 +6,8 @@ namespace aberaTech.Fitness.Sync;
 
 /// <summary>
 /// Brings the log in on its own: Hevy daily, intervals.icu hourly, each only when
-/// it is configured or connected.
+/// it is configured or connected. Then writes the plan's speeds to the
+/// intervals.icu calendar, where this deployment does that.
 /// </summary>
 /// <remarks>
 /// The same plain hosted service the outbox uses, for the same reason: exact
@@ -100,6 +101,17 @@ public sealed class FitnessSyncWorker(
                     outcome.Fetched, outcome.Added, outcome.Error is null ? "" : $" ({outcome.Error})");
             }, cancellationToken);
         }
+
+        // After the pull, so a run that arrived in this tick sets the VDOT the
+        // calendar is written from. The pass decides for itself whether it is due.
+        await IsolatedAsync(SyncSchedule.PlanWriteSource, async services =>
+        {
+            if (services.GetService<PlanCalendarWrite>() is not { } write) return;
+            if (await write.RunAsync(states.GetValueOrDefault(SyncSchedule.PlanWriteSource), cancellationToken) is { } outcome)
+            {
+                logger.LogInformation("Plan write to intervals.icu: {Outcome}.", outcome);
+            }
+        }, cancellationToken);
     }
 
     private async Task IsolatedAsync(string source, Func<IServiceProvider, Task> run, CancellationToken cancellationToken)

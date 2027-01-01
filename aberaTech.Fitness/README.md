@@ -72,6 +72,22 @@ sourced predictions out.
   the server's UTC date. In
   Development with no key, `IntervalsIcu:Fake` serves a made-up calendar
   (`FakeIntervalsIcu`).
+- **Writes the running plan's numbers**: `PlanCalendarWrite` sends each run
+  dated today or later whose text differs back to the calendar, so the watch
+  shows what the page prints. `CalendarText` builds the text from
+  `PlanSpeeds`. It changes the speed, the pace, and the repetition time of a
+  step with a pace letter, the incline in the header, and the distance in the
+  run's name. Minutes, repeats, strides, recovery jogs, and a step renamed
+  by hand stay as written. A pass runs from `FitnessSyncWorker` when the VDOT
+  or the incline on file changes, once after a start, and once every 24 h. It
+  reads the athlete's time zone and the calendar in 1 request each and sends
+  1 `PUT` for each run that differs. A profile with no measured VDOT is never written. The write runs
+  in production. Any other copy writes only with
+  `IntervalsIcu:WriteCalendar` set to `true`, and `false` turns it off in
+  production. Today is the day in the time zone intervals.icu holds for the
+  athlete, and in America/New_York when it names none. The plan's answer
+  says whether this copy writes from the VDOT on file (`writes`) and gives
+  the words of a failed pass (`writeFailed`).
 - **Reads the pack**: a ruck's load is parsed from the activity name
   ("Ruck 45lb", "12 mi @ 20 kg") or typed per ruck on the page, kept in
   kilograms and shown in both units. Rucks are trended as pace at the
