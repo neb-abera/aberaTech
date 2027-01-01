@@ -84,11 +84,11 @@ const asIs = (index: number) => index;
 
 /**
  * Where the target sits against the field's race times. Only "line" draws the
- * orange line and the word that names it.
+ * target's line and the word that names it.
  *
  * On 2026-12-31 the target was faster than every time on the field. The chart
  * drew the word "target" and its time beside no line, and the sentence over it
- * described an orange line.
+ * described a line.
  */
 export function targetOnField(surface: SurfaceResult): {
   target: "none" | "line" | "faster" | "slower";
@@ -121,7 +121,9 @@ export function fieldNote(surface: SurfaceResult | null): string {
   const range = `Its times run from ${formatSeconds(fastest)} to ${formatSeconds(slowest)}.`;
   switch (target) {
     case "line":
-      return "The orange line is every combination that hits your target exactly.";
+      // No color is named. The line takes the shade of the word "target",
+      // and that shade differs between the light and dark schemes.
+      return "The line is every combination that hits your target exactly.";
     case "faster":
       return `No combination on this field reaches your target of ${goal}. ${range}`;
     case "slower":

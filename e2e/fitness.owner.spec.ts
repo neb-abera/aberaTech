@@ -1913,7 +1913,7 @@ test("a long race name stays inside the pace scale", async ({ page }) => {
   }
 });
 
-// On 2026-12-31 the sentence over Two at once described an orange line while
+// On 2026-12-31 the sentence over Two at once described a line while
 // the chart drew none, and the chart drew the word "target" and its time
 // beside no line. The target was faster than every time on the field. The
 // checks are soft, so one run names every case that is wrong.
@@ -2005,8 +2005,10 @@ test("Two at once names the target's line only when the field draws one", async 
   await expect
     .soft(note, "a target on the field")
     .toContainText(
-      "The orange line is every combination that hits your target exactly.",
+      "The line is every combination that hits your target exactly.",
     );
+  // The sentence names no color. The line's shade differs by scheme.
+  await expect.soft(note, "a target on the field").not.toContainText("orange");
   await expect
     .soft(field, "a target on the field")
     .toHaveAttribute("aria-label", /with the line that hits the target$/);
@@ -2025,7 +2027,9 @@ test("Two at once names the target's line only when the field draws one", async 
       .toContainText(
         `${said} ${clock(target)}. Its times run from ${clock(now.fastest)} to ${clock(now.slowest)}.`,
       );
-    await expect.soft(note, about).not.toContainText("orange line");
+    await expect
+      .soft(note, about)
+      .not.toContainText("hits your target exactly");
     await expect.soft(word, about).toHaveCount(0);
     await expect
       .soft(field, about)

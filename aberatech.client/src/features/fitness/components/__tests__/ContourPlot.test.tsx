@@ -60,9 +60,11 @@ describe("targetOnField", () => {
 });
 
 describe("fieldNote", () => {
-  it("names the orange line only when the field draws one", () => {
+  // The sentence names no color. The line takes the shade of the word
+  // "target", and that shade differs between the light and dark schemes.
+  it("names the target's line only when the field draws one", () => {
     expect(fieldNote(field(750))).toBe(
-      "The orange line is every combination that hits your target exactly.",
+      "The line is every combination that hits your target exactly.",
     );
     expect(fieldNote(null)).toBe("");
     expect(fieldNote(field(null))).toBe("");
@@ -75,7 +77,7 @@ describe("fieldNote", () => {
     expect(fieldNote(field(1200))).toBe(
       "Every combination on this field beats your target of 20:00. Its times run from 11:40 to 14:20.",
     );
-    expect(fieldNote(field(600))).not.toMatch(/orange line/);
+    expect(fieldNote(field(600))).not.toMatch(/hits your target exactly/);
   });
 });
 
