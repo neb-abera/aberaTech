@@ -659,15 +659,24 @@ test("a row's remove button is in view on a phone, and a page shown again reread
   expect(await inView(removeActivity)).toEqual(seen);
   await removeRun(page, run, runDay);
 
-  // A ruck's load box keeps the width of its number beside the unit button.
+  // A ruck's load box keeps the width of its number, and starts its column.
   const ruck = `e2e in view ruck ${engine}`;
   const ruckDay = runDay.replace("2025-02", "2025-03");
   await importRun(page, ruck, ruckDay, "Rucking");
   const load = page.getByLabel(`Load for ${ruck} of ${ruckDay}`);
   await expect(load).toBeVisible({ timeout: 15_000 });
-  const loadWidth = await load.evaluate((el) => el.clientWidth);
+  const box = await load.evaluate((el) => {
+    const cell = el.closest("td") as HTMLElement;
+    const start =
+      cell.getBoundingClientRect().left +
+      Number.parseFloat(getComputedStyle(cell).paddingLeft);
+    return {
+      width: el.clientWidth,
+      indent: Math.round(el.getBoundingClientRect().left - start),
+    };
+  });
   await removeRun(page, ruck, ruckDay);
-  expect(loadWidth).toBeGreaterThanOrEqual(48);
+  expect(box).toEqual({ width: 48, indent: 0 });
 });
 
 // On 2027-01-01 an iPhone drew the end of "Goals tab week: 7 h run, 0 h

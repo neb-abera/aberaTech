@@ -44,6 +44,7 @@ export function stackedTable(name: number, lines: [number, number][][]) {
         border: 0,
         textAlign: "left",
       },
+      "& td > .MuiStack-root": { justifyContent: "flex-start" },
       [column(1)]: { flexBasis: DATE, order: 0 },
       [column(name)]: {
         flexBasis: `calc(100% - ${DATE} - ${REMOVE} - 2 * ${GAP})`,
