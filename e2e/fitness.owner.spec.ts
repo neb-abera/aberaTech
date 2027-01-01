@@ -1460,7 +1460,12 @@ test("the box a hover opens on a chart is the chosen scheme's card, light and da
   });
   for (const mode of ["light", "dark"] as const) {
     await pickScheme(page, mode);
-    await scale.hover();
+    // The box opens over the rail. The middle of the drawing is past it.
+    // The second rail is the running range. The box's own clear rectangle
+    // lies over the rail, so the pointer is moved with no hit check, once
+    // the scheme menu's backdrop has left the page.
+    await expect(page.locator("#color-scheme-menu")).toHaveCount(0);
+    await scale.locator("[data-rail]").last().hover({ force: true });
     await expectReadoutInScheme(page, `${mode} scheme, the Pace scale`);
   }
   await removeRun(page, name, day);
