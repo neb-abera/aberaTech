@@ -100,14 +100,28 @@ export default function AlertsPanel({
   const [deleting, setDeleting] = React.useState<AlertItem | null>(null);
   const alive = React.useRef(true);
 
+  // Counts the states a press or a form has put on the page.
+  const stateFrom = React.useRef(0);
+  const show = React.useCallback((state: AlertsState) => {
+    stateFrom.current += 1;
+    setView({ status: "owner", state });
+  }, []);
+
   const refresh = React.useCallback(async () => {
-    const next = await fetchAlerts();
-    if (!alive.current) return;
-    // A refresh with no answer keeps the page as it was, so the controls
-    // and their waiting changes stay in view.
-    setView((current) =>
-      next.status === "error" && current.status === "owner" ? current : next,
-    );
+    for (;;) {
+      const before = stateFrom.current;
+      const next = await fetchAlerts();
+      if (!alive.current) return;
+      // A press was answered while this read was out. The read may have
+      // been written before that change, so it is dropped and asked again.
+      if (stateFrom.current !== before) continue;
+      // A refresh with no answer keeps the page as it was, so the controls
+      // and their waiting changes stay in view.
+      setView((current) =>
+        next.status === "error" && current.status === "owner" ? current : next,
+      );
+      return;
+    }
   }, []);
 
   React.useEffect(() => {
@@ -157,7 +171,7 @@ export default function AlertsPanel({
     if (result.ok) {
       const state = result.state;
       if (state) {
-        setView({ status: "owner", state });
+        show(state);
         setCalendarWrite(state.calendarWrite ?? null);
       }
       if (mine > messageFrom.current) {
@@ -303,7 +317,7 @@ export default function AlertsPanel({
     setEditing(null);
     setDeleting(null);
     setProblem(null);
-    setView({ status: "owner", state: next });
+    show(next);
     setNotice(message);
   };
 
@@ -406,7 +420,7 @@ export default function AlertsPanel({
       <RingInBrowser
         state={state}
         onState={(next) => {
-          if (alive.current) setView({ status: "owner", state: next });
+          if (alive.current) show(next);
         }}
         onEnabledChange={setRinging}
       />
@@ -495,7 +509,7 @@ export default function AlertsPanel({
       <NewEventForm
         defaultLead={state.defaultLeadMinutes}
         onCreated={(created) => {
-          if (alive.current) setView({ status: "owner", state: created });
+          if (alive.current) show(created);
         }}
       />
 
@@ -505,7 +519,7 @@ export default function AlertsPanel({
         routines={state.routines ?? []}
         api={routines}
         onState={(next) => {
-          if (alive.current) setView({ status: "owner", state: next });
+          if (alive.current) show(next);
         }}
       />
 
@@ -513,7 +527,7 @@ export default function AlertsPanel({
         rules={state.rules ?? []}
         api={rules}
         onState={(next) => {
-          if (alive.current) setView({ status: "owner", state: next });
+          if (alive.current) show(next);
         }}
       />
 
@@ -540,7 +554,7 @@ export default function AlertsPanel({
         settings={state.settings}
         bounds={state.bounds}
         onSaved={(saved) => {
-          if (alive.current) setView({ status: "owner", state: saved });
+          if (alive.current) show(saved);
         }}
       />
     </Stack>

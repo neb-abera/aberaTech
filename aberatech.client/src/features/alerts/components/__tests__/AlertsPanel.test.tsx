@@ -1370,6 +1370,43 @@ describe("controls that move at once", () => {
     ).toHaveLength(1);
   });
 
+  it("a read that started before a press is dropped once the press has answered", async () => {
+    const muted = state({ mutedUntil: "2026-10-28T13:00:00+00:00" });
+    const reads: Array<(answer: unknown) => void> = [];
+    fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      init?.method && init.method !== "GET"
+        ? Promise.resolve(respond(200, muted))
+        : new Promise<unknown>((resolve) => {
+            reads.push(resolve);
+          }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AlertsPanel phones={noPhones} />);
+    await act(async () => {
+      reads[0]?.(respond(200, state()));
+    });
+    await settle();
+
+    // The minute's read leaves. The server answers it before it stores the
+    // mute, and that answer arrives after the mute's.
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(reads).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Mute 1 hour" }));
+    await settle();
+    await act(async () => {
+      reads[1]?.(respond(200, state()));
+    });
+    await settle();
+
+    expect(screen.getByLabelText("Alert state: muted").textContent).toContain(
+      "Muted until Wed, Oct 28, 9:00 AM EDT",
+    );
+    // The dropped read is asked again.
+    expect(reads).toHaveLength(3);
+  });
+
   it("a mute answered with no newer press says so", async () => {
     mountWith({ current: state() }, () =>
       Promise.resolve(
