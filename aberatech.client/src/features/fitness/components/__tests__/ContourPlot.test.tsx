@@ -257,4 +257,46 @@ describe("ContourPlot", () => {
       expect(lines[2]).toBe(`Date: ${monthsWithDate(3, TODAY)}`);
     });
   });
+
+  // On 2027-01-01 a tap set a plan, the field was drawn again around it, and
+  // the box kept its old cell, which then stood for another combination.
+  it("reads the plan a click set, after the field is drawn again", () => {
+    const plot = (surface: SurfaceResult, across: number, down: number) => (
+      <ContourPlot
+        surface={surface}
+        acrossLabel="Weekly hours"
+        downLabel="Strength hours"
+        currentAcross={across}
+        currentDown={down}
+        onPick={() => {}}
+      />
+    );
+    const before: SurfaceResult = { ...field(null), down: "StrengthHours" };
+    const view = render(plot(before, 6, 6), { wrapper: SiteTheme });
+    const svg = view.getByRole("img");
+    Object.assign(svg, {
+      getScreenCTM: () => ({
+        inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      }),
+    });
+    const area = svg.querySelector('rect[fill="transparent"]');
+    if (!area) throw new Error("no hover area");
+    fireEvent.pointerDown(area, { clientX: 0, clientY: 0 });
+    fireEvent.click(area);
+    view.rerender(plot({ ...before, acrossValues: [6, 8, 10] }, 7, 4.5));
+
+    const box = view.getByTestId("hover-readout");
+    expect(
+      Array.from(box.querySelectorAll("text")).map((t) => t.textContent),
+      // Halfway between the four points around it: 860, 815, 815, and 775 s.
+    ).toEqual([
+      "race time 13:36",
+      "Weekly hours: 7.0h",
+      "Strength hours: 4.5h",
+    ]);
+    const ring = svg.querySelector('circle[r="5"]');
+    const dot = box.querySelector("circle");
+    expect(dot?.getAttribute("cx")).toBe(ring?.getAttribute("cx"));
+    expect(dot?.getAttribute("cy")).toBe(ring?.getAttribute("cy"));
+  });
 });

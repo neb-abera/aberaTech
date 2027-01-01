@@ -499,7 +499,8 @@ export default function Workbench({
               {/* The ramp mixes the theme's blue into the card, so a faster
                     cell is darker on a light card and brighter on a dark one. */}
               {colorScheme === "light" ? "Darker" : "Brighter"} is faster.{" "}
-              {note && `${note} `}Click the field to move both factors there.
+              {note && `${note} `}Pick a point on the field to move both factors
+              there.
             </Typography>
             {surface && (
               <ContourPlot

@@ -1,6 +1,8 @@
 import { useTheme } from "@mui/material/styles";
+import * as React from "react";
 import AccentWord from "../../../components/AccentWord";
 import HoverReadout from "../../../components/HoverReadout";
+import useHoldStill from "../../../components/useHoldStill";
 import type { FactorName, SurfaceResult } from "../core/api";
 import { formatSeconds, monthsFromNow, monthsWithDate } from "../core/format";
 
@@ -91,6 +93,21 @@ function isoline(
 }
 
 const asIs = (index: number) => index;
+
+/** The field's time at a place between its points, in columns and rows. */
+function timeAt(grid: number[][], column: number, row: number): number {
+  const c = Math.min(Math.max(column, 0), grid[0].length - 1);
+  const r = Math.min(Math.max(row, 0), grid.length - 1);
+  const left = Math.floor(c);
+  const above = Math.floor(r);
+  const along = (cells: number[]) => {
+    const right = Math.min(left + 1, cells.length - 1);
+    return cells[left] + (cells[right] - cells[left]) * (c - left);
+  };
+  const upper = along(grid[above]);
+  const lower = along(grid[Math.min(above + 1, grid.length - 1)]);
+  return upper + (lower - upper) * (r - above);
+}
 
 /**
  * Where the target sits against the field's race times. Only "line" draws the
@@ -195,6 +212,8 @@ export default function ContourPlot({
   const theme = useTheme();
   // The variables follow the scheme on the page. theme.palette does not.
   const { palette } = theme.vars ?? theme;
+  const control = React.useRef<HTMLButtonElement>(null);
+  const holdStill = useHoldStill(control);
   const { acrossValues, downValues, seconds } = surface;
   if (seconds.length === 0 || acrossValues.length === 0) {
     return null;
@@ -225,17 +244,15 @@ export default function ContourPlot({
     return `color-mix(in srgb, ${palette.primary.main} ${(12 + t * 74).toFixed(0)}%, ${palette.background.paper})`;
   };
 
-  const acrossAt = (value: number) =>
-    x(
-      ((value - acrossValues[0]) /
-        (acrossValues[columns - 1] - acrossValues[0] || 1)) *
-        (columns - 1),
-    );
-  const downAt = (value: number) =>
-    y(
-      ((value - downValues[0]) / (downValues[rows - 1] - downValues[0] || 1)) *
-        (rows - 1),
-    );
+  // Where the plan sits on the field, in columns and rows.
+  const planColumn =
+    ((currentAcross - acrossValues[0]) /
+      (acrossValues[columns - 1] - acrossValues[0] || 1)) *
+    (columns - 1);
+  const planRow =
+    ((currentDown - downValues[0]) /
+      (downValues[rows - 1] - downValues[0] || 1)) *
+    (rows - 1);
 
   const pick = (event: React.MouseEvent<HTMLElement>) => {
     if (!onPick) return;
@@ -264,6 +281,7 @@ export default function ContourPlot({
     ) {
       return;
     }
+    holdStill();
     onPick(across, down);
   };
 
@@ -285,6 +303,7 @@ export default function ContourPlot({
     const move = moves[event.key];
     if (!move) return;
     event.preventDefault();
+    holdStill();
     onPick(currentAcross + move[0], currentDown + move[1]);
   };
 
@@ -296,6 +315,22 @@ export default function ContourPlot({
 
   // Inside a sentence the names take no capital.
   const factors = `${acrossLabel.toLowerCase()} and ${downLabel.toLowerCase()}`;
+
+  const readout = (
+    px: number,
+    py: number,
+    time: number,
+    across: number,
+    down: number,
+  ) => ({
+    x: px,
+    y: py,
+    lines: [
+      `race time ${formatSeconds(time)}`,
+      `${acrossLabel}: ${boxValue(surface.across, across)}`,
+      `${downLabel}: ${boxValue(surface.down, down)}`,
+    ],
+  });
 
   const ticks = [0, Math.floor((columns - 1) / 2), columns - 1];
   const downTicks = [0, Math.floor((rows - 1) / 2), rows - 1];
@@ -335,8 +370,8 @@ export default function ContourPlot({
       ))}
 
       <circle
-        cx={acrossAt(currentAcross)}
-        cy={downAt(currentDown)}
+        cx={x(planColumn)}
+        cy={y(planRow)}
         r={5}
         fill={palette.background.paper}
         stroke={palette.text.primary}
@@ -402,16 +437,26 @@ export default function ContourPlot({
         right={WIDTH - MARGIN.right}
         bottom={HEIGHT - MARGIN.bottom}
         points={seconds.flatMap((row, rowIndex) =>
-          row.map((value, columnIndex) => ({
-            x: x(columnIndex),
-            y: y(rowIndex),
-            lines: [
-              `race time ${formatSeconds(value)}`,
-              `${acrossLabel}: ${boxValue(surface.across, acrossValues[columnIndex])}`,
-              `${downLabel}: ${boxValue(surface.down, downValues[rowIndex])}`,
-            ],
-          })),
+          row.map((value, columnIndex) =>
+            readout(
+              x(columnIndex),
+              y(rowIndex),
+              value,
+              acrossValues[columnIndex],
+              downValues[rowIndex],
+            ),
+          ),
         )}
+        chosen={
+          onPick &&
+          readout(
+            x(planColumn),
+            y(planRow),
+            timeAt(seconds, planColumn, planRow),
+            currentAcross,
+            currentDown,
+          )
+        }
       />
     </svg>
   );
@@ -422,6 +467,7 @@ export default function ContourPlot({
   // mouse-only shortcut bolted on.
   return onPick ? (
     <button
+      ref={control}
       type="button"
       onClick={pick}
       onKeyDown={nudge}

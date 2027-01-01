@@ -433,7 +433,7 @@ test("the forecast's charts draw the chosen scheme's colors, light and dark", as
       // The race time is the answer here, so the field draws no line and the
       // sentence names none.
       .toHaveText(
-        `${mode === "light" ? "Darker" : "Brighter"} is faster. Click the field to move both factors there.`,
+        `${mode === "light" ? "Darker" : "Brighter"} is faster. Pick a point on the field to move both factors there.`,
       );
 
     const painted = await field.first().evaluate(
@@ -3667,7 +3667,9 @@ test("Two at once names the target's line only when the field draws one", async 
 }) => {
   test.setTimeout(120_000);
   const field = await openTwoAtOnce(page);
-  const note = page.getByText(/is faster\..*Click the field to move both/);
+  const note = page.getByText(
+    /is faster\..*Pick a point on the field to move both/,
+  );
   const line = field.locator('path[fill="none"][stroke-width="2.5"]');
   const word = field.locator("text").filter({ hasText: /^target / });
   const clock = (seconds: number) =>
@@ -3696,7 +3698,7 @@ test("Two at once names the target's line only when the field draws one", async 
   await expect
     .soft(note, "race time is the answer")
     .toHaveText(
-      /^(Darker|Brighter) is faster\. Click the field to move both factors there\.$/,
+      /^(Darker|Brighter) is faster\. Pick a point on the field to move both factors there\.$/,
     );
   await expect
     .soft(field, "race time is the answer")

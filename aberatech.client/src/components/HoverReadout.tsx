@@ -13,6 +13,10 @@ export interface ReadoutPoint {
  * touch anywhere in the plot area, and the nearest point shows its values in
  * their units. Nobody reads a number off an axis by eye. Neb, 2026-12-14.
  * A tapped value stays until a tap elsewhere or a scroll.
+ *
+ * On a chart that is also a control, a click sets a value and the chart can
+ * be drawn again around it. `chosen` is that value's point, and the box reads
+ * it from the click until the pointer moves.
  */
 export default function HoverReadout({
   points,
@@ -22,10 +26,12 @@ export default function HoverReadout({
   bottom,
   width,
   axis = "x",
+  chosen,
 }: {
   /** Nearest along x (a time series), y (rows of bars), or both (a field). */
   axis?: "x" | "y" | "xy";
   points: ReadoutPoint[];
+  chosen?: ReadoutPoint;
   left: number;
   top: number;
   right: number;
@@ -36,8 +42,9 @@ export default function HoverReadout({
   const theme = useTheme();
   // The variables follow the scheme on the page. theme.palette does not.
   const { palette } = theme.vars ?? theme;
-  const [index, setIndex] = React.useState<number | null>(null);
+  const [index, setIndex] = React.useState<number | "chosen" | null>(null);
   const area = React.useRef<SVGRectElement>(null);
+  const clicked = React.useRef({ x: Number.NaN, y: Number.NaN });
 
   const open = index !== null;
   React.useEffect(() => {
@@ -74,7 +81,12 @@ export default function HoverReadout({
     setIndex(best);
   };
 
-  const point = index === null ? null : points[index];
+  const point =
+    index === null
+      ? null
+      : index === "chosen"
+        ? (chosen ?? null)
+        : points[index];
   const lineHeight = 15;
   const boxWidth = point
     ? Math.max(...point.lines.map((l) => l.length)) * 6.6 + 16
@@ -142,6 +154,7 @@ export default function HoverReadout({
           ))}
         </g>
       )}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the button around the chart takes the click and the keys. This rectangle only notes that the box reads the value they set. */}
       <rect
         ref={area}
         x={left}
@@ -150,8 +163,20 @@ export default function HoverReadout({
         height={Math.max(0, bottom - top)}
         fill="transparent"
         style={{ touchAction: "pan-y" }}
-        onPointerMove={pick}
+        onPointerMove={(event) => {
+          // A browser sends a move when the page scrolls under a pointer that
+          // is still. The chosen value stays until the pointer itself moves.
+          const still =
+            event.clientX === clicked.current.x &&
+            event.clientY === clicked.current.y;
+          if (index !== "chosen" || !still) pick(event);
+        }}
         onPointerDown={pick}
+        onClick={(event) => {
+          if (!chosen) return;
+          clicked.current = { x: event.clientX, y: event.clientY };
+          setIndex("chosen");
+        }}
         onPointerCancel={() => setIndex(null)}
         // A finger leaves the plot as it lifts, before the value can be read.
         onPointerLeave={(event) => {
