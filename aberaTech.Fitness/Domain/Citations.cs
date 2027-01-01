@@ -482,6 +482,14 @@ public static class Citations
         2021,
         "https://doi.org/10.1007/s40279-021-01481-2");
 
+    public static readonly Citation EsteveLanaoRaceHeartRate = new(
+        "esteve-lanao-race-heart-rate",
+        "Among 211 trained men, average heart rate in races from 5 km to the marathon fell with race time: percent of max = 93.819 - 50.250 x race time in days (R = 0.79, Figure 4). Heart rate peaked near 98% of max in the 5 km, 97% in the 10 km and half marathon, and 94% in the marathon (Figure 3).",
+        "Jonathan Esteve-Lanao, Alejandro Lucia, Jos J. deKoning, and Carl Foster, of the European University of Madrid, VU University Amsterdam, and the University of Wisconsin-La Crosse.",
+        "How Do Humans Control Physiological Strain during Strenuous Endurance Exercise? (PLoS ONE 3(8):e2943)",
+        2008,
+        "https://doi.org/10.1371/journal.pone.0002943");
+
     public static IReadOnlyList<Citation> All { get; } =
     [
         DanielsVdot, BanisterModel, MujikaRetraining, MuscleMemory,
@@ -495,6 +503,6 @@ public static class Citations
         LatellaStrength, LatellaTimeCourse, SchumannConcurrent, MurphyDeficit, StrengthRetraining, ReynoldsRepMax,
         ThomasWeightLoss, JurovEnergy, TurnerMcGrievyLogging, HeymsfieldWeightLoss, HelanderWeighIns, FestaThresholdSpeed,
         SteeleBeginners, VanDenHoekNorms,
-        DanielsIntensities, Riegel, VickersVertosick, HaugenMiddleDistance
+        DanielsIntensities, Riegel, VickersVertosick, HaugenMiddleDistance, EsteveLanaoRaceHeartRate
     ];
 }

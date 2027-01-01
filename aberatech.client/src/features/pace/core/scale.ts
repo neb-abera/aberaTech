@@ -1,6 +1,7 @@
 /**
- * The pace scale: one vertical speed axis, min/km and km/h on the left,
- * min/mile on the right, with fixed reference marks and the owner's own.
+ * The pace scale: one vertical speed axis, min/km and km/h left of the rail,
+ * min/mile right of it, then one column of labels for the fixed reference
+ * marks and the owner's own.
  *
  * Everything here is arithmetic on plain numbers, so the drawing in
  * PaceScale.tsx holds no math and these functions carry the tests.
@@ -11,6 +12,7 @@ import type {
   FieldTest,
   TrainingPace,
 } from "../../fitness/core/api";
+import { bandEnds } from "../../fitness/core/paceRows";
 
 /** Meters in a statute mile. */
 export const MILE_M = 1609.344;
@@ -45,69 +47,55 @@ export function speedLabel(kmh: number): string {
 }
 
 /**
- * The vertical geometry. The running range is linear in speed. Car speeds
- * sit above a break, on a section squeezed so 100 km/h fits the page.
+ * The vertical axis. The running range is linear in speed. Car speeds sit
+ * above a break, on a section squeezed so 100 km/h fits the page. The two
+ * heights are the least each section takes: a section grows until every
+ * label beside it has room.
  */
 export const geometry = {
-  /** Top of the car section, in SVG units. */
+  /** Top of the car section, in px. */
   top: 44,
   /** Fastest speed drawn, km/h. */
   carTop: 100,
   /** Slowest speed of the car section, km/h. */
   carBottom: 40,
   carHeight: 175,
+  /** The break between the two sections. */
   gap: 22,
   /** Fastest speed on the running section, km/h. */
   runTop: 38.5,
   /** Slowest speed drawn: 12:00 /km is 5 km/h. */
   runBottom: 4.6,
-  /** Bottom of the running section, in SVG units. */
-  bottom: 820,
+  runHeight: 579,
+  /** Room under the running section. */
+  foot: 24,
 } as const;
 
-const runTopY = geometry.top + geometry.carHeight + geometry.gap;
-const runScale =
-  (geometry.bottom - runTopY) / (geometry.runTop - geometry.runBottom);
-const carScale = geometry.carHeight / (geometry.carTop - geometry.carBottom);
-
-/** The y of a speed in km/h. Faster is higher. */
-export function y(kmh: number): number {
-  if (kmh > geometry.runTop)
-    return geometry.top + (geometry.carTop - kmh) * carScale;
-  return runTopY + (geometry.runTop - kmh) * runScale;
+/** The axis of one drawing: where each section sits, and the y of a speed. */
+export interface Axis {
+  /** Where the running section starts. */
+  runTop: number;
+  /** Bottom of the running section. */
+  bottom: number;
+  /** The y of a speed in km/h. Faster is higher. */
+  y: (kmh: number) => number;
 }
 
-/** Where the running section starts, for the ruler. */
-export const runSectionTop = runTopY;
-
-/**
- * Move label positions apart, keeping order, so no two sit closer than
- * `gap`. Pushes down first, then back up if the last one passes `max`.
- * No label rises above `min`: when the stack is too tall for both, it
- * runs past `max`.
- */
-export function spread(
-  targets: number[],
-  gap: number,
-  max = Number.POSITIVE_INFINITY,
-  min = Number.NEGATIVE_INFINITY,
-): number[] {
-  const out: number[] = [];
-  for (const target of targets) {
-    const previous = out.length > 0 ? out[out.length - 1] : undefined;
-    out.push(
-      previous === undefined ? target : Math.max(target, previous + gap),
-    );
-  }
-  for (let i = out.length - 1; i >= 0; i--) {
-    const limit = i === out.length - 1 ? max : out[i + 1] - gap;
-    if (out[i] > limit) out[i] = limit;
-  }
-  for (let i = 0; i < out.length; i++) {
-    const limit = i === 0 ? min : out[i - 1] + gap;
-    if (out[i] < limit) out[i] = limit;
-  }
-  return out;
+export function axis(
+  carHeight: number = geometry.carHeight,
+  runHeight: number = geometry.runHeight,
+): Axis {
+  const runTop = geometry.top + carHeight + geometry.gap;
+  const carScale = carHeight / (geometry.carTop - geometry.carBottom);
+  const runScale = runHeight / (geometry.runTop - geometry.runBottom);
+  return {
+    runTop,
+    bottom: runTop + runHeight,
+    y: (kmh) =>
+      kmh > geometry.runTop
+        ? geometry.top + (geometry.carTop - kmh) * carScale
+        : runTop + (geometry.runTop - kmh) * runScale,
+  };
 }
 
 /** A tick on the min/km side: a round pace, bold when it is an anchor. */
@@ -189,7 +177,7 @@ export const boltPeak: Mark = {
   detail: paces(12.42 * 3.6),
 };
 
-/** A car speed, metric on the left and its imperial equivalent on the right. */
+/** A car speed. Its label gives km/h, then mph. */
 export interface CarMark {
   kmh: number;
   name: string;
@@ -227,7 +215,8 @@ const dayLabel = (iso: string) =>
 
 /**
  * An effort's name without its notes in brackets, such as "(watch GPS
- * read 4.91 mi)". The note pushed the label past the scale's left edge.
+ * read 4.91 mi)". The note says how the effort was measured, which the
+ * scale does not draw.
  */
 const shortName = (name: string) => name.replace(/\s*\([^)]*\)/g, "").trim();
 
@@ -250,13 +239,15 @@ export function ownMarks(input: {
   for (const zone of input.trainingPaces) {
     const fast = kmhFromSecPerKm(zone.fastSecPerKm);
     const slow = kmhFromSecPerKm(zone.slowSecPerKm);
+    // The faster end first, in the order the Training tab prints a band.
+    const [first, second] = bandEnds(zone);
     marks.push({
       kmh: fast,
       slowKmh: slow,
       title: `${zone.name} pace`,
-      detail: `${clock(zone.slowSecPerKm)} to ${clock(zone.fastSecPerKm)} /km · ${clock(
-        secPerMileFromSecPerKm(zone.slowSecPerKm),
-      )} to ${clock(secPerMileFromSecPerKm(zone.fastSecPerKm))} /mi`,
+      detail: `${clock(first)} to ${clock(second)} /km · ${clock(
+        secPerMileFromSecPerKm(first),
+      )} to ${clock(secPerMileFromSecPerKm(second))} /mi`,
     });
   }
 
@@ -296,25 +287,185 @@ export function ownMarks(input: {
 export const midpoint = (mark: OwnMark): number =>
   mark.slowKmh === undefined ? mark.kmh : (mark.kmh + mark.slowKmh) / 2;
 
-/** The least distance between two labels on one side, in SVG units. */
-export const LABEL_GAP = 34;
+/** What a mark is. The drawing gives each kind its own color. */
+export type MarkKind = "car" | "record" | "treadmill" | "own";
 
-/** The y of the treadmill band's label, the middle of the band. */
-export const treadmillLabelY =
-  (y(treadmillBand.to) + y(treadmillBand.from)) / 2;
+/** One mark on the scale: a point, or a range between two speeds. */
+export interface ScaleMark extends OwnMark {
+  kind: MarkKind;
+}
 
 /**
- * Where the owner's labels sit, top to bottom, for marks sorted fastest
- * first. They are spread apart and end at the foot of the scale. The top
- * one stays under the treadmill band's label, which shares their side: a
- * stack of nine or more runs past the foot instead, and the frame grows
- * to hold it.
+ * Every mark the scale draws, fastest first: the car speeds, Bolt's peak,
+ * the records, the treadmill band, and the owner's own. One list, so a
+ * phone and a desktop draw the same marks in the same order.
  */
-export function ownLabelYs(marks: OwnMark[]): number[] {
-  return spread(
-    marks.map((mark) => y(midpoint(mark))),
-    LABEL_GAP,
-    geometry.bottom - 8,
-    treadmillLabelY + 32,
+export function scaleMarks(own: OwnMark[]): ScaleMark[] {
+  const marks: ScaleMark[] = [
+    ...cars.map((car) => ({
+      kind: "car" as const,
+      kmh: car.kmh,
+      title: `${car.name} · ${car.kmh} km/h`,
+      detail: `${Math.round(mph(car.kmh))} mph · ${paces(car.kmh)}`,
+    })),
+    { kind: "record", ...boltPeak },
+    ...records.map((record) => ({ kind: "record" as const, ...record })),
+    {
+      kind: "treadmill",
+      kmh: treadmillBand.to,
+      slowKmh: treadmillBand.from,
+      title: "Gym treadmill top speed",
+      detail: `${treadmillBand.from} to ${treadmillBand.to} km/h`,
+    },
+    ...own.map((mark) => ({ kind: "own" as const, ...mark })),
+  ];
+  return marks.sort((a, b) => midpoint(b) - midpoint(a));
+}
+
+/**
+ * Columns, in px from the left edge: km/h, min/km, the rail, min/mile, then
+ * the labels. The first four take 150 px, so a 320 px screen keeps a label
+ * column.
+ */
+export const columns = {
+  /** Right edge of the km/h numbers. */
+  kmh: 25,
+  /** Right edge of the min/km numbers. */
+  minKm: 64,
+  /** Left edge of the rail. */
+  rail: 73,
+  railWidth: 16,
+  /** Left edge of the min/mile numbers. */
+  mile: 98,
+  /** Left edge of the labels. */
+  label: 150,
+} as const;
+
+/** A label's two kinds of line: font size, weight, and line height in px. */
+export const labelText = {
+  title: { size: 12.5, weight: 700, line: 15 },
+  detail: { size: 11, weight: 400, line: 13.5 },
+} as const;
+
+/** The least room between two labels, in px. */
+export const LABEL_GAP = 9;
+
+/** The width of words drawn at a size and weight, in px. */
+export type Measure = (text: string, size: number, weight: number) => number;
+
+/** A date as dayLabel writes it, such as "Dec 5, 2026". */
+const DATE = /\b[A-Z][a-z]{2} \d{1,2}, \d{4}\b/g;
+/** Stands in for the spaces inside a date while the words are divided. */
+const HELD = "\u00a0";
+
+/**
+ * Break words into lines no wider than `width`. A line breaks at " · "
+ * first, then at a space. One word wider than the column keeps its line,
+ * and a date stays whole: its three words count as one.
+ */
+export function wrap(
+  text: string,
+  width: number,
+  measure: (text: string) => number,
+): string[] {
+  if (text === "") return [];
+  const plain = (words: string) => words.split(HELD).join(" ");
+  const wide = (words: string) => measure(plain(words));
+  const lines: string[] = [];
+  const held = text.replace(DATE, (date) => date.split(" ").join(HELD));
+  for (const part of held.split(" · ")) {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && wide(`${last} · ${part}`) <= width) {
+      lines[lines.length - 1] = `${last} · ${part}`;
+      continue;
+    }
+    let line = "";
+    for (const word of part.split(" ")) {
+      const next = line === "" ? word : `${line} ${word}`;
+      if (line !== "" && wide(next) > width) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    lines.push(line);
+  }
+  return lines.map(plain);
+}
+
+/** A mark with its label broken into lines and given a place. */
+export interface PlacedMark extends ScaleMark {
+  titleLines: string[];
+  detailLines: string[];
+  /** The y on the rail the label points at. */
+  y: number;
+  /** Top of the label. */
+  top: number;
+  /** Height of the label. */
+  height: number;
+}
+
+/** One drawing of the scale, for one width. */
+export interface ScaleLayout {
+  width: number;
+  height: number;
+  /** The widest a label's line may be. */
+  labelWidth: number;
+  axis: Axis;
+  marks: PlacedMark[];
+}
+
+/**
+ * Lay the scale out for a width. A narrow column wraps its labels onto more
+ * lines, and each section of the axis grows until its labels fit beside it.
+ * Each label sits level with its mark, and moves down, then back up, where
+ * marks crowd.
+ */
+export function layout(
+  marks: ScaleMark[],
+  width: number,
+  measure: Measure,
+): ScaleLayout {
+  // Four px spare: a browser draws a line a little wider than it measures.
+  const labelWidth = Math.max(80, width - columns.label - 4);
+  const { title, detail } = labelText;
+  const sized = marks.map((mark) => {
+    const titleLines = wrap(mark.title, labelWidth, (text) =>
+      measure(text, title.size, title.weight),
+    );
+    const detailLines = wrap(mark.detail, labelWidth, (text) =>
+      measure(text, detail.size, detail.weight),
+    );
+    const height =
+      titleLines.length * title.line + detailLines.length * detail.line + 1;
+    return { ...mark, titleLines, detailLines, height };
+  });
+
+  const need = (car: boolean) =>
+    sized
+      .filter((mark) => midpoint(mark) > geometry.runTop === car)
+      .reduce((sum, mark) => sum + mark.height + LABEL_GAP, 0);
+  const scale = axis(
+    Math.max(geometry.carHeight, Math.ceil(need(true))),
+    Math.max(geometry.runHeight, Math.ceil(need(false)) + 12),
   );
+  const height = scale.bottom + geometry.foot;
+
+  const placed: PlacedMark[] = [];
+  let floor = geometry.top - 14;
+  for (const mark of sized) {
+    const y = scale.y(midpoint(mark));
+    const top = Math.max(y - mark.height / 2, floor);
+    placed.push({ ...mark, y, top });
+    floor = top + mark.height + LABEL_GAP;
+  }
+  let ceiling = height - 4;
+  for (let i = placed.length - 1; i >= 0; i--) {
+    const mark = placed[i];
+    if (mark.top + mark.height > ceiling) mark.top = ceiling - mark.height;
+    ceiling = mark.top - LABEL_GAP;
+  }
+
+  return { width, height, labelWidth, axis: scale, marks: placed };
 }
