@@ -146,6 +146,33 @@ public sealed class SolverTests(ITestOutputHelper output)
         Assert.True(First(sensitivities, Factor.RaceMassKg).PerUnitSeconds > 0);
     }
 
+    /// <summary>
+    /// The Two at once field marks the current plan on both axes. On
+    /// 2027-01-01 a race weight of 68 kg sat under an axis that started at
+    /// 69 kg, and the mark was off the field.
+    /// </summary>
+    [Theory]
+    [InlineData(Factor.RaceMassKg, 68.0)]
+    [InlineData(Factor.RaceMassKg, 90.0)]
+    [InlineData(Factor.WeeklyHours, 0.0)]
+    [InlineData(Factor.WeeklyHours, 60.0)]
+    [InlineData(Factor.Compliance, 0.1)]
+    [InlineData(Factor.Months, 0.5)]
+    public void A_range_holds_the_scenarios_own_value(Factor factor, double value)
+    {
+        var (low, high) = Solver.Range(Context(), Base().With(factor, value), factor);
+
+        Assert.InRange(value, low, high);
+    }
+
+    [Fact]
+    public void A_scenario_with_no_race_weight_keeps_the_range_around_todays()
+    {
+        var range = Solver.Range(Context(mass: 79), Base() with { RaceMassKg = null }, Factor.RaceMassKg);
+
+        Assert.Equal((72, 83), range);
+    }
+
     [Fact]
     public void Elasticities_are_comparable_across_units()
     {

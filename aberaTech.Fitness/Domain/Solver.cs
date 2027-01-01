@@ -467,9 +467,14 @@ public static class Solver
             ? [Factor.WeeklyHours, Factor.Compliance, Factor.StrengthHours, Factor.Months]
             : [Factor.WeeklyHours, Factor.Compliance, Factor.RaceMassKg, Factor.StrengthHours, Factor.Months];
 
-    /// <summary>The plausible range a tornado swings a factor over.</summary>
-    public static (double Low, double High) Range(SolverContext context, Scenario scenario, Factor factor) =>
-        factor switch
+    /// <summary>
+    /// The plausible range a tornado swings a factor over, and the axis of the
+    /// two-factor field. It always holds the scenario's own value, so the
+    /// field can mark the plan.
+    /// </summary>
+    public static (double Low, double High) Range(SolverContext context, Scenario scenario, Factor factor)
+    {
+        (double Low, double High) plausible = factor switch
         {
             Factor.WeeklyHours => (
                 Math.Max(0.5, scenario.WeeklyHours * 0.5),
@@ -482,6 +487,13 @@ public static class Solver
             Factor.Months => (Math.Max(1, scenario.Months * 0.5), scenario.Months * 1.5),
             _ => throw new ArgumentOutOfRangeException(nameof(factor))
         };
+
+        // A scenario with no race weight has none to hold.
+        if (factor == Factor.RaceMassKg && scenario.RaceMassKg is null) return plausible;
+
+        var own = scenario[factor];
+        return (Math.Min(plausible.Low, own), Math.Max(plausible.High, own));
+    }
 
     private static double Smallest(Factor factor) => factor switch
     {
