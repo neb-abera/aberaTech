@@ -1,6 +1,7 @@
 /**
- * WCAG 2.2 contrast of one CSS color on another, for tests. A see-through
- * color is laid over the background first, as the eye sees it.
+ * WCAG contrast for tests that hold the theme's colors to a floor. One
+ * calculator, used by every unit test that measures a color pair.
+ * e2e/contrast.ts measures the pages as painted, in a browser.
  */
 
 /** `hsl(h, s%, l%)`, `hsla(...)` or `rgba(r, g, b, a)` to [r, g, b, a], 0..1. */
