@@ -178,12 +178,12 @@ public sealed class FeasibilityTests
     public void Altitude_makes_the_same_clock_time_a_harder_target()
     {
         var sea = Athlete() with { AltitudeMeters = 0 };
-        var elPaso = Athlete() with { AltitudeMeters = 1190 };
+        var mesa = Athlete() with { AltitudeMeters = 1200 };
 
         // Thin air slows aerobic races, so the same clock time asks for more
-        // fitness at El Paso than at sea level.
+        // fitness at altitude than at sea level.
         Assert.True(
-            Feasibility.Assess(elPaso, new GoalRequest(2 * Mile, 14 * 60, 18)).TargetVdot >
+            Feasibility.Assess(mesa, new GoalRequest(2 * Mile, 14 * 60, 18)).TargetVdot >
             Feasibility.Assess(sea, new GoalRequest(2 * Mile, 14 * 60, 18)).TargetVdot);
     }
 }

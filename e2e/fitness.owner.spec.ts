@@ -565,14 +565,14 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   const name = `E2E weight ${info.project.name}`;
   await importRun(page, name, iso(3));
 
-  // A goal weight and two weigh-ins three weeks apart: 79.4 kg, then 78.0 kg.
+  // A goal weight and two weigh-ins three weeks apart: 80.5 kg, then 79.2 kg.
   const patched = await page.request.patch("/api/fitness/settings", {
-    data: { goalWeightKg: 74.84 },
+    data: { goalWeightKg: 71.67 },
   });
   expect(patched.status()).toBe(204);
   for (const [date, weightKg] of [
-    [began, 79.38],
-    [iso(0), 78.02],
+    [began, 80.5],
+    [iso(0), 79.2],
   ] as const) {
     const logged = await page.request.post("/api/fitness/body-metrics", {
       data: { date, weightKg, bodyFatPercent: null },
@@ -593,13 +593,13 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   await page.getByRole("button", { name: "Weight plan", exact: true }).click();
   const card = page.getByRole("region", { name: "Weight plan" });
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await expect(card).toContainText("stops at 74.8 kg");
+  await expect(card).toContainText("stops at 71.7 kg");
 
   await card.getByLabel("Loss (kg a week)").fill("0.68");
   await card.getByLabel("Began").fill(began);
   await card.getByRole("button", { name: "Save weight plan" }).click();
   await expect(card.getByRole("alert")).toContainText(
-    `Saved. 0.68 kg a week from ${began} to 74.8 kg.`,
+    `Saved. 0.68 kg a week from ${began} to 71.7 kg.`,
   );
 
   // The goal page reads the goals again, and its forecast follows the plan.
@@ -633,14 +633,14 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   });
   const row = trends.getByRole("button", { name: /^Weight/ });
   await expect(row).toContainText(
-    /Trend [\d.]+ kg, 74\.8 kg about \d+ \w+( \d{4})? at [\d.]+ kg a week/,
+    /Trend [\d.]+ kg, 71\.7 kg about \d+ \w+( \d{4})? at [\d.]+ kg a week/,
     { timeout: 15_000 },
   );
   await row.click();
   await expect(
-    trends.getByRole("img", { name: /three paths to 74\.8 kg$/ }),
+    trends.getByRole("img", { name: /three paths to 71\.7 kg$/ }),
   ).toBeVisible();
-  const rates = trends.getByRole("table", { name: "When 74.8 kg is reached" });
+  const rates = trends.getByRole("table", { name: "When 71.7 kg is reached" });
   await expect(rates.getByRole("row")).toHaveCount(4);
   await expect(rates.getByRole("row", { name: /^Expected/ })).toContainText(
     `${day} ${month} ${year}`,
@@ -661,7 +661,7 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     .getByRole("button", { name: /^Weight/ })
     .tap({ timeout: 15_000 });
   // Until the row has slid open, the next row covers the middle of the chart.
-  const chart = touched.getByRole("img", { name: /three paths to 74\.8 kg$/ });
+  const chart = touched.getByRole("img", { name: /three paths to 71\.7 kg$/ });
   await expect(
     chart.locator('xpath=ancestor::*[contains(@class, "MuiCollapse-root")][1]'),
   ).toHaveClass(/MuiCollapse-entered/);
@@ -703,7 +703,7 @@ test("the calories line reads Lose It's days against the budget and a measured r
   const posted = await page.request.post("/api/devbox/loseit", {
     headers: { Authorization: "Bearer development-heartbeat-token" },
     data: {
-      profile: `Name,Value\nStart Date,${slashed(8)}\nGoal Weight,165`,
+      profile: `Name,Value\nStart Date,${slashed(8)}\nGoal Weight,158`,
       dailyCalories: [
         "Date,Food cals,Exercise cals,Budget cals,EER",
         ...[8, 7, 6, 5, 4, 3, 2].map(
@@ -1011,7 +1011,7 @@ test("the Training tab opens on today's run and the week, with no taps", async (
     .getByRole("button", { name: "Rules, sources, and arithmetic" })
     .click();
   await expect(
-    plan.getByText(/3,600 ÷ 366 ÷ 1\.045 = 9\.4 km\/h/),
+    plan.getByText(/3,600 ÷ \d+ ÷ 1\.045 = [\d.]+ km\/h/),
   ).toBeVisible();
   await expect(plan.getByText(/Q1, Q2, and Q3/)).toBeVisible();
 
@@ -1063,9 +1063,9 @@ async function elevenOwnMarks(page: Page) {
       {
         kind: "aet",
         activityId: "e2e-aet",
-        date: "2026-04-06",
-        secPerKm: 434,
-        averageHr: 149,
+        date: "2026-05-11",
+        secPerKm: 440,
+        averageHr: 146,
         driftPercent: 2,
         indoor: true,
         evidence: "",
@@ -1074,10 +1074,10 @@ async function elevenOwnMarks(page: Page) {
     summary.efforts = [300, 310, 313].map((secPerKm, i) => ({
       id: null,
       kind: "Race",
-      date: `2026-1${i}-03`,
+      date: `2026-1${i}-05`,
       name:
         i === 2
-          ? "5 mile time trial, Hains Point certified course"
+          ? "5 mile time trial, Hinds Point certified course"
           : `E2E effort ${i}`,
       distanceMeters: 5000,
       seconds: secPerKm * 5,
@@ -1214,7 +1214,7 @@ test("the Pace scale opens whole on a 393 px phone, with eleven marks of his own
     scale.locator("text", { hasText: "Lactate" }).first(),
   ).toBeVisible({ timeout: 15_000 });
   await expect(
-    scale.locator("text", { hasText: "Hains" }).first(),
+    scale.locator("text", { hasText: "Hinds" }).first(),
   ).toBeVisible();
 
   expect(await scaleGeometry(scale)).toEqual({
@@ -1257,7 +1257,7 @@ test("no leader line touches a pace per mile number on the Pace scale, and the p
     );
     const scale = page.locator('svg[aria-label^="Running pace scale"]');
     await expect(
-      scale.locator("text", { hasText: "Hains" }).first(),
+      scale.locator("text", { hasText: "Hinds" }).first(),
     ).toBeVisible({ timeout: 15_000 });
 
     const boxes = await scale.evaluate((svg) => {
@@ -1459,7 +1459,7 @@ for (const family of ["Liberation Sans", "Liberation Mono"]) {
     await page.goto("/fitness?tab=calculators&open=scale");
     const scale = page.locator('svg[aria-label^="Running pace scale"]');
     await expect(
-      scale.locator("text", { hasText: "Hains" }).first(),
+      scale.locator("text", { hasText: "Hinds" }).first(),
     ).toBeVisible({ timeout: 15_000 });
     // The page is drawn in the font asked for.
     expect(
@@ -1514,9 +1514,9 @@ for (const family of ["Liberation Sans", "Liberation Mono"]) {
       // The four lines his iPhone drew: three of the title, one of the pace.
       const fiveMile = labels.find((label) => label.title.startsWith("5 mile"));
       expect(fiveMile?.lines.slice(0, 3)).toEqual([
-        "5 mile time trial, Hains",
+        "5 mile time trial, Hinds",
         "Point certified course,",
-        "Dec 3, 2026",
+        "Dec 5, 2026",
       ]);
       expect(fiveMile?.lines).toHaveLength(4);
     }
@@ -1531,7 +1531,7 @@ test("a band on the Pace scale reads faster end first", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/fitness?tab=calculators&open=scale");
   const scale = page.locator('svg[aria-label^="Running pace scale"]');
-  await expect(scale.locator("text", { hasText: "Hains" }).first()).toBeVisible(
+  await expect(scale.locator("text", { hasText: "Hinds" }).first()).toBeVisible(
     { timeout: 15_000 },
   );
   const words = await scale.evaluate((svg) =>
@@ -1619,7 +1619,7 @@ test("the Pace scale fits a phone turned sideways, 852 px wide", async ({
   await page.setViewportSize({ width: 852, height: 393 });
   await page.goto("/fitness?tab=calculators&open=scale");
   const scale = page.locator('svg[aria-label^="Running pace scale"]');
-  await expect(scale.locator("text", { hasText: "Hains" }).first()).toBeVisible(
+  await expect(scale.locator("text", { hasText: "Hinds" }).first()).toBeVisible(
     { timeout: 15_000 },
   );
   expect(await scaleGeometry(scale)).toEqual({
@@ -2470,10 +2470,10 @@ test("the pace calculator compares a what-if race with now and resets", async ({
 });
 
 test("a long race name stays inside the pace scale", async ({ page }) => {
-  // On 14 Dec 2026 "Hains Point certified course, Dec 3, 2026" ran past the
-  // scale's edge. A label now wraps inside its column, so the name is read
-  // from the mark and may span several lines.
-  const name = `Hains Point certified course e2e ${Date.now()}`;
+  // On 14 Dec 2026 a race name 41 characters long ran past the scale's
+  // edge. A label now wraps inside its column, so the name is read from
+  // the mark and may span several lines.
+  const name = `Riverside loop certified course e2e ${Date.now()}`;
   const day = new Date().toISOString().slice(0, 10);
   await page.goto("/fitness?tab=calculators");
   const entered = await page.request.post("/api/fitness/races", {
@@ -2481,7 +2481,7 @@ test("a long race name stays inside the pace scale", async ({ page }) => {
       date: day,
       name,
       distanceMeters: 8046.72,
-      seconds: 41 * 60 + 31,
+      seconds: 37 * 60 + 30,
       altitudeMeters: null,
     },
   });

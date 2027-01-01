@@ -36,12 +36,12 @@ public sealed class GoalEndpointTests : IDisposable
             database.AftResults.Add(new AftResult
             {
                 Id = Guid.NewGuid(),
-                Date = new LocalDate(2026, 4, 3),
-                DeadliftKg = 300 / BodyMass.PoundsPerKg,
-                HandReleasePushUps = 44,
-                SprintDragCarrySeconds = 104,
-                PlankSeconds = 120,
-                TwoMileSeconds = 16 * 60 + 49
+                Date = new LocalDate(2026, 4, 17),
+                DeadliftKg = 280 / BodyMass.PoundsPerKg,
+                HandReleasePushUps = 40,
+                SprintDragCarrySeconds = 110,
+                PlankSeconds = 130,
+                TwoMileSeconds = 16 * 60 + 30
             });
 
             // A lift the workbook does not track: it must not surface.
@@ -167,26 +167,26 @@ public sealed class GoalEndpointTests : IDisposable
     {
         using var app = App();
 
-        // The card alone, so today's total is the card's: 91 + 87 + 93 + 74 + 83.
+        // The card alone, so today's total is the card's: 87 + 83 + 88 + 77 + 85.
         await app.SeedAsync(database =>
         {
-            database.Settings.Add(new AthleteSettings { Id = 1, BirthYear = 1992, Female = false, StartVdot = 35.4, ReferenceHr = 152 });
+            database.Settings.Add(new AthleteSettings { Id = 1, BirthYear = 1992, Female = false, StartVdot = 36.4, ReferenceHr = 150 });
             database.AftResults.Add(new AftResult
             {
                 Id = Guid.NewGuid(),
-                Date = new LocalDate(2026, 4, 3),
-                DeadliftKg = 300 / BodyMass.PoundsPerKg,
-                HandReleasePushUps = 44,
-                SprintDragCarrySeconds = 104,
-                PlankSeconds = 120,
-                TwoMileSeconds = 16 * 60 + 49
+                Date = new LocalDate(2026, 4, 17),
+                DeadliftKg = 280 / BodyMass.PoundsPerKg,
+                HandReleasePushUps = 40,
+                SprintDragCarrySeconds = 110,
+                PlankSeconds = 130,
+                TwoMileSeconds = 16 * 60 + 30
             });
             return Task.CompletedTask;
         });
         var goals = await GoalsAsync(app);
 
         var aft = goals.GetProperty("sections").EnumerateArray().Single(s => s.GetProperty("test").GetString() == "aft");
-        Assert.Equal(428, aft.GetProperty("pointsNow").GetInt32());
+        Assert.Equal(420, aft.GetProperty("pointsNow").GetInt32());
         Assert.Equal(500, aft.GetProperty("pointsGoal").GetInt32());
         Assert.Equal(500, aft.GetProperty("pointsMax").GetInt32());
 
@@ -342,8 +342,8 @@ public sealed class GoalEndpointTests : IDisposable
     [Fact]
     public async Task A_timed_race_at_a_goals_distance_is_measured_and_other_distances_stay_modeled()
     {
-        // On 2026-12-03 a 5-mile time trial entered on the Log tab showed on
-        // the Goals tab as "41:16 modeled", as if he had never run it.
+        // A 5-mile time trial entered on the Log tab once showed on the Goals
+        // tab as a modeled time, as if it had never been run.
         using var app = App();
         await SeedAsync(app);
         var client = app.Factory.CreateClient();

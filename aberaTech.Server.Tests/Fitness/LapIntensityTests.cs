@@ -77,13 +77,13 @@ public sealed class LapIntensityTests
     [Fact]
     public void The_test_step_keeps_the_watch_time_on_a_measured_course()
     {
-        // Hains Point, 2026-12-03: the certified 5 miles read 4.91 on GPS
-        // in 41:31. The time stands as the watch kept it.
-        var step = new TestSpan(1, 1, 2491, 4.91 * Mile, 170);
+        // A certified 5 miles reads 4.93 on GPS in 37:30. The time stands as
+        // the watch kept it.
+        var step = new TestSpan(1, 1, 2250, 4.93 * Mile, 170);
 
         var (seconds, reason) = Efforts.TimeForStep(5 * Mile, step);
 
-        Assert.Equal(2491, seconds);
+        Assert.Equal(2250, seconds);
         Assert.Contains("between the warm-up and the cool-down", reason);
     }
 
@@ -96,7 +96,7 @@ public sealed class LapIntensityTests
         Assert.Contains("press lap at the finish", reason);
     }
 
-    private static readonly AthleteSettings Row = new() { Id = 1, StartVdot = 38, ReferenceHr = 158, LtHr = 174 };
+    private static readonly AthleteSettings Row = new() { Id = 1, StartVdot = 43, ReferenceHr = 150, LtHr = 172 };
 
     private static Activity Run(string name, double seconds, double meters, params (string? Intensity, double Seconds, double Meters)[] laps)
     {
@@ -136,17 +136,17 @@ public sealed class LapIntensityTests
     [Fact]
     public void A_time_trial_workout_is_read_from_its_test_step_without_a_second_save()
     {
-        // 15 min warm-up, the 5 miles in 41:31 at 4.91 by GPS, 10 min cool-down:
+        // 15 min warm-up, the 5 miles in 37:30 at 4.93 by GPS, 10 min cool-down:
         // 7.5 miles in one recording. Before, this run was skipped with "save
         // the warm-up as its own run".
-        var run = Run("5 mile time trial", 900 + 2491 + 600, 12_100,
-            ("warmup", 900, 2400), ("active", 2491, 4.91 * Mile), ("cooldown", 600, 1800));
+        var run = Run("5 mile time trial", 900 + 2250 + 600, 12_100,
+            ("warmup", 900, 2400), ("active", 2250, 4.93 * Mile), ("cooldown", 600, 1800));
 
         var history = Resolve(run);
 
         var effort = Assert.Single(history.Efforts!, e => e.Kind == EffortKind.Recording);
         Assert.Equal(5 * Mile, effort.DistanceMeters, 3);
-        Assert.Equal(2491, effort.Seconds);
+        Assert.Equal(2250, effort.Seconds);
         Assert.Empty(history.Skipped!);
     }
 
@@ -195,7 +195,7 @@ public sealed class LapIntensityTests
         Assert.Equal(159, part.AverageHr);
         Assert.Equal(4, part.Laps.Count);
 
-        var test = Assert.Single(FieldTests.Detect([run], new HeartRateBands(AetHr: 158, LtHr: 174), 38));
+        var test = Assert.Single(FieldTests.Detect([run], new HeartRateBands(AetHr: 156, LtHr: 172), 43));
         Assert.Equal(FieldTests.AetKind, test.Kind);
         Assert.Equal(159, test.AverageHr);
     }

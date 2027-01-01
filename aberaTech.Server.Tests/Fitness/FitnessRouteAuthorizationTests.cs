@@ -610,10 +610,10 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         var before = (await SummaryAsync(owner)).GetProperty("efforts").EnumerateArray()
             .Single(e => e.GetProperty("date").GetString() == Day(-30));
 
-        // Lived at 1,186 m when the AFT 30 days ago was run, at sea level from 10 days ago.
-        using var high = await owner.PostAsJsonAsync("/api/fitness/places", new { since = Day(-60), place = "El Paso", altitudeMeters = 1186.0 });
-        using var low = await owner.PostAsJsonAsync("/api/fitness/places", new { since = Day(-10), place = "Washington", altitudeMeters = 15.0 });
-        using var twice = await owner.PostAsJsonAsync("/api/fitness/places", new { since = Day(-10), place = "Again", altitudeMeters = 15.0 });
+        // Lived at 1,200 m when the AFT 30 days ago was run, at sea level from 10 days ago.
+        using var high = await owner.PostAsJsonAsync("/api/fitness/places", new { since = Day(-60), place = "Mesa", altitudeMeters = 1200.0 });
+        using var low = await owner.PostAsJsonAsync("/api/fitness/places", new { since = Day(-10), place = "Harbor", altitudeMeters = 10.0 });
+        using var twice = await owner.PostAsJsonAsync("/api/fitness/places", new { since = Day(-10), place = "Again", altitudeMeters = 10.0 });
         var summary = await SummaryAsync(owner);
         var after = summary.GetProperty("efforts").EnumerateArray()
             .Single(e => e.GetProperty("date").GetString() == Day(-30));
@@ -621,12 +621,12 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, high.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, low.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, twice.StatusCode);
-        Assert.Equal(1186, after.GetProperty("altitudeMeters").GetDouble());
+        Assert.Equal(1200, after.GetProperty("altitudeMeters").GetDouble());
         Assert.True(after.GetProperty("vdot").GetDouble() > before.GetProperty("vdot").GetDouble());
         // The times shown are for where the athlete is today.
-        Assert.Equal(15, summary.GetProperty("settings").GetProperty("homeAltitudeMeters").GetDouble());
+        Assert.Equal(10, summary.GetProperty("settings").GetProperty("homeAltitudeMeters").GetDouble());
         var current = summary.GetProperty("places").EnumerateArray().Single(p => p.GetProperty("current").GetBoolean());
-        Assert.Equal("Washington", current.GetProperty("place").GetString());
+        Assert.Equal("Harbor", current.GetProperty("place").GetString());
     }
 
     [Fact]
@@ -636,7 +636,7 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
 
         // Two cards, each saving its own field from its own copy of the page.
         using var hours = await owner.PatchAsJsonAsync("/api/fitness/settings", new { availableHoursPerWeek = 9 });
-        using var weight = await owner.PatchAsJsonAsync("/api/fitness/settings", new { goalWeightKg = 74.8 });
+        using var weight = await owner.PatchAsJsonAsync("/api/fitness/settings", new { goalWeightKg = 71.7 });
         using var cleared = await owner.PatchAsJsonAsync("/api/fitness/settings", new { sustainedWeeklyHours = (double?)null });
         using var unknown = await owner.PatchAsJsonAsync("/api/fitness/settings", new { notASetting = 1 });
         using var wrongType = await owner.PatchAsJsonAsync("/api/fitness/settings", new { birthYear = "nineteen" });
@@ -650,7 +650,7 @@ public sealed class FitnessRouteAuthorizationTests : IAsyncLifetime
         using var scope = _app.Factory.Services.CreateScope();
         var settings = await scope.ServiceProvider.GetRequiredService<FitnessDbContext>().Settings.SingleAsync();
         Assert.Equal(9, settings.AvailableHoursPerWeek);
-        Assert.Equal(74.8, settings.GoalWeightKg);
+        Assert.Equal(71.7, settings.GoalWeightKg);
         Assert.Null(settings.SustainedWeeklyHours);
         // Untouched by any of the three.
         Assert.Equal(1992, settings.BirthYear);

@@ -87,8 +87,8 @@ describe("wrap", () => {
 
   it("breaks at spaces when one part is still too wide", () => {
     expect(
-      wrap("5 mile time trial, Hains Point certified course", 200, letters),
-    ).toEqual(["5 mile time trial,", "Hains Point", "certified course"]);
+      wrap("5 mile time trial, Hinds Point certified course", 200, letters),
+    ).toEqual(["5 mile time trial,", "Hinds Point", "certified course"]);
   });
 
   it("keeps a word wider than the column on its own line", () => {
@@ -103,23 +103,23 @@ describe("wrap", () => {
     expect(wrap("", 100, letters)).toEqual([]);
   });
 
-  // On 2026-12-31 his iPhone drew "Point certified course, Dec" over
-  // "3, 2026", and "Aerobic threshold, Apr 6," over "2026".
+  // On 2026-12-31 his iPhone split two dates. One label ended a line with
+  // "Dec" and began the next with the day. Another left the year alone.
   it("keeps a date whole when its line breaks", () => {
-    expect(wrap("Aerobic threshold, Apr 6, 2026", 240, letters)).toEqual([
+    expect(wrap("Aerobic threshold, May 9, 2026", 240, letters)).toEqual([
       "Aerobic threshold,",
-      "Apr 6, 2026",
+      "May 9, 2026",
     ]);
     expect(
       wrap(
-        "5 mile time trial, Hains Point certified course, Dec 3, 2026",
+        "5 mile time trial, Hinds Point certified course, Dec 5, 2026",
         280,
         letters,
       ),
     ).toEqual([
-      "5 mile time trial, Hains",
+      "5 mile time trial, Hinds",
       "Point certified course,",
-      "Dec 3, 2026",
+      "Dec 5, 2026",
     ]);
   });
 
@@ -133,10 +133,10 @@ describe("wrap", () => {
 /** Ten marks shaped like his: six paces, two thresholds, two efforts. */
 const ten: OwnMark[] = [
   { kmh: 21.2, title: "Fast reps pace", detail: "2:50 /km · 4:33 /mi" },
-  { kmh: 12, title: "5 km race, Dec 3, 2026", detail: "5:00 /km · 8:03 /mi" },
+  { kmh: 12, title: "5 km race, Dec 5, 2026", detail: "5:00 /km · 8:03 /mi" },
   {
     kmh: 11.6,
-    title: "5 mile time trial, Hains Point certified course, Nov 3, 2026",
+    title: "5 mile time trial, Hinds Point certified course, Nov 5, 2026",
     detail: "5:10 /km · 8:19 /mi",
   },
   { kmh: 11.4, title: "Rep pace", detail: "5:16 /km · 8:28 /mi" },
@@ -156,7 +156,7 @@ const ten: OwnMark[] = [
   },
   {
     kmh: 8.3,
-    title: "Aerobic threshold test, Apr 6, 2026",
+    title: "Aerobic threshold test, May 9, 2026",
     detail: "7:14 /km · 11:38 /mi at 149 bpm",
   },
 ];
