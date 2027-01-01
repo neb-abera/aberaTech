@@ -28,6 +28,7 @@ import {
   parseRaceTime,
   RACE_DISTANCES,
 } from "./raceDistances";
+import { stackedTable } from "./stackedTable";
 import UnitField from "./UnitField";
 
 const KIND_LABEL: Record<EffortInfo["kind"], string> = {
@@ -35,6 +36,20 @@ const KIND_LABEL: Record<EffortInfo["kind"], string> = {
   Entered: "Entered",
   Aft2Mile: "AFT",
 };
+
+/**
+ * Seven columns need 640 px. On 2027-01-01 an iPhone showed Date and Test, and
+ * kept the other four columns and the remove button behind a sideways swipe.
+ * The shares hold "1:45:30", "1,186 m", and "at least 38.0" on one line.
+ */
+const RACE_TABLE = stackedTable(2, [
+  [
+    [3, 32.5],
+    [4, 18.5],
+    [5, 20],
+    [6, 29],
+  ],
+]);
 
 /**
  * Every race, time trial, and AFT 2-mile the model reads, scored at the
@@ -149,8 +164,8 @@ export default function EffortsCard({
         </Typography>
 
         {efforts.length > 0 && (
-          <Box sx={{ overflowX: "auto", mb: 2 }}>
-            <Table size="small" sx={{ minWidth: 640 }}>
+          <Box sx={{ containerType: "inline-size", mb: 2 }}>
+            <Table size="small" sx={RACE_TABLE}>
               <TableHead>
                 <TableRow>
                   <TableCell>Date</TableCell>
@@ -170,7 +185,8 @@ export default function EffortsCard({
                       <Stack
                         direction="row"
                         spacing={1}
-                        sx={{ alignItems: "center" }}
+                        useFlexGap
+                        sx={{ alignItems: "center", flexWrap: "wrap" }}
                       >
                         <span>{effort.name}</span>
                         <Chip size="small" label={KIND_LABEL[effort.kind]} />

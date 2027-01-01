@@ -281,6 +281,26 @@ export default function FitnessPanel() {
     setGoalsVersion((v) => v + 1);
   };
 
+  // A page left open reads again when it is shown again. On 2027-01-01 a
+  // Training page in a second tab kept the old VDOT after a race was entered
+  // in the first. The plan on screen stays until the new one arrives.
+  const signedIn = me?.signedIn === true;
+  React.useEffect(() => {
+    if (!signedIn) return;
+    const onShow = () => {
+      if (document.visibilityState !== "visible") return;
+      reloadSummary();
+      setGoalsVersion((v) => v + 1);
+      fetchRunPlan().then((next) =>
+        setPlan((had) =>
+          next.status === "failed" && had.status === "ready" ? had : next,
+        ),
+      );
+    };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, [signedIn, reloadSummary]);
+
   React.useEffect(() => {
     setVisited((seen) => (seen.has(tab) ? seen : new Set(seen).add(tab)));
   }, [tab]);

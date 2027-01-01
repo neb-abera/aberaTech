@@ -521,7 +521,12 @@ test("the goals hold still while the filed predictions load, and a failed read s
   expect(spill).toBeLessThanOrEqual(0);
 });
 
-async function importRun(page: Page, name: string, date: string) {
+async function importRun(
+  page: Page,
+  name: string,
+  date: string,
+  sport = "Running",
+) {
   await page.goto("/fitness?tab=data&open=intake");
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Choose files" }).click();
@@ -531,7 +536,7 @@ async function importRun(page: Page, name: string, date: string) {
     buffer: Buffer.from(
       [
         "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
-        `Running,${date} 05:12:00,${name},5.00,00:31:20,150,160`,
+        `${sport},${date} 05:12:00,${name},5.00,00:31:20,150,160`,
       ].join("\n"),
     ),
   });
@@ -550,6 +555,186 @@ async function removeRun(page: Page, name: string, date: string) {
   await remove.click();
   await expect(remove).toHaveCount(0);
 }
+
+// On 2027-01-01, on an iPhone, the race table kept its remove button past
+// the right edge until a sideways swipe, and a fitness page left open in a
+// second tab kept its old numbers after a race was entered in the first.
+test("a row's remove button is in view on a phone, and a page shown again rereads its numbers", async ({
+  page,
+  context,
+}, testInfo) => {
+  const name = `e2e in view ${Date.now()}`;
+  const day = "2025-01-04";
+  const removeRace = page.getByRole("button", {
+    name: `Remove ${name} of ${day}`,
+  });
+  /** How far the button and its table are outside the screen, and what a tap on the button hits. */
+  const inView = (button: Locator) =>
+    button.evaluate((el) => {
+      // Up and down only, clear of the app bar. A sideways scroll would hide
+      // the defect.
+      const at = el.getBoundingClientRect();
+      window.scrollBy({
+        top: at.top - window.innerHeight / 2,
+        behavior: "instant",
+      });
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      const cells = [
+        ...(el.closest("table")?.querySelectorAll("th, td") ?? []),
+      ];
+      let scrolled = 0;
+      for (let up = el.parentElement; up; up = up.parentElement) {
+        scrolled += up.scrollLeft;
+      }
+      return {
+        pastRight: Math.max(0, Math.round(box.right - window.innerWidth)),
+        pastLeft: Math.max(0, Math.round(-box.left)),
+        scrolled,
+        tapLands: hit !== null && el.contains(hit),
+        cellsPast: cells.filter((cell) => {
+          const at = cell.getBoundingClientRect();
+          return at.left < 0 || at.right > window.innerWidth;
+        }).length,
+      };
+    });
+  const seen = {
+    pastRight: 0,
+    pastLeft: 0,
+    scrolled: 0,
+    tapLands: true,
+    cellsPast: 0,
+  };
+
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.goto("/fitness?tab=data&open=efforts");
+  await page.getByLabel("Time (m:ss or h:mm:ss)").fill("59:00");
+  await page.getByLabel("Date run").fill(day);
+  await page.getByLabel("Name (optional)").fill(name);
+  await page.getByRole("button", { name: "Enter race" }).click();
+  await expect(removeRace).toBeVisible({ timeout: 15_000 });
+  // The owner's first look is the table at its left edge.
+  await page
+    .getByRole("table")
+    .filter({ has: removeRace })
+    .evaluate((table) => {
+      (table.parentElement as HTMLElement).scrollLeft = 0;
+    });
+  expect(await inView(removeRace)).toEqual(seen);
+
+  // A second tab, open before the race is removed, follows it once shown.
+  const second = await context.newPage();
+  await second.goto("/fitness?tab=data&open=efforts");
+  const there = second.getByRole("row").filter({ hasText: name });
+  await expect(there).toBeVisible({ timeout: 15_000 });
+
+  await removeRace.click();
+  await expect(removeRace).toHaveCount(0);
+  await expect(there).toBeVisible();
+  await second.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(there).toHaveCount(0, { timeout: 15_000 });
+  await second.close();
+
+  // A second run with the same start is not imported, so each engine has its
+  // own day, and a retry finds the run by the same name.
+  const engine = testInfo.project.name;
+  const run = `e2e in view run ${engine}`;
+  const runDay = `2025-02-0${1 + ["owner-chromium", "owner-firefox", "owner-webkit"].indexOf(engine)}`;
+  await importRun(page, run, runDay);
+  const removeActivity = page.getByRole("button", {
+    name: `Remove ${run} of ${runDay}`,
+  });
+  await expect(removeActivity).toBeVisible({ timeout: 15_000 });
+  await page
+    .getByRole("table")
+    .filter({ has: removeActivity })
+    .evaluate((table) => {
+      (table.parentElement as HTMLElement).scrollLeft = 0;
+    });
+  expect(await inView(removeActivity)).toEqual(seen);
+  await removeRun(page, run, runDay);
+
+  // A ruck's load box keeps the width of its number, and starts its column.
+  const ruck = `e2e in view ruck ${engine}`;
+  const ruckDay = runDay.replace("2025-02", "2025-03");
+  await importRun(page, ruck, ruckDay, "Rucking");
+  const load = page.getByLabel(`Load for ${ruck} of ${ruckDay}`);
+  await expect(load).toBeVisible({ timeout: 15_000 });
+  const box = await load.evaluate((el) => {
+    const cell = el.closest("td") as HTMLElement;
+    const start =
+      cell.getBoundingClientRect().left +
+      Number.parseFloat(getComputedStyle(cell).paddingLeft);
+    return {
+      width: el.clientWidth,
+      indent: Math.round(el.getBoundingClientRect().left - start),
+    };
+  });
+  await removeRun(page, ruck, ruckDay);
+  expect(box).toEqual({ width: 48, indent: 0 });
+});
+
+// On 2027-01-01 an iPhone drew the end of "Goals tab week: 7 h run, 0 h
+// strength" under the menu's arrow, and both lines of "Lock this prediction"
+// across the button's border.
+test("the forecast's week menu and lock button hold their words on a phone", async ({
+  page,
+}) => {
+  const name = `e2e words fit ${Date.now()}`;
+  const day = "2025-01-06";
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.goto("/fitness?tab=data&open=efforts");
+  await page.getByLabel("Time (m:ss or h:mm:ss)").fill("59:00");
+  await page.getByLabel("Date run").fill(day);
+  await page.getByLabel("Name (optional)").fill(name);
+  await page.getByRole("button", { name: "Enter race" }).click();
+  const removeRace = page.getByRole("button", {
+    name: `Remove ${name} of ${day}`,
+  });
+  await expect(removeRace).toBeVisible({ timeout: 15_000 });
+
+  /** How far the words run past the room their box leaves them, in px. */
+  const overrun = (box: Locator) =>
+    box.evaluate((el) => {
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      const text = words.getBoundingClientRect();
+      const outer = el.getBoundingClientRect();
+      const arrow = el.parentElement?.querySelector("svg");
+      const right = arrow?.getBoundingClientRect().left ?? outer.right;
+      const past = (by: number) => Math.max(0, Math.round(by));
+      return {
+        sideways: past(text.right - right),
+        up: past(outer.top - text.top),
+        down: past(text.bottom - outer.bottom),
+      };
+    });
+  const held = { sideways: 0, up: 0, down: 0 };
+
+  await page.goto("/fitness?tab=calculators&open=projection");
+  const week = page.getByRole("combobox", { name: "Start from" });
+  await expect(week).toBeVisible({ timeout: 15_000 });
+  await week.click();
+  const options = page.getByRole("option");
+  const labels = await options.allTextContents();
+  const longest = labels.reduce((a, b) => (b.length > a.length ? b : a));
+  await options.filter({ hasText: longest }).click();
+  await expect(week).toHaveText(longest);
+  expect.soft(await overrun(week), "week menu").toEqual(held);
+
+  const lock = page.getByRole("button", { name: "Lock this prediction" });
+  await expect(lock).toBeVisible({ timeout: 15_000 });
+  expect.soft(await overrun(lock), "lock button").toEqual(held);
+
+  await page.goto("/fitness?tab=data&open=efforts");
+  await removeRace.click();
+  await expect(removeRace).toHaveCount(0);
+});
 
 // The weight plan is an input on the bodyweight goal page. The Bodyweight
 // forecast reads it with the weigh-ins since it began, and shows its

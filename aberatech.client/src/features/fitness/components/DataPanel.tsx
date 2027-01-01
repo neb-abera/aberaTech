@@ -40,7 +40,22 @@ import FbiEntry from "./FbiEntry";
 import LoadField from "./LoadField";
 import ProfileCard from "./ProfileCard";
 import RestingRateCard from "./RestingRateCard";
+import { stackedTable } from "./stackedTable";
 import UnitField from "./UnitField";
+
+/** Nine columns. A phone cut them off at the screen's edge. */
+const ACTIVITY_TABLE = stackedTable(3, [
+  [
+    [2, 30],
+    [4, 35],
+    [5, 35],
+  ],
+  [
+    [6, 30],
+    [7, 35],
+    [8, 35],
+  ],
+]);
 
 /**
  * The pipes: file uploads for the zero-cost paths, the Hevy API button when a
@@ -181,11 +196,8 @@ export default function DataPanel({
                 : `${total} in total.`}
           </Typography>
           {activities.length === 0 ? null : (
-            /* Seven columns do not fit a phone. Without this the Card clipped
-               them at the screen edge. Time, Avg HR, and Source were simply
-               gone, with nothing to scroll. */
-            <TableContainer sx={{ overflowX: "auto" }}>
-              <Table size="small" sx={{ minWidth: 560 }}>
+            <TableContainer sx={{ containerType: "inline-size" }}>
+              <Table size="small" sx={ACTIVITY_TABLE}>
                 <TableHead>
                   <TableRow>
                     <TableCell>When</TableCell>
