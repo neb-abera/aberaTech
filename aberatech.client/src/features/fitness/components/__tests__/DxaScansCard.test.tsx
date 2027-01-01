@@ -27,11 +27,11 @@ function json(body: unknown, status = 200): Response {
 }
 
 const calibrated = {
-  scans: [{ id: "scan-1", date: "2026-12-16", bodyFatPercent: 22.4 }],
+  scans: [{ id: "scan-1", date: "2026-12-12", bodyFatPercent: 22.4 }],
   offset: {
-    scanDate: "2026-12-16",
+    scanDate: "2026-12-12",
     dxaPercent: 22.4,
-    scaleDate: "2026-12-16",
+    scaleDate: "2026-12-12",
     scalePercent: 19.1,
     points: 3.3,
   },
@@ -45,9 +45,9 @@ describe("DxaScansCard", () => {
     expect(
       (await screen.findByTestId("body-fat-offset")).textContent,
     ).toContain(
-      "Offset +3.3 points: DXA 22.4% on 2026-12-16 minus the scale's 19.1% on 2026-12-16.",
+      "Offset +3.3 points: DXA 22.4% on 2026-12-12 minus the scale's 19.1% on 2026-12-12.",
     );
-    expect(screen.getByText("2026-12-16: 22.4% body fat")).toBeTruthy();
+    expect(screen.getByText("2026-12-12: 22.4% body fat")).toBeTruthy();
   });
 
   it("says the scale is shown as it reads when no scan is logged", async () => {
@@ -73,7 +73,7 @@ describe("DxaScansCard", () => {
     render(<DxaScansCard onSaved={onSaved} />);
 
     fireEvent.change(screen.getByLabelText("Scan date"), {
-      target: { value: "2026-12-16" },
+      target: { value: "2026-12-12" },
     });
     fireEvent.change(screen.getByLabelText("Body fat (%)"), {
       target: { value: "22.4" },
@@ -84,7 +84,7 @@ describe("DxaScansCard", () => {
     const [url, init] = fetch.mock.calls[1];
     expect(url).toBe("/api/fitness/dxa-scans");
     expect(JSON.parse(String((init as RequestInit).body))).toEqual({
-      date: "2026-12-16",
+      date: "2026-12-12",
       bodyFatPercent: 22.4,
       weightKg: null,
     });
@@ -103,9 +103,9 @@ describe("DxaScansCard", () => {
           scans: [
             {
               id: "scan-1",
-              date: "2026-12-16",
-              bodyFatPercent: 26.6,
-              weightKg: 78.925,
+              date: "2026-12-12",
+              bodyFatPercent: 24,
+              weightKg: 80.014,
             },
           ],
           offset: null,
@@ -114,23 +114,23 @@ describe("DxaScansCard", () => {
     render(<DxaScansCard onSaved={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText("Scan date"), {
-      target: { value: "2026-12-16" },
+      target: { value: "2026-12-12" },
     });
     fireEvent.change(screen.getByLabelText("Body fat (%)"), {
-      target: { value: "26.6" },
+      target: { value: "24" },
     });
     fireEvent.change(screen.getByLabelText("Scan weight (kg)"), {
-      target: { value: "78.9" },
+      target: { value: "80" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save scan" }));
 
     expect(
-      await screen.findByText("2026-12-16: 26.6% body fat, 78.9 kg"),
+      await screen.findByText("2026-12-12: 24.0% body fat, 80 kg"),
     ).toBeTruthy();
     const body = JSON.parse(
       String((fetch.mock.calls[1][1] as RequestInit).body),
     );
-    expect(body.weightKg).toBeCloseTo(78.9, 3);
+    expect(body.weightKg).toBeCloseTo(80, 3);
   });
 
   it("refuses a body fat that is not a number before sending anything", async () => {
@@ -161,7 +161,7 @@ describe("DxaScansCard", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Remove the scan of 2026-12-16",
+        name: "Remove the scan of 2026-12-12",
       }),
     );
 
