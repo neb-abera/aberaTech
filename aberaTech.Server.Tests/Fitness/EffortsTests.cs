@@ -52,7 +52,7 @@ public sealed class EffortsTests
         Assert.Contains("warm-up", why);
     }
 
-    private static readonly LocalDate Day = new(2026, 4, 3);
+    private static readonly LocalDate Day = new(2026, 4, 17);
 
     private static Effort Fresh(int days, double seconds) =>
         new(EffortKind.Recording, Day.PlusDays(days), "5K race", 5000, seconds, 0, 5000);
@@ -93,7 +93,7 @@ public sealed class EffortsTests
     [Fact]
     public void With_only_an_aft_it_is_the_anchor_as_a_floor()
     {
-        var choice = Efforts.Choose([Aft(0, 1009)], 37);
+        var choice = Efforts.Choose([Aft(0, 990)], 37);
         Assert.True(choice.Floor);
         Assert.Contains("floor", choice.Why);
     }
@@ -111,14 +111,14 @@ public sealed class EffortsTests
     {
         PlacePeriod[] places =
         [
-            new(null, 1186, "El Paso"),
-            new(new LocalDate(2022, 12, 1), 15, "Washington"),
-            new(new LocalDate(2026, 2, 13), 1186, "El Paso"),
+            new(null, 1200, "Mesa"),
+            new(new LocalDate(2023, 1, 10), 10, "Harbor"),
+            new(new LocalDate(2026, 2, 20), 1200, "Mesa"),
         ];
 
-        Assert.Equal(1186, Places.AltitudeOn(places, new LocalDate(2018, 6, 1), 0));
-        Assert.Equal(15, Places.AltitudeOn(places, new LocalDate(2025, 6, 1), 0));
-        Assert.Equal(1186, Places.AltitudeOn(places, new LocalDate(2026, 4, 3), 0));
-        Assert.Equal(42, Places.AltitudeOn([], new LocalDate(2026, 4, 3), 42));
+        Assert.Equal(1200, Places.AltitudeOn(places, new LocalDate(2018, 6, 1), 0));
+        Assert.Equal(10, Places.AltitudeOn(places, new LocalDate(2025, 6, 1), 0));
+        Assert.Equal(1200, Places.AltitudeOn(places, new LocalDate(2026, 4, 17), 0));
+        Assert.Equal(42, Places.AltitudeOn([], new LocalDate(2026, 4, 17), 42));
     }
 }

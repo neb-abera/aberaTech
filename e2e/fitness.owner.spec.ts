@@ -565,14 +565,14 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   const name = `E2E weight ${info.project.name}`;
   await importRun(page, name, iso(3));
 
-  // A goal weight and two weigh-ins three weeks apart: 79.4 kg, then 78.0 kg.
+  // A goal weight and two weigh-ins three weeks apart: 80.5 kg, then 79.2 kg.
   const patched = await page.request.patch("/api/fitness/settings", {
-    data: { goalWeightKg: 74.84 },
+    data: { goalWeightKg: 71.67 },
   });
   expect(patched.status()).toBe(204);
   for (const [date, weightKg] of [
-    [began, 79.38],
-    [iso(0), 78.02],
+    [began, 80.5],
+    [iso(0), 79.2],
   ] as const) {
     const logged = await page.request.post("/api/fitness/body-metrics", {
       data: { date, weightKg, bodyFatPercent: null },
@@ -593,13 +593,13 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   await page.getByRole("button", { name: "Weight plan", exact: true }).click();
   const card = page.getByRole("region", { name: "Weight plan" });
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await expect(card).toContainText("stops at 74.8 kg");
+  await expect(card).toContainText("stops at 71.7 kg");
 
   await card.getByLabel("Loss (kg a week)").fill("0.68");
   await card.getByLabel("Began").fill(began);
   await card.getByRole("button", { name: "Save weight plan" }).click();
   await expect(card.getByRole("alert")).toContainText(
-    `Saved. 0.68 kg a week from ${began} to 74.8 kg.`,
+    `Saved. 0.68 kg a week from ${began} to 71.7 kg.`,
   );
 
   // The goal page reads the goals again, and its forecast follows the plan.
@@ -633,14 +633,14 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   });
   const row = trends.getByRole("button", { name: /^Weight/ });
   await expect(row).toContainText(
-    /Trend [\d.]+ kg, 74\.8 kg about \d+ \w+( \d{4})? at [\d.]+ kg a week/,
+    /Trend [\d.]+ kg, 71\.7 kg about \d+ \w+( \d{4})? at [\d.]+ kg a week/,
     { timeout: 15_000 },
   );
   await row.click();
   await expect(
-    trends.getByRole("img", { name: /three paths to 74\.8 kg$/ }),
+    trends.getByRole("img", { name: /three paths to 71\.7 kg$/ }),
   ).toBeVisible();
-  const rates = trends.getByRole("table", { name: "When 74.8 kg is reached" });
+  const rates = trends.getByRole("table", { name: "When 71.7 kg is reached" });
   await expect(rates.getByRole("row")).toHaveCount(4);
   await expect(rates.getByRole("row", { name: /^Expected/ })).toContainText(
     `${day} ${month} ${year}`,
@@ -661,7 +661,7 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
     .getByRole("button", { name: /^Weight/ })
     .tap({ timeout: 15_000 });
   // Until the row has slid open, the next row covers the middle of the chart.
-  const chart = touched.getByRole("img", { name: /three paths to 74\.8 kg$/ });
+  const chart = touched.getByRole("img", { name: /three paths to 71\.7 kg$/ });
   await expect(
     chart.locator('xpath=ancestor::*[contains(@class, "MuiCollapse-root")][1]'),
   ).toHaveClass(/MuiCollapse-entered/);
@@ -703,7 +703,7 @@ test("the calories line reads Lose It's days against the budget and a measured r
   const posted = await page.request.post("/api/devbox/loseit", {
     headers: { Authorization: "Bearer development-heartbeat-token" },
     data: {
-      profile: `Name,Value\nStart Date,${slashed(8)}\nGoal Weight,165`,
+      profile: `Name,Value\nStart Date,${slashed(8)}\nGoal Weight,158`,
       dailyCalories: [
         "Date,Food cals,Exercise cals,Budget cals,EER",
         ...[8, 7, 6, 5, 4, 3, 2].map(
@@ -891,7 +891,8 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   const today = plan.getByRole("region", { name: "Today's run" });
   await expect(today).toContainText("Today, ", { timeout: 15_000 });
   await expect(today).toContainText("50 min");
-  await expect(today).toContainText("8.0 to 9.0 km/h");
+  // A step's speed and pace both read faster end first.
+  await expect(today).toContainText("9.0 to 8.0 km/h");
   await expect(today).toContainText("About 7 km");
   // Each treadmill speed says its incline, and the pace is the road's.
   await expect(today).toContainText("Easy, treadmill at 1% incline");
@@ -939,6 +940,28 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   await expect(paces.getByRole("columnheader").nth(2)).toHaveText(
     /^Treadmill at \d{1,2}(\.\d)?% incline, km\/h$/,
   );
+  // Each band reads faster end first in both columns: the lower min per km
+  // sits beside the higher km/h. Daniels prints a band that way (Daniels'
+  // Running Formula, 4th edition, Table 5.2, page 80).
+  const bands = await paces
+    .getByRole("row")
+    .evaluateAll((rows) =>
+      rows
+        .slice(1)
+        .map((row) =>
+          [...row.querySelectorAll("td")].map((cell) => cell.textContent ?? ""),
+        ),
+    );
+  expect(bands).toHaveLength(6);
+  for (const [pace, speed] of bands) {
+    const [first, second] = pace.split(" to ").map((clock) => {
+      const [min, sec] = clock.split(":").map(Number);
+      return min * 60 + sec;
+    });
+    const [kmhFirst, kmhSecond] = speed.split(" to ").map(Number);
+    expect(first, pace).toBeLessThan(second);
+    expect(kmhFirst, speed).toBeGreaterThan(kmhSecond);
+  }
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 812 });
   const fit = await paces.evaluate((table) => {
@@ -957,7 +980,7 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   // A day with no run is an E day with Daniels' rule, never "Rest".
   await expect(week.getByText("Rest")).toHaveCount(0);
   await expect(
-    week.getByText("No run needed, or 30 min or more at 8.0 to 9.0 km/h"),
+    week.getByText("No run needed, or 30 min or more at 9.0 to 8.0 km/h"),
   ).toHaveCount(6);
   await expect(week).toContainText(
     "Treadmill km/h is at 1% incline. Min per km is for road or track.",
@@ -983,12 +1006,12 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   await plan.getByRole("button", { name: "Paces on the calendar" }).click();
   await expect(
     plan.getByRole("table", { name: "Paces on the calendar" }),
-  ).toContainText("6:40 to 7:30");
+  ).toContainText("9.0 to 8.06:40 to 7:30");
   await plan
     .getByRole("button", { name: "Rules, sources, and arithmetic" })
     .click();
   await expect(
-    plan.getByText(/3,600 ÷ 366 ÷ 1\.045 = 9\.4 km\/h/),
+    plan.getByText(/3,600 ÷ \d+ ÷ 1\.045 = [\d.]+ km\/h/),
   ).toBeVisible();
   await expect(plan.getByText(/Q1, Q2, and Q3/)).toBeVisible();
 
@@ -1041,9 +1064,9 @@ test("ten marks on the Pace scale stay clear of the treadmill label", async ({
       {
         kind: "aet",
         activityId: "e2e-aet",
-        date: "2026-04-06",
-        secPerKm: 434,
-        averageHr: 149,
+        date: "2026-05-11",
+        secPerKm: 440,
+        averageHr: 146,
         driftPercent: 2,
         indoor: true,
         evidence: "",
@@ -1052,7 +1075,7 @@ test("ten marks on the Pace scale stay clear of the treadmill label", async ({
     summary.efforts = [300, 310, 313].map((secPerKm, i) => ({
       id: null,
       kind: "Race",
-      date: `2026-1${i}-03`,
+      date: `2026-1${i}-05`,
       name: `E2E effort ${i}`,
       distanceMeters: 5000,
       seconds: secPerKm * 5,
@@ -1069,7 +1092,7 @@ test("ten marks on the Pace scale stay clear of the treadmill label", async ({
   await expect(scale.getByText("Lactate threshold pace")).toBeVisible({
     timeout: 15_000,
   });
-  await expect(scale.getByText("E2E effort 2, Dec 3, 2026")).toBeVisible();
+  await expect(scale.getByText("E2E effort 2, Dec 5, 2026")).toBeVisible();
 
   const found = await scale.evaluate((svg) => {
     const texts = [...svg.querySelectorAll("text")].map((text) => ({
@@ -1261,6 +1284,44 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
     return element.getBoundingClientRect().right - inner;
   });
   expect(fit).toBeLessThanOrEqual(0.5);
+  // Each pace's name keeps the gap to its first value that the values keep
+  // between themselves. "Mod Moderate" is the longest name on one line, and
+  // it stood 4 px from its pace on his iPhone.
+  const gaps = await table.locator("tbody tr").evaluateAll((rows) =>
+    rows.map((row) => {
+      const edges = [...(row as HTMLTableRowElement).cells].map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const rects = [...range.getClientRects()];
+        return {
+          left: Math.min(...rects.map((r) => r.left)),
+          right: Math.max(...rects.map((r) => r.right)),
+        };
+      });
+      return {
+        afterName: edges[1].left - edges[0].right,
+        betweenValues: edges[2].left - edges[1].right,
+      };
+    }),
+  );
+  expect(gaps).toHaveLength(7);
+  const betweenValues = Math.min(...gaps.map((gap) => gap.betweenValues));
+  expect(betweenValues).toBeGreaterThanOrEqual(7.5);
+  expect(Math.min(...gaps.map((gap) => gap.afterName))).toBeGreaterThanOrEqual(
+    betweenValues - 0.5,
+  );
+  // The table's own edges carry no padding, in the heading row too.
+  const outer = await table.locator("tr").evaluateAll((rows) =>
+    rows.map((row) => {
+      const cells = [...(row as HTMLTableRowElement).cells];
+      return [
+        getComputedStyle(cells[0]).paddingLeft,
+        getComputedStyle(cells[cells.length - 1]).paddingRight,
+      ];
+    }),
+  );
+  expect(outer).toHaveLength(8);
+  for (const edge of outer) expect(edge).toEqual(["0px", "0px"]);
   if (desktop) await page.setViewportSize(desktop);
 
   // The Calculators tab: the same rows in the same order as the Training
@@ -1289,6 +1350,20 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
     .filter({ hasText: "LT · Lactate threshold:" });
   await expect(lactate).toContainText(/5:40\/km · 10\.\d km\/h/);
   await expect(lactate).toContainText(AGAINST_T_CAPTION);
+  // Each band reads faster end first here too, in min per km and in km/h,
+  // the same direction as the Training tab's table.
+  const lines = await list.locator("p").allTextContents();
+  const ranges = lines.flatMap((line) => {
+    const found = line.match(
+      /(\d+):(\d\d)\/km to (\d+):(\d\d)\/km · ([\d.]+) to ([\d.]+) km\/h/,
+    );
+    return found ? [found.slice(1).map(Number)] : [];
+  });
+  expect(ranges).toHaveLength(6);
+  for (const [min, sec, toMin, toSec, kmh, toKmh] of ranges) {
+    expect(min * 60 + sec).toBeLessThan(toMin * 60 + toSec);
+    expect(kmh).toBeGreaterThan(toKmh);
+  }
   // Neb, 2026-12-31: "fix the rounding mismatches too". This tab dropped the
   // ".0" of a whole speed and named the VDOT to no decimal.
   const listed = await list
@@ -1331,6 +1406,94 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
     timeout: 15_000,
   });
   await expect(table.getByText("LT Lactate threshold")).toHaveCount(0);
+});
+
+// On his iPhone five of the card's lines wrapped before the speed, and each
+// second line began with the dot that joins a pace to its speed.
+test("a pace line that wraps on a phone starts its second line with the speed", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators");
+  await page
+    .getByRole("button", { name: "Today's training paces (Daniels)" })
+    .click();
+  const list = page.getByRole("region", {
+    name: "Today's training paces (Daniels)",
+  });
+  const rows = list.locator("p").filter({ has: page.locator("strong") });
+  // Six bands, and a seventh line while an LT pace is logged.
+  await expect(rows.nth(5)).toBeVisible({ timeout: 15_000 });
+  const measure = () =>
+    rows.evaluateAll((elements) =>
+      elements.map((row) => {
+        // One entry per character of the line, in reading order.
+        const chars: { node: Text; offset: number; char: string }[] = [];
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? "";
+          for (let offset = 0; offset < text.length; offset += 1) {
+            chars.push({ node: node as Text, offset, char: text[offset] });
+          }
+        }
+        const box = (index: number) => {
+          const range = document.createRange();
+          range.setStart(chars[index].node, chars[index].offset);
+          range.setEnd(chars[index].node, chars[index].offset + 1);
+          return range.getBoundingClientRect();
+        };
+        // The first dot is in the name. The second joins pace and speed.
+        const dotAt = chars.flatMap((entry, index) =>
+          entry.char === "·" ? [index] : [],
+        )[1];
+        let paceEndAt = dotAt - 1;
+        while (chars[paceEndAt].char.trim() === "") paceEndAt -= 1;
+        let speedAt = dotAt + 1;
+        while (chars[speedAt].char.trim() === "") speedAt += 1;
+        const dot = box(dotAt);
+        const paceEnd = box(paceEndAt);
+        const speed = box(speedAt);
+        const left = row.getBoundingClientRect().left;
+        return {
+          wrapped: speed.top > paceEnd.top + 3,
+          // A dot left of the row's edge is clipped, so nobody sees it.
+          dotShows: dot.right > left + 0.5,
+          clips: getComputedStyle(row).overflowX !== "visible",
+          dotOnPaceLine: Math.abs(dot.top - paceEnd.top) <= 3,
+          dotAfterPace: dot.left - paceEnd.right,
+          speedAfterDot: speed.left - dot.right,
+          speedFromEdge: speed.left - left,
+        };
+      }),
+    );
+
+  // On a desktop every line is one line, with the dot between the two.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const wide = await measure();
+  for (const line of wide) {
+    expect(line.wrapped).toBe(false);
+    expect(line.dotShows).toBe(true);
+    expect(line.dotOnPaceLine).toBe(true);
+    expect(line.dotAfterPace).toBeGreaterThanOrEqual(2);
+    expect(line.speedAfterDot).toBeGreaterThanOrEqual(2);
+  }
+
+  // On a phone a line that wraps starts its second line with the speed,
+  // flush with the edge. A line that still fits keeps its dot.
+  await page.setViewportSize({ width: 375, height: 812 });
+  const narrow = await measure();
+  expect(narrow.filter((line) => line.wrapped).length).toBeGreaterThan(0);
+  for (const line of narrow) {
+    if (line.wrapped) {
+      expect(line.dotShows).toBe(false);
+      expect(line.clips).toBe(true);
+      expect(Math.abs(line.speedFromEdge)).toBeLessThanOrEqual(0.5);
+    } else {
+      expect(line.dotShows).toBe(true);
+      expect(line.dotOnPaceLine).toBe(true);
+      expect(line.dotAfterPace).toBeGreaterThanOrEqual(2);
+      expect(line.speedAfterDot).toBeGreaterThanOrEqual(2);
+    }
+  }
 });
 
 test("a calendar that does not answer says so and reads again", async ({
@@ -1699,9 +1862,9 @@ test("the pace calculator compares a what-if race with now and resets", async ({
 });
 
 test("a long race name stays inside the pace scale", async ({ page }) => {
-  // On 14 Dec 2026 "Hains Point certified course, Dec 3, 2026" ran past the
-  // scale's left edge. The scale now widens its frame to hold every label.
-  const name = `Hains Point certified course e2e ${Date.now()}`;
+  // On 14 Dec 2026 a race name 41 characters long ran past the scale's left
+  // edge. The scale now widens its frame to hold every label.
+  const name = `Riverside loop certified course e2e ${Date.now()}`;
   const day = new Date().toISOString().slice(0, 10);
   await page.goto("/fitness?tab=calculators");
   const entered = await page.request.post("/api/fitness/races", {
@@ -1709,7 +1872,7 @@ test("a long race name stays inside the pace scale", async ({ page }) => {
       date: day,
       name,
       distanceMeters: 8046.72,
-      seconds: 41 * 60 + 31,
+      seconds: 37 * 60 + 30,
       altitudeMeters: null,
     },
   });

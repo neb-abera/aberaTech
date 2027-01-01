@@ -140,8 +140,9 @@ describe("the Training and Calculators tabs print each pace row alike", () => {
     for (const [name, printed] of training.byZone) {
       expect([name, calculators.byZone.get(name)]).toEqual([name, printed]);
     }
-    // The case this guards: a whole speed, printed with its ".0".
-    expect(training.byZone.get("T")?.speeds).toMatch(/ to \d+\.0$/);
+    // The case this guards: a whole speed, printed with its ".0". It is the
+    // fast end of T, which a band prints first.
+    expect(training.byZone.get("T")?.speeds).toMatch(/^\d+\.0 to /);
     expect(calculators.vdot).toBe("45.0");
     expect(training.vdot).toBe("45.0");
   });

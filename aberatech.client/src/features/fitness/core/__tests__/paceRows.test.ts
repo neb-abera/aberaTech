@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type PaceRow, paceRows } from "../paceRows";
+import { bandEnds, type PaceRow, paceRows, paceText } from "../paceRows";
 import { pacesSummary, scrambledBands } from "./paces.fixture";
 
 const zones = (rows: PaceRow[]) => rows.map((row) => row.zone);
@@ -81,6 +81,39 @@ describe("paceRows", () => {
       ]),
     );
     expect(zones(rows)).toEqual(["E", "Mod", "M", "T", "LT", "I", "R", "FR"]);
+  });
+});
+
+describe("bandEnds", () => {
+  it("gives every band faster end first, as Daniels prints it", () => {
+    // Daniels' Running Formula, 4th edition, Table 5.2, page 80: "7:27-8:14"
+    // per km for Easy at VDOT 30.
+    for (const band of scrambledBands) {
+      const [first, second] = bandEnds(band);
+      expect(first).toBe(band.fastSecPerKm);
+      expect(second).toBe(band.slowSecPerKm);
+      expect(first).toBeLessThan(second);
+    }
+  });
+});
+
+describe("paceText", () => {
+  const seconds = (secPerKm: number) => `${secPerKm} s`;
+
+  it("writes a band faster end first, in any format", () => {
+    const rows = paceRows(pacesSummary(null));
+    for (const row of rows) {
+      if (row.kind !== "band") continue;
+      expect(paceText(row, seconds)).toBe(
+        `${row.fastSecPerKm} s to ${row.slowSecPerKm} s`,
+      );
+    }
+    expect(rows.length).toBeGreaterThan(0);
+  });
+
+  it("writes the logged pace once, with no range", () => {
+    const logged = lactate(paceRows(pacesSummary(306)));
+    expect(logged && paceText(logged, seconds)).toBe("306 s");
   });
 });
 

@@ -463,13 +463,13 @@ public sealed class RoutineRepeatRingsTests
 
     // ------------------------------------------------------------------ a step every N days
 
-    private static readonly Guid Tretinoin = Guid.Parse("5a1e0000-0000-4000-8000-000000000001");
+    private static readonly Guid Treatment = Guid.Parse("5a1e0000-0000-4000-8000-000000000001");
     private static readonly Guid Moisturizer = Guid.Parse("5a1e0000-0000-4000-8000-000000000002");
 
-    /// <summary>Tretinoin 5 minutes after the ring every <paramref name="everyDays"/> days, then moisturizer 3 minutes on at every ring.</summary>
+    /// <summary>A treatment 5 minutes after the ring every <paramref name="everyDays"/> days, then moisturizer 3 minutes on at every ring.</summary>
     private static AlertRoutineStep[] Steps(int everyDays, LocalDate startsOn) =>
     [
-        new AlertRoutineStep(Tretinoin, "Tretinoin", 5, LongAgo) { EveryDays = everyDays, StartsOn = startsOn },
+        new AlertRoutineStep(Treatment, "Treatment", 5, LongAgo) { EveryDays = everyDays, StartsOn = startsOn },
         new AlertRoutineStep(Moisturizer, "Moisturizer", 3, LongAgo),
     ];
 
@@ -497,8 +497,8 @@ public sealed class RoutineRepeatRingsTests
 
         var rings = Plan(routine, Amman, Instant.FromUtc(2026, 11, 25, 18, 0), Instant.FromUtc(2026, 11, 26, 1, 0));
 
-        // The rings stamped 22:00 and 23:37 are on the 25th: no tretinoin, and moisturizer follows the ring by its own 3 minutes.
-        Assert.Equal(["2026-11-26T01:14 +5", "2026-11-26T02:51 +5"], StepRings(rings, Tretinoin));
+        // The rings stamped 22:00 and 23:37 are on the 25th: no treatment, and moisturizer follows the ring by its own 3 minutes.
+        Assert.Equal(["2026-11-26T01:14 +5", "2026-11-26T02:51 +5"], StepRings(rings, Treatment));
         Assert.Equal(
             ["2026-11-25T22:00 +3", "2026-11-25T23:37 +3", "2026-11-26T01:14 +8", "2026-11-26T02:51 +8"],
             StepRings(rings, Moisturizer));
@@ -517,7 +517,7 @@ public sealed class RoutineRepeatRingsTests
                 "2026-11-25T06:00 +5", "2026-11-25T14:00 +5", "2026-11-25T22:00 +5",
                 "2026-11-27T06:00 +5", "2026-11-27T14:00 +5", "2026-11-27T22:00 +5"
             ],
-            StepRings(rings, Tretinoin));
+            StepRings(rings, Treatment));
         Assert.Equal(9, StepRings(rings, Moisturizer).Length);
     }
 
@@ -533,7 +533,7 @@ public sealed class RoutineRepeatRingsTests
 
         Assert.Equal(
             ["2026-11-01T01:00 +5", "2026-11-01T07:00 +5", "2026-11-01T13:00 +5", "2026-11-01T19:00 +5"],
-            StepRings(rings, Tretinoin));
+            StepRings(rings, Treatment));
     }
 
     [Fact]
@@ -546,7 +546,7 @@ public sealed class RoutineRepeatRingsTests
         var rings = Plan(routine, Amman, Instant.FromUtc(2026, 11, 22, 0, 0), Instant.FromUtc(2026, 12, 10, 0, 0));
 
         // 7 December is 12 days from the step's start, 9 December is 14.
-        Assert.Equal(["2026-11-25T06:30 +5", "2026-12-07T06:30 +5"], StepRings(rings, Tretinoin));
+        Assert.Equal(["2026-11-25T06:30 +5", "2026-12-07T06:30 +5"], StepRings(rings, Treatment));
         Assert.Equal(["2026-11-25T06:30 +8", "2026-12-07T06:30 +8", "2026-12-09T06:30 +3"], StepRings(rings, Moisturizer));
     }
 
@@ -562,10 +562,10 @@ public sealed class RoutineRepeatRingsTests
 
         Assert.Equal(
             ["2026-11-26T06:30 +5", "2026-11-28T06:30 +5", "2026-11-30T06:30 +5"],
-            StepRings(Plan(daily, Amman, from, from + Duration.FromDays(6)), Tretinoin));
+            StepRings(Plan(daily, Amman, from, from + Duration.FromDays(6)), Treatment));
         Assert.Equal(
             ["2026-11-28T06:30 +5", "2026-12-04T06:30 +5"],
-            StepRings(Plan(third, Amman, from, from + Duration.FromDays(10)), Tretinoin));
+            StepRings(Plan(third, Amman, from, from + Duration.FromDays(10)), Treatment));
     }
 
     // ------------------------------------------------------------------ a delay of up to 7 days
@@ -586,7 +586,7 @@ public sealed class RoutineRepeatRingsTests
         // The moved cycle keeps the steps of the day it was planned for, the 26th. 3 December is an off day for the step.
         var own = rings.Where(ring => RoutineRings.ParseKey(ring.Key)!.Value.Cycle == "2026-11-26T01:14").ToList();
         Assert.Equal(
-            new (Guid?, Instant)[] { (null, moved), (Tretinoin, moved + Duration.FromMinutes(5)), (Moisturizer, moved + Duration.FromMinutes(8)) },
+            new (Guid?, Instant)[] { (null, moved), (Treatment, moved + Duration.FromMinutes(5)), (Moisturizer, moved + Duration.FromMinutes(8)) },
             own.Select(ring => (ring.StepId, ring.AlertAt)));
         Assert.Equal(rings.Count, rings.Select(ring => ring.Key).Distinct().Count());
         // The series itself still rings on time around it.

@@ -723,7 +723,7 @@ public static class AlertRoutines
     /// for its ring on <paramref name="date"/>. A step that does not ring that
     /// day is left out and takes no time: the step after it follows the one
     /// before it by its own offset. Neb asked on 2026-11-26 for one night
-    /// routine with tretinoin and night serum on alternate days.
+    /// routine with two steps on alternate days.
     /// </summary>
     /// <remarks>
     /// A change to one step (<see cref="RoutineException.StepId"/>) that

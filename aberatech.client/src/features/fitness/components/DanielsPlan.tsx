@@ -22,7 +22,7 @@ import * as React from "react";
 import type { Summary, TrainingPace } from "../core/api";
 import { basisOf } from "../core/basis";
 import { formatPace } from "../core/format";
-import { bandRow, lactateRow, paceRows } from "../core/paceRows";
+import { bandRow, lactateRow, paceRows, paceText } from "../core/paceRows";
 import {
   addDays,
   dayName,
@@ -264,8 +264,10 @@ function repeat(pace: TrainingPace, meters: number): string {
  * one row that comes from a test of his own and no formula. Neb, 2026-12-31.
  *
  * The rows and their order come from paceRows, the same as on the Calculators
- * tab.
+ * tab. Each band reads faster end first in both columns, from paceText.
  */
+const NAME_WRAPS = { "&&": { whiteSpace: "normal" } };
+
 function Paces({ summary }: { summary: Summary }) {
   const rows = paceRows(summary);
   if (rows.length === 0) return null;
@@ -290,10 +292,8 @@ function Paces({ summary }: { summary: Summary }) {
           aria-label="Your training paces"
           sx={{
             ...TABLE_FIT,
-            // A pace's name stays on one line. Its row starts with a header
-            // cell, so the first data cell keeps its gap.
+            // A pace's name stays on one line.
             "& tbody th": { whiteSpace: "nowrap" },
-            "& tbody td:first-of-type": { pl: { xs: 0.5, sm: 1 } },
           }}
         >
           <TableHead>
@@ -304,36 +304,23 @@ function Paces({ summary }: { summary: Summary }) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.map((row) =>
-              row.kind === "lactate" ? (
-                <TableRow key={row.zone}>
-                  {/* The longest name wraps on a phone. The others set the
-                      column's width. */}
-                  <TableCell
-                    component="th"
-                    scope="row"
-                    sx={{ "&&": { whiteSpace: "normal" } }}
-                  >
-                    <strong>{row.zone}</strong> {row.name}
-                  </TableCell>
-                  <TableCell>{minutes(row.secPerKm)}</TableCell>
-                  <TableCell>{beltKmh(row.secPerKm, grade)}</TableCell>
-                </TableRow>
-              ) : (
-                <TableRow key={row.zone}>
-                  <TableCell component="th" scope="row">
-                    <strong>{row.zone}</strong> {row.name}
-                  </TableCell>
-                  <TableCell>
-                    {minutes(row.fastSecPerKm)} to {minutes(row.slowSecPerKm)}
-                  </TableCell>
-                  <TableCell>
-                    {beltKmh(row.slowSecPerKm, grade)} to{" "}
-                    {beltKmh(row.fastSecPerKm, grade)}
-                  </TableCell>
-                </TableRow>
-              ),
-            )}
+            {rows.map((row) => (
+              <TableRow key={row.zone}>
+                {/* The longest name wraps on a phone. The others set the
+                    column's width. */}
+                <TableCell
+                  component="th"
+                  scope="row"
+                  sx={row.kind === "lactate" ? NAME_WRAPS : undefined}
+                >
+                  <strong>{row.zone}</strong> {row.name}
+                </TableCell>
+                <TableCell>{paceText(row, minutes)}</TableCell>
+                <TableCell>
+                  {paceText(row, (end) => beltKmh(end, grade))}
+                </TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
         <Typography variant="body2" sx={{ mt: 1 }}>
@@ -806,8 +793,11 @@ function RunLine({ run, today }: { run: PlannedRun; today: string }) {
 const TABLE_FIT = {
   "& th, & td": { px: { xs: 0.5, sm: 1 } },
   "& td": { whiteSpace: "nowrap" },
-  "& tr > :first-of-type": { pl: 0 },
-  "& tr > :last-of-type": { pr: 0 },
+  // By position, never by type: a row that starts with a header cell has
+  // one th, which is the first and the last of its type. ":not(* + *)" is
+  // the first child. Emotion logs an error for ":first-child" itself.
+  "& tr > :not(* + *)": { pl: 0 },
+  "& tr > :last-child": { pr: 0 },
 };
 
 function SubPart({

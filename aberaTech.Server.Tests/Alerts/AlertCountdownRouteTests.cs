@@ -694,19 +694,19 @@ public sealed class AlertCountdownRouteTests : IDisposable
     public async Task Editing_a_repeating_countdown_makes_its_series_again_and_delete_deletes_the_series()
     {
         using var owner = Owner();
-        using var created = await Send(owner, "POST", "/api/alerts/countdowns", WithRepeat("Birthday", "1991-10-07T09:00:00-04:00", "yearly"));
+        using var created = await Send(owner, "POST", "/api/alerts/countdowns", WithRepeat("Birthday", "1990-06-15T09:00:00-04:00", "yearly"));
         var id = (await CountdownsIn(created)).Single().GetProperty("id").GetGuid();
         var first = OnlyEvent();
 
-        using var edited = await Send(owner, "PUT", $"/api/alerts/countdowns/{id}", Body(label: "Neb's birthday", targetAt: "1991-10-07T09:00:00-04:00", timeZone: "America/New_York"));
+        using var edited = await Send(owner, "PUT", $"/api/alerts/countdowns/{id}", Body(label: "Sam's birthday", targetAt: "1990-06-15T09:00:00-04:00", timeZone: "America/New_York"));
 
         Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
         // No repeat in the body keeps the saved one.
         Assert.Equal("yearly", (await CountdownsIn(edited)).Single().GetProperty("repeat").GetString());
         Assert.Null(_google.Master(first));
         var second = Assert.Single(_google.Inserted, uid => _google.Master(uid) is not null);
-        Assert.Equal("Neb's birthday", _google.Master(second)!.Value.Summary);
-        Assert.Equal(Instant.FromUtc(2027, 10, 7, 13, 0), _google.Master(second)!.Value.Start);
+        Assert.Equal("Sam's birthday", _google.Master(second)!.Value.Summary);
+        Assert.Equal(Instant.FromUtc(2027, 6, 15, 13, 0), _google.Master(second)!.Value.Start);
 
         using var deleted = await Send(owner, "DELETE", $"/api/alerts/countdowns/{id}", null);
         Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
