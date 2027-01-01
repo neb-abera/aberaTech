@@ -358,6 +358,47 @@ public sealed class LoseItPlanTests
             [.. (await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", ct)).GetProperty("calories").GetProperty("notes").EnumerateArray().Select(n => n.GetString())];
     }
 
+    /// <summary>The body composition card works its energy availability from this, so the page holds no budget of its own.</summary>
+    [Fact]
+    public async Task The_newest_budget_read_from_lose_it_is_served_with_its_day()
+    {
+        using var app = App();
+        await app.SeedAsync(async database =>
+        {
+            await database.Database.EnsureCreatedAsync();
+            database.Settings.Add(new AthleteSettings { Id = 1 });
+            database.LoseItDays.Add(new LoseItDay { Date = new LocalDate(2026, 6, 9), FoodKcal = 1500, ExerciseKcal = 600, BudgetKcal = 1200, EerKcal = 2300 });
+            database.LoseItDays.Add(new LoseItDay { Date = new LocalDate(2026, 6, 12), FoodKcal = 1500, ExerciseKcal = 600, BudgetKcal = 1350, EerKcal = 2300 });
+            // The iPhone's day: food alone, with no budget read yet.
+            database.LoseItDays.Add(new LoseItDay { Date = new LocalDate(2026, 6, 14), FoodKcal = 1500 });
+            await database.SaveChangesAsync();
+        });
+        using var client = app.Factory.CreateClient();
+
+        var budget = (await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", TestContext.Current.CancellationToken)).GetProperty("budget");
+
+        Assert.Equal(1350, budget.GetProperty("kcal").GetDouble());
+        Assert.Equal("2026-06-12", budget.GetProperty("on").GetString());
+    }
+
+    [Fact]
+    public async Task A_profile_with_no_budget_read_serves_none()
+    {
+        using var app = App();
+        await app.SeedAsync(async database =>
+        {
+            await database.Database.EnsureCreatedAsync();
+            database.Settings.Add(new AthleteSettings { Id = 1 });
+            database.LoseItDays.Add(new LoseItDay { Date = new LocalDate(2026, 6, 14), FoodKcal = 1500 });
+            await database.SaveChangesAsync();
+        });
+        using var client = app.Factory.CreateClient();
+
+        var summary = await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", TestContext.Current.CancellationToken);
+
+        Assert.Equal(JsonValueKind.Null, summary.GetProperty("budget").ValueKind);
+    }
+
     /// <summary>A scan logged without a weight holds no fat-free mass, so the note asks for the weight.</summary>
     [Fact]
     public async Task A_scan_without_a_weight_gives_no_fat_free_mass()

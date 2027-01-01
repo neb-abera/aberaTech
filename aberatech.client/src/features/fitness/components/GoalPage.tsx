@@ -64,7 +64,7 @@ const CONVERTED: Readonly<
       quantity: "mass" | "pace";
       suffix: string;
       toMetric: (value: number) => number;
-      /** Rounded past what a screen shows, so 74.84 kg saves as 165 lb. */
+      /** Rounded past what a screen shows, so 81.65 kg saves as 180 lb. */
       toRow: (value: number) => number;
     }
   >
@@ -282,6 +282,9 @@ function inputsFor(
         <BodyCompositionResearchCard
           body={summary.readiness?.body}
           kgPerWeek={summary.settings.weightPlanKgPerWeek}
+          heightCm={summary.settings.heightCm}
+          goalWeightKg={summary.settings.goalWeightKg}
+          budget={summary.budget}
         />
       ),
     });

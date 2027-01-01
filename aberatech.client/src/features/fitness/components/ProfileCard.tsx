@@ -122,6 +122,12 @@ export default function ProfileCard({
   const [aboutStatus, setAboutStatus] = React.useState<Status>(null);
   const [weightStatus, setWeightStatus] = React.useState<Status>(null);
 
+  // Height. The fat-free mass index on the Goals tab divides by it.
+  const [heightCm, setHeightCm] = React.useState(
+    settings.heightCm == null ? "" : String(settings.heightCm),
+  );
+  const [heightStatus, setHeightStatus] = React.useState<Status>(null);
+
   const send = async (
     changes: Partial<SettingsUpdate>,
     said: string,
@@ -199,6 +205,23 @@ export default function ProfileCard({
       { goalWeightKg },
       "Saved the goal weight. Nothing else changed.",
       setWeightStatus,
+    );
+  };
+
+  // The height saves alone, like every other part.
+  const saveHeight = () => {
+    const height = Number(heightCm);
+    if (
+      heightCm.trim() !== "" &&
+      (!Number.isFinite(height) || height < 100 || height > 230)
+    ) {
+      setHeightStatus({ ok: false, text: "Height must be 100-230 cm." });
+      return;
+    }
+    void send(
+      { heightCm: heightCm.trim() === "" ? null : height },
+      "Saved the height. Nothing else changed.",
+      setHeightStatus,
     );
   };
 
@@ -309,6 +332,21 @@ export default function ProfileCard({
               value={goalWeightKg}
               onChange={setGoalWeightKg}
               sx={{ width: 190 }}
+            />
+          </Part>
+
+          <Part
+            title="Height"
+            help="The Goals tab works your fat-free mass index from it, beside the male athletes'."
+            status={heightStatus}
+            onSave={saveHeight}
+          >
+            <TextField
+              label="Height (cm)"
+              value={heightCm}
+              onChange={(event) => setHeightCm(event.target.value)}
+              slotProps={{ htmlInput: { inputMode: "decimal" } }}
+              sx={{ width: 140 }}
             />
           </Part>
         </Stack>
