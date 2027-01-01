@@ -149,6 +149,26 @@ test.describe("on a touch screen", () => {
       expect
         .soft((await box.locator("text").allTextContents()).slice(1))
         .toEqual(set);
+      // The box stays on the field, off the axis words, and holds its words.
+      const spill = await box.evaluate((group) => {
+        const frame = group.querySelector("rect")?.getBoundingClientRect();
+        const cells = [
+          ...(group.ownerSVGElement?.querySelectorAll(
+            ':scope > rect[fill*="%"]:not([data-key])',
+          ) ?? []),
+        ].map((cell) => cell.getBoundingClientRect());
+        if (!frame || cells.length === 0) throw new Error("no box or no field");
+        const said = [...group.querySelectorAll("text")].map(
+          (text) => text.getBoundingClientRect().right,
+        );
+        return {
+          left: Math.min(...cells.map((c) => c.left)) - frame.left,
+          right: frame.right - Math.max(...cells.map((c) => c.right)),
+          words: Math.max(...said) + 4 - frame.right,
+        };
+      });
+      for (const [side, px] of Object.entries(spill))
+        expect.soft(px, `px the box spills, ${side}`).toBeLessThanOrEqual(1);
       // The ring marks the plan. A dot of the box's own would hide it.
       await expect.soft(box.locator("circle")).toHaveCount(0);
       // The answer above the field lands after the field does.

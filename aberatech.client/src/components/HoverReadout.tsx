@@ -91,16 +91,21 @@ export default function HoverReadout({
         : points[index];
   const lineHeight = 15;
   const boxWidth = point
-    ? Math.max(...point.lines.map((l) => l.length)) * 6.6 + 16
+    ? Math.max(...point.lines.map((l) => l.length)) * 6.1 + 16
     : 0;
   const boxHeight = point ? point.lines.length * lineHeight + 10 : 0;
-  // Beside the point, on the side with room, and never past the drawing.
+  // Beside the point, on the side with room. It stays on the plot, off the
+  // axis words, when it is narrow enough, and always on the drawing.
   const beside = point
-    ? point.x + 12 + boxWidth > width
+    ? point.x + 12 + boxWidth > right
       ? point.x - 12 - boxWidth
       : point.x + 12
     : 0;
-  const boxX = Math.max(1, Math.min(beside, width - boxWidth - 1));
+  const fits = boxWidth <= right - left;
+  const boxX = Math.max(
+    fits ? left : 1,
+    Math.min(beside, (fits ? right : width - 1) - boxWidth),
+  );
   // A series puts the box at the top. A bar or a cell puts it above the
   // point, or below when there is no room above.
   const above = point?.y === undefined ? top : point.y - boxHeight - 8;
