@@ -1,6 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bandEnds, type PaceRow, paceRows, paceText } from "../paceRows";
+import {
+  bandEnds,
+  bandRow,
+  type PaceRow,
+  paceRows,
+  paceText,
+  speedText,
+} from "../paceRows";
 import { pacesSummary, scrambledBands } from "./paces.fixture";
 
 const zones = (rows: PaceRow[]) => rows.map((row) => row.zone);
@@ -9,6 +16,25 @@ const lactate = (rows: PaceRow[]) => {
   const row = rows.find((r) => r.kind === "lactate");
   return row?.kind === "lactate" ? row : undefined;
 };
+
+describe("speedText", () => {
+  const rows = paceRows(pacesSummary(306));
+  const belt = (secPerKm: number) => `belt ${secPerKm}`;
+
+  it("prints a band's speeds as the server sent them, faster end first", () => {
+    // 5:40 to 6:40 per km. The server's 10.1 and 8.6 are printed, and the
+    // converter is never asked.
+    const easy = bandRow(rows, "E");
+    expect(easy && speedText(easy, belt)).toBe("10.1 to 8.6");
+    const threshold = bandRow(rows, "T");
+    expect(threshold && speedText(threshold, belt)).toBe("12.0 to 11.5");
+  });
+
+  it("converts the logged LT pace, which is no band", () => {
+    const logged = rows.find((row) => row.kind === "lactate");
+    expect(logged && speedText(logged, belt)).toBe("belt 306");
+  });
+});
 
 describe("paceRows", () => {
   it("puts the bands in Daniels' order with LT directly after T", () => {
@@ -76,6 +102,8 @@ describe("paceRows", () => {
           purpose: "speed",
           fastSecPerKm: 228,
           slowSecPerKm: 236,
+          kmhLow: 14.6,
+          kmhHigh: 15.1,
         },
         ...scrambledBands,
       ]),
@@ -194,4 +222,11 @@ describe("one order for the pace rows", () => {
       expect(code(file)).not.toMatch(/\bbeltPace\s*\(/);
     },
   );
+
+  // A converter handed to paceText turns a band's two paces into speeds on
+  // the client. The plan's steps carry the server's speeds, and the two could
+  // round apart. speedText prints the server's.
+  it.each(files)("%s takes a band's treadmill speed from speedText", (file) => {
+    expect(code(file)).not.toMatch(/paceText\(\s*[\w.]+,\s*[^)]*belt/i);
+  });
 });

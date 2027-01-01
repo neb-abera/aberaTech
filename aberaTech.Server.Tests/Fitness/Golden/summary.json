@@ -24,7 +24,8 @@
     "anchorSeconds": null,
     "weightPlanStartedOn": null,
     "weightPlanKgPerWeek": null,
-    "disabledFactors": []
+    "disabledFactors": [],
+    "heightCm": null
   },
   "aerobicTrend": [
     {
@@ -1325,42 +1326,71 @@
       "name": "Easy",
       "purpose": "aerobic base, where Zone 2 volume lives",
       "fastSecPerKm": 325,
-      "slowSecPerKm": 389
+      "slowSecPerKm": 389,
+      "kmhLow": 8.9,
+      "kmhHigh": 10.6,
+      "repeats": null
     },
     {
       "zone": "Mod",
       "name": "Moderate",
       "purpose": "steady running, 12 to 19 s per km faster than the middle of Easy",
       "fastSecPerKm": 339,
-      "slowSecPerKm": 345
+      "slowSecPerKm": 345,
+      "kmhLow": 10,
+      "kmhHigh": 10.2,
+      "repeats": null
     },
     {
       "zone": "M",
       "name": "Marathon",
       "purpose": "steady long efforts and ruck-pace calibration",
       "fastSecPerKm": 294,
-      "slowSecPerKm": 322
+      "slowSecPerKm": 322,
+      "kmhLow": 10.7,
+      "kmhHigh": 11.7,
+      "repeats": null
     },
     {
       "zone": "T",
       "name": "Threshold",
       "purpose": "cruise intervals and tempo, comfortably hard",
       "fastSecPerKm": 283,
-      "slowSecPerKm": 297
+      "slowSecPerKm": 297,
+      "kmhLow": 11.6,
+      "kmhHigh": 12.2,
+      "repeats": null
     },
     {
       "zone": "I",
       "name": "Interval",
       "purpose": "VO2max work, 3\u20135 minute repeats",
       "fastSecPerKm": 255,
-      "slowSecPerKm": 266
+      "slowSecPerKm": 266,
+      "kmhLow": 13,
+      "kmhHigh": 13.5,
+      "repeats": null
     },
     {
       "zone": "R",
       "name": "Repetition",
       "purpose": "speed and economy, where strides live",
       "fastSecPerKm": 236,
-      "slowSecPerKm": 245
+      "slowSecPerKm": 245,
+      "kmhLow": 14.1,
+      "kmhHigh": 14.6,
+      "repeats": [
+        {
+          "meters": 200,
+          "fastSeconds": 47,
+          "slowSeconds": 49
+        },
+        {
+          "meters": 400,
+          "fastSeconds": 94,
+          "slowSeconds": 98
+        }
+      ]
     }
   ],
   "measuredDose": {
@@ -2993,5 +3023,6 @@
     ]
   },
   "calories": null,
-  "weight": null
+  "weight": null,
+  "budget": null
 }

@@ -63,7 +63,9 @@ public sealed record SettingsDto(
     string? WeightPlanStartedOn = null,
     double? WeightPlanKgPerWeek = null,
     /// <summary>The model factors turned off, by id. The catalog is at /factors.</summary>
-    IReadOnlyList<string>? DisabledFactors = null);
+    IReadOnlyList<string>? DisabledFactors = null,
+    /// <summary>Standing height in centimeters; null until it is entered on the profile.</summary>
+    double? HeightCm = null);
 
 /// <summary>A model factor, and whether it is on for this athlete.</summary>
 /// <param name="About">What the factor is and why, a paragraph each, with the work each rests on.</param>
@@ -81,12 +83,20 @@ public sealed record FactorNoteDto(string Text, string? Source, string? SourceUr
 /// <summary>One line of a factor's table, and the work its number comes from.</summary>
 public sealed record FactorRowDto(string Label, string Expression, string Value, string? Source, string? SourceUrl);
 
+/// <summary>
+/// One row of the pace table, from <see cref="Plan.PlanTargets"/>. Paces are
+/// whole seconds per kilometer. Speeds are treadmill km/h at the incline on
+/// file, slowest first. Repetition carries the time of each repeat distance.
+/// </summary>
 public sealed record TrainingPaceDto(
     string Zone,
     string Name,
     string Purpose,
     double FastSecPerKm,
-    double SlowSecPerKm);
+    double SlowSecPerKm,
+    double KmhLow,
+    double KmhHigh,
+    IReadOnlyList<Plan.RepeatTime>? Repeats = null);
 
 /// <summary>One zone of a training week, and what the next hour there is worth.</summary>
 public sealed record ZoneHoursDto(string Zone, double Hours, double Strain, double MarginalVdotPerHour);
@@ -229,7 +239,11 @@ public sealed record SummaryDto(
     IReadOnlyList<PlaceDto>? Places = null,
     DigestDto? Digest = null,
     CaloriesDto? Calories = null,
-    WeightDto? Weight = null);
+    WeightDto? Weight = null,
+    BudgetDto? Budget = null);
+
+/// <summary>The newest daily budget read from Lose It, and the day it was read for.</summary>
+public sealed record BudgetDto(double Kcal, string On);
 
 /// <summary>The weigh-ins since the plan began, and the day the goal weight is reached at each rate.</summary>
 /// <param name="LevelKg">The trend weight on <paramref name="LevelOn"/>, where every path starts; null with no weigh-in.</param>

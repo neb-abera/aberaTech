@@ -33,6 +33,8 @@ export interface SettingsDto {
   pastPeakYear: number | null;
   pastPeakWeightKg: number | null;
   goalWeightKg: number | null;
+  /** Height in centimeters, for the fat-free mass index. */
+  heightCm?: number | null;
   /** The clamp the server applies, so the page can offer the range it honours. */
   maxWeightAdjustmentFraction: number;
   homeAltitudeMeters: number;
@@ -112,6 +114,8 @@ export interface SettingsUpdate {
   pastPeakYear: number | null;
   pastPeakWeightKg: number | null;
   goalWeightKg: number | null;
+  /** Height in centimeters, for the fat-free mass index. */
+  heightCm?: number | null;
   homeAltitudeMeters: number;
   anchorDistanceMeters: number | null;
   anchorSeconds: number | null;
@@ -179,12 +183,27 @@ export interface Highlight {
   positive: boolean;
 }
 
+/** The time of one repeat distance at a pace band's two ends. */
+export interface RepeatTime {
+  meters: number;
+  fastSeconds: number;
+  slowSeconds: number;
+}
+
 export interface TrainingPace {
   zone: string;
   name: string;
   purpose: string;
   fastSecPerKm: number;
   slowSecPerKm: number;
+  /**
+   * Treadmill km/h at the incline on file, slower end first. The server
+   * converts, by the function the plan's steps come from.
+   */
+  kmhLow: number;
+  kmhHigh: number;
+  /** The time of each repeat distance. Sent for Repetition only. */
+  repeats?: RepeatTime[] | null;
 }
 
 /** One line of the arithmetic behind a number the page shows. */
@@ -275,10 +294,19 @@ export interface Digest {
   lines: string[];
 }
 
+/** A day's calorie budget as Lose It set it. */
+export interface CalorieBudget {
+  kcal: number;
+  /** The day the budget was for, as 2026-06-12. */
+  on: string;
+}
+
 export interface Summary {
   digest: Digest | null;
   /** Null when no Lose It plan is on the profile. */
   calories?: Calories | null;
+  /** The newest calorie budget read from Lose It, and the day it was for. */
+  budget?: CalorieBudget | null;
   /** Null when no weight plan is on the profile. */
   weight?: WeightTrajectory | null;
   settings: SettingsDto;

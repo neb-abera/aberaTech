@@ -11,7 +11,7 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import type { BodyReport } from "../core/api";
+import type { BodyReport, CalorieBudget } from "../core/api";
 import { formatKg } from "../core/format";
 import { useInPart } from "./Part";
 
@@ -20,15 +20,6 @@ export const NOTION_PAGE =
   "https://app.notion.com/p/4363731a4cfa813fb09ac0439c2038c8";
 
 const DXA_NOTE = "https://app.notion.com/p/4343731a4cfa8184be65f12faa8d2b50";
-
-/** His height as he gave it. */
-export const HEIGHT_CM = 174.5;
-
-/** His own estimate of 26 Nov 2026, used until a reading is logged. */
-export const ESTIMATED_BODY_FAT = 18;
-
-/** Used when no weigh-in is logged: the 26 Nov 2026 weight. */
-const FALLBACK_WEIGHT_KG = 77.1;
 
 /**
  * Male athletes as each paper measured them, in cm and kg. Whole kilograms
@@ -187,9 +178,6 @@ export const ATHLETES: AthleteRow[] = [
   },
 ];
 
-/** The weight his last row works out. */
-const TARGET_KG = 72.6;
-
 export interface YouRow {
   label: string;
   method: string;
@@ -197,7 +185,14 @@ export interface YouRow {
   bodyFat: number;
   fatKg: number;
   leanKg: number;
-  ffmi: number;
+  /** Null until a height is on the profile. */
+  ffmi: number | null;
+}
+
+/** What the athlete's rows take from the profile. */
+export interface YouProfile {
+  heightCm?: number | null;
+  goalWeightKg?: number | null;
 }
 
 const shortDate = (iso: string) =>
@@ -207,14 +202,14 @@ const shortDate = (iso: string) =>
     year: "numeric",
   });
 
-/** A row worked from one weight and body fat. */
+/** A row worked from one weight and body fat, at the profile's height. */
 function row(
   label: string,
   method: string,
   weightKg: number,
   bodyFat: number,
+  heightCm: number | null,
 ): YouRow {
-  const h = HEIGHT_CM / 100;
   const leanKg = weightKg * (1 - bodyFat / 100);
   return {
     label,
@@ -223,7 +218,7 @@ function row(
     bodyFat,
     fatKg: weightKg - leanKg,
     leanKg,
-    ffmi: leanKg / (h * h),
+    ffmi: heightCm ? leanKg / (heightCm / 100) ** 2 : null,
   };
 }
 
@@ -240,58 +235,59 @@ function readingMethod(body: BodyReport | undefined): string {
 }
 
 /**
- * His rows. The newest DXA scan is the source of truth and comes first. The
- * newest scale reading, corrected to that scan, follows as the daily
- * estimate. The last row holds the DXA lean mass at 72.6 kg. With no reading
- * at all, his 18% estimate stands in.
+ * The athlete's rows, worked from the signed-in profile. The newest DXA scan
+ * is the source of truth and comes first. The newest scale reading, corrected
+ * to that scan, follows as the daily estimate. The last row holds the first
+ * row's lean mass at the profile's goal weight. A profile with no body fat
+ * reading has no row: no number stands in for one.
+ *
+ * Until 2026-12-31 the height, the goal weight, and a stand-in body fat were
+ * constants here, one athlete's, served to every visitor in the bundle.
  */
-export function youRows(body: BodyReport | undefined): YouRow[] {
+export function youRows(
+  body: BodyReport | undefined,
+  { heightCm = null, goalWeightKg = null }: YouProfile = {},
+): YouRow[] {
   const latest = body?.points[body.points.length - 1];
-  const weightKg = latest?.weightKg ?? FALLBACK_WEIGHT_KG;
+  const weightKg = latest?.weightKg ?? null;
   const measured = body?.latestBodyFatPercent ?? null;
   const dxa = body?.latestDxa ?? null;
   const rows: YouRow[] = [];
-  if (dxa) {
+  const scanWeightKg = dxa?.weightKg ?? weightKg;
+  if (dxa && scanWeightKg !== null) {
     rows.push(
       row(
         `You, DXA ${shortDate(dxa.date)}`,
         "DXA",
-        dxa.weightKg ?? weightKg,
+        scanWeightKg,
         dxa.bodyFatPercent,
+        heightCm,
       ),
     );
   }
-  const newestDate = latest ? shortDate(latest.date) : null;
-  if (measured !== null) {
+  if (latest && measured !== null) {
     rows.push(
       row(
-        `You now${newestDate ? `, ${newestDate}` : ""}`,
+        `You now, ${shortDate(latest.date)}`,
         readingMethod(body),
-        weightKg,
+        latest.weightKg,
         measured,
-      ),
-    );
-  } else if (!dxa) {
-    rows.push(
-      row(
-        "You now (body fat estimated)",
-        "estimate",
-        weightKg,
-        ESTIMATED_BODY_FAT,
+        heightCm,
       ),
     );
   }
-  const leanKg = rows[0].leanKg;
-  const targetKg = TARGET_KG;
-  rows.push({
-    label: `You at ${formatKg(TARGET_KG)}, ${dxa ? "DXA " : ""}lean mass held`,
-    method: "arithmetic",
-    weightKg: targetKg,
-    bodyFat: (1 - leanKg / targetKg) * 100,
-    fatKg: targetKg - leanKg,
-    leanKg,
-    ffmi: rows[0].ffmi,
-  });
+  const first = rows[0];
+  if (first && goalWeightKg && goalWeightKg > first.leanKg) {
+    rows.push({
+      label: `You at ${formatKg(goalWeightKg)}, ${first.method === "DXA" ? "DXA " : ""}lean mass held`,
+      method: "arithmetic",
+      weightKg: goalWeightKg,
+      bodyFat: (1 - first.leanKg / goalWeightKg) * 100,
+      fatKg: goalWeightKg - first.leanKg,
+      leanKg: first.leanKg,
+      ffmi: first.ffmi,
+    });
+  }
   return rows;
 }
 
@@ -300,26 +296,46 @@ interface Topic {
   points: string[];
 }
 
-/** Stand-ins in TOPICS for the lines worked from his own numbers. */
+/** Stand-ins in TOPICS for the lines worked from the athlete's own numbers. */
 const RATE = "{rate}";
 const PROTEIN = "{protein}";
 const ENERGY_AVAILABILITY = "{energy-availability}";
-
-/** The Lose It budget of 17 Dec 2026, kcal a day. Lose It's export carries no budget. */
-export const BUDGET_KCAL = 939;
+const MASS = "{mass}";
 
 /** Exercise energy assumed for the estimate, kcal a day. */
 const EXERCISE_KCAL = 500;
 
-/** The protein and energy availability lines, worked from his newest lean mass. */
-export function leanMassPoints(leanKg: number): {
+/**
+ * The protein and energy availability lines, worked from the newest lean
+ * mass and the newest calorie budget read from Lose It.
+ */
+export function leanMassPoints(
+  leanKg: number | null | undefined,
+  budget: CalorieBudget | null | undefined,
+): {
   protein: string;
   energyAvailability: string;
 } {
+  if (!leanKg) {
+    return {
+      protein:
+        "Your protein range is not worked: no body fat reading is logged.",
+      energyAvailability:
+        "Energy availability is not worked: no body fat reading is logged.",
+    };
+  }
   const kg = leanKg.toFixed(1);
   const low = Math.round(2.3 * leanKg);
   const high = Math.round(3.1 * leanKg);
-  const eaValue = (BUDGET_KCAL - EXERCISE_KCAL) / leanKg;
+  const protein = `Protein at 2.3 to 3.1 g per kg of lean mass is ${low} to ${high} g a day at your ${kg} kg of lean mass.`;
+  if (!budget) {
+    return {
+      protein,
+      energyAvailability:
+        "Energy availability is not worked: no calorie budget has been read from Lose It.",
+    };
+  }
+  const eaValue = (budget.kcal - EXERCISE_KCAL) / leanKg;
   const ea = eaValue.toFixed(1);
   const band =
     eaValue < 9
@@ -328,21 +344,22 @@ export function leanMassPoints(leanKg: number): {
         ? "inside the 9 to 25 band where the IOC says harm can start"
         : "above the 9 to 25 band where the IOC says harm can start";
   return {
-    protein: `Protein at 2.3 to 3.1 g per kg of lean mass is ${low} to ${high} g a day at your ${kg} kg of lean mass.`,
-    energyAvailability: `Energy availability, estimated: (${BUDGET_KCAL.toLocaleString("en-US")} kcal, the Lose It budget of 17 Dec 2026, minus an assumed 500 kcal of exercise) ÷ ${kg} kg = ${ea} kcal/kg a day, ${band}. Falling lifts, low libido, or testosterone in the lowest quarter of the range each point to eating more or slowing the rate.`,
+    protein,
+    energyAvailability: `Energy availability, estimated: (${budget.kcal.toLocaleString("en-US")} kcal, the Lose It budget for ${shortDate(budget.on)}, minus an assumed ${EXERCISE_KCAL} kcal of exercise) ÷ ${kg} kg = ${ea} kcal/kg a day, ${band}. Falling lifts, low libido, or testosterone in the lowest quarter of the range each point to eating more or slowing the rate.`,
   };
 }
 
 const mass = (kg: number) => kg.toFixed(1);
 
-/** The weekly loss of his stated weight plan against Helms' range. */
+/** The weekly loss of the stated weight plan against Helms' range. */
 export function rateLine(
-  weightKg: number,
+  weightKg: number | null | undefined,
   kgPerWeek: number | null | undefined,
 ): string {
   if (!kgPerWeek) {
     return "No weight plan is set on the Weight plan card, so the rate is not checked.";
   }
+  if (!weightKg) return "No weigh-in is logged, so the rate is not checked.";
   const pct = (kgPerWeek / weightKg) * 100;
   const verdict =
     pct > 1
@@ -353,25 +370,74 @@ export function rateLine(
   return `Your weight plan of ${kgPerWeek.toFixed(2)} kg a week is ${pct.toFixed(2)}% of your ${formatKg(weightKg)}, ${verdict}. Garthe's slow arm, which gained lean mass, would be ${(weightKg * 0.007).toFixed(2)} kg a week.`;
 }
 
-/** TOPICS with the lines worked from his newest reading and weight plan. */
-export function topicsFor(
-  leanKg: number,
-  weightKg?: number,
-  kgPerWeek?: number | null,
-): Topic[] {
-  const lines = leanMassPoints(leanKg);
-  const rate = rateLine(weightKg ?? leanKg, kgPerWeek);
+/** Race time gained per 1% of running economy (Hoogkamer et al. 2016). */
+const TIME_PER_ECONOMY = 0.7;
+
+/**
+ * What the loss from the newest weight to the profile's goal weight is worth
+ * in race time, or the ratio alone when either is missing.
+ */
+export function massLine(
+  weightKg: number | null | undefined,
+  goalWeightKg: number | null | undefined,
+): string {
+  if (!weightKg || !goalWeightKg || goalWeightKg >= weightKg) {
+    return `Each 1% of mass lost as fat is worth about ${TIME_PER_ECONOMY}% of race time at the same fitness, at Hoogkamer's ${TIME_PER_ECONOMY} ratio. This is arithmetic, not a measured result.`;
+  }
+  const pct = ((weightKg - goalWeightKg) / weightKg) * 100;
+  return `${Number(weightKg.toFixed(1))} to ${formatKg(goalWeightKg)}, all fat, is ${pct.toFixed(1)}% less mass. At Hoogkamer's ${TIME_PER_ECONOMY} ratio that is worth about ${(TIME_PER_ECONOMY * pct).toFixed(1)}% of race time at the same fitness. This is arithmetic, not a measured result.`;
+}
+
+/** The FFMI range of the runner rows in ATHLETES. */
+const RUNNER_FFMI = [17.2, 19.1] as const;
+
+/**
+ * Why runners are light, with the runners' lean mass at the athlete's height
+ * beside the athlete's own when both are known.
+ */
+export function runnersLine(
+  leanKg: number | null | undefined,
+  heightCm: number | null | undefined,
+): string {
+  const open =
+    "Runners are light because they carry little lean mass, not only little fat.";
+  const close = "Matching their body fat takes no lean mass off.";
+  if (!leanKg || !heightCm) return `${open} ${close}`;
+  const squared = (heightCm / 100) ** 2;
+  const [low, high] = RUNNER_FFMI.map((ffmi) => mass(ffmi * squared));
+  return `${open} At your height their FFMI of ${RUNNER_FFMI[0]} to ${RUNNER_FFMI[1]} is ${low} to ${high} kg of lean mass, and you carry ${mass(leanKg)} kg. ${close}`;
+}
+
+/** What the topics' worked lines read from the profile. */
+export interface TopicInputs {
+  /** Lean mass from the newest DXA scan, or the newest reading without one. */
+  leanKg?: number | null;
+  /** The newest weigh-in. */
+  weightKg?: number | null;
+  /** The stated weight plan's loss in kilograms a week. */
+  kgPerWeek?: number | null;
+  goalWeightKg?: number | null;
+  budget?: CalorieBudget | null;
+}
+
+/** TOPICS with the lines worked from the athlete's profile. */
+export function topicsFor({
+  leanKg,
+  weightKg,
+  kgPerWeek,
+  goalWeightKg,
+  budget,
+}: TopicInputs): Topic[] {
+  const lines = leanMassPoints(leanKg, budget);
+  const worked: Record<string, string> = {
+    [PROTEIN]: lines.protein,
+    [ENERGY_AVAILABILITY]: lines.energyAvailability,
+    [RATE]: rateLine(weightKg, kgPerWeek),
+    [MASS]: massLine(weightKg, goalWeightKg),
+  };
   return TOPICS.map((topic) => ({
     ...topic,
-    points: topic.points.map((point) =>
-      point === PROTEIN
-        ? lines.protein
-        : point === ENERGY_AVAILABILITY
-          ? lines.energyAvailability
-          : point === RATE
-            ? rate
-            : point,
-    ),
+    points: topic.points.map((point) => worked[point] ?? point),
   }));
 }
 
@@ -383,7 +449,7 @@ export const TOPICS: Topic[] = [
       "1% of running economy is worth about 0.7% of race time. Each 100 g added per shoe raised metabolic cost 1.11% and slowed the 3000 m by 0.78% (Hoogkamer et al. 2016, 18 men under 20 min for 5 km).",
       "VO2max per kg rises with the mass lost when absolute VO2max holds. Losing fat holds it. Losing lean mass may not. This is arithmetic, not a measured result.",
       "Within Division I cross-country men, body fat did not correlate with race time (McCormack et al. 2019). At that level the spread is small.",
-      "77.1 to 72.6 kg, all fat, is 5.8% less mass. At Hoogkamer's 0.7 ratio that is worth about 4% of race time at the same fitness. This is arithmetic, not a measured result.",
+      MASS,
     ],
   },
   {
@@ -429,16 +495,42 @@ export const TOPICS: Topic[] = [
 export default function BodyCompositionResearchCard({
   body,
   kgPerWeek,
+  heightCm = null,
+  goalWeightKg = null,
+  budget = null,
 }: {
   body?: BodyReport;
   /** The stated weight plan's loss in kilograms a week. */
   kgPerWeek?: number | null;
+  /** The profile's height in centimeters. */
+  heightCm?: number | null;
+  /** The profile's goal weight. */
+  goalWeightKg?: number | null;
+  /** The newest calorie budget read from Lose It. */
+  budget?: CalorieBudget | null;
 }) {
   const inPart = useInPart();
-  const you = youRows(body);
-  // Lean mass from the newest DXA when there is one. The rate uses the newest weight.
-  const newest = you[you.length - 2] ?? you[0];
-  const topics = topicsFor(you[0].leanKg, newest.weightKg, kgPerWeek);
+  const you = youRows(body, { heightCm, goalWeightKg });
+  // Lean mass from the newest DXA when there is one. The rate and the mass
+  // line use the newest weigh-in.
+  const leanKg = you[0]?.leanKg ?? null;
+  const weightKg = body?.points[body.points.length - 1]?.weightKg ?? null;
+  const topics = topicsFor({
+    leanKg,
+    weightKg,
+    kgPerWeek,
+    goalWeightKg,
+    budget,
+  });
+  const rows =
+    you.length === 0
+      ? "No body fat reading is logged, so the table holds the athletes alone."
+      : you[0].method === "DXA"
+        ? "Your newest DXA scan is the source of truth and comes first. The row under it is your newest scale reading, corrected by the gap between the scale and DXA on the scan morning."
+        : "Your row is your newest body fat reading.";
+  const height = heightCm
+    ? `Height is ${heightCm} cm.`
+    : "Your height is not set. Set it on the Data tab, under Athlete profile, to see your FFMI.";
   return (
     <Card
       variant="outlined"
@@ -454,10 +546,7 @@ export default function BodyCompositionResearchCard({
         )}
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
           Research of 14 Dec 2026. Male data only. Every athlete number was read
-          in the paper&apos;s text, table, or abstract. Your newest DXA scan is
-          the source of truth and comes first. The row under it is your newest
-          scale reading, corrected by the gap between the scale and DXA on the
-          scan morning. Height is 174.5 cm.
+          in the paper&apos;s text, table, or abstract. {rows} {height}
         </Typography>
         <Typography variant="body2" sx={{ mb: 2 }}>
           <Link href={NOTION_PAGE} target="_blank" rel="noopener noreferrer">
@@ -497,12 +586,14 @@ export default function BodyCompositionResearchCard({
                   </TableCell>
                   <TableCell>1</TableCell>
                   <TableCell>{r.method}</TableCell>
-                  <TableCell align="right">{HEIGHT_CM}</TableCell>
+                  <TableCell align="right">{heightCm ?? "not set"}</TableCell>
                   <TableCell align="right">{mass(r.weightKg)}</TableCell>
                   <TableCell align="right">{r.bodyFat.toFixed(1)}%</TableCell>
                   <TableCell align="right">{mass(r.fatKg)}</TableCell>
                   <TableCell align="right">{mass(r.leanKg)}</TableCell>
-                  <TableCell align="right">{r.ffmi.toFixed(1)}</TableCell>
+                  <TableCell align="right">
+                    {r.ffmi?.toFixed(1) ?? ""}
+                  </TableCell>
                   <TableCell>
                     {r.method === "arithmetic"
                       ? "arithmetic"
@@ -552,11 +643,7 @@ export default function BodyCompositionResearchCard({
             compares lean mass across heights. Runners sit at 17.2 to 19.1.
             Special warfare trainees and CrossFit athletes sit at 22.1 to 22.2.
           </li>
-          <li>
-            Runners are light because they carry little lean mass, not only
-            little fat. Matching their weight at your height would take 10 to 20
-            kg of lean mass off. Matching their body fat does not.
-          </li>
+          <li>{runnersLine(leanKg, heightCm)}</li>
           <li>
             Division I runners measured 11 to 15% body fat by DXA. A DXA scan
             settles where you are (

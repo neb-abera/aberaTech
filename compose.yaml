@@ -203,6 +203,10 @@ services:
       # FitnessGate — so /fitness works out of the box.
       ConnectionStrings__Fitness: "Host=db;Port=5432;Database=fitness;Username=scheduling;Password=scheduling"
       Fitness__DevelopmentOwner: "true"
+      # The running plan from a made-up calendar in memory
+      # (FakeIntervalsIcu.cs), so the Training tab shows a week of runs.
+      # Read in Development with no key only (IntervalsIcuOptions.ReadsFake).
+      IntervalsIcu__Fake: "true"
       # The goals workbook from a file instead of OneDrive: a synthetic copy
       # of the athlete's layout, kept equal to the builder by
       # GoalsFixtureFileTests. Development and the e2e suite only.

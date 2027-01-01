@@ -277,6 +277,20 @@ public sealed class CalorieCheckTests
         Assert.Contains("The scale agrees with the log: 1.1 ± 0.1 kg a week lost, and the log predicts 1.0 to 1.2.", read.Notes);
     }
 
+    /// <summary>A scale outside the log's range but inside its own error neither agrees nor is a finding.</summary>
+    [Theory]
+    [InlineData(0.9, "less")]
+    [InlineData(1.35, "more")]
+    public void A_scale_within_its_error_of_the_log_does_not_read_as_agreeing(double rate, string side)
+    {
+        var read = Read(Days(40), WeighIns(rate), Lean);
+
+        Assert.Empty(read.Findings);
+        Assert.DoesNotContain(read.Notes, n => n.Contains("agrees"));
+        Assert.Contains(read.Notes, n => n.StartsWith($"The scale shows {side} loss than the log predicts, within the scale's error: ")
+            && n.EndsWith("against 1.0 to 1.2 from 2026-11-23 to 2026-12-20. More weigh-ins narrow it."));
+    }
+
     [Fact]
     public void Too_few_weigh_ins_say_when_the_scale_can_answer()
     {
