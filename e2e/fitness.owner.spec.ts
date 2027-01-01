@@ -521,7 +521,12 @@ test("the goals hold still while the filed predictions load, and a failed read s
   expect(spill).toBeLessThanOrEqual(0);
 });
 
-async function importRun(page: Page, name: string, date: string) {
+async function importRun(
+  page: Page,
+  name: string,
+  date: string,
+  sport = "Running",
+) {
   await page.goto("/fitness?tab=data&open=intake");
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Choose files" }).click();
@@ -531,7 +536,7 @@ async function importRun(page: Page, name: string, date: string) {
     buffer: Buffer.from(
       [
         "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
-        `Running,${date} 05:12:00,${name},5.00,00:31:20,150,160`,
+        `${sport},${date} 05:12:00,${name},5.00,00:31:20,150,160`,
       ].join("\n"),
     ),
   });
@@ -653,6 +658,16 @@ test("a row's remove button is in view on a phone, and a page shown again reread
     });
   expect(await inView(removeActivity)).toEqual(seen);
   await removeRun(page, run, runDay);
+
+  // A ruck's load box keeps the width of its number beside the unit button.
+  const ruck = `e2e in view ruck ${engine}`;
+  const ruckDay = runDay.replace("2025-02", "2025-03");
+  await importRun(page, ruck, ruckDay, "Rucking");
+  const load = page.getByLabel(`Load for ${ruck} of ${ruckDay}`);
+  await expect(load).toBeVisible({ timeout: 15_000 });
+  const loadWidth = await load.evaluate((el) => el.clientWidth);
+  await removeRun(page, ruck, ruckDay);
+  expect(loadWidth).toBeGreaterThanOrEqual(48);
 });
 
 // On 2027-01-01 an iPhone drew the end of "Goals tab week: 7 h run, 0 h

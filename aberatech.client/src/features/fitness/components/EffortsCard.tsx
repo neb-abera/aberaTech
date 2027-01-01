@@ -40,7 +40,7 @@ const KIND_LABEL: Record<EffortInfo["kind"], string> = {
 /**
  * Seven columns need 640 px. On 2027-01-01 an iPhone showed Date and Test, and
  * kept the other four columns and the remove button behind a sideways swipe.
- * The shares hold "Half marathon", "1:45:30", "1,186 m", and "at least 38.0".
+ * The shares hold "1:45:30", "1,186 m", and "at least 38.0" on one line.
  */
 const RACE_TABLE = stackedTable(2, [
   [
