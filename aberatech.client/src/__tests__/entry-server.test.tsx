@@ -7,11 +7,12 @@
  * should fail here rather than in the Docker build.
  */
 import { Suspense } from "react";
-import { beforeAll, describe, expect, it } from "vitest";
-import { render, renderTree } from "../entry-server";
+import { describe, expect, it } from "vitest";
+import { renderTree } from "../entry-server";
 import { heroAvatar } from "../site/meta";
 import { checkPage } from "../site/prerenderCheck";
 import { prerenderedRoutes } from "../site/prerenderedRoutes";
+import { renderOnce } from "../test/renderedPages";
 
 function Broken(): never {
   throw new TypeError(
@@ -19,15 +20,13 @@ function Broken(): never {
   );
 }
 
-describe("build-time rendering", () => {
-  // The first render of /fitness compiles its whole module graph: 5 s alone,
-  // over 15 s with every test file running. It is paid once here.
-  beforeAll(async () => {
-    await render("/fitness");
-  }, 60_000);
+// Every page the build renders is rendered once, as this file loads.
+// renderOnce says why.
+const page = await renderOnce(prerenderedRoutes);
 
+describe("build-time rendering", () => {
   it("renders the home page with its content, not a loading fallback", async () => {
-    const html = await render("/");
+    const html = await page("/");
 
     expect(html).toContain("Neb");
     expect(html).toContain("Abera");
@@ -37,7 +36,7 @@ describe("build-time rendering", () => {
   it("renders a lazy route to completion", async () => {
     // Every view except one is behind React.lazy; prerendering must wait for
     // the chunk rather than snapshotting the Suspense fallback.
-    const html = await render("/guides");
+    const html = await page("/guides");
 
     expect(html).toContain("Guides");
     expect(html).not.toContain("Loading...");
@@ -46,7 +45,7 @@ describe("build-time rendering", () => {
   it("renders the frame of /links around its spinner, and no list", async () => {
     // The owner's list is never in the build: the page is prerendered for
     // its title and intro, and the list arrives from the API after load.
-    const html = await render("/links");
+    const html = await page("/links");
 
     expect(html).toContain("One list, kept on the server");
     expect(html).toContain('aria-label="Loading"');
@@ -67,7 +66,7 @@ describe("build-time rendering", () => {
     ["/marksmanship", "Marksmanship"],
   ]) {
     it(`renders the frame of ${path} around its spinner, and nothing of the owner's`, async () => {
-      const html = await render(path);
+      const html = await page(path);
 
       expect(html).toContain(`>${title}</h1>`);
       expect(html).toMatch(/aria-label="Loading/);
@@ -82,7 +81,7 @@ describe("build-time rendering", () => {
     // color scheme, the width of the screen) must not change the markup,
     // or hydration moves the page: the save line says it is checking, and
     // the colors are CSS variables carrying both schemes.
-    const html = await render("/planner");
+    const html = await page("/planner");
 
     expect(html).toContain(">Graduate course planner</h1>");
     expect(html).toContain("Degree rules");
@@ -99,7 +98,7 @@ describe("build-time rendering", () => {
     // time that would throw here and mismatch on hydration; read in an
     // effect it is invisible to the build, and the page comes out with
     // every box empty.
-    const html = await render("/rf-training");
+    const html = await page("/rf-training");
 
     expect(html).toContain("Tactically Relevant RF Training");
     expect(html).toContain("License and the arithmetic");
@@ -110,7 +109,7 @@ describe("build-time rendering", () => {
     // Same contract as the training plan: the owner's ticks are loaded in
     // an effect, so the build sees the page with every box empty and the
     // stages and blocks all present.
-    const html = await render("/signal-processing");
+    const html = await page("/signal-processing");
 
     expect(html).toContain("Learning Signal Processing");
     expect(html).toContain("Beginner");
@@ -121,7 +120,7 @@ describe("build-time rendering", () => {
     // Same contract as the training plan: the owner's ticks are loaded in
     // an effect, so the build sees the page with every box empty and the
     // stages, blocks and standards table all present.
-    const html = await render("/quantum-cryptography");
+    const html = await page("/quantum-cryptography");
 
     expect(html).toContain("Learning Quantum and Post-Quantum Cryptography");
     expect(html).toContain("Classical cryptography, properly");
@@ -130,7 +129,7 @@ describe("build-time rendering", () => {
   });
 
   it("draws the avatar the head preloads, sized so nothing shifts when it lands", async () => {
-    const html = await render("/");
+    const html = await page("/");
     const img = html.match(/<img[^>]*alt="Neb Abera"[^>]*>/)?.[0] ?? "";
 
     expect(img).toContain(heroAvatar.src);
@@ -146,7 +145,7 @@ describe("build-time rendering", () => {
     // Emotion's zero-config server rendering emits <style data-emotion> next
     // to the components. Without them the first paint is unstyled HTML, which
     // is worse than the blank page this feature replaces.
-    const html = await render("/");
+    const html = await page("/");
 
     expect(html).toContain("data-emotion");
   });
@@ -155,7 +154,7 @@ describe("build-time rendering", () => {
     // A visitor who chose light mode would otherwise get a flash of the dark
     // default on every page until hydration. The inline script applies the
     // stored choice before first paint.
-    const html = await render("/");
+    const html = await page("/");
 
     expect(html).toContain("data-mui-color-scheme");
   });
@@ -186,7 +185,7 @@ describe("build-time rendering", () => {
 
   for (const route of prerenderedRoutes) {
     it(`renders ${route} with text and an h1, as the build requires`, async () => {
-      const html = await render(route);
+      const html = await page(route);
 
       expect(() => checkPage(route, html)).not.toThrow();
     });
