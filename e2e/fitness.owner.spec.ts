@@ -1276,8 +1276,32 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
   // Seven rows fit a phone's width. They fit 320 px too, where each name may
   // wrap and the text is smaller: the table stood 51 px past its card there.
   const desktop = page.viewportSize();
-  for (const width of [375, 320]) {
+  for (const width of [402, 375, 320]) {
     await page.setViewportSize({ width, height: 812 });
+    // The narrow layout starts under 375 px. At 375 px and wider every cell
+    // is 14 px, and each name but the long LT name is on one line, so those
+    // six rows have one height.
+    if (width >= 375) {
+      const rows = await table.locator("tbody tr").evaluateAll((all) =>
+        all.map((row) => ({
+          name: row.textContent ?? "",
+          height: row.getBoundingClientRect().height,
+          fonts: [...(row as HTMLTableRowElement).cells].map(
+            (cell) => getComputedStyle(cell).fontSize,
+          ),
+        })),
+      );
+      expect(rows).toHaveLength(7);
+      for (const row of rows)
+        expect(row.fonts).toEqual(["14px", "14px", "14px"]);
+      const oneLine = rows
+        .filter((row) => !row.name.startsWith("LT"))
+        .map((row) => row.height);
+      expect(oneLine).toHaveLength(6);
+      expect(Math.max(...oneLine) - Math.min(...oneLine)).toBeLessThanOrEqual(
+        0.5,
+      );
+    }
     const fit = await table.evaluate((element) => {
       const content = element.closest(".MuiCardContent-root") as HTMLElement;
       const inner =
