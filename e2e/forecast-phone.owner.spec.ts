@@ -153,10 +153,10 @@ test("each line of the Forecast's chips starts at the same edge on a phone", asy
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 393, height: 660 } });
 
-  // On 2027-01-01 a tap set 10.4 hours a week. The field was drawn again with
-  // its axes around the new plan, the box stayed on its old cell, and it read
-  // 14.9 hours. The page also moved 52 px under the finger, because the
-  // change of plan added a button to a card above the field.
+  // After a tap the field was drawn again with its axes around the new plan.
+  // The box stayed on its old cell and read another plan's hours. The page also
+  // moved under the finger, because the change of plan added a button to a card
+  // above the field.
   test("a tap on Two at once sets the plan, the box reads that plan, and the field holds still", async ({
     page,
   }) => {

@@ -67,12 +67,12 @@ describe("anchorSource", () => {
   });
 
   // A race logged by hand carries its course and its watch readings in its
-  // name. On 2027-01-01 the sentence printed them in brackets inside brackets.
+  // name, and the sentence printed them in brackets inside brackets.
   it("gives a race its short name", () => {
     const text = anchorSource({
       settings,
       anchor: anchor({
-        name: "5 mile race, Invented Park loop (watch read 4.91 mi)",
+        name: "5 mile race, Invented Park loop (watch read 5.20 mi)",
       }),
     });
     expect(text).toContain("(from your 5 mile race: ");
