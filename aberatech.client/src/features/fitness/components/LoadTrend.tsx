@@ -87,6 +87,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
       <Stack
         direction="row"
         spacing={3}
+        useFlexGap
         sx={{ flexWrap: "wrap", rowGap: 2, mb: 2 }}
       >
         <Figure

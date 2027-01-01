@@ -209,6 +209,16 @@ export function VolumeChart({ weeks }: { weeks: WeekVolume[] }) {
           label: `${Math.round(v)}m`,
         }))}
       />
+      <Axis
+        x
+        color={palette.text.secondary}
+        position={height - MARGIN.bottom + 18}
+        ticks={[...new Set([0, shown.length - 1])].map((i) => ({
+          at: i === 0 ? MARGIN.left : width - MARGIN.right,
+          label: shown[i].weekStart.slice(5),
+          anchor: i === 0 ? "start" : "end",
+        }))}
+      />
       {shown.map((week, i) => (
         <rect
           key={week.weekStart}

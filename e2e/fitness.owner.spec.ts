@@ -1315,11 +1315,45 @@ test("every word on each fitness tab is 4.5 to 1 or more, light and dark", async
           `${mode} scheme, ${tab} tab: words under 4.5 to 1`,
         )
         .toEqual([]);
+      if (mode === "light") continue;
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 402, height: 874 });
+      await expect.soft
+        .poll(() => page.evaluate(indentedRows), {
+          message: `${tab} tab at 402 px: rows whose next line is indented`,
+          timeout: 3_000,
+        })
+        .toEqual([]);
+      if (size) await page.setViewportSize(size);
     }
   }
   await page.unroute("**/api/fitness/summary");
   await removeRun(page, name, day);
 });
+
+/**
+ * Rows that wrap and start a later line to the right of their first. On
+ * 2027-01-01 "Monotony" sat 24 px right of the figure over it on an iPhone.
+ */
+function indentedRows(): string[] {
+  const found: string[] = [];
+  for (const row of document.querySelectorAll(".MuiStack-root")) {
+    const style = getComputedStyle(row);
+    if (style.flexWrap !== "wrap" || style.flexDirection !== "row") continue;
+    const items = [...row.children]
+      .map((item) => item.getBoundingClientRect())
+      .filter((box) => box.width > 0);
+    let bottom = Number.NEGATIVE_INFINITY;
+    const starts: number[] = [];
+    for (const box of items) {
+      if (box.top >= bottom - 1) starts.push(box.left);
+      bottom = Math.max(bottom, box.bottom);
+    }
+    if (starts.some((left) => left - starts[0] > 1))
+      found.push((row.textContent ?? "").slice(0, 60));
+  }
+  return found;
+}
 
 /**
  * The chart draws a line in the color of the word that names it, and the line
