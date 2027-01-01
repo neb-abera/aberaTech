@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
+import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { contrast } from "../../../../test/contrast";
+import { colorSchemes } from "../../../../theme/themePrimitives";
 import type { Durability } from "../../core/api";
 import LoadTrend from "../LoadTrend";
 
@@ -55,4 +58,40 @@ describe("LoadTrend", () => {
 
     expect(screen.getByText(/needs 4 weeks of log/)).toBeTruthy();
   });
+
+  // The verdict is 12 px. On 2026-12-31 "spike" was the dark scheme's
+  // error.light and measured 3.21 to 1 on the dark page, under the 4.5 to 1
+  // that WCAG 2.2 asks of small text. An accent's main shade is a line's
+  // color: on the light page success.main measured 2.36 to 1 and
+  // warning.main 2.72 to 1.
+  it.each([
+    [1.0, "in the safe band"],
+    [1.4, "ramping"],
+    [0.5, "well below your usual"],
+    [1.6, "spike"],
+  ] as const)(
+    "writes a ratio of %s (%s) at 4.5 to 1 or more on the page and on a card, light and dark",
+    (acwr, label) => {
+      for (const mode of ["light", "dark"] as const) {
+        const theme = createTheme({
+          palette: { mode, ...colorSchemes[mode].palette },
+        });
+        render(
+          <ThemeProvider theme={theme}>
+            <LoadTrend durability={{ ...durability, acwr }} />
+          </ThemeProvider>,
+        );
+        const ink = getComputedStyle(
+          screen.getByText(new RegExp(`, ${label}$`)),
+        ).color;
+        for (const surface of ["default", "paper"] as const) {
+          expect(
+            contrast(ink, theme.palette.background[surface]),
+            `${mode} scheme, "${label}" on background.${surface}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+        cleanup();
+      }
+    },
+  );
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import SiteTheme from "../../../../test/SiteTheme";
 import { rollingSums } from "../charts";
 import EnduranceTrend from "../EnduranceTrend";
 
@@ -34,6 +35,7 @@ describe("EnduranceTrend", () => {
           { weekStart: "2026-09-07", minutes: 85 },
         ]}
       />,
+      { wrapper: SiteTheme },
     );
 
     expect(

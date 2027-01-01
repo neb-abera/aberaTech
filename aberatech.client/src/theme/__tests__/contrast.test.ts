@@ -53,6 +53,26 @@ describe("scheme contrast", () => {
   }
 });
 
+// An accent's main shade is a line's color. As small words on 2026-12-31 the
+// light scheme's warning.main measured 2.72 to 1, success.main 2.36 to 1 and
+// primary.main 4.04 to 1, and the dark scheme's error.light 3.21 to 1.
+// accentText is the shade of each accent that words are written in. A line
+// that a word names takes the same shade, and a line needs 3 to 1.
+describe("accent text contrast", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    const palette = resolved[scheme];
+    for (const accent of ["primary", "success", "warning", "error"] as const) {
+      for (const surface of ["default", "paper"] as const) {
+        it(`${scheme}: accentText.${accent} on background.${surface} meets WCAG AA`, () => {
+          expect(
+            contrast(palette.accentText[accent], palette.background[surface]),
+          ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+        });
+      }
+    }
+  }
+});
+
 /** One opaque color over another, as `rgba(r, g, b, 1)`. */
 const over = (fg: string, bg: string) => {
   const [r, g, b] = flatten(fg, bg).map((channel) => Math.round(channel * 255));

@@ -1,4 +1,5 @@
 import { useTheme } from "@mui/material/styles";
+import AccentWord from "../../../components/AccentWord";
 import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
 import type { ProjectionPoint } from "../core/api";
 import { formatSeconds } from "../core/format";
@@ -24,6 +25,8 @@ export default function FanChart({
   atMonths: number;
 }) {
   const theme = useTheme();
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
   if (fan.length < 2) {
     return null;
   }
@@ -79,24 +82,24 @@ export default function FanChart({
             x2={WIDTH - MARGIN.right}
             y1={y(seconds)}
             y2={y(seconds)}
-            stroke={theme.palette.divider}
+            stroke={palette.divider}
           />
           <text
             x={MARGIN.left - 8}
             y={y(seconds) + 4}
             fontSize={11}
             textAnchor="end"
-            fill={theme.palette.text.secondary}
+            fill={palette.text.secondary}
           >
             {formatSeconds(seconds)}
           </text>
         </g>
       ))}
 
-      <path d={band} fill={theme.palette.primary.main} opacity={0.18} />
+      <path d={band} fill={palette.primary.main} opacity={0.18} />
       <path
         d={line}
-        stroke={theme.palette.primary.main}
+        stroke={palette.primary.main}
         strokeWidth={2}
         fill="none"
       />
@@ -108,17 +111,18 @@ export default function FanChart({
             x2={WIDTH - MARGIN.right}
             y1={y(targetSeconds)}
             y2={y(targetSeconds)}
-            stroke={theme.palette.warning.main}
+            // The line takes its word's shade.
+            stroke={palette.accentText.warning}
             strokeDasharray="4 4"
           />
-          <text
+          <AccentWord
+            accent="warning"
             x={WIDTH - MARGIN.right + 6}
             y={y(targetSeconds) + 4}
             fontSize={11}
-            fill={theme.palette.warning.main}
           >
             target
-          </text>
+          </AccentWord>
         </g>
       )}
 
@@ -127,7 +131,7 @@ export default function FanChart({
         x2={x(atMonths)}
         y1={MARGIN.top}
         y2={HEIGHT - MARGIN.bottom}
-        stroke={theme.palette.text.secondary}
+        stroke={palette.text.secondary}
         strokeDasharray="2 4"
       />
 
@@ -138,7 +142,7 @@ export default function FanChart({
           y={HEIGHT - 12}
           fontSize={11}
           textAnchor="middle"
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           +{m.toFixed(0)}mo
         </text>

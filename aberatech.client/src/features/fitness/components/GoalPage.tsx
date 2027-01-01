@@ -422,7 +422,7 @@ function InputList({
                 variant="caption"
                 aria-hidden
                 sx={{
-                  color: item.tab ? "primary.main" : "text.secondary",
+                  color: item.tab ? "accentText.primary" : "text.secondary",
                   whiteSpace: "nowrap",
                 }}
               >

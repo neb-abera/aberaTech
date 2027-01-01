@@ -159,8 +159,8 @@ export default function PredictionLedger({
                             sx={{
                               display: "block",
                               color: row.insideInterval
-                                ? "success.main"
-                                : "warning.main",
+                                ? "accentText.success"
+                                : "accentText.warning",
                             }}
                           >
                             {(row.errorSeconds ?? 0) >= 0 ? "+" : ""}

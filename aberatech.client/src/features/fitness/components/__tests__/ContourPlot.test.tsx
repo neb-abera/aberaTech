@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import SiteTheme from "../../../../test/SiteTheme";
 import type { SurfaceResult } from "../../core/api";
 import { monthsWithDate } from "../../core/format";
 import ContourPlot, { fieldNote, targetOnField } from "../ContourPlot";
@@ -62,6 +63,7 @@ const draw = (targetSeconds: number | null) => {
       currentAcross={6}
       currentDown={6}
     />,
+    { wrapper: SiteTheme },
   );
   const svg = view.container.querySelector("svg");
   if (!svg) throw new Error("no chart");
@@ -202,6 +204,7 @@ describe("ContourPlot", () => {
         currentDown={6}
         onPick={() => {}}
       />,
+      { wrapper: SiteTheme },
     );
     expect(view.getByRole("img").getAttribute("aria-label")).toBe(
       "Predicted race time over race weight and date",
