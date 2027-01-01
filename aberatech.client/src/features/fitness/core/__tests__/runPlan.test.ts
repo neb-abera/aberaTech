@@ -100,7 +100,7 @@ describe("labels", () => {
   });
 
   it("give the treadmill speed and the pace, and neither for a stride by feel", () => {
-    expect(speedLabel(easyStep(20))).toBe("8.0 to 9.0 km/h");
+    expect(speedLabel(easyStep(20))).toBe("9.0 to 8.0 km/h");
     expect(paceLabel(easyStep(20))).toBe("6:40 to 7:30/km");
     const byFeel = { ...easyStep(1), kmhLow: null, paceFast: null };
     expect(speedLabel(byFeel)).toBeNull();
@@ -109,11 +109,11 @@ describe("labels", () => {
 
   it("list each speed of a run once, without the recovery jog", () => {
     expect(treadmillSpeeds(repsRun("2026-06-09")).map(speedLabel)).toEqual([
-      "8.0 to 9.0 km/h",
+      "9.0 to 8.0 km/h",
       "12.0 km/h",
     ]);
     expect(planPaces(twoWeeks).map((p) => speedLabel(p.step))).toEqual([
-      "8.0 to 9.0 km/h",
+      "9.0 to 8.0 km/h",
       "12.0 km/h",
     ]);
   });

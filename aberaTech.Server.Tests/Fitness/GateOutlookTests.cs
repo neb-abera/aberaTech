@@ -12,10 +12,10 @@ namespace aberaTech.Server.Tests.Fitness;
 public sealed class GateOutlookTests
 {
     private static readonly LocalDate Today = new(2026, 9, 7);
-    private const double BodyKg = 79.4;
+    private const double BodyKg = 80.0;
 
     private static OutlookContext Context(
-        double startVdot = 35.4,
+        double startVdot = 36.4,
         double hours = 5,
         IReadOnlyDictionary<string, Measurement>? current = null,
         IReadOnlyDictionary<string, IReadOnlyList<DatedValue>>? histories = null)
@@ -39,7 +39,7 @@ public sealed class GateOutlookTests
     {
         var context = Context();
 
-        // 16:49 today against an 18:00 line: clear now, and the trajectory
+        // About 16:24 today against an 18:00 line: clear now, and the trajectory
         // only rises.
         var easy = GateOutlook.Line(Line(SelectionReadiness.Metrics.RunTwoMile, Comparison.AtMost, 18 * 60), 6, context);
         Assert.Equal(OutlookMethod.Trajectory, easy.Method);
@@ -120,37 +120,38 @@ public sealed class GateOutlookTests
     [Fact]
     public void A_lift_is_forecast_forward_from_todays_max_and_not_through_older_readings()
     {
-        // His bench as Hevy read it on 2026-11-21: 207 lb in April, 210 in
-        // May, a dip to 175 on 31 October, and 207 again from 155 × 10 on
-        // 17 November. The straight line through them fell to 205 lb.
-        var today = new LocalDate(2026, 11, 21);
+        // A bench as Hevy read it: 200 lb in April, 205 in May, a dip to 172
+        // on 2 November, and 200 again from 150 × 10 on 19 November. The
+        // straight line through them fell.
+        var today = new LocalDate(2026, 11, 23);
         var bench = SelectionReadiness.Metrics.BenchPressLb;
         IReadOnlyList<DatedValue> history =
         [
-            new(new(2026, 4, 5), 207), new(new(2026, 5, 15), 210), new(new(2026, 8, 19), 196),
-            new(new(2026, 9, 1), 192), new(new(2026, 10, 31), 175), new(new(2026, 11, 8), 202),
-            new(new(2026, 11, 17), 207)
+            new(new(2026, 4, 8), 200), new(new(2026, 5, 18), 205), new(new(2026, 8, 21), 190),
+            new(new(2026, 9, 3), 187), new(new(2026, 11, 2), 172), new(new(2026, 11, 10), 196),
+            new(new(2026, 11, 19), 200)
         ];
         var current = new Dictionary<string, Measurement>
         {
-            [bench] = new(bench, 207, Basis.Modeled, "", new LocalDate(2026, 11, 17), "Hevy")
+            [bench] = new(bench, 200, Basis.Modeled, "", new LocalDate(2026, 11, 19), "Hevy")
         };
+        // At 168 lb the lifters' table starts at 200 lb, under the best logged.
         var context = Context(current: current, histories: new Dictionary<string, IReadOnlyList<DatedValue>> { [bench] = history })
-            with { Today = today };
+            with { Today = today, BodyKg = 168 / BodyMass.PoundsPerKg };
 
-        var line = GateOutlook.Line(Line(bench, Comparison.AtLeast, 247.5, "lb"), 13.3, context);
+        var line = GateOutlook.Line(Line(bench, Comparison.AtLeast, 241.5, "lb"), 13.3, context);
 
         Assert.Equal(OutlookMethod.Progression, line.Method);
 
-        // 210 lb back in 8 weeks, then 12% a year for the 11.5 months left:
-        // 210 × (1 + 0.12 × 11.46 ÷ 12) = 234 lb.
-        Assert.InRange(line.Projected!.Value, 233, 235);
+        // 205 lb back in 8 weeks, then 12% a year for the 11.5 months left:
+        // 205 × (1 + 0.12 × 11.46 ÷ 12) = 228 lb.
+        Assert.InRange(line.Projected!.Value, 227.5, 229.5);
 
-        // 247.5 lb is 17.9% past his best, against 12% ± 6: a real chance,
+        // 241.5 lb is 17.8% past the best, against 12% ± 6: a real chance,
         // where 8.8% a year gave 2%.
         Assert.InRange(line.Probability!.Value, 0.15, 0.30);
-        Assert.Contains("From today's 93.9 kg", line.Evidence);
-        Assert.Contains("back to your best logged 95.3 kg", line.Evidence);
+        Assert.Contains("From today's 90.7 kg", line.Evidence);
+        Assert.Contains("back to your best logged 93 kg", line.Evidence);
 
         // The central projection reaches it, on a stated month past the due date.
         Assert.NotNull(line.ReachMonths);
@@ -159,12 +160,12 @@ public sealed class GateOutlookTests
         // The arithmetic names the rate needed and the rate assumed.
         var steps = line.Steps!;
         Assert.Contains(steps, s => s.Label == "Back to your best");
-        Assert.Contains(steps, s => s.Label == "Needed" && s.Value == "17.9% past your best");
+        Assert.Contains(steps, s => s.Label == "Needed" && s.Value == "17.8% past your best");
         Assert.Contains(steps, s => s.Label == "A lifter's gain");
         Assert.Contains(steps, s => s.Label == "Chance by the date");
 
         // A goal inside reach is likely, and ready on a stated month.
-        var near = GateOutlook.Line(Line(bench, Comparison.AtLeast, 215, "lb"), 13.3, context);
+        var near = GateOutlook.Line(Line(bench, Comparison.AtLeast, 210, "lb"), 13.3, context);
         Assert.True(near.Probability > 0.8);
         Assert.NotNull(near.ReadyInMonths);
     }
@@ -172,42 +173,42 @@ public sealed class GateOutlookTests
     [Fact]
     public void A_squat_below_where_lifters_start_gains_as_a_beginner_and_reaches_315()
     {
-        // His squat on 2026-11-24: 193 lb from 165 × 5, best logged 221 lb,
-        // at 170 lb bodyweight. On the lifters' curve alone the page said
-        // 315 lb was not reached in ten years.
-        var today = new LocalDate(2026, 11, 24);
+        // A squat: 190 lb from 163 × 5, best logged 218 lb, at 168 lb
+        // bodyweight. On the lifters' curve alone the page said 315 lb was
+        // not reached in ten years.
+        var today = new LocalDate(2026, 11, 26);
         var squat = SelectionReadiness.Metrics.BackSquatLb;
-        IReadOnlyList<DatedValue> history = [new(new(2026, 4, 10), 221), new(new(2026, 11, 23), 193)];
+        IReadOnlyList<DatedValue> history = [new(new(2026, 4, 13), 218), new(new(2026, 11, 25), 190)];
         var current = new Dictionary<string, Measurement>
         {
-            [squat] = new(squat, 193, Basis.Modeled, "", new LocalDate(2026, 11, 23), "Hevy")
+            [squat] = new(squat, 190, Basis.Modeled, "", new LocalDate(2026, 11, 25), "Hevy")
         };
         var context = Context(current: current, histories: new Dictionary<string, IReadOnlyList<DatedValue>> { [squat] = history })
-            with { Today = today, BodyKg = 170 / BodyMass.PoundsPerKg };
+            with { Today = today, BodyKg = 168 / BodyMass.PoundsPerKg };
         var goal = Line(squat, Comparison.AtLeast, 315, "lb");
 
-        // Competing lifters start at 1.75 × bodyweight: 297.5 lb at 170 lb.
-        Assert.Equal(297.5, GateOutlook.LifterEntry(goal, context.BodyKg)!.Value, precision: 6);
+        // Competing lifters start at 1.75 × bodyweight: 294 lb at 168 lb.
+        Assert.Equal(294, GateOutlook.LifterEntry(goal, context.BodyKg)!.Value, precision: 6);
 
         var line = GateOutlook.Line(goal, 13.2, context);
 
-        // 221 lb back in 8 weeks. 40% a year takes it to 297.5 lb in 10.4
-        // months, and 12% a year from there gives 300 lb on the date.
-        Assert.InRange(line.Projected!.Value, 298, 303);
+        // 218 lb back in 8 weeks. 40% a year takes it to 294 lb in 10.5
+        // months, and 12% a year from there gives 297 lb on the date.
+        Assert.InRange(line.Projected!.Value, 294, 300);
         Assert.InRange(line.Probability!.Value, 0.15, 0.35);
 
         // The central projection reaches 315 lb in mid 2028.
         Assert.NotNull(line.ReachMonths);
         Assert.InRange(line.ReachMonths!.Value, 16, 21);
 
-        Assert.Contains("as a beginner gains, up to the 134.9 kg", line.Evidence);
+        Assert.Contains("as a beginner gains, up to the 133.4 kg", line.Evidence);
         Assert.Contains(line.Steps!, s => s.Label == "Where competing lifters start");
         Assert.Contains(line.Steps!, s => s.Label == "Below it, a beginner's gain");
         Assert.Contains(line.Steps!, s => s.Label == "From it, a lifter's gain");
 
         // Without the table, the lifters' curve alone never gets there: the defect.
-        Assert.Null(StrengthProgression.MonthsToReach(193, 221, 315));
-        Assert.NotNull(StrengthProgression.MonthsToReach(193, 221, 315, 297.5));
+        Assert.Null(StrengthProgression.MonthsToReach(190, 218, 315));
+        Assert.NotNull(StrengthProgression.MonthsToReach(190, 218, 315, 294));
     }
 
     [Fact]

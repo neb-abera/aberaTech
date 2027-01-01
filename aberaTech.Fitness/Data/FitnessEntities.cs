@@ -512,7 +512,7 @@ public class AthleteSettings
 
     /// <summary>
     /// The test the anchor came from, in words: "your AFT 2-mile of
-    /// 2026-04-03". Set when the log is read, never stored.
+    /// 2026-04-17". Set when the log is read, never stored.
     /// </summary>
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public string? AnchorSource { get; set; }

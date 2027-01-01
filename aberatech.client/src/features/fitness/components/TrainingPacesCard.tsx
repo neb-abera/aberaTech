@@ -3,24 +3,42 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { kmhFromSecPerKm, speedLabel } from "../../pace/core/scale";
 import type { Summary } from "../core/api";
 import { formatPace } from "../core/format";
+import { paceRows, paceText } from "../core/paceRows";
 import { useInPart } from "./Part";
-import { beltPace, DEFAULT_GRADE_PERCENT } from "./TreadmillGradeCard";
+import { beltKmh, DEFAULT_GRADE_PERCENT } from "./TreadmillGradeCard";
+
+// A dot joins a pace to its speed. The dot hangs to the left of the speed, in
+// the room the pace leaves after itself. When the speed wraps to a new line
+// the dot falls outside the line's left edge, and the line clips it there, so
+// no line starts with a dot.
+const DOT_ROOM = "0.5em";
+const LINE = { overflow: "hidden" } as const;
+const SPEED = {
+  position: "relative",
+  display: "inline-block",
+  whiteSpace: "nowrap",
+} as const;
+const DOT = {
+  position: "absolute",
+  right: "100%",
+  whiteSpace: "pre",
+} as const;
 
 /**
- * The pace each kind of session should be run at: a prescription, so it lives
- * on the Plan tab. His logged lactate threshold pace follows the bands. It is
- * a measurement, so it is one pace and no band.
+ * The pace each kind of session should be run at, on the Calculators tab. The
+ * rows and their order come from paceRows, the same as on the Training tab.
+ * Each band reads faster end first in min per km and in km/h, from paceText.
+ * His logged lactate threshold pace follows T. It is a measurement, so it is
+ * one pace and no band, and its caption says where it falls against T.
  */
 export default function TrainingPacesCard({ summary }: { summary: Summary }) {
   const inPart = useInPart();
-  if (summary.trainingPaces.length === 0) return null;
+  const rows = paceRows(summary);
+  if (rows.length === 0) return null;
   const grade = summary.settings.treadmillGradePercent ?? DEFAULT_GRADE_PERCENT;
-  const beltSpeed = (flatSecPerKm: number) =>
-    speedLabel(kmhFromSecPerKm(beltPace(flatSecPerKm, grade)));
-  const lactate = summary.settings.ltSecondsPerKm;
+  const beltSpeed = (flatSecPerKm: number) => beltKmh(flatSecPerKm, grade);
   return (
     <Card variant="outlined">
       <CardContent>
@@ -32,45 +50,38 @@ export default function TrainingPacesCard({ summary }: { summary: Summary }) {
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
           Prescriptions, not predictions: the pace each kind of session should
           happen at, from your current VDOT{" "}
-          {summary.settings.startVdot.toFixed(0)}. Bands, not laps to hit to the
+          {summary.settings.startVdot.toFixed(1)}. Bands, not laps to hit to the
           second. The km/h is the treadmill speed at {grade}% incline that costs
           the same as the flat pace.
         </Typography>
         <Stack spacing={0.5}>
-          {summary.trainingPaces.map((pace) => (
-            <Typography key={pace.zone} variant="body2">
+          {rows.map((row) => (
+            <Typography key={row.zone} variant="body2" sx={LINE}>
               <strong>
-                {pace.zone} · {pace.name}:
+                {row.zone} · {row.name}:
               </strong>{" "}
-              {formatPace(pace.slowSecPerKm)} to {formatPace(pace.fastSecPerKm)}{" "}
-              <Box component="span" sx={{ whiteSpace: "nowrap" }}>
-                · {beltSpeed(pace.slowSecPerKm)} to{" "}
-                {beltSpeed(pace.fastSecPerKm)} km/h
+              <Box component="span" sx={{ pr: DOT_ROOM }}>
+                {paceText(row, formatPace)}
+              </Box>{" "}
+              <Box component="span" sx={SPEED}>
+                <Box component="span" sx={DOT}>
+                  {"· "}
+                </Box>
+                {paceText(row, beltSpeed)} km/h
               </Box>{" "}
               <Typography
                 component="span"
                 variant="caption"
                 sx={{ color: "text.secondary" }}
               >
-                {pace.purpose}
+                {row.kind === "lactate"
+                  ? `the pace you logged from your test, on the Data tab${
+                      row.againstThreshold ? `, ${row.againstThreshold}` : ""
+                    }`
+                  : row.purpose}
               </Typography>
             </Typography>
           ))}
-          {lactate != null && (
-            <Typography variant="body2">
-              <strong>LT · Lactate threshold:</strong> {formatPace(lactate)}{" "}
-              <Box component="span" sx={{ whiteSpace: "nowrap" }}>
-                · {beltSpeed(lactate)} km/h
-              </Box>{" "}
-              <Typography
-                component="span"
-                variant="caption"
-                sx={{ color: "text.secondary" }}
-              >
-                the pace you logged from your test, on the Data tab
-              </Typography>
-            </Typography>
-          )}
         </Stack>
       </CardContent>
     </Card>

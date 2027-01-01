@@ -61,7 +61,7 @@ public sealed class GarminActivitiesCsvTests
     private const string Export =
         "Activity Type,Date,Favorite,Title,Distance,Calories,Time,Avg HR,Max HR\n" +
         "Treadmill Running,2026-08-27 19:12:33,false,\"Treadmill Running\",3.02,250,20:00,153,167\n" +
-        "Running,2026-04-03 07:00:00,false,\"El Paso - 2 mile TT\",3.23,210,16:49,185,196\n" +
+        "Running,2026-04-17 07:00:00,false,\"Track - 2 mile TT\",3.23,210,16:30,181,192\n" +
         "Strength Training,2026-08-19 20:20:00,false,\"Push day\",--,120,23:00,--,--\n" +
         "Rucking,2026-06-01 08:00:00,false,\"Ruck\",\"5.00\",500,\"1:24:58\",140,155\n";
 

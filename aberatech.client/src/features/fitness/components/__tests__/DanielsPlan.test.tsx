@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pacesSummary } from "../../core/__tests__/paces.fixture";
 import { twoWeeks } from "../../core/__tests__/plan.fixture";
 import type { Summary } from "../../core/api";
 import type { RunPlan } from "../../core/runPlan";
@@ -20,22 +21,24 @@ const summary = {
   anchor: null,
 } as unknown as Summary;
 
-/**
- * The paces the server sends for VDOT 38, out of Daniels' order, and the
- * lactate threshold pace he logged from his 3 December 2026 time trial.
- */
-const fivePaces = {
-  ...summary,
-  settings: { startVdot: 38, treadmillGradePercent: 1, ltSecondsPerKm: 340 },
-  trainingPaces: [
-    { zone: "R", name: "Repetition", fastSecPerKm: 266, slowSecPerKm: 276 },
-    { zone: "Mod", name: "Moderate", fastSecPerKm: 382, slowSecPerKm: 389 },
-    { zone: "E", name: "Easy", fastSecPerKm: 366, slowSecPerKm: 437 },
-    { zone: "T", name: "Threshold", fastSecPerKm: 318, slowSecPerKm: 334 },
-    { zone: "M", name: "Marathon", fastSecPerKm: 331, slowSecPerKm: 362 },
-    { zone: "I", name: "Interval", fastSecPerKm: 287, slowSecPerKm: 299 },
-  ],
-} as unknown as Summary;
+/** Invented bands, out of Daniels' order, with an LT pace or none. */
+const fivePaces = pacesSummary(306);
+
+/** The same bands at another saved incline, or with none saved. */
+const atIncline = (
+  treadmillGradePercent: number | null,
+  ltSecondsPerKm: number | null = null,
+) =>
+  ({
+    ...pacesSummary(ltSecondsPerKm),
+    settings: { startVdot: 45, treadmillGradePercent, ltSecondsPerKm },
+  }) as unknown as Summary;
+
+/** "5:40" as 340 seconds. */
+const seconds = (clock: string) => {
+  const [min, sec] = clock.split(":").map(Number);
+  return min * 60 + sec;
+};
 
 const ready: RunPlan = { status: "ready", runs: twoWeeks };
 
@@ -70,7 +73,7 @@ describe("DanielsPlan", () => {
       "Q2",
       "Repetitions",
       "45 min",
-      "8.0 to 9.0 km/h",
+      "9.0 to 8.0 km/h",
       "12.0 km/h",
       "About 7 km",
     ].map((words) => today().textContent?.indexOf(words) ?? -1);
@@ -83,7 +86,7 @@ describe("DanielsPlan", () => {
 
     const steps = within(today()).getByRole("list", { name: "Steps" });
     expect(steps.textContent).toContain(
-      "20 min Easy, 8.0 to 9.0 km/h (6:40 to 7:30/km)",
+      "20 min Easy, 9.0 to 8.0 km/h (6:40 to 7:30/km)",
     );
     expect(steps.textContent).toContain("6 times");
     expect(steps.textContent).toContain("60 s Run 200 m, 12.0 km/h");
@@ -123,14 +126,14 @@ describe("DanielsPlan", () => {
     // going to rest".
     on("2026-06-10");
     expect(today().textContent).toContain(
-      "E day, Wednesday 10 June. No run is needed: the week reaches its time on the other days. To run anyway, take an E run of 30 minutes or more at 8.0 to 9.0 km/h on 1% incline, or 6:40 to 7:30/km on the road.",
+      "E day, Wednesday 10 June. No run is needed: the week reaches its time on the other days. To run anyway, take an E run of 30 minutes or more at 9.0 to 8.0 km/h on 1% incline, or 6:40 to 7:30/km on the road.",
     );
     expect(today().textContent).toContain("Next:");
     expect(today().textContent).not.toContain("No run today");
     expect(within(week()).queryByText("Rest")).toBeNull();
     const wednesday = within(week()).getByText(/^Wed 10 Jun/).parentElement;
     expect(wednesday?.textContent).toContain(
-      "E dayNo run needed, or 30 min or more at 8.0 to 9.0 km/h",
+      "E dayNo run needed, or 30 min or more at 9.0 to 8.0 km/h",
     );
   });
 
@@ -170,7 +173,7 @@ describe("DanielsPlan", () => {
   it("says a one-step run once, with nothing to open", () => {
     on("2026-06-07");
     expect(today().textContent?.match(/60 min/g)).toHaveLength(1);
-    expect(today().textContent?.match(/8\.0 to 9\.0 km\/h/g)).toHaveLength(1);
+    expect(today().textContent?.match(/9\.0 to 8\.0 km\/h/g)).toHaveLength(1);
     expect(
       within(week()).queryByRole("button", { name: /Sun 7 Jun/ }),
     ).toBeNull();
@@ -207,20 +210,20 @@ describe("DanielsPlan", () => {
         .slice(1)
         .map((row) => row.textContent),
     ).toEqual([
-      "E Easy6:06 to 7:177.9 to 9.4",
-      "Mod Moderate6:22 to 6:298.9 to 9.0",
-      "M Marathon5:31 to 6:029.5 to 10.4",
-      "T Threshold5:18 to 5:3410.3 to 10.8",
-      "LT Lactate threshold5:4010.1",
-      "I Interval4:47 to 4:5911.5 to 12.0",
-      "R Repetition4:26 to 4:3612.5 to 13.0",
+      "E Easy5:40 to 6:4010.1 to 8.6",
+      "Mod Moderate5:50 to 5:569.8 to 9.7",
+      "M Marathon5:05 to 5:3011.3 to 10.4",
+      "T Threshold4:46 to 5:0012.0 to 11.5",
+      "LT Lactate threshold5:0611.3",
+      "I Interval4:20 to 4:3013.2 to 12.8",
+      "R Repetition4:02 to 4:1014.2 to 13.8",
     ]);
     expect(within(paces).getAllByRole("columnheader")[2].textContent).toBe(
       "Treadmill at 1% incline, km/h",
     );
     const card = screen.getByRole("region", { name: "Your training paces" });
-    expect(card.textContent).toContain("200 m in 53 to 55 s");
-    expect(card.textContent).toContain("400 m in 1:46 to 1:50");
+    expect(card.textContent).toContain("200 m in 48 to 50 s");
+    expect(card.textContent).toContain("400 m in 1:37 to 1:40");
     expect(card.textContent).toContain(
       "Min per km is the pace on road or track.",
     );
@@ -228,20 +231,57 @@ describe("DanielsPlan", () => {
     expect(card.textContent).toContain(
       "Mod is 12 to 19 s per km (20 to 30 s per mile) faster than the middle of your E band.",
     );
+    // The logged LT is 6 s per km slower than the slow end of the T band.
     expect(card.textContent).toContain(
-      "LT is the lactate threshold pace you logged from your test, on the Data tab.",
+      "LT is the lactate threshold pace you logged from your test, on the Data tab. It is 6 s per km slower than your T band.",
     );
   });
 
+  it("reads each band faster end first in both columns of the paces table", () => {
+    // Daniels prints a band with its faster pace first (Daniels' Running
+    // Formula, 4th edition, Table 5.2, page 80). The speed column ran the
+    // other way, so a row's two ranges did not line up end for end.
+    on("2026-06-09", ready, () => {}, fivePaces);
+    const paces = screen.getByRole("table", { name: "Your training paces" });
+    const bands = within(paces)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((cell) => cell.textContent ?? ""),
+      )
+      .filter(([pace]) => pace.includes(" to "));
+    expect(bands).toHaveLength(6);
+    for (const [pace, speed] of bands) {
+      const [first, second] = pace.split(" to ").map(seconds);
+      const [kmhFirst, kmhSecond] = speed.split(" to ").map(Number);
+      expect(first).toBeLessThan(second);
+      expect(kmhFirst).toBeGreaterThan(kmhSecond);
+    }
+  });
+
+  it("reads every speed range and pace range on the tab faster end first", () => {
+    on("2026-06-09", ready, () => {}, fivePaces);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Paces on the calendar" }),
+    );
+    const text = document.body.textContent ?? "";
+    const speeds = [...text.matchAll(/(\d{1,2}\.\d) to (\d{1,2}\.\d)/g)];
+    const clocks = [...text.matchAll(/(\d{1,2}:\d\d) to (\d{1,2}:\d\d)/g)];
+    // Six bands, and the runs of the day, the week, and the calendar's paces.
+    expect(speeds.length).toBeGreaterThan(8);
+    expect(clocks.length).toBeGreaterThan(8);
+    for (const [range, first, second] of speeds) {
+      expect(Number(first), range).toBeGreaterThan(Number(second));
+    }
+    for (const [range, first, second] of clocks) {
+      expect(seconds(first), range).toBeLessThan(seconds(second));
+    }
+  });
+
   it("leaves the LT row and its note out when no LT pace is logged", () => {
-    on("2026-06-09", ready, () => {}, {
-      ...fivePaces,
-      settings: {
-        startVdot: 38,
-        treadmillGradePercent: 1,
-        ltSecondsPerKm: null,
-      },
-    } as unknown as Summary);
+    on("2026-06-09", ready, () => {}, pacesSummary(null));
     const paces = screen.getByRole("table", { name: "Your training paces" });
     expect(
       within(paces)
@@ -260,20 +300,13 @@ describe("DanielsPlan", () => {
   });
 
   it("sets the LT row's treadmill speed to his saved incline", () => {
-    on("2026-06-09", ready, () => {}, {
-      ...fivePaces,
-      settings: {
-        startVdot: 38,
-        treadmillGradePercent: 0,
-        ltSecondsPerKm: 340,
-      },
-    } as unknown as Summary);
+    on("2026-06-09", ready, () => {}, atIncline(0, 306));
     const paces = screen.getByRole("table", { name: "Your training paces" });
     expect(
       within(paces)
         .getAllByRole("row")
         .map((row) => row.textContent),
-    ).toContain("LT Lactate threshold5:4010.6");
+    ).toContain("LT Lactate threshold5:0611.8");
   });
 
   it("sets the treadmill speeds to his saved incline, and to 1% with none saved", () => {
@@ -282,24 +315,21 @@ describe("DanielsPlan", () => {
         .getAllByRole("row")
         .map((row) => row.textContent);
     const at = (treadmillGradePercent: number | null) =>
-      on("2026-06-09", ready, () => {}, {
-        ...fivePaces,
-        settings: { startVdot: 38, treadmillGradePercent },
-      } as unknown as Summary);
+      on("2026-06-09", ready, () => {}, atIncline(treadmillGradePercent));
 
     at(null);
     expect(easyRow()[0]).toContain("Treadmill at 1% incline, km/h");
-    expect(easyRow()[1]).toBe("E Easy6:06 to 7:177.9 to 9.4");
+    expect(easyRow()[1]).toBe("E Easy5:40 to 6:4010.1 to 8.6");
     cleanup();
 
     at(0);
     expect(easyRow()[0]).toContain("Treadmill at 0% incline, km/h");
-    expect(easyRow()[1]).toBe("E Easy6:06 to 7:178.2 to 9.8");
+    expect(easyRow()[1]).toBe("E Easy5:40 to 6:4010.6 to 9.0");
     cleanup();
 
     at(2);
     expect(easyRow()[0]).toContain("Treadmill at 2% incline, km/h");
-    expect(easyRow()[1]).toBe("E Easy6:06 to 7:177.6 to 9.0");
+    expect(easyRow()[1]).toBe("E Easy5:40 to 6:409.7 to 8.3");
   });
 
   it("leaves the paces out when the summary has none", () => {
@@ -357,7 +387,7 @@ describe("DanielsPlan", () => {
     );
     const paces = screen.getByRole("table", { name: "Paces on the calendar" });
     expect(paces.textContent).toContain("Run 200 m12.04:55 to 5:05");
-    expect(paces.textContent).toContain("Easy8.0 to 9.06:40 to 7:30");
+    expect(paces.textContent).toContain("Easy9.0 to 8.06:40 to 7:30");
     expect(within(paces).getAllByRole("columnheader")[1].textContent).toBe(
       "Treadmill at 1% incline, km/h",
     );

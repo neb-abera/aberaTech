@@ -19,7 +19,7 @@ namespace aberaTech.Server.Tests.Fitness;
 /// The Withings scale, read by the dev box from Withings' own web app, and the
 /// DXA scans that put its body fat on the DXA scale. Withings' API and its
 /// Apple Health sync both need Withings+ for an account made after 12 Oct 2026,
-/// and Neb's was made on 16 Dec 2026, so the box reads his own session.
+/// so the box reads the owner's own session.
 /// </summary>
 public sealed class WithingsTests
 {
@@ -181,30 +181,30 @@ public sealed class WithingsTests
     [Fact]
     public async Task The_DXA_row_weighs_what_the_scan_weighed_not_the_morning_weigh_in()
     {
-        // 16 Dec 2026: the scale read 173.4 lb that morning. The scan read
-        // 174.0 lb total, 26.6% fat. The DXA row is the scan's record.
+        // The scale read 175.8 lb that morning. The scan read 176.4 lb
+        // total, 24.0% fat. The DXA row is the scan's record.
         using var app = App();
         await app.SeedAsync(database =>
         {
-            var morning = Scale(new LocalDate(2026, 6, 14), 21.72);
-            morning.WeightKg = 78.667;
+            var morning = Scale(new LocalDate(2026, 6, 14), 19.5);
+            morning.WeightKg = 79.742;
             database.BodyMetrics.Add(morning);
             return Task.CompletedTask;
         });
         var client = app.Factory.CreateClient();
         var ct = TestContext.Current.CancellationToken;
 
-        var logged = await client.PostAsJsonAsync("/api/fitness/dxa-scans", new { date = "2026-06-14", bodyFatPercent = 26.6, weightKg = 174.0 * 0.45359237 }, ct);
+        var logged = await client.PostAsJsonAsync("/api/fitness/dxa-scans", new { date = "2026-06-14", bodyFatPercent = 24.0, weightKg = 176.4 * 0.45359237 }, ct);
         Assert.Equal(HttpStatusCode.OK, logged.StatusCode);
 
         var calibration = await client.GetFromJsonAsync<JsonElement>("/api/fitness/body-fat-calibration", ct);
-        Assert.Equal(78.925, calibration.GetProperty("scans")[0].GetProperty("weightKg").GetDouble(), 3);
+        Assert.Equal(80.014, calibration.GetProperty("scans")[0].GetProperty("weightKg").GetDouble(), 3);
 
         var summary = await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", ct);
         var dxa = summary.GetProperty("readiness").GetProperty("body").GetProperty("latestDxa");
         Assert.Equal("2026-06-14", dxa.GetProperty("date").GetString());
-        Assert.Equal(26.6, dxa.GetProperty("bodyFatPercent").GetDouble(), 2);
-        Assert.Equal(78.925, dxa.GetProperty("weightKg").GetDouble(), 3);
+        Assert.Equal(24.0, dxa.GetProperty("bodyFatPercent").GetDouble(), 2);
+        Assert.Equal(80.014, dxa.GetProperty("weightKg").GetDouble(), 3);
     }
 
     [Fact]
@@ -213,19 +213,19 @@ public sealed class WithingsTests
         using var app = App();
         await app.SeedAsync(database =>
         {
-            var morning = Scale(new LocalDate(2026, 6, 14), 21.72);
-            morning.WeightKg = 78.667;
+            var morning = Scale(new LocalDate(2026, 6, 14), 19.5);
+            morning.WeightKg = 79.742;
             database.BodyMetrics.Add(morning);
             return Task.CompletedTask;
         });
         var client = app.Factory.CreateClient();
         var ct = TestContext.Current.CancellationToken;
 
-        await client.PostAsJsonAsync("/api/fitness/dxa-scans", new { date = "2026-06-14", bodyFatPercent = 26.6 }, ct);
+        await client.PostAsJsonAsync("/api/fitness/dxa-scans", new { date = "2026-06-14", bodyFatPercent = 24.0 }, ct);
 
         var summary = await client.GetFromJsonAsync<JsonElement>("/api/fitness/summary", ct);
         var dxa = summary.GetProperty("readiness").GetProperty("body").GetProperty("latestDxa");
-        Assert.Equal(78.667, dxa.GetProperty("weightKg").GetDouble(), 3);
+        Assert.Equal(79.742, dxa.GetProperty("weightKg").GetDouble(), 3);
     }
 
     [Theory]

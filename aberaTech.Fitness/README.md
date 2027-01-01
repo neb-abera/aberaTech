@@ -394,7 +394,8 @@ scale weigh-in sets the offset.
 
 A DXA body fat is logged as fat over total mass, the share the scale reports.
 A GE Lunar report prints it as Region (%Fat) on the Total row. Its Tissue
-(%Fat) leaves bone out. The 16 Dec 2026 scan read 26.6% and 27.8%.
+(%Fat) leaves bone out. One scan reads 24.0% on the first and 25.1% on
+the second.
 
 ## The dev box's reads
 

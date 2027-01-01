@@ -145,8 +145,8 @@ public sealed class TrajectoryAgeingTests
         var young = new TrajectoryParameters(40, AgeYears: 30);
         Assert.Equal(1, young.AgeFactor(48), precision: 9);
 
-        var neb = new TrajectoryParameters(38, AgeYears: 35);
-        Assert.Equal(Math.Pow(1 - Retraining.DeclinePerYear, 10), neb.AgeFactor(120), precision: 9);
+        var older = new TrajectoryParameters(38, AgeYears: 35);
+        Assert.Equal(Math.Pow(1 - Retraining.DeclinePerYear, 10), older.AgeFactor(120), precision: 9);
         Assert.Equal(1, new TrajectoryParameters(38).AgeFactor(120), precision: 9);
     }
 
@@ -181,14 +181,14 @@ public sealed class ModelFactorSwitchTests
 {
     private static aberaTech.Fitness.Data.AthleteSettings Row(params string[] off) => new()
     {
-        Id = 1, BirthYear = 1991, PastPeakDistanceMeters = 3218.688, PastPeakSeconds = 765, PastPeakYear = 2018,
+        Id = 1, BirthYear = 1990, PastPeakDistanceMeters = 3218.688, PastPeakSeconds = 790, PastPeakYear = 2017,
         DisabledFactors = [.. off]
     };
 
     [Fact]
     public void Ageing_off_leaves_no_age_for_the_trajectory_and_no_discount_on_a_past_peak()
     {
-        Assert.Equal(35, aberaTech.Fitness.Api.FitnessReports.AgeOf(Row(), 2026));
+        Assert.Equal(36, aberaTech.Fitness.Api.FitnessReports.AgeOf(Row(), 2026));
         Assert.Null(aberaTech.Fitness.Api.FitnessReports.AgeOf(Row(ModelFactors.Ageing), 2026));
         var aged = aberaTech.Fitness.Api.FitnessReports.ReclaimVdotFrom(Row(), 2040)!.Value;
         var ageless = aberaTech.Fitness.Api.FitnessReports.ReclaimVdotFrom(Row(ModelFactors.Ageing), 2040)!.Value;
@@ -216,9 +216,9 @@ public sealed class ModelFactorSwitchTests
     {
         var schedule = DoseSchedule.Constant(DoseResponse.Allocate(12).Dose);
         var now = new TrajectoryParameters(38);
-        var lighter = now with { MassFactor = 77.1 / 72.6 };
+        var lighter = now with { MassFactor = 80.0 / 71.7 };
         var far = Trajectory.VdotAt(now, schedule, 120);
-        Assert.Equal(far * 77.1 / 72.6, Trajectory.VdotAt(lighter, schedule, 120), precision: 1);
+        Assert.Equal(far * 80.0 / 71.7, Trajectory.VdotAt(lighter, schedule, 120), precision: 1);
     }
 
     [Fact]

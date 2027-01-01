@@ -27,7 +27,7 @@ public sealed class DigestTests
 
     private static SummaryDto Summary() =>
         new(
-            new SettingsDto(152, 340, 160, 35.4, "2026-04-03", 79.4, 1991, null, 7, null, null, null, null, null, null, 0.1, 15, 168),
+            new SettingsDto(152, 340, 160, 36.4, "2026-04-17", 80.0, 1990, null, 7, null, null, null, null, null, null, 0.1, 15, 168),
             [new AerobicPointDto("2026-07", 447, 2, 0), new AerobicPointDto("2026-08", 410, 11, 4)],
             [new WeekVolumeDto("2026-08-31", 210), new WeekVolumeDto("2026-09-07", 85)],
             Days(),
@@ -80,7 +80,7 @@ public sealed class DigestTests
               8-week average: 3.5 h a week running (89% easy), 1.2 h strength.
               Load: last 7 days 1.33× the 4-week average, monotony 1.4, days running or rucking in a row 4, rest days in the last 7 1.
               Easy pace at 152 bpm: 6:50/km over 11 runs in 2026-08, 4 on a treadmill.
-              VDOT 35.4, measured 2026-04-03. Its 2-mile time is 16:48.
+              VDOT 36.4, measured 2026-04-17. Its 2-mile time is 16:24.
               Easy pace to threshold pace gap: 15%, over the 10% line.
               Estimated one-rep max: Squat (Barbell) 110.4 kg (2026-09-08), Deadlift (Barbell) 150.0 kg (2026-09-01).
               Weight: 80.0 kg, body fat 20.0% on 2026-09-07.

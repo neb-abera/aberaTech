@@ -350,81 +350,17 @@ jobs:
               --set-env-vars "Training__GraderUrl=${{ steps.grader.outputs.url }}"
 
       # `az containerapp update` returns when Azure has accepted the new
-      # revision, not when it is running. A revision that crashes on boot
-      # leaves the previous one serving and the deploy still reports success —
-      # which is how a broken release can look like a good one all the way to
-      # the end of the log.
-      - name: Wait for the new revision to run
-        uses: azure/CLI@9eb25b8360668fb0ecbafa808d40e2197b2f5f52 # v3.0.0
-        with:
-          inlineScript: |
-            set -uo pipefail
-            az config set extension.use_dynamic_install=yes_without_prompt
-
-            app="${{ env.CONTAINER_APP_NAME }}"
-            group="${{ env.CONTAINER_APP_RESOURCE_GROUP_NAME }}"
-            expected="${{ env.CONTAINER_REGISTRY_LOGIN_SERVER }}/${{ env.PROJECT_NAME_FOR_DOCKER }}:${{ github.sha }}"
-
-            # One scalar per query. A single tab-separated row loses its shape
-            # the moment a field is empty, and every field here is empty for the
-            # first few seconds of a revision's life.
-            field() {
-              az containerapp revision show --name "$app" --resource-group "$group" \
-                --revision "$1" --query "$2" --output tsv 2>/dev/null || true
-            }
-
-            for attempt in $(seq 1 40); do
-              name=$(az containerapp revision list --name "$app" --resource-group "$group" \
-                --query "sort_by([?properties.active], &properties.createdTime)[-1].name" \
-                --output tsv 2>/dev/null || true)
-
-              if [ -z "$name" ]; then
-                echo "attempt ${attempt}: no active revision yet"
-                sleep 15
-                continue
-              fi
-
-              state=$(field "$name" "properties.provisioningState")
-              running=$(field "$name" "properties.runningState")
-              image=$(field "$name" "properties.template.containers[0].image")
-
-              echo "attempt ${attempt}: ${name} provisioning=${state:-?} running=${running:-?}"
-              echo "  image=${image:-?}"
-
-              # Unreadable is not wrong. A revision reports nothing at all for
-              # its first few seconds, and failing on that reads a not-yet as a
-              # mismatch — which is exactly how this step failed the first time
-              # it ever ran, on a deploy that had in fact rolled correctly.
-              if [ -n "$image" ] && [ "$image" != "$expected" ]; then
-                echo "::error::Newest active revision runs ${image}, not the image this run pushed (${expected})."
-                exit 1
-              fi
-
-              case "$state:$running" in
-                Failed:* | *:Failed | *:Degraded | *:Stopped)
-                  echo "::error::Revision ${name} is ${state}/${running}."
-                  az containerapp logs show --name "$app" --resource-group "$group" \
-                    --revision "$name" --tail 60 --type console || true
-                  exit 1
-                  ;;
-              esac
-
-              # Provisioned plus the right image is the health signal. The
-              # running state is matched only against the states that mean
-              # broken, because the ones that mean fine are a list Azure is
-              # free to add to: requiring the literal "Running" failed a deploy
-              # whose revision was serving perfectly as "RunningAtMaxScale",
-              # which is a scaling detail and not a verdict.
-              if [ "$state" = "Provisioned" ] && [ "$image" = "$expected" ]; then
-                echo "Revision ${name} is provisioned on the image this run pushed (${running:-state unreported})."
-                exit 0
-              fi
-
-              sleep 15
-            done
-
-            echo "::error::Revision did not reach Running with the pushed image within ten minutes."
-            exit 1
+      # revision. A revision that crashes on boot leaves the previous one
+      # serving, and a revision that reads Provisioned can still be starting
+      # its first replica while the previous one takes every request. The
+      # purge and the smoke test below read the site, so they wait until the
+      # new revision is ready and is the only active one.
+      # scripts/wait-for-revision.sh has the rest, and its self-test runs in
+      # `make lint-ci`.
+      - name: Wait for the new revision to take the traffic
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt
+          ./scripts/wait-for-revision.sh "${CONTAINER_REGISTRY_LOGIN_SERVER}/${PROJECT_NAME_FOR_DOCKER}:${GITHUB_SHA}"
 
       # Step 7: Azure Logout
       - name: Logout from Azure

@@ -102,7 +102,7 @@ public sealed class AerobicBaseTests(ITestOutputHelper output)
     {
         // Neb, 2026-12-22: the bike, ski erg, and rower each get their own
         // discounted term. They had counted as easy running, hour for hour.
-        var dose = SessionMix.WeeklyDose([new LoggedSession(sport, null, 3600, Indoor: true)], weeks: 1, vdot: 38);
+        var dose = SessionMix.WeeklyDose([new LoggedSession(sport, null, 3600, Indoor: true)], weeks: 1, vdot: 43);
         Assert.Equal(share, dose.RunningHours, precision: 6);
     }
 
