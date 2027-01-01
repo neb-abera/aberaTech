@@ -82,6 +82,6 @@ public sealed class CountdownRepeatsTests
     [Fact]
     public void Its_own_moment_is_past_and_the_next_date_follows()
     {
-        Assert.Equal(At(2027, 10, 7), CountdownRepeats.Next(At(1991, 10, 7), CountdownRepeats.Yearly, 1, NewYork, At(2026, 10, 7)));
+        Assert.Equal(At(2027, 6, 15), CountdownRepeats.Next(At(1990, 6, 15), CountdownRepeats.Yearly, 1, NewYork, At(2026, 6, 15)));
     }
 }

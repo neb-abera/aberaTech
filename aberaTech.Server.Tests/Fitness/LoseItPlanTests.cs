@@ -23,25 +23,25 @@ public sealed class LoseItPlanTests
 {
     private const string Token = "box-token-for-lose-it";
 
-    // His export of 16 Dec 2026, cut to the rows that matter.
+    // An export, cut to the rows that matter.
     private const string Profile = """
         Name,Value
-        Birthday,10/07/1991
+        Birthday,06/15/1990
         Gender,Male
-        Start Weight,175.0
-        Current Weight,170.2
-        Goal Weight,165.0
-        Current EER,2039.3006394315116
-        Start Date,10/30/2026
+        Start Weight,181.0
+        Current Weight,176.0
+        Goal Weight,158.0
+        Current EER,2150.4471928305314
+        Start Date,11/02/2026
         """;
 
     private const string Days = """
         Date,Food cals,Exercise cals,Budget cals,EER
-        01/16/2017,0.0,0.0,1551.37,2301.37
-        11/17/2026,2560.0,1210.0,1745.69,2495.69
-        12/15/2026,2090.0,573.0,1714.15,2464.16
-        12/16/2026,540.0,0.0,1670.0,2039.3
-        12/17/2026,0.0,0.0,1670.0,2039.3
+        01/16/2017,0.0,0.0,1600.25,2350.25
+        11/17/2026,2480.0,1150.0,1790.5,2540.5
+        12/15/2026,2110.0,560.0,1800.4,2550.4
+        12/16/2026,520.0,0.0,1780.0,2150.4
+        12/17/2026,0.0,0.0,1780.0,2150.4
         """;
 
     private static readonly LocalDate Today = new(2026, 12, 16);
@@ -52,22 +52,22 @@ public sealed class LoseItPlanTests
         var (plan, problem) = LoseItPlanImport.Read(new LoseItExport(Profile, Days), Today);
 
         Assert.Null(problem);
-        Assert.Equal(new LocalDate(2026, 10, 30), plan!.StartedOn);
-        Assert.Equal(165.0, plan.GoalLb);
-        // 2464.16 - 1714.15 = 750 kcal, three half-pound steps.
+        Assert.Equal(new LocalDate(2026, 11, 2), plan!.StartedOn);
+        Assert.Equal(158.0, plan.GoalLb);
+        // 2550.4 - 1800.4 = 750 kcal, three half-pound steps.
         Assert.Equal(1.5, plan.LbPerWeek);
         Assert.Equal(new LocalDate(2026, 12, 15), plan.RateOn);
-        // 16 Dec: 2039.3 - 1670 = 369 kcal, no step. The budget is held at
+        // 16 Dec: 2150.4 - 1780 = 370 kcal, no step. The budget is held at
         // the measured resting rate, which is reported and sets nothing.
-        Assert.Equal((new LocalDate(2026, 12, 16), 1670.0), plan.Held);
-        Assert.Contains("0.68 kg a week to 74.8 kg", LoseItPlanImport.Describe(plan));
+        Assert.Equal((new LocalDate(2026, 12, 16), 1780.0), plan.Held);
+        Assert.Contains("0.68 kg a week to 71.7 kg", LoseItPlanImport.Describe(plan));
         Assert.Contains("held above the plan's step", LoseItPlanImport.Describe(plan));
     }
 
     [Theory]
     [InlineData(750.0, 3)]
     [InlineData(250.4, 1)]
-    [InlineData(369.3, null)]
+    [InlineData(370.4, null)]
     [InlineData(0.0, null)]
     public void A_step_is_a_whole_250_kcal(double gap, int? steps) =>
         Assert.Equal(steps, LoseItPlanImport.Step(gap));
@@ -76,8 +76,8 @@ public sealed class LoseItPlanTests
     public void An_export_without_a_start_or_a_goal_is_a_problem_not_a_plan()
     {
         Assert.NotNull(LoseItPlanImport.Read(new LoseItExport(null, Days), Today).Problem);
-        Assert.NotNull(LoseItPlanImport.Read(new LoseItExport("Name,Value\nGoal Weight,165", Days), Today).Problem);
-        Assert.NotNull(LoseItPlanImport.Read(new LoseItExport("Name,Value\nStart Date,10/30/2026", Days), Today).Problem);
+        Assert.NotNull(LoseItPlanImport.Read(new LoseItExport("Name,Value\nGoal Weight,158", Days), Today).Problem);
+        Assert.NotNull(LoseItPlanImport.Read(new LoseItExport("Name,Value\nStart Date,11/02/2026", Days), Today).Problem);
     }
 
     [Fact]
@@ -107,23 +107,23 @@ public sealed class LoseItPlanTests
     }
 
     // The test app's clock reads 15 Jun 2026 (FitnessApp.Now).
-    // The export after the account changed to metric, 17 Dec 2026: weights in
-    // kilograms, height in centimeters, and the plan as a row.
+    // The export of an account set to metric: weights in kilograms, height in
+    // centimeters, and the plan as a row.
     private const string MetricProfile = """
         Name,Value
-        Height,175.26
-        Start Weight,79.37866475
-        Current Weight,77.20142137399999
-        Goal Weight,68.0388555
-        Current EER,2039.3006394315116
+        Height,178.0
+        Start Weight,82.10021897
+        Current Weight,79.83225712
+        Goal Weight,69.85322498
+        Current EER,2150.4471928305314
         Plan,1 kg per week
-        Start Date,10/30/2026
+        Start Date,11/02/2026
         """;
 
     private const string MetricDays = """
         Date,Food cals,Exercise cals,Budget cals,EER
-        12/16/2026,1441.0,1335.0,939.301,2464.16
-        12/17/2026,652.0,0.0,939.301,2039.3
+        12/16/2026,1420.0,1310.0,1050.4,2575.26
+        12/17/2026,640.0,0.0,1050.4,2150.4
         """;
 
     [Fact]
@@ -132,10 +132,10 @@ public sealed class LoseItPlanTests
         var (plan, problem) = LoseItPlanImport.Read(new LoseItExport(MetricProfile, MetricDays), new LocalDate(2026, 12, 17));
 
         Assert.Null(problem);
-        Assert.Equal(150.0, plan!.GoalLb, 1);
+        Assert.Equal(154.0, plan!.GoalLb, 1);
         Assert.Equal(BodyMass.PoundsPerKg, plan.LbPerWeek!.Value, 3);
         Assert.Null(plan.RateOn);
-        // 2039.3 - 939.3 is 1,100 kcal, the plan's own deficit, so nothing is held.
+        // 2150.4 - 1050.4 is 1,100 kcal, the plan's own deficit, so nothing is held.
         Assert.Null(plan.Held);
         Assert.Contains("on Lose It's plan", LoseItPlanImport.Describe(plan));
     }
@@ -157,11 +157,11 @@ public sealed class LoseItPlanTests
     {
         var profile = MetricProfile.Replace("Plan,1 kg per week\n", "", StringComparison.Ordinal);
         var (plan, _) = LoseItPlanImport.Read(new LoseItExport(profile, MetricDays), new LocalDate(2026, 12, 17));
-        Assert.Equal(150.0, plan!.GoalLb, 1);
+        Assert.Equal(154.0, plan!.GoalLb, 1);
     }
 
-    private const string JuneProfile = "Name,Value\nStart Weight,175.0\nGoal Weight,165.0\nStart Date,05/01/2026\n";
-    private const string JuneDays = "Date,Food cals,Exercise cals,Budget cals,EER\n06/14/2026,2000,0,1714.15,2464.16\n06/20/2026,0,0,1670,2039.3\n";
+    private const string JuneProfile = "Name,Value\nStart Weight,181.0\nGoal Weight,158.0\nStart Date,05/01/2026\n";
+    private const string JuneDays = "Date,Food cals,Exercise cals,Budget cals,EER\n06/14/2026,2000,0,1800.4,2550.4\n06/20/2026,0,0,1780,2150.4\n";
 
     private static FitnessApp App() => new(builder =>
     {
@@ -210,7 +210,7 @@ public sealed class LoseItPlanTests
             var row = await database.Settings.SingleAsync();
             Assert.Equal(new LocalDate(2026, 5, 1), row.WeightPlanStartedOn);
             Assert.Equal(1.5 / BodyMass.PoundsPerKg, row.WeightPlanKgPerWeek!.Value, precision: 9);
-            Assert.Equal(165 / BodyMass.PoundsPerKg, row.GoalWeightKg!.Value, precision: 9);
+            Assert.Equal(158 / BodyMass.PoundsPerKg, row.GoalWeightKg!.Value, precision: 9);
             // The plan only: no weigh-in is written. Those come through Apple Health.
             Assert.Empty(await database.BodyMetrics.ToListAsync());
         }

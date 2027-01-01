@@ -96,8 +96,8 @@ public sealed class WeightTrajectoryTests
     public void The_goal_page_gives_the_same_date()
     {
         var weighIns = Falling(1.4, 0, 3, 7, 10);
-        var fit = ModelFit.Fit([], new ModelFit.Priors(35.8));
-        var p = new TrajectoryParameters(35.8, null, fit.RatePerMonth.Value, fit.Responsiveness.Value);
+        var fit = ModelFit.Fit([], new ModelFit.Priors(36.8));
+        var p = new TrajectoryParameters(36.8, null, fit.RatePerMonth.Value, fit.Responsiveness.Value);
         var limits = p.Limits();
         var context = new OutlookContext(
             p, fit, DoseSchedule.Constant(DoseResponse.Allocate(7, limits).Dose), limits, 15, 78,

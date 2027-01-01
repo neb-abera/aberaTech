@@ -38,9 +38,9 @@ public sealed class GoalWorkbookTests
         var groups = sheet.Rows.ToDictionary(r => r.Label, r => r.Group);
 
         Assert.Equal("Run calculator", groups["Aerobic threshold pace (flat, per mile)"]);
-        Assert.Equal("AFT 428 on 04APR26", groups["2 mile run"]);
+        Assert.Equal("AFT 420 on 18APR26", groups["2 mile run"]);
         Assert.Equal("FBI", groups["Push-ups"]);
-        Assert.Equal("AFT 428 on 04APR26", groups["HR pushups"]);
+        Assert.Equal("AFT 420 on 18APR26", groups["HR pushups"]);
         Assert.Equal("Body comp", groups["Bench Press"]);
 
         var bench = sheet.Rows.Single(r => r.Label == "Bench Press");
@@ -210,7 +210,7 @@ public sealed class GoalCatalogTests
     [InlineData("Lifetime goal", true)]
     [InlineData(" lifetime", true)]
     [InlineData("Run calculator", false)]
-    [InlineData("AFT 428 on 04APR26 ", false)]
+    [InlineData("AFT 420 on 18APR26 ", false)]
     public void Only_the_lifetime_group_has_no_due_date(string group, bool lifetime) =>
         Assert.Equal(lifetime, GoalCatalog.IsLifetime(group));
 
@@ -231,7 +231,7 @@ public sealed class GoalCatalogTests
     }
 
     [Theory]
-    [InlineData("AFT 428 on 04APR26", "Army Fitness Test")]
+    [InlineData("AFT 420 on 18APR26", "Army Fitness Test")]
     [InlineData("FBI", "FBI Physical Fitness Test")]
     [InlineData("Body comp", "Body composition")]
     [InlineData("Run calculator", "Run calculator")]
