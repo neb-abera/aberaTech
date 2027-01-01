@@ -1262,6 +1262,167 @@ describe("controls that move at once", () => {
     ).toBe(false);
   });
 
+  it("a mute answered after a newer press leaves that press's message", async () => {
+    const mutedUntil = "2026-10-28T13:00:00+00:00";
+    const stored = { current: state() as unknown };
+    let answerMute: (answer: unknown) => void = () => {};
+    mountWith(stored, (url) =>
+      url === "/api/alerts/mute"
+        ? new Promise<unknown>((resolve) => {
+            answerMute = resolve;
+          })
+        : Promise.resolve(respond(200, { sent: true })),
+    );
+    await settle();
+    const sent =
+      'Test of Standup sent, titled "Test: Standup", set to ring until stopped.';
+
+    fireEvent.click(screen.getByRole("button", { name: "Mute 1 hour" }));
+    await settle();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Send test of Standup at Wed, Oct 28, 9:00 AM EDT",
+      }),
+    );
+    await settle();
+    expect(screen.getByText(sent)).toBeTruthy();
+
+    stored.current = state({ mutedUntil });
+    await act(async () => {
+      answerMute(respond(200, stored.current));
+    });
+    await settle();
+
+    // The mute is stored and shown at its control. The send's message stays.
+    expect(screen.getByLabelText("Alert state: muted").textContent).toContain(
+      "Muted until Wed, Oct 28, 9:00 AM EDT",
+    );
+    expect(screen.getByText(sent)).toBeTruthy();
+    expect(
+      screen.queryByText("Muted. Alerts due before then are not sent."),
+    ).toBeNull();
+  });
+
+  it("two presses out together are followed by one fresh read of the state", async () => {
+    const mutedUntil = "2026-10-28T13:00:00+00:00";
+    const skipped = { ...standup, skipped: true };
+    // The server stored the skip, then the mute. The answers come back in
+    // the other order, so the last one to arrive predates the mute.
+    const afterSkip = state({ alerts: [skipped, review] });
+    const afterMute = state({ alerts: [skipped, review], mutedUntil });
+    const stored = { current: state() as unknown };
+    const held = new Map<string, (answer: unknown) => void>();
+    mountWith(
+      stored,
+      (url) =>
+        new Promise<unknown>((resolve) => {
+          held.set(url, resolve);
+        }),
+    );
+    await settle();
+    const reads = () =>
+      fetchMock.mock.calls.filter(([, init]) => !init?.method).length;
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Skip Standup at Wed, Oct 28, 9:00 AM EDT",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mute 1 hour" }));
+    await settle();
+    stored.current = afterMute;
+    await act(async () => {
+      held.get("/api/alerts/mute")?.(respond(200, afterMute));
+    });
+    await settle();
+    expect(reads()).toBe(1);
+    await act(async () => {
+      held.get("/api/alerts/skip")?.(respond(200, afterSkip));
+    });
+    await settle();
+
+    expect(reads()).toBe(2);
+    expect(screen.getByLabelText("Alert state: muted").textContent).toContain(
+      "Muted until Wed, Oct 28, 9:00 AM EDT",
+    );
+  });
+
+  it("one press at a time asks for no extra read", async () => {
+    const stored = { current: state() as unknown };
+    mountWith(stored, () => Promise.resolve(respond(200, { sent: true })));
+    await settle();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Send test of Standup at Wed, Oct 28, 9:00 AM EDT",
+      }),
+    );
+    await settle();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Send test of Standup at Wed, Oct 28, 9:00 AM EDT",
+      }),
+    );
+    await settle();
+
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => !init?.method),
+    ).toHaveLength(1);
+  });
+
+  it("a read that started before a press is dropped once the press has answered", async () => {
+    const muted = state({ mutedUntil: "2026-10-28T13:00:00+00:00" });
+    const reads: Array<(answer: unknown) => void> = [];
+    fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      init?.method && init.method !== "GET"
+        ? Promise.resolve(respond(200, muted))
+        : new Promise<unknown>((resolve) => {
+            reads.push(resolve);
+          }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AlertsPanel phones={noPhones} />);
+    await act(async () => {
+      reads[0]?.(respond(200, state()));
+    });
+    await settle();
+
+    // The minute's read leaves. The server answers it before it stores the
+    // mute, and that answer arrives after the mute's.
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(reads).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Mute 1 hour" }));
+    await settle();
+    await act(async () => {
+      reads[1]?.(respond(200, state()));
+    });
+    await settle();
+
+    expect(screen.getByLabelText("Alert state: muted").textContent).toContain(
+      "Muted until Wed, Oct 28, 9:00 AM EDT",
+    );
+    // The dropped read is asked again.
+    expect(reads).toHaveLength(3);
+  });
+
+  it("a mute answered with no newer press says so", async () => {
+    mountWith({ current: state() }, () =>
+      Promise.resolve(
+        respond(200, state({ mutedUntil: "2026-10-28T13:00:00+00:00" })),
+      ),
+    );
+    await settle();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mute 1 hour" }));
+    await settle();
+
+    expect(
+      screen.getByText("Muted. Alerts due before then are not sent."),
+    ).toBeTruthy();
+  });
+
   it("the refresh every minute does not flip back a switch still being sent", async () => {
     const stored = { current: state({ routines: [wake] }) as unknown };
     mountWith(stored, never);

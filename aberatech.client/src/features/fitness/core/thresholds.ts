@@ -4,7 +4,7 @@
  */
 import { ApiError } from "./api";
 
-export type ThresholdKind = "aet-hr" | "lt-hr" | "lt-pace";
+export type ThresholdKind = "aet-hr" | "lt-hr" | "lt-pace" | "max-hr";
 
 /** One logged threshold value. The newest test date of each kind is in use. */
 export interface ThresholdEntry {
