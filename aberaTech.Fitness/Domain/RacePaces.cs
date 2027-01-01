@@ -263,11 +263,10 @@ public static class RacePaces
         if (maxHr is { } max)
         {
             var settled = rows.FirstOrDefault(r => r.Seconds >= SettleMinutes * 60) ?? rows[^1];
-            var days = settled.Seconds / SecondsPerDay;
             trace
                 .Add(
                     Invariant($"{settled.Label}: average heart rate"),
-                    Invariant($"{max} × ({AverageIntercept:0.000} - {AverageSlopePerDay:0.000} × {days:0.00000} days) ÷ 100"),
+                    Invariant($"{max} × ({AverageIntercept:0.000} - {AverageSlopePerDay:0.000} × {Format.Clock(settled.Seconds)} ÷ 24 h) ÷ 100"),
                     Invariant($"{AverageOf(max, settled.Seconds)} bpm"),
                     Citations.EsteveLanaoRaceHeartRate.Id)
                 .Add(

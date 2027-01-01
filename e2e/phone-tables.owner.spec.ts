@@ -51,6 +51,21 @@ function cutCells(table: Locator): Promise<string[]> {
   });
 }
 
+/** Swiped to the far right, the pinned Distance column and the last column
+ *  are all that shows. A sliver of the column between them reads as a typo. */
+async function expectOnlyLastBesideDistance(table: Locator, width: number) {
+  const sliver = await table.evaluate((el) => {
+    const scroller = el.parentElement as HTMLElement;
+    scroller.scrollLeft = scroller.scrollWidth;
+    const cells = [...el.querySelectorAll("thead th")];
+    const pin = cells[0].getBoundingClientRect().right;
+    const before = cells[cells.length - 2].getBoundingClientRect().right;
+    scroller.scrollLeft = 0;
+    return before - pin;
+  });
+  expect(sliver, `px of another column at ${width} px`).toBeLessThan(1);
+}
+
 async function expectMathReadsWhole(page: Page, table: Locator) {
   const desktop = page.viewportSize();
 
@@ -158,6 +173,7 @@ test("every pace cell reads whole beside Distance on a phone", async ({
       `"${sizes.text}" beside Distance on a ${width} px screen`,
     ).toBeLessThanOrEqual(sizes.room + 0.5);
     expect(sizes.spilled, `cells that spill at ${width} px`).toEqual([]);
+    await expectOnlyLastBesideDistance(table, width);
     // On every current iPhone a heading or a distance stays on one line.
     if (width >= 375) {
       for (const word of ["Split in race", "Half marathon"]) {
@@ -166,5 +182,17 @@ test("every pace cell reads whole beside Distance on a phone", async ({
       }
     }
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  }
+});
+
+test("the race paces table ends on its last column beside Distance", async ({
+  page,
+}) => {
+  await page.goto("/fitness?tab=calculators&open=race-paces");
+  const table = page.getByRole("table", { name: "Race paces" });
+  await expect(table).toBeVisible({ timeout: 15_000 });
+  for (const width of PHONES) {
+    await page.setViewportSize({ width, height: 812 });
+    await expectOnlyLastBesideDistance(table, width);
   }
 });

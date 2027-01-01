@@ -7,16 +7,26 @@ import type * as React from "react";
  */
 const LABEL_WIDTH = "6rem";
 
+/** What is left beside the pinned column, inside a cell's own padding. */
+const ROOM = `calc(100cqi - ${LABEL_WIDTH} - 4 * var(--cell-pad))`;
+
 /** The box a pinned table scrolls in: a container its cells size against. */
 export const scrollBox = {
   overflowX: "auto",
   containerType: "inline-size",
 } as const;
 
-/** The pinned table's padding, which is smaller on a narrow screen. */
+/**
+ * The pinned table's padding, which is smaller on a narrow screen. There the
+ * last column fills the room beside the pinned one, so a swipe to the end
+ * leaves no sliver of the column before it.
+ */
 export const cellPadding = {
   "--cell-pad": "16px",
-  "@container (max-width: 30rem)": { "--cell-pad": "8px" },
+  "@container (max-width: 30rem)": {
+    "--cell-pad": "8px",
+    "& tr > :last-child > div": { minWidth: ROOM },
+  },
   "& th, & td": { paddingInline: "var(--cell-pad)" },
 } as const;
 
@@ -37,7 +47,7 @@ export function Beside({ children }: { children: React.ReactNode }) {
     <Box
       sx={{
         width: "max-content",
-        maxWidth: `calc(100cqi - ${LABEL_WIDTH} - 4 * var(--cell-pad))`,
+        maxWidth: ROOM,
       }}
     >
       {children}
