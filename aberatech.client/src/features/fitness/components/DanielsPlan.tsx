@@ -423,7 +423,9 @@ function RunName({ run }: { run: PlannedRun }) {
             sx={{
               px: 0.75,
               borderRadius: 1,
-              bgcolor: "primary.main",
+              // On primary.main the label measured 3.65 to 1. On primary.dark
+              // it is 6.0 to 1 in both schemes.
+              bgcolor: "primary.dark",
               color: "primary.contrastText",
               fontWeight: 700,
             }}
@@ -667,7 +669,10 @@ function DayLabel({ date, today }: { date: string; today: string }) {
     >
       {dayName(date).slice(0, 3)} {shortDay(date)}
       {date === today && (
-        <Box component="span" sx={{ display: "block", color: "primary.main" }}>
+        <Box
+          component="span"
+          sx={{ display: "block", color: "accentText.primary" }}
+        >
           Today
         </Box>
       )}

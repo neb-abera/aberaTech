@@ -37,6 +37,8 @@ export default function Tornado({
   baselineSeconds: number;
 }) {
   const theme = useTheme();
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
   if (sensitivities.length === 0) {
     return null;
   }
@@ -64,7 +66,7 @@ export default function Tornado({
         x2={x(baselineSeconds)}
         y1={MARGIN.top - 8}
         y2={height - MARGIN.bottom}
-        stroke={theme.palette.text.secondary}
+        stroke={palette.text.secondary}
         strokeDasharray="3 3"
       />
       <text
@@ -72,7 +74,7 @@ export default function Tornado({
         y={MARGIN.top - 14}
         fontSize={11}
         textAnchor="middle"
-        fill={theme.palette.text.secondary}
+        fill={palette.text.secondary}
       >
         now {formatSeconds(baselineSeconds)}
       </text>
@@ -90,7 +92,7 @@ export default function Tornado({
               y={y + 15}
               fontSize={12}
               textAnchor="end"
-              fill={theme.palette.text.primary}
+              fill={palette.text.primary}
             >
               {sensitivity.label}
             </text>
@@ -100,7 +102,7 @@ export default function Tornado({
               y={y}
               width={Math.max(1, x(baselineSeconds) - x(faster))}
               height={ROW - 12}
-              fill={theme.palette.success.main}
+              fill={palette.success.main}
               opacity={0.65}
             />
             <rect
@@ -111,14 +113,14 @@ export default function Tornado({
                 x(right) - x(Math.min(baselineSeconds, right)),
               )}
               height={ROW - 12}
-              fill={theme.palette.warning.main}
+              fill={palette.warning.main}
               opacity={0.55}
             />
             <text
               x={WIDTH - MARGIN.right + 8}
               y={y + 15}
               fontSize={11}
-              fill={theme.palette.text.secondary}
+              fill={palette.text.secondary}
             >
               {label(sensitivity)} · {Math.round(sensitivity.swing)}s
             </text>
@@ -130,7 +132,7 @@ export default function Tornado({
         x={MARGIN.left}
         y={height - 6}
         fontSize={11}
-        fill={theme.palette.text.secondary}
+        fill={palette.text.secondary}
       >
         {formatSeconds(lo)} (faster)
       </text>
@@ -139,7 +141,7 @@ export default function Tornado({
         y={height - 6}
         fontSize={11}
         textAnchor="end"
-        fill={theme.palette.text.secondary}
+        fill={palette.text.secondary}
       >
         {formatSeconds(hi)} (slower)
       </text>

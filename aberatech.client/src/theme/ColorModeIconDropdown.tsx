@@ -54,7 +54,7 @@ export default function ColorModeIconDropdown(props: IconButtonOwnProps) {
           height: "2.25rem",
           borderRadius: theme.shape.borderRadius,
           border: "1px solid",
-          borderColor: theme.palette.divider,
+          borderColor: (theme.vars || theme).palette.divider,
         })}
       />
     );

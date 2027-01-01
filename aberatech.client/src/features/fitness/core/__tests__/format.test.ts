@@ -14,6 +14,7 @@ import {
   metricLabel,
   monthsFromNow,
   monthsUntil,
+  monthsWithDate,
   parseClock,
   toMeters,
 } from "../format";
@@ -51,6 +52,14 @@ describe("monthsFromNow", () => {
     const from = new Date(2026, 8, 1); // Sep 2026
     expect(monthsFromNow(6, from)).toBe("Mar 2027");
     expect(monthsFromNow(18, from)).toBe("Mar 2028");
+  });
+});
+
+describe("monthsWithDate", () => {
+  it("gives the count of months, then the month it lands in", () => {
+    const from = new Date(2026, 8, 1); // Sep 2026
+    expect(monthsWithDate(6, from)).toBe("6.0 months (Mar 2027)");
+    expect(monthsWithDate(17.4, from)).toBe("17.4 months (Feb 2028)");
   });
 });
 

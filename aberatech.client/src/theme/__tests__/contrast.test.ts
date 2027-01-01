@@ -12,6 +12,7 @@
 
 import { createTheme } from "@mui/material/styles";
 import { describe, expect, it } from "vitest";
+import { contrast, flatten, parse } from "../../test/contrast";
 import { glow } from "../canvasBackground";
 import { toggleText } from "../customizations/inputs";
 import { colorSchemes } from "../themePrimitives";
@@ -29,62 +30,6 @@ const resolved = {
 
 const AA_NORMAL_TEXT = 4.5;
 
-/** `hsl(h, s%, l%)`, `hsla(...)` or `rgba(r, g, b, a)` to [r, g, b, a], 0..1. */
-const parse = (color: string): [number, number, number, number] => {
-  const rgba = color.match(
-    /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)/,
-  );
-  if (rgba) {
-    const [r, g, b] = [rgba[1], rgba[2], rgba[3]].map((n) => Number(n) / 255);
-    return [r, g, b, rgba[4] === undefined ? 1 : Number(rgba[4])];
-  }
-  const hsl = color.match(
-    /hsla?\(\s*([\d.]+)[,\s]+([\d.]+)%[,\s]+([\d.]+)%(?:[,/\s]+([\d.]+))?\s*\)/,
-  );
-  if (!hsl) throw new Error(`contrast test cannot read the color ${color}`);
-  const [h, s, l] = [
-    Number(hsl[1]) / 360,
-    Number(hsl[2]) / 100,
-    Number(hsl[3]) / 100,
-  ];
-  const alpha = hsl[4] === undefined ? 1 : Number(hsl[4]);
-  if (s === 0) return [l, l, l, alpha];
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  const channel = (t: number) => {
-    const u = (t + 1) % 1;
-    if (u < 1 / 6) return p + (q - p) * 6 * u;
-    if (u < 1 / 2) return q;
-    if (u < 2 / 3) return p + (q - p) * (2 / 3 - u) * 6;
-    return p;
-  };
-  return [channel(h + 1 / 3), channel(h), channel(h - 1 / 3), alpha];
-};
-
-/** A translucent foreground is what the eye sees: composite it on the page. */
-const flatten = (fg: string, bg: string) => {
-  const [fr, fg_, fb, a] = parse(fg);
-  const [br, bg_, bb] = parse(bg);
-  return [
-    fr * a + br * (1 - a),
-    fg_ * a + bg_ * (1 - a),
-    fb * a + bb * (1 - a),
-  ];
-};
-
-const luminance = ([r, g, b]: number[]) => {
-  const lin = (c: number) =>
-    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-};
-
-const contrast = (fg: string, bg: string) => {
-  const a = luminance(flatten(fg, bg));
-  const b = luminance(parse(bg).slice(0, 3));
-  const [hi, lo] = a > b ? [a, b] : [b, a];
-  return (hi + 0.05) / (lo + 0.05);
-};
-
 describe("scheme contrast", () => {
   for (const scheme of ["light", "dark"] as const) {
     const palette = resolved[scheme];
@@ -101,6 +46,26 @@ describe("scheme contrast", () => {
         it(`${scheme}: text.${role} on ${surface} meets WCAG AA`, () => {
           expect(
             contrast(color as string, background as string),
+          ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+        });
+      }
+    }
+  }
+});
+
+// An accent's main shade is a line's color. As small words on 2026-12-31 the
+// light scheme's warning.main measured 2.72 to 1, success.main 2.36 to 1 and
+// primary.main 4.04 to 1, and the dark scheme's error.light 3.21 to 1.
+// accentText is the shade of each accent that words are written in. A line
+// that a word names takes the same shade, and a line needs 3 to 1.
+describe("accent text contrast", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    const palette = resolved[scheme];
+    for (const accent of ["primary", "success", "warning", "error"] as const) {
+      for (const surface of ["default", "paper"] as const) {
+        it(`${scheme}: accentText.${accent} on background.${surface} meets WCAG AA`, () => {
+          expect(
+            contrast(palette.accentText[accent], palette.background[surface]),
           ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
         });
       }

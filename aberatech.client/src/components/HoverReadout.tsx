@@ -34,6 +34,8 @@ export default function HoverReadout({
   width: number;
 }) {
   const theme = useTheme();
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
   const [index, setIndex] = React.useState<number | null>(null);
   const area = React.useRef<SVGRectElement>(null);
 
@@ -103,7 +105,7 @@ export default function HoverReadout({
               x2={point.x}
               y1={top}
               y2={bottom}
-              stroke={theme.palette.text.secondary}
+              stroke={palette.text.secondary}
               strokeDasharray="3 3"
             />
           )}
@@ -112,8 +114,8 @@ export default function HoverReadout({
               cx={point.x}
               cy={point.y}
               r={4.5}
-              fill={theme.palette.primary.main}
-              stroke={theme.palette.background.paper}
+              fill={palette.primary.main}
+              stroke={palette.background.paper}
               strokeWidth={1.5}
             />
           )}
@@ -123,8 +125,8 @@ export default function HoverReadout({
             width={boxWidth}
             height={boxHeight}
             rx={4}
-            fill={theme.palette.background.paper}
-            stroke={theme.palette.divider}
+            fill={palette.background.paper}
+            stroke={palette.divider}
           />
           {point.lines.map((line, i) => (
             <text
@@ -133,7 +135,7 @@ export default function HoverReadout({
               y={boxY + 18 + i * lineHeight}
               fontSize={12}
               fontWeight={i === 0 ? 600 : 400}
-              fill={theme.palette.text.primary}
+              fill={palette.text.primary}
             >
               {line}
             </text>

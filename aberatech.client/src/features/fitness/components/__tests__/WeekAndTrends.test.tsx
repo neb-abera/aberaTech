@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import SiteTheme from "../../../../test/SiteTheme";
 import { easyRun } from "../../core/__tests__/plan.fixture";
 import type { Summary, WeightTrajectory } from "../../core/api";
 import { localToday, type RunPlan, weekStart } from "../../core/runPlan";
@@ -317,7 +318,9 @@ describe("WeekAndTrends", () => {
   });
 
   it("shows no plan he never set and no second copy of his goals", () => {
-    render(<WeekAndTrends plan={plan} summary={summary} />);
+    render(<WeekAndTrends plan={plan} summary={summary} />, {
+      wrapper: SiteTheme,
+    });
     for (const row of screen.getAllByRole("button")) fireEvent.click(row);
 
     expect(document.body.textContent).not.toMatch(/Evoke|160|goals/i);

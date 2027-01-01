@@ -15,12 +15,12 @@ function Figure({
   label,
   value,
   note,
-  color = "text.secondary",
+  accent = null,
 }: {
   label: string;
   value: string;
   note?: string;
-  color?: string;
+  accent?: Accent | null;
 }) {
   return (
     <Box sx={{ minWidth: 120 }}>
@@ -31,7 +31,14 @@ function Figure({
         {value}
       </Typography>
       {note && (
-        <Typography variant="caption" sx={{ color }}>
+        <Typography
+          variant="caption"
+          // An accent's main shade is a line's color. As 12 px words on the
+          // light page success.main is 2.36 to 1 and warning.main 2.72 to 1,
+          // and error.light on the dark page is 3.21 to 1. accentText is
+          // 4.5 to 1 or more in both schemes, on the page and on a card.
+          sx={{ color: accent ? `accentText.${accent}` : "text.secondary" }}
+        >
           {note}
         </Typography>
       )}
@@ -39,15 +46,18 @@ function Figure({
   );
 }
 
+type Accent = "error" | "success" | "warning";
+
 /** The week's load against the four behind it, in words. */
-export function loadVerdict(acwr: number | null) {
-  if (acwr === null)
-    return { label: "needs 4 weeks of log", color: "text.secondary" };
-  if (acwr > 1.5) return { label: "spike", color: "error.main" };
-  if (acwr > 1.3) return { label: "ramping", color: "warning.main" };
-  if (acwr < 0.8)
-    return { label: "well below your usual", color: "warning.main" };
-  return { label: "in the safe band", color: "success.main" };
+export function loadVerdict(acwr: number | null): {
+  label: string;
+  accent: Accent | null;
+} {
+  if (acwr === null) return { label: "needs 4 weeks of log", accent: null };
+  if (acwr > 1.5) return { label: "spike", accent: "error" };
+  if (acwr > 1.3) return { label: "ramping", accent: "warning" };
+  if (acwr < 0.8) return { label: "well below your usual", accent: "warning" };
+  return { label: "in the safe band", accent: "success" };
 }
 
 /**
@@ -56,6 +66,8 @@ export function loadVerdict(acwr: number | null) {
  */
 export default function LoadTrend({ durability }: { durability: Durability }) {
   const theme = useTheme();
+  // The variables follow the scheme on the page. theme.palette does not.
+  const { palette } = theme.vars ?? theme;
   const verdict = loadVerdict(durability.acwr);
   const top = Math.max(1, ...durability.days.map((d) => d.load));
   const band = (WIDTH - MARGIN.left - MARGIN.right) / durability.days.length;
@@ -80,7 +92,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           label="Last 7 days ÷ 4-week average"
           value={durability.acwr === null ? "n/a" : durability.acwr.toFixed(2)}
           note={`${durability.acuteLoad.toFixed(1)} against ${durability.chronicLoad.toFixed(1)}, ${verdict.label}`}
-          color={verdict.color}
+          accent={verdict.accent}
         />
         <Figure
           label="Monotony"
@@ -113,7 +125,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           y={y(top) + 4}
           textAnchor="end"
           fontSize={11}
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           {top.toFixed(1)}
         </text>
@@ -122,7 +134,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           y={y(0) + 4}
           textAnchor="end"
           fontSize={11}
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           0
         </text>
@@ -135,8 +147,8 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
             height={y(0) - y(day.load)}
             fill={
               i >= durability.days.length - 7
-                ? theme.palette.primary.main
-                : theme.palette.text.disabled
+                ? palette.primary.main
+                : palette.text.disabled
             }
             opacity={day.impact ? 1 : 0.6}
           >
@@ -147,7 +159,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           x={MARGIN.left}
           y={HEIGHT - 6}
           fontSize={11}
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           {durability.days[0]?.date ?? ""}
         </text>
@@ -156,7 +168,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           y={HEIGHT - 6}
           textAnchor="end"
           fontSize={11}
-          fill={theme.palette.text.secondary}
+          fill={palette.text.secondary}
         >
           {durability.days[durability.days.length - 1]?.date ?? ""}
         </text>

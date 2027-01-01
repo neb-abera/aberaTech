@@ -454,7 +454,7 @@ function KindSection({
         </Stack>
       </form>
       {error && (
-        <Typography variant="caption" sx={{ color: "error.main" }}>
+        <Typography variant="caption" sx={{ color: "accentText.error" }}>
           {error}
         </Typography>
       )}
