@@ -221,6 +221,67 @@ test("a logged max heart rate gives each race its heart rate, and removing it ta
   // A race of 3,200 m or less ends at the max.
   await expect(heartRate(2)).toHaveText(/200/);
 
+  // On a phone every cell reads whole at some swipe position: none is wider
+  // than the room beside the pinned Distance column. The heart rate of a
+  // short race is the longest cell, and it exists only with a max logged.
+  const desktop = page.viewportSize();
+  const scroller = table.locator("xpath=..");
+  for (const width of [402, 375, 320]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect(table).toBeVisible();
+    const sizes = await table.evaluate((el) => {
+      const rows = [...el.querySelectorAll("tr")];
+      const pin = rows[0].children[0].getBoundingClientRect().width;
+      const cells = rows.flatMap((row) => [...row.children].slice(1));
+      const widest = cells.reduce((a, b) =>
+        a.getBoundingClientRect().width >= b.getBoundingClientRect().width
+          ? a
+          : b,
+      );
+      return {
+        room: (el.parentElement?.clientWidth ?? 0) - pin,
+        widest: widest.getBoundingClientRect().width,
+        text: widest.textContent,
+        // A cell whose words spill past its own box.
+        spilled: [...el.querySelectorAll("th, td")]
+          .filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+          .map((cell) => cell.textContent),
+      };
+    });
+    expect(
+      sizes.widest,
+      `"${sizes.text}" beside Distance on a ${width} px screen`,
+    ).toBeLessThanOrEqual(sizes.room + 0.5);
+    expect(sizes.spilled, `cells that spill at ${width} px`).toEqual([]);
+
+    // Swiped to the far right, the last column starts clear of Distance and
+    // ends inside the table's box.
+    await scroller.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth;
+    });
+    const box = await scroller.boundingBox();
+    for (const row of [0, 2, 9]) {
+      const cells = table.locator("tbody tr").nth(row).locator("th, td");
+      const pin = await cells.first().boundingBox();
+      const last = await cells.last().boundingBox();
+      expect(pin && last && box).not.toBeNull();
+      expect(last?.x ?? 0).toBeGreaterThanOrEqual(
+        (pin?.x ?? 0) + (pin?.width ?? 0) - 0.5,
+      );
+      expect((last?.x ?? 0) + (last?.width ?? 0)).toBeLessThanOrEqual(
+        (box?.x ?? 0) + (box?.width ?? 0) + 0.5,
+      );
+    }
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+  }
+  if (desktop) await page.setViewportSize(desktop);
+
   // Removing the entry takes every estimate away again.
   await page.goto("/fitness?tab=data&open=thresholds");
   const remove = page.getByRole("button", {
