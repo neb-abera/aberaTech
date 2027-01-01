@@ -1728,6 +1728,9 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   page,
   browser,
 }, info) => {
+  // Five page loads. Firefox took 31 s here on 2027-01-01 with other jobs on
+  // the machine, against 15 s on Chromium. The default limit is 30 s.
+  test.setTimeout(90_000);
   const iso = (daysAgo: number) =>
     new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
   const began = iso(21);
