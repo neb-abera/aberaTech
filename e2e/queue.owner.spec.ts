@@ -11,6 +11,15 @@ import { holdSchedule } from "./schedule-lock";
 test.describe.configure({ mode: "serial" });
 holdSchedule();
 
+// A test that runs out of time loses its own cleanup with it: the request in
+// its finally block is cut off. On 2026-12-31 that left a queue open for an
+// hour, and booking-links.owner.spec.ts on the next engine found no times.
+test.afterEach(async ({ page }) => {
+  await page.request
+    .post("/api/scheduling/admin/session/close")
+    .catch(() => undefined);
+});
+
 // A number per engine, so the Messages card shows this engine's text and
 // not the one the engine before it left. A rerun on the same database adds
 // a second, which is why the check below takes the first.
@@ -247,19 +256,42 @@ test("a full queue says so and takes no name", async ({
   });
 
   try {
-    const first = await visit(browser, session);
     // Open on a second screen while the last place goes.
     const late = await visit(browser, session);
-    await join(first, "E2E First");
-    await expect(first.getByText("Position 1")).toBeVisible();
 
-    await join(late, "E2E Late");
+    // The hour holds one visit unless appointments already cover it. A
+    // database that has lived a few hours has the bookings of earlier runs
+    // in it, and on 2026-12-31 they covered the hour: the queue opened full,
+    // and the click below waited on a button that was off until time ran out.
+    const { queue } = await (
+      await page.request.get("/api/scheduling/state?zone=UTC")
+    ).json();
+    if (queue.acceptingJoins) {
+      const first = await visit(browser, session);
+      await join(first, "E2E First");
+      await expect(first.getByText("Position 1")).toBeVisible();
+    }
+
+    // The page may have learned that the queue is full by now, and then its
+    // button is off. Forced, the click lands either way: the server refuses
+    // the name, or the button takes none.
+    await late.getByLabel("Your name").fill("E2E Late");
+    await late
+      .getByRole("button", { name: "Join the queue" })
+      .click({ force: true });
     await expect(
       late.getByText(/The queue is full for today/).first(),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 20_000 });
     await expect(
       late.getByRole("button", { name: "Join the queue" }),
     ).toBeDisabled({ timeout: 20_000 });
+
+    const line = await (
+      await page.request.get("/api/scheduling/admin/queue")
+    ).json();
+    expect(
+      line.entries.map((entry: { displayName: string }) => entry.displayName),
+    ).not.toContain("E2E Late");
   } finally {
     await page.request.post("/api/scheduling/admin/session/close");
   }
