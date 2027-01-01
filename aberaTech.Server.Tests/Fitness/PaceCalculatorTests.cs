@@ -53,9 +53,23 @@ public sealed class PaceCalculatorTests
         Assert.True(Race(result, "800 m").Extrapolated);
         Assert.True(Race(result, "1 km").Extrapolated);
         Assert.True(Race(result, "1,200 m").Extrapolated);
+        Assert.False(Race(result, "1,500 m").Extrapolated);
         Assert.False(Race(result, "1,600 m").Extrapolated);
         Assert.False(Race(result, "2 km").Extrapolated);
         Assert.False(Race(result, "5 km").Extrapolated);
+    }
+
+    [Fact]
+    public void The_1500_m_and_the_3200_m_sit_in_the_list_in_distance_order()
+    {
+        var meters = PaceCalculator.Distances.Select(d => d.Meters).ToArray();
+        var labels = PaceCalculator.Distances.Select(d => d.Label).ToArray();
+
+        Assert.Equal(meters.Order(), meters);
+        Assert.Equal(1500, meters[Array.IndexOf(labels, "1,500 m")]);
+        Assert.Equal(3200, meters[Array.IndexOf(labels, "3,200 m")]);
+        Assert.Equal("1,200 m", labels[Array.IndexOf(labels, "1,500 m") - 1]);
+        Assert.Equal("2 mile", labels[Array.IndexOf(labels, "3,200 m") + 1]);
     }
 
     [Fact]
