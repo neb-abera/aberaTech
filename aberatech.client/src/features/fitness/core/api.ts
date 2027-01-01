@@ -183,12 +183,27 @@ export interface Highlight {
   positive: boolean;
 }
 
+/** The time of one repeat distance at a pace band's two ends. */
+export interface RepeatTime {
+  meters: number;
+  fastSeconds: number;
+  slowSeconds: number;
+}
+
 export interface TrainingPace {
   zone: string;
   name: string;
   purpose: string;
   fastSecPerKm: number;
   slowSecPerKm: number;
+  /**
+   * Treadmill km/h at the incline on file, slower end first. The server
+   * converts, by the function the plan's steps come from.
+   */
+  kmhLow: number;
+  kmhHigh: number;
+  /** The time of each repeat distance. Sent for Repetition only. */
+  repeats?: RepeatTime[] | null;
 }
 
 /** One line of the arithmetic behind a number the page shows. */

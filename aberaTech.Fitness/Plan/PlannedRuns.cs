@@ -9,6 +9,8 @@ namespace aberaTech.Fitness.Plan;
 /// both. Speeds are for a treadmill, in km/h, slowest first. Paces are
 /// seconds per kilometer, fastest first.
 /// </summary>
+/// <param name="Zone">The step's pace letter, or null for a step with none. <see cref="StepNames"/> reads it from the text.</param>
+/// <param name="Unknown">The text is no step this site knows, so its numbers are the calendar's own.</param>
 public sealed record PlannedStep(
     string Text,
     int? Seconds,
@@ -17,7 +19,9 @@ public sealed record PlannedStep(
     double? KmhHigh,
     int? PaceFast,
     int? PaceSlow,
-    string? Intensity);
+    string? Intensity,
+    string? Zone = null,
+    bool Unknown = false);
 
 /// <summary>Steps run one after another, the whole set this many times.</summary>
 public sealed record PlannedSet(int Times, IReadOnlyList<PlannedStep> Steps);
