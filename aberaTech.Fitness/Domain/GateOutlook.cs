@@ -208,8 +208,8 @@ public static class GateOutlook
 
         // The body fat goal sets the weight to reach, and weight follows it
         // (Neb, 16 Dec 2026, workbook note). Until 17 Dec 2026 the cut
-        // stopped at the plan's 165 lb, which gives 23.7% from his DXA, so
-        // 10% read as under 1% on any date.
+        // stopped at the plan's goal weight. That weight is above the one the
+        // body fat goal needs, so the goal read as under 1% on any date.
         var needed = BodyFatForecast.WeightFor(reading, requirement.Target);
         var held = BodyFatForecast.WeightFor(reading, requirement.Target, leanShare: 0);
         var path = WeightForecast.At(state, needed, due);

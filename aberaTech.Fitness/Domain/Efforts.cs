@@ -207,7 +207,7 @@ public static partial class Efforts
             fresh.Kind == EffortKind.TypedVdot ? "the VDOT typed into your profile, newer than any race or time trial" : "your newest race or time trial");
     }
 
-    /// <summary>The anchor's test, in words a page can use: "your AFT 2-mile of 2026-04-03".</summary>
+    /// <summary>The anchor's test, in words a page can use: "your AFT 2-mile of 2026-04-17".</summary>
     public static string Describe(AnchorChoice anchor) => anchor.Effort switch
     {
         null => "the default VDOT",
