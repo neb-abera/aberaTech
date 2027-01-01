@@ -135,9 +135,9 @@ const ten: OwnMark[] = [
   { kmh: 21.2, title: "Fast reps pace", detail: "2:50 /km · 4:33 /mi" },
   { kmh: 12, title: "5 km race, Dec 5, 2026", detail: "5:00 /km · 8:03 /mi" },
   {
-    kmh: 11.6,
+    kmh: 11.8,
     title: "5 mile time trial, Hinds Point certified course, Nov 5, 2026",
-    detail: "5:10 /km · 8:19 /mi",
+    detail: "5:05 /km · 8:11 /mi",
   },
   { kmh: 11.4, title: "Rep pace", detail: "5:16 /km · 8:28 /mi" },
   { kmh: 11, title: "Interval pace", detail: "5:27 /km · 8:47 /mi" },
@@ -157,7 +157,7 @@ const ten: OwnMark[] = [
   {
     kmh: 8.3,
     title: "Aerobic threshold test, May 9, 2026",
-    detail: "7:14 /km · 11:38 /mi at 149 bpm",
+    detail: "7:14 /km · 11:38 /mi at 146 bpm",
   },
 ];
 

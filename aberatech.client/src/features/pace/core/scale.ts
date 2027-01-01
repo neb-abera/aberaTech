@@ -353,7 +353,7 @@ export const LABEL_GAP = 9;
 /** The width of words drawn at a size and weight, in px. */
 export type Measure = (text: string, size: number, weight: number) => number;
 
-/** A date as dayLabel writes it, such as "Dec 3, 2026". */
+/** A date as dayLabel writes it, such as "Dec 5, 2026". */
 const DATE = /\b[A-Z][a-z]{2} \d{1,2}, \d{4}\b/g;
 /** Stands in for the spaces inside a date while the words are divided. */
 const HELD = "\u00a0";
