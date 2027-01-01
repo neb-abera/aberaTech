@@ -142,7 +142,13 @@ export default function Footer() {
         variant="caption"
         sx={{ color: "text.disabled", display: "block", mt: 4 }}
       >
-        © {new Date().getFullYear()} Neb Abera
+        {/* The page is baked once and hydrated on each visitor's clock.
+            Across a new year the two disagree. React then reports error
+            418 and renders the whole page again in the browser, which
+            closes a menu the visitor has just opened. So the year that
+            was baked stays until the next build. */}
+        © <span suppressHydrationWarning>{new Date().getFullYear()}</span> Neb
+        Abera
         {" · "}
         {/* Plain hrefs, not router links: these pages are rendered by the
             server (CompliancePages.cs) so campaign vetting sees real HTML,
