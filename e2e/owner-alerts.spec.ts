@@ -367,18 +367,48 @@ test.describe("/alerts", () => {
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText("Settings saved.")).toBeVisible();
 
-    // Skipped and muted: the test goes anyway, and both stay.
+    // Skipped and muted: the test goes anyway, and both stay. The server
+    // stores the mute, and its answer is held back until the test's own
+    // message shows. On 2026-12-31 the mute's answer came back after the
+    // test's by chance, and "Muted." replaced the message this test reads.
+    const skipStored = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/alerts/skip",
+    );
     await page.getByRole("button", { name: /^Skip E2E review at / }).click();
+    expect((await skipStored).ok()).toBe(true);
+    let muteStored = () => {};
+    const stored = new Promise<void>((resolve) => {
+      muteStored = resolve;
+    });
+    let letMuteAnswer = () => {};
+    const released = new Promise<void>((resolve) => {
+      letMuteAnswer = resolve;
+    });
+    await page.route("**/api/alerts/mute", async (route) => {
+      const response = await route.fetch();
+      muteStored();
+      await released;
+      await route.fulfill({ response });
+    });
     await page.getByRole("button", { name: "Mute 1 hour" }).click();
-    await expect(page.getByLabel("Alert state: muted")).toBeVisible();
+    await expect(page.getByLabel("Alert state: muted")).toHaveText("Muted");
+    await stored;
     await page
       .getByRole("button", { name: /^Send test of E2E review at / })
       .click();
+    const testSent = page.getByText(
+      'Test of E2E review sent, titled "Test: E2E review", set to ring until stopped.',
+    );
+    await expect(testSent).toBeVisible();
+    letMuteAnswer();
+    await expect(page.getByLabel("Alert state: muted")).toContainText(
+      "Muted until ",
+    );
+    await expect(testSent).toBeVisible();
     await expect(
-      page.getByText(
-        'Test of E2E review sent, titled "Test: E2E review", set to ring until stopped.',
-      ),
-    ).toBeVisible();
+      page.getByText("Muted. Alerts due before then are not sent."),
+    ).toHaveCount(0);
+    await page.unroute("**/api/alerts/mute");
     const sent = await lastSent(page, "Test: E2E review");
     expect(sent).toMatchObject({
       title: "Test: E2E review",

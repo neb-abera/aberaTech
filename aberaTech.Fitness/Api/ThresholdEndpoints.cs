@@ -58,7 +58,7 @@ public static class ThresholdEndpoints
         {
             if (!ThresholdEntry.Kinds.Contains(log.Kind))
             {
-                return Fail("Kind is aet-hr, lt-hr, or lt-pace.");
+                return Fail("Kind is aet-hr, lt-hr, lt-pace, or max-hr.");
             }
 
             var parsed = string.IsNullOrWhiteSpace(log.MeasuredOn)
@@ -70,7 +70,7 @@ public static class ThresholdEndpoints
                 return Fail("The test date cannot be in the future.");
             }
 
-            if (log.Kind is ThresholdEntry.AetHr or ThresholdEntry.LtHr
+            if (log.Kind is ThresholdEntry.AetHr or ThresholdEntry.LtHr or ThresholdEntry.MaxHr
                 && (log.Value is < 80 or > 220 || log.Value != Math.Round(log.Value)))
             {
                 return Fail("A heart rate is a whole number from 80 to 220 bpm.");
@@ -106,6 +106,13 @@ public static class ThresholdEndpoints
             {
                 return Fail(
                     $"The LT heart rate ({ltHr:0}) has to sit above the AeT heart rate ({aet:0}). Log the other one first if it changed too.");
+            }
+
+            // The max sits above the LT heart rate, by the same reading.
+            if (Latest(after, ThresholdEntry.MaxHr)?.Value is { } maxHr && lt is { } under && maxHr <= under)
+            {
+                return Fail(
+                    $"The max heart rate ({maxHr:0}) has to sit above the LT heart rate ({under:0}). Log the other one first if it changed too.");
             }
 
             database.Thresholds.Add(entry);
