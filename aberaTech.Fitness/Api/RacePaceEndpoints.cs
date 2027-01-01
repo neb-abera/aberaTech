@@ -81,7 +81,7 @@ public static class RacePaceEndpoints
     private static readonly CalculationStep HeartRateStepWithoutMax = new(
         "Average heart rate in a race",
         FormattableString.Invariant(
-            $"max heart rate × ({RacePaces.AverageIntercept:0.000} - {RacePaces.AverageSlopePerDay:0.000} × race time in days) ÷ 100"),
+            $"max heart rate × ({RacePaces.AverageIntercept:0.000} - {RacePaces.AverageSlopePerDay:0.000} × race time ÷ 24 h) ÷ 100"),
         "not worked: no max heart rate is logged",
         Citations.EsteveLanaoRaceHeartRate.Id);
 
