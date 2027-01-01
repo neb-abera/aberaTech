@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using NodaTime;
 
@@ -22,13 +23,28 @@ public sealed record IcuActivity(
     [property: JsonPropertyName("calories")] double? Calories = null);
 
 /// <summary>A calendar entry as intervals.icu lists it. Only the fields this library reads.</summary>
+/// <param name="PairedActivityId">
+/// The recording intervals.icu paired with a planned workout, or null. Its
+/// API description does not list the field, so any JSON value is read.
+/// </param>
 public sealed record IcuEvent(
     [property: JsonPropertyName("id")] long Id,
     [property: JsonPropertyName("start_date_local")] string? StartDateLocal,
     [property: JsonPropertyName("type")] string? Type,
     [property: JsonPropertyName("category")] string? Category,
     [property: JsonPropertyName("name")] string? Name,
-    [property: JsonPropertyName("description")] string? Description);
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("paired_activity_id")] JsonElement? PairedActivityId = null)
+{
+    /// <summary>A recording is paired with this entry, so the workout has been done.</summary>
+    [JsonIgnore]
+    public bool Recorded => PairedActivityId is { } id && id.ValueKind switch
+    {
+        JsonValueKind.Null or JsonValueKind.Undefined => false,
+        JsonValueKind.String => id.GetString() is { Length: > 0 },
+        _ => true
+    };
+}
 
 /// <summary>The athlete's record as intervals.icu gives it. Only the field this library reads.</summary>
 public sealed record IcuAthlete([property: JsonPropertyName("timezone")] string? TimeZone);

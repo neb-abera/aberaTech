@@ -18,12 +18,13 @@ public sealed record CalendarEdit(long Id, string Name, string Description);
 /// line, and a blank line stay as they are, byte for byte. The minutes, the
 /// repeats, the lap press, and the intensity of a rewritten step are copied
 /// from the line it replaces. A run dated before today is never written,
-/// because its text is the record of what was run.
+/// because its text is the record of what was run. Neither is a run with a
+/// recording paired to it.
 /// </remarks>
 public static partial class CalendarText
 {
     /// <summary>The entries whose text differs from the plan at this VDOT and incline, oldest first.</summary>
-    /// <param name="today">yyyy-MM-dd. A run on it or after it is written.</param>
+    /// <param name="today">yyyy-MM-dd. A run on it or after it is written, until it is recorded.</param>
     public static IReadOnlyList<CalendarEdit> Edits(
         IEnumerable<IcuEvent> events, double vdot, double gradePercent, string today)
     {
@@ -34,7 +35,7 @@ public static partial class CalendarText
         for (var i = 0; i < pairs.Count; i++)
         {
             var (entry, run) = (pairs[i].Event, printed[i]);
-            if (string.CompareOrdinal(run.Date, today) < 0) continue;
+            if (run.Recorded || string.CompareOrdinal(run.Date, today) < 0) continue;
 
             var was = entry.Description ?? "";
             var description = Description(was, run, gradePercent);

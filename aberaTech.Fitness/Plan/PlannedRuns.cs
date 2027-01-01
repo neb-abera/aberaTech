@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using aberaTech.Fitness.IntervalsIcu;
 
@@ -30,12 +31,17 @@ public sealed record PlannedSet(int Times, IReadOnlyList<PlannedStep> Steps);
 /// One run on the calendar. Minutes and kilometers come from the run's name,
 /// where the plan states them. Kilometers are an estimate.
 /// </summary>
+/// <param name="Recorded">
+/// The calendar has a recording paired with the run. Its text is then the
+/// record of what was run, on any date. The plan's answer leaves it out.
+/// </param>
 public sealed record PlannedRun(
     string Date,
     string Kind,
     int? Minutes,
     double? Kilometers,
-    IReadOnlyList<PlannedSet> Sets);
+    IReadOnlyList<PlannedSet> Sets,
+    [property: JsonIgnore] bool Recorded = false);
 
 /// <summary>
 /// Reads the athlete's running plan from his intervals.icu calendar, the one
@@ -70,7 +76,8 @@ public static partial class PlannedRuns
             name.Success ? name.Groups["kind"].Value : e.Name!.Trim(),
             name.Success ? Whole(name.Groups["min"]) : null,
             name.Success ? Number(name.Groups["km"]) : null,
-            Sets(e.Description ?? ""));
+            Sets(e.Description ?? ""),
+            e.Recorded);
     }
 
     /// <summary>

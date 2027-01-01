@@ -89,6 +89,35 @@ public sealed partial class PlanCalendarWriteTests
         Assert.Equal([2L, 3L, 4L], edits.Select(edit => edit.Id));
     }
 
+    /// <summary>Run 2, dated today, with a recording of it paired on the calendar.</summary>
+    private static string RanToday(string activity) =>
+        Stale.Replace("{\"id\":2,", $"{{\"id\":2,\"paired_activity_id\":{activity},", StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("\"i7\"")]
+    [InlineData("7")]
+    public void A_run_with_a_recording_paired_to_it_is_never_written(string activity)
+    {
+        var events = Events(RanToday(activity));
+
+        Assert.Equal([3L, 4L], CalendarText.Edits(events, 50, 1, Today).Select(edit => edit.Id));
+
+        // The site prints that run from the calendar's text and does not count it behind.
+        var plan = PlanSpeeds.At(PlannedRuns.Read(events), 50, 1, Today);
+        var easy = plan.Runs.Single(run => run.Date == Today).Sets[0].Steps[0];
+        Assert.Equal(8.0, easy.KmhLow);
+        Assert.Equal(9.0, easy.KmhHigh);
+        Assert.Equal(2, plan.Behind.Runs);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    public void A_run_with_no_recording_named_is_written(string activity)
+    {
+        Assert.Equal([2L, 3L, 4L], CalendarText.Edits(Events(RanToday(activity)), 50, 1, Today).Select(edit => edit.Id));
+    }
+
     [Fact]
     public void Only_the_numbers_of_a_lettered_step_change()
     {
@@ -224,6 +253,29 @@ public sealed partial class PlanCalendarWriteTests
         var state = await StateAsync(app);
         Assert.Equal(FitnessApp.Now, state.LastSuccessAt);
         Assert.Equal("3 runs written", state.LastOutcome);
+    }
+
+    [Fact]
+    public async Task The_worker_leaves_a_run_recorded_today_as_it_was_run()
+    {
+        var icu = new Calendar(RanToday("\"i7\""));
+        using var app = await AppAsync(icu);
+        using var client = app.Factory.CreateClient();
+
+        await TickAsync(app);
+
+        Assert.Equal(
+            ["/api/v1/athlete/0/events/3", "/api/v1/athlete/0/events/4"],
+            icu.Writes.Select(write => write.Path));
+
+        // The page prints the run as the calendar has it, and no run is behind.
+        using var plan = JsonDocument.Parse(await client.GetStringAsync("/api/fitness/plan"));
+        var ran = plan.RootElement.GetProperty("runs").EnumerateArray().Single(run => run.GetProperty("date").GetString() == Today);
+        var easy = ran.GetProperty("sets")[0].GetProperty("steps")[0];
+        Assert.Equal(8.0, easy.GetProperty("kmhLow").GetDouble());
+        Assert.Equal(9.0, easy.GetProperty("kmhHigh").GetDouble());
+        Assert.Equal(0, plan.RootElement.GetProperty("behind").GetProperty("runs").GetInt32());
+        Assert.False(ran.TryGetProperty("recorded", out _));
     }
 
     [Fact]
