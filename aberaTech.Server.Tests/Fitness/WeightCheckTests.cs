@@ -90,12 +90,12 @@ public sealed class WeightCheckTests
     [Fact]
     public void A_plan_under_two_weeks_old_says_when_its_rate_can_be_read()
     {
-        var young = Plan with { StartedOn = new LocalDate(2026, 12, 16) };
+        var young = Plan with { StartedOn = new LocalDate(2026, 12, 15) };
 
         var stale = Assert.Single(WeightCheck.Findings(young, WeighIns(0), Newest.PlusDays(8)));
 
         Assert.Equal("weight-stale", stale.Kind);
-        Assert.Contains("The plan began on Wed 2026-12-16", stale.Evidence);
+        Assert.Contains("The plan began on Tue 2026-12-15", stale.Evidence);
         // The first weigh-in of this plan is on 17 December.
         Assert.Contains("a weigh-in on or after Thu 2026-12-31", stale.Evidence);
         Assert.DoesNotContain("2026-12-31", Assert.Single(

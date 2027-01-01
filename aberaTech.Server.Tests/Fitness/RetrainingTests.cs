@@ -10,7 +10,7 @@ public sealed class RetrainingTests
     {
         // WMA open-class factors run flat through 34: what was held at 24
         // is still fully reclaimable at 33.
-        Assert.Equal(48.7, Retraining.AgeAdjustedPeak(48.7, ageAtPeak: 24, ageNow: 33), precision: 6);
+        Assert.Equal(49.1, Retraining.AgeAdjustedPeak(49.1, ageAtPeak: 24, ageNow: 33), precision: 6);
     }
 
     [Fact]
@@ -42,9 +42,9 @@ public sealed class AltitudeTests
     }
 
     [Fact]
-    public void El_Paso_costs_about_one_percent()
+    public void Twelve_hundred_meters_costs_about_one_percent()
     {
-        Assert.InRange(Altitude.Penalty(1190), 0.008, 0.014);
+        Assert.InRange(Altitude.Penalty(1200), 0.008, 0.014);
     }
 
     [Fact]
@@ -56,18 +56,18 @@ public sealed class AltitudeTests
     [Fact]
     public void Conversion_roundtrips()
     {
-        var atAltitude = Altitude.AtAltitude(1009, 1190);
-        Assert.Equal(1009, Altitude.ToSeaLevel(atAltitude, 1190), precision: 8);
-        Assert.True(atAltitude > 1009);
+        var atAltitude = Altitude.AtAltitude(990, 1200);
+        Assert.Equal(990, Altitude.ToSeaLevel(atAltitude, 1200), precision: 8);
+        Assert.True(atAltitude > 990);
     }
 }
 
 /// <summary>The two-phase trajectory: reclaiming beats building, and the seams are smooth.</summary>
 public sealed class RetrainedTrajectoryTests
 {
-    // The athlete this app serves: anchored at 37 with a documented 12:45
-    // two-mile past (VDOT ~48.7, fully reclaimable at his age).
-    private static readonly TrajectoryParameters Returning = new(StartVdot: 37, ReclaimVdot: 48.7);
+    // A returning athlete: anchored at 37 with a 12:40 two-mile past
+    // (VDOT about 49.1, fully reclaimable at that age).
+    private static readonly TrajectoryParameters Returning = new(StartVdot: 37, ReclaimVdot: 49.1);
     private static readonly TrajectoryParameters Novice = new(StartVdot: 37);
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class RetrainedTrajectoryTests
     [Fact]
     public void The_five_mile_goal_arrives_in_about_a_year_for_the_returning_athlete()
     {
-        // VDOT 48 sits below the reclaimable 48.7, so nearly the whole climb
+        // VDOT 48 sits below the reclaimable 49.1, so nearly the whole climb
         // runs at the fast rate: on the committed dose it lands near a year,
         // where the de-novo model said twenty months.
         var months = Trajectory.MonthsToReach(Returning, 8.55, 48);
@@ -109,7 +109,7 @@ public sealed class RetrainedTrajectoryTests
     [Fact]
     public void Beyond_the_lifetime_best_is_still_the_slow_road()
     {
-        // VDOT 51 is past the 48.7 peak: the last stretch runs at the de-novo
+        // VDOT 51 is past the 49.1 peak: the last stretch runs at the de-novo
         // rate, so it lands well after the reclaim phase ends.
         var toPeak = Trajectory.MonthsToReach(Returning, 8.55, 48.5)!.Value;
         var pastPeak = Trajectory.MonthsToReach(Returning, 8.55, 51)!.Value;

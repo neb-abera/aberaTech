@@ -71,9 +71,9 @@ public sealed class AppHealthRouteTests : IDisposable
     [Fact]
     public async Task The_owners_app_stores_his_weigh_ins_and_a_repeat_changes_nothing()
     {
-        // 170.6 lb and 170.0 lb, his Lose It entries of 19 and 21 November.
+        // 175.8 lb and 175.5 lb, two weigh-ins two days apart.
         using var phone = Phone(_token);
-        var upload = Upload(("2026-06-13", 77.38), ("2026-06-15", 77.11));
+        var upload = Upload(("2026-06-13", 79.74), ("2026-06-15", 79.61));
 
         var first = await phone.PostAsJsonAsync(AppHealth.WeightsPath, upload);
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
@@ -83,7 +83,7 @@ public sealed class AppHealthRouteTests : IDisposable
         Assert.Equal(new HealthWeightsResult(0, 2), await again.Content.ReadFromJsonAsync<HealthWeightsResult>());
 
         var stored = await StoredAsync();
-        Assert.Equal(77.11, stored[new LocalDate(2026, 6, 15)].WeightKg, precision: 6);
+        Assert.Equal(79.61, stored[new LocalDate(2026, 6, 15)].WeightKg, precision: 6);
         Assert.Equal(2, stored.Count);
     }
 
@@ -92,7 +92,7 @@ public sealed class AppHealthRouteTests : IDisposable
     {
         await _app.SeedAsync(database =>
         {
-            database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = new LocalDate(2026, 6, 14), WeightKg = 79.4, BodyFatPercent = 20 });
+            database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = new LocalDate(2026, 6, 14), WeightKg = 80.2, BodyFatPercent = 20 });
             return Task.CompletedTask;
         });
 
@@ -110,12 +110,12 @@ public sealed class AppHealthRouteTests : IDisposable
     {
         await _app.SeedAsync(database =>
         {
-            database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = new LocalDate(2026, 6, 13), WeightKg = 77.5, BodyFatPercent = 18 });
+            database.BodyMetrics.Add(new BodyMetric { Id = Guid.NewGuid(), Date = new LocalDate(2026, 6, 13), WeightKg = 79.9, BodyFatPercent = 18 });
             return Task.CompletedTask;
         });
 
         using var phone = Phone(_token);
-        var upload = new HealthWeightsUpload([new HealthWeight("2026-06-13", 77.5), new HealthWeight("2026-06-15", 77.1, 17.4)]);
+        var upload = new HealthWeightsUpload([new HealthWeight("2026-06-13", 79.9), new HealthWeight("2026-06-15", 79.6, 17.4)]);
         var response = await phone.PostAsJsonAsync(AppHealth.WeightsPath, upload);
         Assert.Equal(new HealthWeightsResult(1, 1), await response.Content.ReadFromJsonAsync<HealthWeightsResult>());
 
@@ -125,7 +125,7 @@ public sealed class AppHealthRouteTests : IDisposable
 
         // A new body fat on a day already held is a change.
         var again = await phone.PostAsJsonAsync(AppHealth.WeightsPath,
-            new HealthWeightsUpload([new HealthWeight("2026-06-15", 77.1, 17.0)]));
+            new HealthWeightsUpload([new HealthWeight("2026-06-15", 79.6, 17.0)]));
         Assert.Equal(new HealthWeightsResult(1, 0), await again.Content.ReadFromJsonAsync<HealthWeightsResult>());
         Assert.Equal(17.0, (await StoredAsync())[new LocalDate(2026, 6, 15)].BodyFatPercent);
     }
@@ -137,7 +137,7 @@ public sealed class AppHealthRouteTests : IDisposable
     {
         using var phone = Phone(_token);
         var response = await phone.PostAsJsonAsync(AppHealth.WeightsPath,
-            new HealthWeightsUpload([new HealthWeight("2026-06-15", 77.1, fat)]));
+            new HealthWeightsUpload([new HealthWeight("2026-06-15", 79.6, fat)]));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Empty(await StoredAsync());
     }
@@ -185,7 +185,7 @@ public sealed class AppHealthRouteTests : IDisposable
     public async Task An_upload_records_when_the_phone_last_sent_and_the_newest_day()
     {
         using var phone = Phone(_token);
-        await phone.PostAsJsonAsync(AppHealth.WeightsPath, Upload(("2026-06-15", 77.11), ("2026-06-13", 77.38)));
+        await phone.PostAsJsonAsync(AppHealth.WeightsPath, Upload(("2026-06-15", 79.61), ("2026-06-13", 79.74)));
 
         var state = await HealthStateAsync();
         Assert.Equal<Instant?>(FitnessApp.Now, state!.LastRunAt);
@@ -378,7 +378,7 @@ public sealed class AppHealthRouteTests : IDisposable
     {
         using (var owner = Phone(_token))
         {
-            await owner.PostAsJsonAsync(AppHealth.WeightsPath, Upload(("2026-01-02", 80.0), ("2026-06-13", 77.38)));
+            await owner.PostAsJsonAsync(AppHealth.WeightsPath, Upload(("2026-01-02", 80.0), ("2026-06-13", 79.74)));
         }
 
         using var member = Phone(_memberToken);
@@ -387,7 +387,7 @@ public sealed class AppHealthRouteTests : IDisposable
         var fitness = await response.Content.ReadFromJsonAsync<AppFitnessDto>();
 
         // 15 June is today in FitnessApp: 2 January is outside the 120 days.
-        Assert.Equal([new AppWeighInDto("2026-06-13", 170.6)], fitness!.Weight);
+        Assert.Equal([new AppWeighInDto("2026-06-13", 175.8)], fitness!.Weight);
         Assert.NotNull(fitness.Sections);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Phone(null).GetAsync("/api/app/fitness")).StatusCode);
     }
