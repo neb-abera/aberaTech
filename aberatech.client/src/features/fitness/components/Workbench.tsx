@@ -67,6 +67,15 @@ export const UNKNOWNS: {
 ];
 
 /**
+ * The name the page shows for a factor, which is the one its menus use. The
+ * list above is the only place a name is written. Compliance has no menu
+ * entry and no axis, and reads as its own name.
+ */
+export function factorLabel(factor: FactorName): string {
+  return UNKNOWNS.find((u) => u.key === factor)?.label ?? factor;
+}
+
+/**
  * The two axes the contour draws, and what each box may offer. The factor
  * being solved for is an output, so it cannot also be an axis: picking a
  * value for it would be picking the answer. Each box lists only plottable
@@ -497,6 +506,8 @@ export default function Workbench({
             {surface && (
               <ContourPlot
                 surface={surface}
+                acrossLabel={factorLabel(surface.across)}
+                downLabel={factorLabel(surface.down)}
                 currentAcross={factorValue(plotAcross)}
                 currentDown={factorValue(plotDown)}
                 onPick={(a, d) => {

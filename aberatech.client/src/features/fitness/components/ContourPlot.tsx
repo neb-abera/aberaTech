@@ -91,7 +91,14 @@ const asIs = (index: number) => index;
  * described a line.
  */
 export function targetOnField(surface: SurfaceResult): {
-  target: "none" | "line" | "faster" | "slower";
+  target:
+    | "none"
+    | "line"
+    | "faster"
+    | "slower"
+    | "fastest"
+    | "slowest"
+    | "every";
   fastest: number;
   slowest: number;
 } {
@@ -107,6 +114,11 @@ export function targetOnField(surface: SurfaceResult): {
   }
   if (goal < fastest) return { target: "faster", fastest, slowest };
   if (goal > slowest) return { target: "slower", fastest, slowest };
+  // The target is one end of the field's times. It is reached at single
+  // points, and a point draws no line.
+  if (fastest === slowest) return { target: "every", fastest, slowest };
+  if (goal === fastest) return { target: "fastest", fastest, slowest };
+  if (goal === slowest) return { target: "slowest", fastest, slowest };
   return { target: "none", fastest, slowest };
 }
 
@@ -119,15 +131,27 @@ export function fieldNote(surface: SurfaceResult | null): string {
   const { target, fastest, slowest } = targetOnField(surface);
   const goal = formatSeconds(surface.targetSeconds);
   const range = `Its times run from ${formatSeconds(fastest)} to ${formatSeconds(slowest)}.`;
+  // How many points of the field give the target exactly.
+  const points = surface.seconds
+    .flat()
+    .filter((seconds) => seconds === surface.targetSeconds).length;
   switch (target) {
     case "line":
       // No color is named. The line takes the shade of the word "target",
       // and that shade differs between the light and dark schemes.
       return "The line is every combination that hits your target exactly.";
+    // A time that reads the same as the target is under a second from it. The
+    // range would then show the target's own time, so the gap is said.
     case "faster":
-      return `No combination on this field reaches your target of ${goal}. ${range}`;
+      return `No combination on this field reaches your target of ${goal}. ${formatSeconds(fastest) === goal ? "Its fastest time is less than one second slower." : range}`;
     case "slower":
-      return `Every combination on this field beats your target of ${goal}. ${range}`;
+      return `Every combination on this field beats your target of ${goal}. ${formatSeconds(slowest) === goal ? "Its slowest time is less than one second faster." : range}`;
+    case "fastest":
+      return `Your target of ${goal} is the fastest time on this field. ${points === 1 ? "One combination reaches" : `${points} separate combinations reach`} it, and a single point draws no line.`;
+    case "slowest":
+      return `Your target of ${goal} is the slowest time on this field. ${points === 1 ? "One combination gives" : `${points} separate combinations give`} it, and every other combination beats it.`;
+    case "every":
+      return `Every combination on this field gives your target of ${goal}.`;
     default:
       return "";
   }
@@ -139,14 +163,21 @@ export function fieldNote(surface: SurfaceResult | null): string {
  *
  * Clicking anywhere on the field moves both factors there, which is what turns
  * a chart into a control.
+ *
+ * The two labels are the names the page shows for the factors. A screen reader
+ * and the hover box say those, and never the names in the code.
  */
 export default function ContourPlot({
   surface,
+  acrossLabel,
+  downLabel,
   currentAcross,
   currentDown,
   onPick,
 }: {
   surface: SurfaceResult;
+  acrossLabel: string;
+  downLabel: string;
   currentAcross: number;
   currentDown: number;
   onPick?: (across: number, down: number) => void;
@@ -249,6 +280,9 @@ export default function ContourPlot({
       ? isoline(seconds, surface.targetSeconds, x, y)
       : [];
 
+  // Inside a sentence the names take no capital.
+  const factors = `${acrossLabel.toLowerCase()} and ${downLabel.toLowerCase()}`;
+
   const ticks = [0, Math.floor((columns - 1) / 2), columns - 1];
   const downTicks = [0, Math.floor((rows - 1) / 2), rows - 1];
 
@@ -257,7 +291,7 @@ export default function ContourPlot({
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       width="100%"
       role="img"
-      aria-label={`Predicted race time over ${surface.across} and ${surface.down}${line.length > 0 ? ", with the line that hits the target" : ""}`}
+      aria-label={`Predicted race time over ${factors}${line.length > 0 ? ", with the line that hits the target" : ""}`}
       style={{ display: "block" }}
     >
       {seconds.map((row, rowIndex) =>
@@ -358,8 +392,8 @@ export default function ContourPlot({
             y: y(rowIndex),
             lines: [
               `race time ${formatSeconds(value)}`,
-              `${surface.across}: ${axisLabel(surface.across, acrossValues[columnIndex])}`,
-              `${surface.down}: ${axisLabel(surface.down, downValues[rowIndex])}`,
+              `${acrossLabel}: ${axisLabel(surface.across, acrossValues[columnIndex])}`,
+              `${downLabel}: ${axisLabel(surface.down, downValues[rowIndex])}`,
             ],
           })),
         )}
@@ -376,7 +410,7 @@ export default function ContourPlot({
       type="button"
       onClick={pick}
       onKeyDown={nudge}
-      aria-label={`Pick a combination of ${surface.across} and ${surface.down}. Arrow keys move both.`}
+      aria-label={`Pick a combination of ${factors}. Arrow keys move both.`}
       style={{
         display: "block",
         width: "100%",

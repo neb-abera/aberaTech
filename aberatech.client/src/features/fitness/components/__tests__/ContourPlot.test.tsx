@@ -20,10 +20,38 @@ const field = (targetSeconds: number | null): SurfaceResult => ({
   targetSeconds,
 });
 
+/** An invented field with one time everywhere. */
+const level = (targetSeconds: number): SurfaceResult => ({
+  ...field(targetSeconds),
+  seconds: [
+    [700, 700, 700],
+    [700, 700, 700],
+    [700, 700, 700],
+  ],
+});
+
+/** An invented field whose fastest and slowest times each sit at two points. */
+const twice = (targetSeconds: number): SurfaceResult => ({
+  ...field(targetSeconds),
+  seconds: [
+    [700, 800, 700],
+    [800, 830, 800],
+    [860, 800, 860],
+  ],
+});
+
+/** The invented field with every time moved by a part of a second. */
+const shifted = (targetSeconds: number, by: number): SurfaceResult => ({
+  ...field(targetSeconds),
+  seconds: field(targetSeconds).seconds.map((row) => row.map((v) => v + by)),
+});
+
 const draw = (targetSeconds: number | null) => {
   const view = render(
     <ContourPlot
       surface={field(targetSeconds)}
+      acrossLabel="Weekly hours"
+      downLabel="Date"
       currentAcross={6}
       currentDown={6}
     />,
@@ -54,8 +82,13 @@ describe("targetOnField", () => {
   });
 
   it("counts no line for a target that only touches a corner", () => {
-    expect(targetOnField(field(700)).target).toBe("none");
-    expect(targetOnField(field(860)).target).toBe("none");
+    expect(targetOnField(field(700)).target).toBe("fastest");
+    expect(targetOnField(field(860)).target).toBe("slowest");
+  });
+
+  it("knows a field where every time is the target", () => {
+    expect(targetOnField(level(700)).target).toBe("every");
+    expect(targetOnField(level(600)).target).toBe("faster");
   });
 });
 
@@ -79,6 +112,43 @@ describe("fieldNote", () => {
     );
     expect(fieldNote(field(600))).not.toMatch(/hits your target exactly/);
   });
+
+  // A target equal to the field's fastest or slowest time is reached at one
+  // point. A point draws no line, and before this the sentence was empty.
+  it("says a target at either end of the field's times is reached at one point", () => {
+    expect(fieldNote(field(700))).toBe(
+      "Your target of 11:40 is the fastest time on this field. One combination reaches it, and a single point draws no line.",
+    );
+    expect(fieldNote(field(860))).toBe(
+      "Your target of 14:20 is the slowest time on this field. One combination gives it, and every other combination beats it.",
+    );
+  });
+
+  it("counts the points when an end of the field's times sits at more than one", () => {
+    expect(fieldNote(twice(700))).toBe(
+      "Your target of 11:40 is the fastest time on this field. 2 separate combinations reach it, and a single point draws no line.",
+    );
+    expect(fieldNote(twice(860))).toBe(
+      "Your target of 14:20 is the slowest time on this field. 2 separate combinations give it, and every other combination beats it.",
+    );
+  });
+
+  it("gives the gap in place of a range that would repeat the target's time", () => {
+    // The fastest time is 11:40.4 and reads 11:40, the same as the target.
+    expect(fieldNote(shifted(700, 0.4))).toBe(
+      "No combination on this field reaches your target of 11:40. Its fastest time is less than one second slower.",
+    );
+    // The slowest time is 14:19.6 and reads 14:20, the same as the target.
+    expect(fieldNote(shifted(860, -0.4))).toBe(
+      "Every combination on this field beats your target of 14:20. Its slowest time is less than one second faster.",
+    );
+  });
+
+  it("says so when every combination gives the target", () => {
+    expect(fieldNote(level(700))).toBe(
+      "Every combination on this field gives your target of 11:40.",
+    );
+  });
 });
 
 describe("ContourPlot", () => {
@@ -96,9 +166,41 @@ describe("ContourPlot", () => {
       expect(chart.segments, `target ${target}`).toBe(0);
       expect(chart.words, `target ${target}`).toEqual([]);
       expect(chart.label, `target ${target}`).toBe(
-        "Predicted race time over WeeklyHours and Months",
+        "Predicted race time over weekly hours and date",
       );
       cleanup();
     }
+  });
+
+  it("draws no line and no word for a target at either end of the field's times", () => {
+    for (const target of [700, 860]) {
+      const chart = draw(target);
+      expect(chart.segments, `target ${target}`).toBe(0);
+      expect(chart.words, `target ${target}`).toEqual([]);
+      expect(chart.label, `target ${target}`).not.toMatch(/line/);
+      cleanup();
+    }
+  });
+
+  // A screen reader heard the code's names for the factors, such as
+  // "RaceMassKg". Both labels now carry the names the page's menus show.
+  it("names its factors as the page does, for a screen reader", () => {
+    const view = render(
+      <ContourPlot
+        surface={{ ...field(null), across: "RaceMassKg", down: "Months" }}
+        acrossLabel="Race weight"
+        downLabel="Date"
+        currentAcross={6}
+        currentDown={6}
+        onPick={() => {}}
+      />,
+    );
+    expect(view.getByRole("img").getAttribute("aria-label")).toBe(
+      "Predicted race time over race weight and date",
+    );
+    expect(view.getByRole("button").getAttribute("aria-label")).toBe(
+      "Pick a combination of race weight and date. Arrow keys move both.",
+    );
+    expect(view.container.innerHTML).not.toMatch(/RaceMassKg|Months/);
   });
 });

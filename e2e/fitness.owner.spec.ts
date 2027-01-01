@@ -2557,10 +2557,8 @@ test("a long race name stays inside the pace scale", async ({ page }) => {
 // the chart drew none, and the chart drew the word "target" and its time
 // beside no line. The target was faster than every time on the field. The
 // checks are soft, so one run names every case that is wrong.
-test("Two at once names the target's line only when the field draws one", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
+/** Opens the forecast's Two at once part and gives its field. */
+async function openTwoAtOnce(page: Page) {
   await page.goto("/fitness?tab=calculators&open=projection");
   const row = page.getByRole("button", { name: "Two at once" });
   await expect(row).toBeVisible({ timeout: 15_000 });
@@ -2573,10 +2571,16 @@ test("Two at once names the target's line only when the field draws one", async 
       timeout: 1_000,
     });
   }).toPass({ timeout: 15_000 });
-
-  const field = page.locator(
+  return page.locator(
     'svg[aria-label^="Predicted race time over"][aria-label*=" and "]',
   );
+}
+
+test("Two at once names the target's line only when the field draws one", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const field = await openTwoAtOnce(page);
   const note = page.getByText(/is faster\..*Click the field to move both/);
   const line = field.locator('path[fill="none"][stroke-width="2.5"]');
   const word = field.locator("text").filter({ hasText: /^target / });
@@ -2617,7 +2621,7 @@ test("Two at once names the target's line only when the field draws one", async 
   await page.getByRole("option", { name: "Weekly hours" }).click();
   await expect(field).toHaveAttribute(
     "aria-label",
-    /^Predicted race time over Months and /,
+    /^Predicted race time over date and /,
     { timeout: 15_000 },
   );
   const { fastest, slowest } = await range();
@@ -2674,5 +2678,75 @@ test("Two at once names the target's line only when the field draws one", async 
     await expect
       .soft(field, about)
       .not.toHaveAttribute("aria-label", /line that hits the target/);
+  }
+});
+
+// A screen reader heard the code's names for the two factors, such as
+// "RaceMassKg", and the box a hover opens showed them too.
+test("Two at once names its factors as its menus do", async ({ page }) => {
+  test.setTimeout(120_000);
+  const field = await openTwoAtOnce(page);
+  await expect(field).toBeVisible({ timeout: 15_000 });
+  const across = page.getByRole("combobox", { name: "Across" });
+  const down = page.getByRole("combobox", { name: "Down" });
+  const codeName = /[a-z][A-Z]|\bMonths\b/;
+
+  /** The labels and the box follow the two menus as they read now. */
+  const followsTheMenus = async () => {
+    const a = (await across.innerText()).trim();
+    const d = (await down.innerText()).trim();
+    const about = `across ${a}, down ${d}`;
+    await expect
+      .soft(field, about)
+      .toHaveAttribute(
+        "aria-label",
+        new RegExp(
+          `^Predicted race time over ${a.toLowerCase()} and ${d.toLowerCase()}(, with the line that hits the target)?$`,
+        ),
+        { timeout: 15_000 },
+      );
+    await expect
+      .soft(
+        page.getByRole("button", {
+          name: `Pick a combination of ${a.toLowerCase()} and ${d.toLowerCase()}. Arrow keys move both.`,
+          exact: true,
+        }),
+        about,
+      )
+      .toBeVisible();
+    // The box's own clear rectangle lies over the field, so the pointer is
+    // moved with no hit check, once the menu has left the page.
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    const box = field.getByTestId("hover-readout");
+    // A field that is drawn again drops its box, so the pointer moves onto
+    // the field until the box stays.
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await field.hover({ force: true });
+      await expect(box).toBeVisible({ timeout: 1_500 });
+    }).toPass({ timeout: 20_000 });
+    await expect.soft(box, about).toContainText(`${a}: `);
+    await expect.soft(box, about).toContainText(`${d}: `);
+    // Each line is read alone, so that the end of one value and the start
+    // of the next name do not read as one word.
+    for (const line of await box.locator("text").allTextContents()) {
+      expect.soft(line, about).not.toMatch(codeName);
+    }
+    return a;
+  };
+
+  // The axes the page opens on, then every factor the Across menu offers.
+  const seen = [await followsTheMenus()];
+  await across.click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  const offered = await page.getByRole("option").allInnerTexts();
+  await page.keyboard.press("Escape");
+  expect(offered.length, "the Across menu offers factors").toBeGreaterThan(1);
+  for (const name of offered) {
+    if (seen.includes(name)) continue;
+    await across.click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await expect(across).toHaveText(name);
+    seen.push(await followsTheMenus());
   }
 });
