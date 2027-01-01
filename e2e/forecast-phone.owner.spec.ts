@@ -115,9 +115,9 @@ test.describe("on a touch screen", () => {
     if ((await row.getAttribute("aria-expanded")) === "false")
       await row.click();
     const field = page.locator('svg[aria-label^="Predicted race time over"]');
-    await field.scrollIntoViewIfNeeded();
-    const ticks = () =>
-      field.locator('text[text-anchor="middle"]').allTextContents();
+    // The whole field is on the screen, so each tap lands on it.
+    await field.evaluate((svg) => svg.scrollIntoView({ block: "center" }));
+    const ticks = () => field.locator(":scope > text").allTextContents();
     const top = async () => (await field.boundingBox())?.y ?? Number.NaN;
     // The sections above finish opening before the field's place is read.
     let before = Number.NaN;

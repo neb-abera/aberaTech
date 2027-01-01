@@ -1,11 +1,13 @@
 import { useTheme } from "@mui/material/styles";
 import HoverReadout from "../../../components/HoverReadout";
+import useWidth from "../../../components/useWidth";
 import type { Sensitivity } from "../core/api";
 import { formatSeconds } from "../core/format";
 
-const WIDTH = 720;
-const ROW = 34;
-const MARGIN = { top: 26, right: 130, bottom: 24, left: 130 };
+/** A row is a line of words with its bar under it. */
+const ROW = 48;
+const BAR = { top: 18, height: 20 };
+const MARGIN = { top: 26, bottom: 20 };
 
 function label(sensitivity: Sensitivity): string {
   const { factor, lowValue, highValue } = sensitivity;
@@ -41,6 +43,7 @@ export default function Tornado({
   baselineSeconds: number;
 }) {
   const theme = useTheme();
+  const [chart, width] = useWidth();
   // The variables follow the scheme on the page. theme.palette does not.
   const { palette } = theme.vars ?? theme;
   if (sensitivities.length === 0) {
@@ -55,28 +58,21 @@ export default function Tornado({
   const hi = Math.max(...seconds);
   const span = hi - lo || 1;
 
-  const x = (value: number) =>
-    MARGIN.left + ((value - lo) / span) * (WIDTH - MARGIN.left - MARGIN.right);
+  const x = (value: number) => ((value - lo) / span) * width;
 
   return (
     <svg
-      viewBox={`0 0 ${WIDTH} ${height}`}
+      ref={chart}
+      viewBox={`0 0 ${width} ${height}`}
       width="100%"
       role="img"
       aria-label="Race time moved by each factor across its plausible range, largest first"
     >
-      <line
-        x1={x(baselineSeconds)}
-        x2={x(baselineSeconds)}
-        y1={MARGIN.top - 8}
-        y2={height - MARGIN.bottom}
-        stroke={palette.text.secondary}
-        strokeDasharray="3 3"
-      />
       <text
-        x={x(baselineSeconds)}
-        y={MARGIN.top - 14}
-        fontSize={11}
+        // Half of the word's width stays inside the drawing at either end.
+        x={Math.min(Math.max(x(baselineSeconds), 34), width - 34)}
+        y={14}
+        fontSize={12}
         textAnchor="middle"
         fill={palette.text.secondary}
       >
@@ -91,59 +87,57 @@ export default function Tornado({
 
         return (
           <g key={sensitivity.factor}>
-            <text
-              x={MARGIN.left - 10}
-              y={y + 15}
-              fontSize={12}
-              textAnchor="end"
-              fill={palette.text.primary}
-            >
+            <text x={0} y={y + 12} fontSize={12} fill={palette.text.primary}>
               {sensitivity.label}
             </text>
             {/* The half that buys time, then the half that costs it. */}
             <rect
               x={x(faster)}
-              y={y}
+              y={y + BAR.top}
               width={Math.max(1, x(baselineSeconds) - x(faster))}
-              height={ROW - 12}
+              height={BAR.height}
               fill={palette.success.main}
               opacity={0.65}
             />
             <rect
               x={x(Math.min(baselineSeconds, right))}
-              y={y}
+              y={y + BAR.top}
               width={Math.max(
                 1,
                 x(right) - x(Math.min(baselineSeconds, right)),
               )}
-              height={ROW - 12}
+              height={BAR.height}
               fill={palette.warning.main}
               opacity={0.55}
             />
             <text
-              x={WIDTH - MARGIN.right + 8}
-              y={y + 15}
-              fontSize={11}
+              x={width - 2}
+              y={y + 12}
+              fontSize={12}
+              textAnchor="end"
               fill={palette.text.secondary}
             >
               {label(sensitivity)} · {Math.round(sensitivity.swing)}s
             </text>
+            <line
+              x1={x(baselineSeconds)}
+              x2={x(baselineSeconds)}
+              y1={y + BAR.top - 3}
+              y2={y + BAR.top + BAR.height + 3}
+              stroke={palette.text.secondary}
+              strokeDasharray="3 3"
+            />
           </g>
         );
       })}
 
-      <text
-        x={MARGIN.left}
-        y={height - 6}
-        fontSize={11}
-        fill={palette.text.secondary}
-      >
+      <text x={0} y={height - 6} fontSize={12} fill={palette.text.secondary}>
         {formatSeconds(lo)} (faster)
       </text>
       <text
-        x={WIDTH - MARGIN.right}
+        x={width - 2}
         y={height - 6}
-        fontSize={11}
+        fontSize={12}
         textAnchor="end"
         fill={palette.text.secondary}
       >
@@ -151,14 +145,14 @@ export default function Tornado({
       </text>
       <HoverReadout
         axis="y"
-        width={WIDTH}
-        left={MARGIN.left}
+        width={width}
+        left={0}
         top={MARGIN.top}
-        right={WIDTH - MARGIN.right}
+        right={width}
         bottom={height - MARGIN.bottom}
         points={sensitivities.map((s, index) => ({
           x: x(baselineSeconds),
-          y: MARGIN.top + index * ROW + (ROW - 12) / 2,
+          y: MARGIN.top + index * ROW + BAR.top + BAR.height / 2,
           lines: [
             s.label,
             label(s),

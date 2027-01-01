@@ -94,11 +94,13 @@ export default function HoverReadout({
     ? Math.max(...point.lines.map((l) => l.length)) * 6.6 + 16
     : 0;
   const boxHeight = point ? point.lines.length * lineHeight + 10 : 0;
-  const boxX = point
+  // Beside the point, on the side with room, and never past the drawing.
+  const beside = point
     ? point.x + 12 + boxWidth > width
       ? point.x - 12 - boxWidth
       : point.x + 12
     : 0;
+  const boxX = Math.max(1, Math.min(beside, width - boxWidth - 1));
   // A series puts the box at the top. A bar or a cell puts it above the
   // point, or below when there is no room above.
   const above = point?.y === undefined ? top : point.y - boxHeight - 8;
