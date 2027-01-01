@@ -614,6 +614,24 @@ async function openRow(title: Locator) {
   }).toPass({ timeout: 15_000 });
 }
 
+const MONTHLY_TREND =
+  "Monthly median heart-rate-normalized pace, faster on top";
+
+/**
+ * The monthly chart waits for two months of runs, and opens on request. A
+ * click that lands while a row above is still opening is lost, so the button
+ * is clicked until the chart shows.
+ */
+async function showMonthlyTrend(page: Page, trends: Locator) {
+  const anyway = trends.getByRole("button", { name: "Show anyway" });
+  const chart = page.getByRole("img", { name: MONTHLY_TREND, exact: true });
+  await expect(anyway.or(chart)).toBeVisible({ timeout: 15_000 });
+  await expect(async () => {
+    if (await anyway.isVisible()) await anyway.click();
+    await expect(chart).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 /**
  * Every fill and stroke the chart sets is one of the scheme's colors, as the
  * engine paints it.
@@ -712,13 +730,7 @@ test("the training trends' charts draw the chosen scheme's colors, light and dar
   await openRow(trends.getByRole("button", { name: /^Endurance/ }));
   await openRow(trends.getByRole("button", { name: /^Training load/ }));
   await openRow(trends.getByRole("button", { name: /^Easy pace at \d+ bpm/ }));
-  // The monthly chart waits for two months of runs, and opens on request.
-  const monthly = "Monthly median heart-rate-normalized pace, faster on top";
-  const anyway = trends.getByRole("button", { name: "Show anyway" });
-  await expect(
-    anyway.or(page.getByRole("img", { name: monthly, exact: true })),
-  ).toBeVisible({ timeout: 15_000 });
-  if (await anyway.isVisible()) await anyway.click();
+  await showMonthlyTrend(page, trends);
 
   for (const mode of ["light", "dark"] as const) {
     await pickScheme(page, mode);
@@ -735,7 +747,7 @@ test("the training trends' charts draw the chosen scheme's colors, light and dar
       mode,
       "Daily training load over the last 28 days",
     );
-    await expectSchemeColors(page, mode, monthly);
+    await expectSchemeColors(page, mode, MONTHLY_TREND);
   }
   await removeRun(page, name, day);
 });
@@ -915,13 +927,7 @@ test("every word on the training trends' charts stands out from the page, light 
   await openRow(trends.getByRole("button", { name: /^Endurance/ }));
   await openRow(trends.getByRole("button", { name: /^Training load/ }));
   await openRow(trends.getByRole("button", { name: /^Easy pace at \d+ bpm/ }));
-  // The monthly chart waits for two months of runs, and opens on request.
-  const monthly = "Monthly median heart-rate-normalized pace, faster on top";
-  const anyway = trends.getByRole("button", { name: "Show anyway" });
-  await expect(
-    anyway.or(page.getByRole("img", { name: monthly, exact: true })),
-  ).toBeVisible({ timeout: 15_000 });
-  if (await anyway.isVisible()) await anyway.click();
+  await showMonthlyTrend(page, trends);
 
   const chart = (label: string) =>
     page.getByRole("img", { name: label, exact: true });
@@ -942,7 +948,10 @@ test("every word on the training trends' charts stands out from the page, light 
       chart("Daily training load over the last 28 days"),
       `${mode} scheme, training load`,
     );
-    await expectReadableWords(chart(monthly), `${mode} scheme, monthly pace`);
+    await expectReadableWords(
+      chart(MONTHLY_TREND),
+      `${mode} scheme, monthly pace`,
+    );
   }
   await removeRun(page, name, day);
 });
