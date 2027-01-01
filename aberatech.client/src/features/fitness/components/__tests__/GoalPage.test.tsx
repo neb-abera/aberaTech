@@ -79,10 +79,10 @@ const fiveMile = row({
   goalFormula: "TIME(0,34,0)",
   current: {
     metric: "run-5mi",
-    value: 2491,
+    value: 2250,
     basis: "Measured",
-    evidence: "Hains Point 5-mile",
-    on: "2026-12-03",
+    evidence: "River loop 5-mile",
+    on: "2026-08-15",
   },
 });
 
@@ -105,7 +105,7 @@ describe("goal text", () => {
     expect(goalText("s", 2040)).toBe("34:00");
     expect(goalText("s", 40.9)).toBe("0:40.9");
     expect(goalText("s/mi", 480)).toBe("4:58");
-    expect(goalText("lb", 165)).toBe("74.8");
+    expect(goalText("lb", 180)).toBe("81.6");
     expect(goalText("reps", null)).toBe("");
   });
 
@@ -132,10 +132,10 @@ describe("GoalPage", () => {
     expect(screen.getByRole("region", { name: "Forecast" })).toBeTruthy();
     // The number leads, with how old it is and how far from the goal.
     const standing = screen.getByRole("region", { name: "Where you are" });
-    expect(standing.textContent).toMatch(/41:31Measured/);
-    expect(standing.textContent).toMatch(/7:31 to go · goal 34:00/);
+    expect(standing.textContent).toMatch(/37:30Measured/);
+    expect(standing.textContent).toMatch(/3:30 to go · goal 34:00/);
     expect(screen.getByTestId("latest-detail").textContent).toMatch(
-      /^Measured Dec 3, 2026/,
+      /^Measured Aug 15, 2026/,
     );
     const input = screen.getByRole("textbox", {
       name: "5 mile run goal",

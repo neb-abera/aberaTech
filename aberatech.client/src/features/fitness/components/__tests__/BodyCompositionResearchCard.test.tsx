@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { BodyReport } from "../../core/api";
 import BodyCompositionResearchCard, {
   ATHLETES,
+  BUDGET_KCAL,
+  ESTIMATED_BODY_FAT,
+  HEIGHT_CM,
   leanMassPoints,
   NOTION_PAGE,
   rateLine,
@@ -13,7 +16,7 @@ import BodyCompositionResearchCard, {
 
 afterEach(cleanup);
 
-const body = (bodyFatPercent: number | null, weightKg = 77.1): BodyReport => ({
+const body = (bodyFatPercent: number | null, weightKg = 80): BodyReport => ({
   points: [
     {
       date: "2026-12-14",
@@ -29,12 +32,14 @@ const body = (bodyFatPercent: number | null, weightKg = 77.1): BodyReport => ({
 });
 
 describe("youRows", () => {
-  it("matches the Notion page at 77.1 kg and 18% estimated", () => {
+  it("works lean mass, FFMI, and the target row from 80 kg and the estimate", () => {
     const [now, target] = youRows(body(null));
+    const leanKg = 80 * (1 - ESTIMATED_BODY_FAT / 100);
     expect(now.label).toMatch(/estimated/);
-    expect(Math.round(now.leanKg * 2.20462)).toBe(139);
-    expect(now.ffmi.toFixed(1)).toBe("20.8");
-    expect(target.bodyFat.toFixed(1)).toBe("12.9");
+    expect(now.leanKg).toBeCloseTo(leanKg, 6);
+    expect(now.ffmi).toBeCloseTo(leanKg / (HEIGHT_CM / 100) ** 2, 6);
+    expect(target.leanKg).toBeCloseTo(leanKg, 6);
+    expect(target.bodyFat).toBeCloseTo((1 - leanKg / target.weightKg) * 100, 6);
   });
 
   it("uses a logged reading over the estimate", () => {
@@ -45,45 +50,45 @@ describe("youRows", () => {
 });
 
 describe("youRows with a DXA scan", () => {
-  // 16 Dec 2026: DXA 26.6% at 174.0 lb. The scale read 21.72% that morning,
-  // so +4.88 points. 18 Dec: the scale read 20.46%, corrected to 25.34%.
+  // The scan read 24% at 80 kg. The scale read 19.5% that morning, so +4.5
+  // points. Two days later the scale read 19.1%, corrected to 23.6%.
   const withDxa: BodyReport = {
-    ...body(25.34, 78.267),
+    ...body(23.6, 79.6),
     latestBodyFatTag: {
       kind: "scale-corrected",
       label:
-        "Withings scale, corrected +4.88 points to the DXA scan of 2026-12-16",
+        "Withings scale, corrected +4.5 points to the DXA scan of 2026-12-12",
       scaleSource: "withings",
-      rawPercent: 20.46,
-      offsetPoints: 4.88,
-      dxaDate: "2026-12-16",
+      rawPercent: 19.1,
+      offsetPoints: 4.5,
+      dxaDate: "2026-12-12",
     },
-    latestDxa: { date: "2026-12-16", bodyFatPercent: 26.6, weightKg: 78.93 },
+    latestDxa: { date: "2026-12-12", bodyFatPercent: 24, weightKg: 80.01 },
   };
 
   it("puts the DXA scan first, as the source of truth", () => {
     const [dxa, now, target] = youRows(withDxa);
-    expect(dxa.label).toBe("You, DXA Dec 16, 2026");
+    expect(dxa.label).toBe("You, DXA Dec 12, 2026");
     expect(dxa.method).toBe("DXA");
-    expect(dxa.bodyFat).toBe(26.6);
-    expect(now.bodyFat).toBe(25.34);
-    expect(target.label).toBe("You at 72.6 kg, DXA lean mass held");
+    expect(dxa.bodyFat).toBe(24);
+    expect(now.bodyFat).toBe(23.6);
+    expect(target.label).toMatch(/^You at [\d.]+ kg, DXA lean mass held$/);
     expect(target.leanKg).toBeCloseTo(dxa.leanKg, 6);
   });
 
   it("tags the daily scale reading with its raw value and the correction", () => {
     const [, now] = youRows(withDxa);
-    expect(now.method).toBe("scale 20.5%, +4.88 to DXA");
+    expect(now.method).toBe("scale 19.1%, +4.50 to DXA");
   });
 
   it("says when a scale reading has no DXA to correct it", () => {
     const [now] = youRows({
-      ...body(20.46),
+      ...body(19.1),
       latestBodyFatTag: {
         kind: "scale",
         label: "Withings scale, not corrected: no DXA scan is logged",
         scaleSource: "withings",
-        rawPercent: 20.46,
+        rawPercent: 19.1,
         offsetPoints: null,
         dxaDate: null,
       },
@@ -123,19 +128,24 @@ describe("BodyCompositionResearchCard", () => {
 
 describe("leanMassPoints", () => {
   it("works protein and energy availability from the DXA lean mass", () => {
-    // 16 Dec 2026 DXA: 173.4 lb at 26.6% body fat is 57.7 kg of lean mass.
-    const lines = leanMassPoints(57.73);
-    expect(lines.protein).toContain("133 to 179 g a day");
-    expect(lines.protein).toContain("57.7 kg");
-    expect(lines.energyAvailability).toContain("939 kcal");
-    expect(lines.energyAvailability).toContain("÷ 57.7 kg = 7.6 kcal/kg");
+    // A scan of 80 kg at 24% body fat is 60.8 kg of lean mass.
+    const lines = leanMassPoints(60.8);
+    const available = ((BUDGET_KCAL - 500) / 60.8).toFixed(1);
+    expect(lines.protein).toContain("140 to 188 g a day");
+    expect(lines.protein).toContain("60.8 kg");
+    expect(lines.energyAvailability).toContain(
+      `${BUDGET_KCAL.toLocaleString("en-US")} kcal`,
+    );
+    expect(lines.energyAvailability).toContain(
+      `÷ 60.8 kg = ${available} kcal/kg`,
+    );
     expect(lines.energyAvailability).toContain("below the 9 to 25 band");
   });
 
   it("puts both lines in the cut topic and leaves no stand-in", () => {
-    const topics = topicsFor(57.73);
+    const topics = topicsFor(60.8);
     const cut = topics.find((t) => t.title === "How fast to lose, and protein");
-    expect(cut?.points.some((p) => p.includes("133 to 179 g"))).toBe(true);
+    expect(cut?.points.some((p) => p.includes("140 to 188 g"))).toBe(true);
     for (const topic of topics) {
       for (const point of topic.points) expect(point).not.toMatch(/^\{/);
     }
@@ -143,11 +153,11 @@ describe("leanMassPoints", () => {
 });
 
 describe("rateLine", () => {
-  it("checks the 17 Dec plan of 1 kg a week at 78.9 kg against Helms", () => {
-    const line = rateLine(174 / 2.20462, 1);
+  it("checks a plan of 1 kg a week at 80 kg against Helms", () => {
+    const line = rateLine(80, 1);
     expect(line).toContain("1.00 kg a week");
     expect(line).not.toContain("lb");
-    expect(line).toContain("1.27%");
+    expect(line).toContain("1.25%");
     expect(line).toContain("above Helms' 0.5 to 1%");
   });
 
