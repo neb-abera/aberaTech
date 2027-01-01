@@ -7,7 +7,7 @@ import FitCard from "../FitCard";
 afterEach(cleanup);
 
 const fit: Fit = {
-  startVdot: 38,
+  startVdot: 43,
   ratePerMonth: 0.0692,
   rateLow: 0.0325,
   rateHigh: 0.1061,
@@ -23,29 +23,29 @@ const fit: Fit = {
   ratePrior: { priorMean: 0.0676, priorSd: 0.03, moved: false },
   responsivenessPrior: { priorMean: 1, priorSd: 0.2, moved: false },
   evidence: {
-    since: "2026-12-03",
+    since: "2026-08-15",
     startTest: "5 mile time trial",
-    why: "The evidence starts at your 5 mile time trial of 2026-12-03.",
+    why: "The evidence starts at your 5 mile time trial of 2026-08-15.",
     breakDays: 14,
     tests: [
       {
-        date: "2026-12-03",
+        date: "2026-08-15",
         name: "5 mile time trial",
         distanceMeters: 8046.72,
-        seconds: 2491,
+        seconds: 2250,
         altitudeMeters: 15,
-        vdot: 38.0,
+        vdot: 43.0,
       },
     ],
     months: [
       {
-        month: "2026-11",
+        month: "2026-07",
         runs: 14,
         counts: false,
-        why: "before your 5 mile time trial of 2026-12-03",
+        why: "before your 5 mile time trial of 2026-08-15",
       },
       {
-        month: "2026-12",
+        month: "2026-08",
         runs: 4,
         counts: true,
         why: "3 of 4 days with a run are on or after the start test",
@@ -78,11 +78,11 @@ describe("FitCard", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "The evidence starts at your 5 mile time trial of 2026-12-03.",
+        "The evidence starts at your 5 mile time trial of 2026-08-15.",
       ),
     ).toBeTruthy();
     expect(screen.getByText("Which months count (1 of 2)")).toBeTruthy();
-    expect(screen.getByText("41:31")).toBeTruthy();
+    expect(screen.getByText("37:30")).toBeTruthy();
   });
 
   it("states a moved parameter without the average caveat", () => {

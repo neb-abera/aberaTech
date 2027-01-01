@@ -16,8 +16,8 @@ import DanielsPlan from "../DanielsPlan";
 import Part from "../Part";
 
 const summary = {
-  trainingPaces: [{ zone: "E", fastSecPerKm: 366, slowSecPerKm: 436 }],
-  settings: { startVdot: 40 },
+  trainingPaces: [{ zone: "E", fastSecPerKm: 340, slowSecPerKm: 400 }],
+  settings: { startVdot: 45 },
   anchor: null,
 } as unknown as Summary;
 
@@ -394,15 +394,19 @@ describe("DanielsPlan", () => {
     const rules = screen.getByRole("button", {
       name: "Rules, sources, and arithmetic",
     }).parentElement?.parentElement;
+    // The worked example divides out to the speed it states.
+    const [, seconds, kmh] =
+      rules?.textContent?.match(/3,600 ÷ (\d+) ÷ 1\.045 = ([\d.]+) km\/h/) ??
+      [];
+    expect((3600 / Number(seconds) / 1.045).toFixed(1)).toBe(kmh);
     for (const words of [
-      "3,600 ÷ 366 ÷ 1.045 = 9.4 km/h",
       "Q1, Q2, and Q3",
       "an E run of at least 30 minutes",
       "may be no running",
       "Each level holds at least 4 weeks (V.O2 video). The calendar holds these levels for fewer: week 1 and week 2.",
     ])
       expect(rules?.textContent).toContain(words);
-    screen.getByText(/VDOT today, 40, gives Easy 6:06\/km to 7:16\/km/);
+    screen.getByText(/VDOT today, 45, gives Easy 5:40\/km to 6:40\/km/);
   });
 
   it("says when the calendar's paces match his fitness today, to 2 s", () => {
@@ -420,7 +424,7 @@ describe("DanielsPlan", () => {
       );
       expect(
         screen.queryByText(
-          /The calendar's paces match your VDOT today, 40\./,
+          /The calendar's paces match your VDOT today, 45\./,
         ) !== null,
       ).toBe(matches);
       cleanup();

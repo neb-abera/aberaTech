@@ -86,7 +86,7 @@ const sections: GoalSection[] = [
           ],
           dataThrough: "2026-11-05",
           needsData:
-            "a new time trial, because the VDOT anchor of 2026-04-03 is 217 days old",
+            "a new time trial, because the VDOT anchor of 2026-04-17 is 203 days old",
         },
       }),
     ],
@@ -94,7 +94,7 @@ const sections: GoalSection[] = [
   {
     name: "Army Fitness Test",
     test: "aft",
-    pointsNow: 428,
+    pointsNow: 420,
     pointsGoal: 500,
     pointsMax: 500,
     scoringNote: "Army Fitness Test tables, men, age band 32-36.",
@@ -107,10 +107,10 @@ const sections: GoalSection[] = [
         pointsGoal: 100,
         current: {
           metric: "hand-release-push-ups",
-          value: 44,
+          value: 40,
           basis: "Measured",
-          evidence: "AFT of 2026-04-03",
-          on: "2026-04-03",
+          evidence: "AFT of 2026-04-17",
+          on: "2026-04-17",
         },
       }),
     ],
@@ -258,13 +258,13 @@ describe("GoalsPanel", () => {
     );
 
     const needs = screen.getByLabelText(
-      "Needs more data: a new time trial, because the VDOT anchor of 2026-04-03 is 217 days old.",
+      "Needs more data: a new time trial, because the VDOT anchor of 2026-04-17 is 203 days old.",
     );
     expect(needs.dataset.testid).toBe("needs-data");
 
     fireEvent.click(screen.getByRole("button", { name: /^Forecast for/ }));
     expect(screen.getByTestId("forecast-data").textContent).toBe(
-      "Data through Nov 5, 2026. Needs more data: a new time trial, because the VDOT anchor of 2026-04-03 is 217 days old.",
+      "Data through Nov 5, 2026. Needs more data: a new time trial, because the VDOT anchor of 2026-04-17 is 203 days old.",
     );
   });
 
@@ -272,13 +272,13 @@ describe("GoalsPanel", () => {
     serve({
       ...connected,
       raceWeightNote:
-        "Running goals are forecast at 141.4 lb, 10% body fat with today's lean mass held, lighter than your 165 lb goal weight. Past the research: 141.4 lb is 18.5% under today's 173.4 lb.",
+        "Running goals are forecast at 149.0 lb, 10% body fat with today's lean mass held, lighter than your 158 lb goal weight. Past the research: 149.0 lb is 15.5% under today's 176.4 lb.",
     });
     render(<GoalsPanel />);
 
     const note = await screen.findByTestId("race-weight-note");
     expect(note.textContent).toContain(
-      "Running goals are forecast at 141.4 lb",
+      "Running goals are forecast at 149.0 lb",
     );
     expect(note.className).toContain("Warning");
   });
@@ -314,7 +314,7 @@ describe("GoalsPanel", () => {
     ]);
 
     const aft = screen.getByRole("region", { name: "Army Fitness Test" });
-    expect(within(aft).getByTestId("points-now").textContent).toBe("428");
+    expect(within(aft).getByTestId("points-now").textContent).toBe("420");
     expect(within(aft).getByText(/goal 500 of 500 pts/)).toBeTruthy();
     expect(within(aft).getByText("HR pushups")).toBeTruthy();
     expect(
@@ -325,7 +325,7 @@ describe("GoalsPanel", () => {
     );
     expect(
       within(aft).getByLabelText(
-        /^44 reps, Measured Apr 3, 2026 \(\d+ days ago\): AFT of 2026-04-03\.$/,
+        /^40 reps, Measured Apr 17, 2026 \(\d+ days ago\): AFT of 2026-04-17\.$/,
       ),
     ).toBeTruthy();
     expect(within(aft).queryByText("Push-ups")).toBeNull();
@@ -568,7 +568,7 @@ describe("columns", () => {
 
   it("dates the latest result, short beside it and in full on hover", () => {
     const today = new Date(2026, 10, 3);
-    expect(daysSince("2026-04-03", today)).toBe(214);
+    expect(daysSince("2026-04-17", today)).toBe(200);
     expect(agoWords(0)).toBe("today");
     expect(agoWords(1)).toBe("1 day ago");
     expect(agoWords(13)).toBe("13 days ago");
@@ -579,14 +579,14 @@ describe("columns", () => {
       latestDetail(
         {
           metric: "hand-release-push-ups",
-          value: 44,
+          value: 40,
           basis: "Measured",
-          evidence: "AFT of 2026-04-03",
-          on: "2026-04-03",
+          evidence: "AFT of 2026-04-17",
+          on: "2026-04-17",
         },
         today,
       ),
-    ).toBe("Measured Apr 3, 2026 (214 days ago): AFT of 2026-04-03.");
+    ).toBe("Measured Apr 17, 2026 (200 days ago): AFT of 2026-04-17.");
   });
 
   it("says in words that a modeled value was worked out, not done", () => {
@@ -596,13 +596,13 @@ describe("columns", () => {
           metric: "run-10mi",
           value: 5400,
           basis: "Modeled",
-          evidence: "modeled from your VDOT 37.5 anchor of 2026-04-03",
-          on: "2026-04-03",
+          evidence: "modeled from your VDOT 36.4 anchor of 2026-04-17",
+          on: "2026-04-17",
         },
         new Date(2026, 10, 3),
       ),
     ).toBe(
-      "Modeled, not done as this event, from data through Apr 3, 2026 (214 days ago): modeled from your VDOT 37.5 anchor of 2026-04-03.",
+      "Modeled, not done as this event, from data through Apr 17, 2026 (200 days ago): modeled from your VDOT 36.4 anchor of 2026-04-17.",
     );
   });
 
@@ -632,7 +632,7 @@ describe("columns", () => {
     const tenMile = row({
       row: 8,
       label: "10 mile run",
-      note: "inferred from the Army Ten-Miler, 2:00:55 on 12 Oct 2025",
+      note: "inferred from the Harbor Ten-Miler, 2:05:10 on 19 Oct 2025",
     });
     expect(goalTag(tenMile)).toBe("inferred");
     expect(
@@ -714,10 +714,10 @@ describe("where each number comes from", () => {
       latestDetail(
         {
           metric: "run-2mi",
-          value: 1009,
+          value: 990,
           basis: "Modeled",
-          evidence: "modeled from your VDOT 37.5 anchor of 2026-04-03",
-          on: "2026-04-03",
+          evidence: "modeled from your VDOT 36.4 anchor of 2026-04-17",
+          on: "2026-04-17",
           source: "the time trial in your profile",
           model:
             "Daniels and Gilbert VDOT race equivalence (1979): the time trial's VDOT gives the equal time at this distance",
@@ -725,7 +725,7 @@ describe("where each number comes from", () => {
         new Date(2026, 10, 3),
       ),
     ).toBe(
-      "Modeled, not done as this event, from data through Apr 3, 2026 (214 days ago): modeled from your VDOT 37.5 anchor of 2026-04-03. Source: the time trial in your profile. Model: Daniels and Gilbert VDOT race equivalence (1979): the time trial's VDOT gives the equal time at this distance.",
+      "Modeled, not done as this event, from data through Apr 17, 2026 (200 days ago): modeled from your VDOT 36.4 anchor of 2026-04-17. Source: the time trial in your profile. Model: Daniels and Gilbert VDOT race equivalence (1979): the time trial's VDOT gives the equal time at this distance.",
     );
   });
 
@@ -734,17 +734,17 @@ describe("where each number comes from", () => {
       latestDetail(
         {
           metric: "hand-release-push-ups",
-          value: 44,
+          value: 40,
           basis: "Measured",
-          evidence: "AFT of 2026-04-03",
-          on: "2026-04-03",
+          evidence: "AFT of 2026-04-17",
+          on: "2026-04-17",
           source: "an AFT entered on the Data tab",
           model: null,
         },
         new Date(2026, 10, 3),
       ),
     ).toBe(
-      "Measured Apr 3, 2026 (214 days ago): AFT of 2026-04-03. Source: an AFT entered on the Data tab.",
+      "Measured Apr 17, 2026 (200 days ago): AFT of 2026-04-17. Source: an AFT entered on the Data tab.",
     );
   });
 
@@ -758,13 +758,13 @@ describe("where each number comes from", () => {
       dataFrom: "2026-05-01",
       dataThrough: "2026-11-05",
       sources:
-        "runs from Garmin, and the time trial of 2026-04-03 in your profile",
+        "runs from Garmin, and the time trial of 2026-04-17 in your profile",
       model:
         "Banister impulse-response training model (Banister 1975, Busso 2003)",
       needsData: null,
     };
     expect(forecastDataLine(forecast)).toBe(
-      "Data: May 1, 2026 to Nov 5, 2026. Sources: runs from Garmin, and the time trial of 2026-04-03 in your profile.",
+      "Data: May 1, 2026 to Nov 5, 2026. Sources: runs from Garmin, and the time trial of 2026-04-17 in your profile.",
     );
     expect(forecastModelLine(forecast)).toBe(
       "Model: Banister impulse-response training model (Banister 1975, Busso 2003).",
