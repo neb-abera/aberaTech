@@ -272,20 +272,30 @@ export const getDesignTokens = (mode: PaletteMode) => {
   };
 };
 
+/**
+ * The contrast a label needs on a filled color before MUI gives it white:
+ * WCAG AA for normal text. Under it the label is MUI's dark text. MUI's own
+ * floor is 3, which put white on the dark scheme's warning.main at 3.59:1.
+ * A color with no contrastText of its own gets its label this way, so none
+ * is written for info, warning, error, or success.
+ */
+const contrastThreshold = 4.5;
+
 export const colorSchemes = {
   light: {
     palette: {
+      contrastThreshold,
       primary: {
         light: brand[200],
         main: brand[400],
         dark: brand[700],
         contrastText: brand[50],
       },
+      // The label MUI picks is 7.16:1 on main. gray[50] was 2.37:1.
       info: {
         light: brand[100],
         main: brand[300],
         dark: brand[600],
-        contrastText: gray[50],
       },
       warning: {
         light: orange[300],
@@ -330,18 +340,20 @@ export const colorSchemes = {
   },
   dark: {
     palette: {
+      contrastThreshold,
       primary: {
         contrastText: brand[50],
         light: brand[300],
         main: brand[400],
         dark: brand[700],
       },
+      // The label MUI picks is 6.82:1 on main. brand[300] was 2.67:1.
       info: {
-        contrastText: brand[300],
         light: brand[500],
         main: brand[700],
         dark: brand[900],
       },
+      // The label MUI picks is 5.26:1 on main. White was 3.59:1.
       warning: {
         light: orange[400],
         main: orange[500],
