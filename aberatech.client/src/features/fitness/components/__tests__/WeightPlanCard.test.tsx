@@ -11,14 +11,14 @@ import type { SettingsDto } from "../../core/api";
 import WeightPlanCard from "../WeightPlanCard";
 
 const settings: SettingsDto = {
-  referenceHr: 158,
+  referenceHr: 152,
   ltSecondsPerKm: null,
   ltHr: null,
   planMinutesPerWeek: 160,
-  startVdot: 37,
+  startVdot: 41,
   vdotMeasuredOn: null,
-  currentWeightKg: 77.1,
-  birthYear: 1991,
+  currentWeightKg: 80,
+  birthYear: 1990,
   female: null,
   availableHoursPerWeek: 7,
   sustainedWeeklyHours: null,
@@ -26,7 +26,7 @@ const settings: SettingsDto = {
   pastPeakSeconds: null,
   pastPeakYear: null,
   pastPeakWeightKg: null,
-  goalWeightKg: 74.84,
+  goalWeightKg: 71.67,
   maxWeightAdjustmentFraction: 0.1,
   homeAltitudeMeters: 0,
 };
@@ -51,7 +51,7 @@ describe("WeightPlanCard", () => {
   it("names the goal weight the plan stops at", () => {
     render(<WeightPlanCard settings={settings} onSaved={() => {}} />);
     expect(
-      screen.getByText(/stops at 74.8 kg, the goal weight on the profile/),
+      screen.getByText(/stops at 71.7 kg, the goal weight on the profile/),
     ).toBeTruthy();
   });
 
@@ -64,20 +64,20 @@ describe("WeightPlanCard", () => {
       target: { value: "0.68" },
     });
     fireEvent.change(screen.getByLabelText("Began"), {
-      target: { value: "2026-10-30" },
+      target: { value: "2026-11-02" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save weight plan" }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     const body = sentBody(fetchMock);
     expect(body.weightPlanKgPerWeek).toBeCloseTo(0.68, 4);
-    expect(body.weightPlanStartedOn).toBe("2026-10-30");
+    expect(body.weightPlanStartedOn).toBe("2026-11-02");
     expect(Object.keys(body).sort()).toEqual([
       "weightPlanKgPerWeek",
       "weightPlanStartedOn",
     ]);
     expect(
-      screen.getByText("Saved. 0.68 kg a week from 2026-10-30 to 74.8 kg."),
+      screen.getByText("Saved. 0.68 kg a week from 2026-11-02 to 71.7 kg."),
     ).toBeTruthy();
   });
 
@@ -103,7 +103,7 @@ describe("WeightPlanCard", () => {
         settings={{
           ...settings,
           weightPlanKgPerWeek: 0.680389,
-          weightPlanStartedOn: "2026-10-30",
+          weightPlanStartedOn: "2026-11-02",
         }}
         onSaved={() => {}}
       />,

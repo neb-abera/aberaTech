@@ -29,16 +29,16 @@ const settings: SettingsDto = {
   referenceHr: 152,
   ltSecondsPerKm: 340,
   planMinutesPerWeek: 160,
-  startVdot: 37,
+  startVdot: 41,
   vdotMeasuredOn: null,
-  currentWeightKg: 78.9,
+  currentWeightKg: 80,
   birthYear: 1993,
   pastPeakDistanceMeters: 3218.688,
-  pastPeakSeconds: 765,
-  pastPeakYear: 2019,
-  homeAltitudeMeters: 1190,
-  pastPeakWeightKg: 80.7,
-  goalWeightKg: 74.8,
+  pastPeakSeconds: 790,
+  pastPeakYear: 2017,
+  homeAltitudeMeters: 1200,
+  pastPeakWeightKg: 82.5,
+  goalWeightKg: 71.7,
   maxWeightAdjustmentFraction: 0.1,
   female: null,
   availableHoursPerWeek: 7,
@@ -451,12 +451,12 @@ describe("the Withings scale", () => {
       connected: true,
       lastRunAt: new Date().toISOString(),
       lastSyncedAt: new Date().toISOString(),
-      lastOutcome: "Plan from 30 Oct 2026: 0.68 kg a week to 74.8 kg.",
+      lastOutcome: "Plan from 2 Nov 2026: 0.68 kg a week to 71.7 kg.",
     });
     mountWithings();
 
     expect((await screen.findByTestId("loseit-status")).textContent).toContain(
-      "0.68 kg a week to 74.8 kg",
+      "0.68 kg a week to 71.7 kg",
     );
     expect(screen.getByText("daily")).toBeTruthy();
   });

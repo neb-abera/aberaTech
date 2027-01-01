@@ -3,8 +3,8 @@ import type { AnchorInfo, Summary } from "../../core/api";
 import { anchorSource } from "../ProjectionPanel";
 
 const settings = {
-  startVdot: 35.4,
-  vdotMeasuredOn: "2026-04-03",
+  startVdot: 36.4,
+  vdotMeasuredOn: "2026-04-17",
 } as unknown as Summary["settings"];
 
 const anchor = (over: Partial<AnchorInfo>): AnchorInfo => ({
@@ -34,14 +34,14 @@ describe("anchorSource", () => {
         kind: "Aft2Mile",
         name: "AFT 2-mile",
         distanceMeters: 2 * 1609.344,
-        seconds: 1009,
-        on: "2026-04-03",
-        altitudeMeters: 1186,
+        seconds: 990,
+        on: "2026-04-17",
+        altitudeMeters: 1200,
         floor: true,
       }),
     });
     expect(text).toContain(
-      "at least, from your AFT 2-mile: 2 mile in 16:49 on 2026-04-03 at 1,186 m",
+      "at least, from your AFT 2-mile: 2 mile in 16:30 on 2026-04-17 at 1,200 m",
     );
     expect(text).toContain("four other events");
   });
@@ -54,10 +54,10 @@ describe("anchorSource", () => {
           kind: "TypedVdot",
           distanceMeters: null,
           seconds: null,
-          on: "2026-04-03",
+          on: "2026-04-17",
         }),
       }),
-    ).toBe(" (entered as a VDOT, measured on 2026-04-03)");
+    ).toBe(" (entered as a VDOT, measured on 2026-04-17)");
     expect(
       anchorSource({
         settings: { ...settings, vdotMeasuredOn: null },

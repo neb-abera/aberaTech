@@ -175,7 +175,7 @@ describe("the list", () => {
           { id: "s2", label: "Beauty care routine", offsetMinutes: 5 },
           {
             id: "s3",
-            label: "Tretinoin",
+            label: "Treatment",
             offsetMinutes: 24,
             everyDays: 2,
             startsOn: "2026-11-27",
@@ -195,7 +195,7 @@ describe("the list", () => {
     ).toEqual([
       "Take medication, 5 min after",
       "Beauty care routine, 5 min after",
-      "Tretinoin, 24 min after, every 2 days from Fri 27 Nov 2026",
+      "Treatment, 24 min after, every 2 days from Fri 27 Nov 2026",
     ]);
     expect(
       screen.queryByRole("list", { name: "Steps of Gym at 05:00" }),

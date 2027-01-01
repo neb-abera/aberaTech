@@ -21,7 +21,7 @@ import {
 describe("formatSeconds", () => {
   it("renders race times the way runners read them", () => {
     expect(formatSeconds(735)).toBe("12:15");
-    expect(formatSeconds(1009)).toBe("16:49");
+    expect(formatSeconds(990)).toBe("16:30");
     expect(formatSeconds(2040)).toBe("34:00");
   });
 

@@ -1273,43 +1273,70 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
     (await card.textContent()) ?? "",
   )?.[1];
   expect(trainingVdot).toBeTruthy();
-  // Seven rows still fit a phone's width.
+  // Seven rows fit a phone's width. They fit 320 px too, where each name may
+  // wrap and the text is smaller: the table stood 51 px past its card there.
   const desktop = page.viewportSize();
-  await page.setViewportSize({ width: 375, height: 812 });
-  const fit = await table.evaluate((element) => {
-    const content = element.closest(".MuiCardContent-root") as HTMLElement;
-    const inner =
-      content.getBoundingClientRect().right -
-      Number.parseFloat(getComputedStyle(content).paddingRight);
-    return element.getBoundingClientRect().right - inner;
-  });
-  expect(fit).toBeLessThanOrEqual(0.5);
-  // Each pace's name keeps the gap to its first value that the values keep
-  // between themselves. "Mod Moderate" is the longest name on one line, and
-  // it stood 4 px from its pace on his iPhone.
-  const gaps = await table.locator("tbody tr").evaluateAll((rows) =>
-    rows.map((row) => {
-      const edges = [...(row as HTMLTableRowElement).cells].map((cell) => {
-        const range = document.createRange();
-        range.selectNodeContents(cell);
-        const rects = [...range.getClientRects()];
+  for (const width of [402, 375, 320]) {
+    await page.setViewportSize({ width, height: 812 });
+    // The narrow layout starts under 375 px. At 375 px and wider every cell
+    // is 14 px, and each name but the long LT name is on one line, so those
+    // six rows have one height.
+    if (width >= 375) {
+      const rows = await table.locator("tbody tr").evaluateAll((all) =>
+        all.map((row) => ({
+          name: row.textContent ?? "",
+          height: row.getBoundingClientRect().height,
+          fonts: [...(row as HTMLTableRowElement).cells].map(
+            (cell) => getComputedStyle(cell).fontSize,
+          ),
+        })),
+      );
+      expect(rows).toHaveLength(7);
+      for (const row of rows)
+        expect(row.fonts).toEqual(["14px", "14px", "14px"]);
+      const oneLine = rows
+        .filter((row) => !row.name.startsWith("LT"))
+        .map((row) => row.height);
+      expect(oneLine).toHaveLength(6);
+      expect(Math.max(...oneLine) - Math.min(...oneLine)).toBeLessThanOrEqual(
+        0.5,
+      );
+    }
+    const fit = await table.evaluate((element) => {
+      const content = element.closest(".MuiCardContent-root") as HTMLElement;
+      const inner =
+        content.getBoundingClientRect().right -
+        Number.parseFloat(getComputedStyle(content).paddingRight);
+      return element.getBoundingClientRect().right - inner;
+    });
+    expect(fit).toBeLessThanOrEqual(0.5);
+    // Each pace's name keeps the gap to its first value that the values keep
+    // between themselves. "Mod Moderate" is the longest name on one line, and
+    // it stood 4 px from its pace on his iPhone.
+    const gaps = await table.locator("tbody tr").evaluateAll((rows) =>
+      rows.map((row) => {
+        const edges = [...(row as HTMLTableRowElement).cells].map((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          const rects = [...range.getClientRects()];
+          return {
+            left: Math.min(...rects.map((r) => r.left)),
+            right: Math.max(...rects.map((r) => r.right)),
+          };
+        });
         return {
-          left: Math.min(...rects.map((r) => r.left)),
-          right: Math.max(...rects.map((r) => r.right)),
+          afterName: edges[1].left - edges[0].right,
+          betweenValues: edges[2].left - edges[1].right,
         };
-      });
-      return {
-        afterName: edges[1].left - edges[0].right,
-        betweenValues: edges[2].left - edges[1].right,
-      };
-    }),
-  );
-  expect(gaps).toHaveLength(7);
-  const betweenValues = Math.min(...gaps.map((gap) => gap.betweenValues));
-  expect(betweenValues).toBeGreaterThanOrEqual(7.5);
-  expect(Math.min(...gaps.map((gap) => gap.afterName))).toBeGreaterThanOrEqual(
-    betweenValues - 0.5,
-  );
+      }),
+    );
+    expect(gaps).toHaveLength(7);
+    const betweenValues = Math.min(...gaps.map((gap) => gap.betweenValues));
+    expect(betweenValues).toBeGreaterThanOrEqual(7.5);
+    expect(
+      Math.min(...gaps.map((gap) => gap.afterName)),
+    ).toBeGreaterThanOrEqual(betweenValues - 0.5);
+  }
   // The table's own edges carry no padding, in the heading row too.
   const outer = await table.locator("tr").evaluateAll((rows) =>
     rows.map((row) => {
