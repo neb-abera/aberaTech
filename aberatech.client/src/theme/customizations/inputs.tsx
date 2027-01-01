@@ -428,19 +428,27 @@ export const inputsCustomizations: Components<Theme> = {
       input: {
         padding: 0,
       },
+      // MUI's outline draws the line, because it leaves a gap for a raised
+      // label. The box sets the line's color and draws none. Until 2027-01-01
+      // the box drew the line and the focus ring, through the label.
       root: ({ theme }) => ({
-        padding: "8px 12px",
+        padding: "9px 13px",
         color: (theme.vars || theme).palette.text.primary,
         borderRadius: theme.shape.borderRadius,
-        border: `1px solid ${(theme.vars || theme).palette.divider}`,
+        borderWidth: 0,
+        borderStyle: "solid",
+        borderColor: (theme.vars || theme).palette.divider,
         backgroundColor: (theme.vars || theme).palette.background.default,
-        transition: "border 120ms ease-in",
         "&:hover": {
           borderColor: gray[400],
         },
         [`&.${outlinedInputClasses.focused}`]: {
-          outline: `3px solid ${alpha(brand[500], 0.5)}`,
           borderColor: brand[400],
+        },
+        // MUI's own hover, focus, and error colors have three classes.
+        [`&&& .${outlinedInputClasses.notchedOutline}`]: {
+          borderColor: "inherit",
+          transition: "border-color 120ms ease-in",
         },
         ...theme.applyStyles("dark", {
           "&:hover": {
@@ -476,9 +484,14 @@ export const inputsCustomizations: Components<Theme> = {
           },
         ],
       }),
-      notchedOutline: {
-        border: "none",
-      },
+      notchedOutline: ({ theme }) => ({
+        // MUI raises a label at three quarters of its size. The gap is sized
+        // from the label's text, and not from the field's, which is larger on
+        // a phone.
+        "& > legend": {
+          fontSize: `calc(${theme.typography.body1.fontSize} * 0.75)`,
+        },
+      }),
     },
   },
   MuiInputAdornment: {
