@@ -941,9 +941,15 @@ function Details({
   const grade = summary.settings.treadmillGradePercent ?? DEFAULT_GRADE_PERCENT;
   const factor = Number((1 + (COST_RATIO * grade) / 100).toFixed(3));
   const easyBand = bandRow(paceRows(summary), "E");
-  // The road speed the server's distance estimate counts an Easy step at.
+  // The road speed the server's distance estimate counts an Easy step at,
+  // to the one decimal a run's own estimate prints.
   const middle = easyBand
-    ? (3600 / easyBand.fastSecPerKm + 3600 / easyBand.slowSecPerKm) / 2
+    ? Number(
+        (
+          (3600 / easyBand.fastSecPerKm + 3600 / easyBand.slowSecPerKm) /
+          2
+        ).toFixed(1),
+      )
     : null;
   // The paces of the runs still to come. A finished plan lists what it held.
   const ahead = runsFrom(runs, today);
@@ -1081,13 +1087,14 @@ function Details({
               ` ${minutes(easyBand.fastSecPerKm)} per km is ${easyBand.fastSecPerKm} seconds: 3,600 ÷ ${easyBand.fastSecPerKm} ÷ ${factor} = ${easyBand.kmhHigh.toFixed(1)} km/h.`}{" "}
             Each 1% of incline costs {COST_RATIO}% by the ACSM running equation
             (0.9 ÷ 0.2), the rule the Calculators tab uses. On the treadmill a
-            repetition ends on its time.
+            repetition ends on its time. A repetition runs at one belt speed,
+            the slow end of R. Its name gives the time at that speed.
           </li>
           <li>
             Distance is an estimate: each step's time at the speed halfway
             between the two ends of its pace.
             {middle !== null &&
-              ` For Easy that is ${middle.toFixed(1)} km/h on the road, so 60 minutes is about ${Math.round(middle)} km.`}
+              ` For Easy that is ${middle.toFixed(1)} km/h on the road, so 60 minutes is about ${middle} km.`}
           </li>
         </Typography>
         <Typography component="ul" variant="body2" sx={{ pl: 2.5, mt: 1 }}>

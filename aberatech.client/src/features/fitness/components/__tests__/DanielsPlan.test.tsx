@@ -470,9 +470,17 @@ describe("DanielsPlan", () => {
       rules?.textContent?.match(/3,600 ÷ (\d+) ÷ 1\.045 = ([\d.]+) km\/h/) ??
       [];
     expect((3600 / Number(seconds) / 1.045).toFixed(1)).toBe(kmh);
+    // An hour at a speed covers that many kilometers, to the same decimal
+    // the run's own estimate prints.
+    const [, perHour, inAnHour] =
+      rules?.textContent?.match(
+        /For Easy that is ([\d.]+) km\/h on the road, so 60 minutes is about ([\d.]+) km/,
+      ) ?? [];
+    expect(Number(inAnHour)).toBe(Number(perHour));
     for (const words of [
       "5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.045 = 10.1 km/h",
-      "each step's time at the speed halfway between the two ends of its pace. For Easy that is 9.8 km/h on the road, so 60 minutes is about 10 km.",
+      "each step's time at the speed halfway between the two ends of its pace. For Easy that is 9.8 km/h on the road, so 60 minutes is about 9.8 km.",
+      "A repetition runs at one belt speed, the slow end of R. Its name gives the time at that speed.",
       "Q1, Q2, and Q3",
       "an E run of at least 30 minutes",
       "may be no running",
