@@ -491,9 +491,11 @@ export default function Workbench({
             <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
               {/* The ramp mixes the theme's blue into the card, so a faster
                     cell is darker on a light card and brighter on a dark one. */}
+              {/* The line is named by no color. It takes the shade of the
+                    word "target", which differs between the two schemes. */}
               {colorScheme === "light" ? "Darker" : "Brighter"} is faster. The
-              orange line is every combination that hits your target exactly.
-              Click the field to move both factors there.
+              line is every combination that hits your target exactly. Click the
+              field to move both factors there.
             </Typography>
             {surface && (
               <ContourPlot

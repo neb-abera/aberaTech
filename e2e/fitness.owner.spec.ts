@@ -1330,6 +1330,12 @@ test("a chart's word and the line it names share one color, light and dark", asy
       /^target \d+:\d\d$/,
       `${mode} scheme, two at once`,
     );
+    // The line's shade differs by scheme, and on the light page it is a dark
+    // gold. The sentence over the field names the line by no color.
+    await expect(
+      page.getByText(/is every combination that hits your target exactly/),
+      `${mode} scheme, the sentence over the field`,
+    ).toHaveText(/\. The line is every combination that hits your target/);
   }
 
   await page.goto("/fitness?tab=training&open=trends");
