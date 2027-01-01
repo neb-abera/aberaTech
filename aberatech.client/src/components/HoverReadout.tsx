@@ -102,10 +102,9 @@ export default function HoverReadout({
       : point.x + 12
     : 0;
   const fits = boxWidth <= right - left;
-  const boxX = Math.max(
-    fits ? left : 1,
-    Math.min(beside, (fits ? right : width - 1) - boxWidth),
-  );
+  const first = Math.max(1, fits ? left : 1);
+  const end = Math.min(width - 1, fits ? right : width - 1);
+  const boxX = Math.max(first, Math.min(beside, end - boxWidth));
   // A series puts the box at the top. A bar or a cell puts it above the
   // point, or below when there is no room above.
   const above = point?.y === undefined ? top : point.y - boxHeight - 8;
