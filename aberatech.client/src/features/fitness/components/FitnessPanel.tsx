@@ -38,7 +38,9 @@ import SourcesPanel from "./SourcesPanel";
 import TestProtocolCard from "./TestProtocolCard";
 import ThresholdsCard from "./ThresholdsCard";
 import TrainingPacesCard from "./TrainingPacesCard";
-import TreadmillGradeCard from "./TreadmillGradeCard";
+import TreadmillGradeCard, {
+  DEFAULT_GRADE_PERCENT,
+} from "./TreadmillGradeCard";
 import WeekAndTrends from "./WeekAndTrends";
 
 /** The tabs, in order. The slug is what goes in the URL. */
@@ -251,6 +253,27 @@ export default function FitnessPanel() {
         });
       });
   }, []);
+
+  // The week's speeds and the pace table's each come from the VDOT and the
+  // incline on file, and each answer names the pair it was made from. When
+  // the two differ, one answer is older than a save or a sync. Both are read
+  // again, once for each pair, so one page never prints two VDOTs.
+  const askedFor = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!summary || plan.status !== "ready" || plan.vdot == null) return;
+    const { startVdot, treadmillGradePercent } = summary.settings;
+    const table = `${startVdot} ${treadmillGradePercent ?? DEFAULT_GRADE_PERCENT}`;
+    const week = `${plan.vdot} ${plan.gradePercent}`;
+    if (table === week) {
+      askedFor.current = null;
+      return;
+    }
+    const pair = `${table} ${week}`;
+    if (askedFor.current === pair) return;
+    askedFor.current = pair;
+    fetchRunPlan().then(setPlan);
+    reloadSummary();
+  }, [summary, plan, reloadSummary]);
 
   // Anything logged moves both the training charts and the goals.
   const onDataChanged = () => {

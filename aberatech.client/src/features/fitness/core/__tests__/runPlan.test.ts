@@ -4,6 +4,7 @@ import {
   dayName,
   duration,
   fetchRunPlan,
+  localToday,
   paceLabel,
   planIncline,
   planLevels,
@@ -19,7 +20,7 @@ import {
   weekFor,
   weekStart,
 } from "../runPlan";
-import { easyRun, easyStep, repsRun, twoWeeks } from "./plan.fixture";
+import { easyRun, easyStep, lag, repsRun, twoWeeks } from "./plan.fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -177,9 +178,35 @@ describe("fetchRunPlan", () => {
       vi.fn().mockResolvedValue(Response.json(body, { status })),
     );
 
+  it("asks for the plan as of the reader's day", async () => {
+    // The server prints a run on that day or after it from the VDOT on file.
+    answer({ configured: true, runs: [] });
+    await fetchRunPlan("2026-06-09");
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe(
+      "/api/fitness/plan?today=2026-06-09",
+    );
+    await fetchRunPlan();
+    expect(vi.mocked(fetch).mock.calls[1][0]).toBe(
+      `/api/fitness/plan?today=${localToday()}`,
+    );
+  });
+
+  it("carries what the server says of the calendar's own numbers", async () => {
+    const behind = lag({ runs: 3, was: easyStep(0, "Easy") });
+    answer({ configured: true, runs: twoWeeks, behind });
+    expect(await fetchRunPlan()).toEqual({
+      ...ready(),
+      behind,
+      vdot: null,
+      gradePercent: null,
+    });
+    answer({ configured: true, runs: [], vdot: 45, gradePercent: 2 });
+    expect(await fetchRunPlan()).toMatchObject({ vdot: 45, gradePercent: 2 });
+  });
+
   it("tells a plan, no key, and a failure apart", async () => {
     answer({ configured: true, runs: twoWeeks });
-    expect(await fetchRunPlan()).toEqual(ready());
+    expect(await fetchRunPlan()).toMatchObject(ready());
     answer({ configured: false, runs: [] });
     expect(await fetchRunPlan()).toEqual({ status: "unconfigured" });
     answer({}, 502);

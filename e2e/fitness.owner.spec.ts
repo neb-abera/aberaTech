@@ -891,7 +891,8 @@ function dayFromToday(days: number): string {
   return day.toLocaleDateString("en-CA");
 }
 
-// Local compose holds no intervals.icu key, so the calendar is stubbed.
+// Local compose reads a made-up calendar (IntervalsIcu__Fake in
+// compose.yaml). A test that needs its own runs stubs the plan with these.
 // The runs are invented, in the calendar's shape: each speed names its
 // treadmill incline, and a quality session is named Q1 to Q3.
 function invented(
@@ -914,6 +915,8 @@ function invented(
           seconds: part * 60,
           meters: null,
           intensity: null,
+          zone: "E",
+          unknown: false,
           ...pace,
         },
       ],
@@ -939,7 +942,7 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   page,
 }) => {
   await clearLtPace(page);
-  await page.route("**/api/fitness/plan", (route) =>
+  await page.route("**/api/fitness/plan*", (route) =>
     route.fulfill({
       json: {
         configured: true,
@@ -1075,14 +1078,25 @@ test("the Training tab opens on today's run and the week, with no taps", async (
   ).toBeVisible();
   await plan.getByRole("button", { name: "Paces on the calendar" }).click();
   await expect(
-    plan.getByRole("table", { name: "Paces on the calendar" }),
+    plan.getByRole("table", { name: "Paces from today on" }),
   ).toContainText("9.0 to 8.06:40 to 7:30");
   await plan
     .getByRole("button", { name: "Rules, sources, and arithmetic" })
     .click();
+  // The worked example uses the fast end of Easy in the pace table, and its
+  // arithmetic holds.
+  const worked = plan.getByText(/3,600 ÷ \d+ ÷ 1\.045 = \d+\.\d km\/h/);
+  await expect(worked).toBeVisible();
+  const [, seconds, kmh] =
+    /3,600 ÷ (\d+) ÷ 1\.045 = (\d+\.\d) km\/h/.exec(
+      (await worked.textContent()) ?? "",
+    ) ?? [];
+  expect((3600 / Number(seconds) / 1.045).toFixed(1)).toBe(kmh);
   await expect(
-    plan.getByText(/3,600 ÷ \d+ ÷ 1\.045 = [\d.]+ km\/h/),
-  ).toBeVisible();
+    plan
+      .getByRole("table", { name: "Your training paces" })
+      .getByRole("row", { name: /^E Easy/ }),
+  ).toContainText(`${kmh} to `);
   await expect(plan.getByText(/Q1, Q2, and Q3/)).toBeVisible();
 
   // A day that opens lines up with a rest day.
@@ -1894,7 +1908,7 @@ test("a logged LT pace and the Mod pace show on the Training and Calculators tab
 }) => {
   const day = dayFromToday(-4);
   await clearLtPace(page);
-  await page.route("**/api/fitness/plan", (route) =>
+  await page.route("**/api/fitness/plan*", (route) =>
     route.fulfill({
       json: { configured: true, runs: [invented(dayFromToday(0), 50)] },
     }),
@@ -2201,11 +2215,109 @@ test("a pace line that wraps on a phone starts its second line with the speed", 
   }
 });
 
+test("the week's speeds and the pace table come from one VDOT, before and after a race", async ({
+  page,
+}) => {
+  // No stub here. Local compose serves a made-up calendar
+  // (FakeIntervalsIcu.cs) whose text holds Easy at 9.0 to 8.0 km/h on every
+  // run, as a real calendar holds the speeds of the day it was written.
+  const name = `Plan speeds e2e ${Date.now()}`;
+  const plan = page.getByRole("region", { name: "Daniels plan" });
+  const table = plan.getByRole("table", { name: "Your training paces" });
+  const week = plan.getByRole("region", { name: "The week" });
+
+  /** One band of the pace table: "6:40 to 7:30" and "9.2 to 7.7". */
+  const band = async (row: RegExp) => {
+    const [pace, speed] = await table
+      .getByRole("row", { name: row })
+      .getByRole("cell")
+      .allTextContents();
+    return { pace, speed };
+  };
+
+  /** Today's run and every run of next week print the table's numbers. */
+  const agree = async () => {
+    await page.goto("/fitness?tab=training");
+    await expect(table.getByRole("rowheader").first()).toHaveText("E Easy", {
+      timeout: 15_000,
+    });
+    const easy = await band(/^E Easy/);
+    const moderate = await band(/^Mod Moderate/);
+    const repetition = await band(/^R Repetition/);
+    expect(easy.speed).toMatch(/^\d{1,2}\.\d to \d{1,2}\.\d$/);
+
+    const today = plan.getByRole("region", { name: "Today's run" });
+    await expect(today).toContainText(`${easy.speed} km/h`);
+    await expect(today).toContainText(`${easy.pace}/km`);
+
+    await week.getByRole("button", { name: "Week after" }).click();
+    // Each run's line gives a speed and its pace. All 7 runs hold Easy.
+    const line = (speed: string, pace: string) =>
+      week.getByText(`${speed} km/h, ${pace}/km`, { exact: true });
+    await expect(line(easy.speed, easy.pace)).toHaveCount(7);
+    // Wednesday holds the other two letters. A repetition is one speed, the
+    // slow end of R, so the belt is set once.
+    const slowEnd = repetition.speed.split(" to ")[1];
+    await expect(line(moderate.speed, moderate.pace)).toHaveCount(1);
+    await expect(line(slowEnd, repetition.pace)).toHaveCount(1);
+    const quality = week
+      .getByRole("heading", { level: 4 })
+      .filter({ hasText: "Q2" });
+    await expect(quality).toHaveCount(1);
+    await expect(quality).toContainText(`${moderate.speed} km/h`);
+    await expect(quality).toContainText(`${slowEnd} km/h`);
+    return easy;
+  };
+
+  const before = await agree();
+  const entered = await page.request.post("/api/fitness/races", {
+    data: {
+      date: new Date().toISOString().slice(0, 10),
+      name,
+      distanceMeters: 5000,
+      seconds: 16 * 60,
+      altitudeMeters: null,
+    },
+  });
+  expect(entered.ok()).toBe(true);
+
+  try {
+    const after = await agree();
+    // A 16:00 5 km is faster than any VDOT this copy starts from.
+    expect(after.speed).not.toBe(before.speed);
+    expect(Number.parseFloat(after.speed)).toBeGreaterThan(
+      Number.parseFloat(before.speed),
+    );
+
+    // The calendar's own text is now behind, and the page says by how much.
+    await plan.getByRole("button", { name: "Paces on the calendar" }).click();
+    await expect(plan).toContainText(
+      new RegExp(
+        `The calendar still has Easy at 9\\.0 to 8\\.0 km/h on 2[012] runs from today on\\. Your VDOT today, \\d+\\.\\d, gives Easy at ${after.speed.replaceAll(".", "\\.")} km/h\\.`,
+      ),
+    );
+    await expect(
+      plan.getByRole("table", { name: "Paces from today on" }),
+    ).toContainText(after.speed);
+  } finally {
+    const summary = await (
+      await page.request.get("/api/fitness/summary")
+    ).json();
+    for (const effort of summary.efforts ?? []) {
+      if (effort.name === name && effort.id) {
+        await page.request.delete(
+          `/api/fitness/races/${encodeURIComponent(effort.id)}`,
+        );
+      }
+    }
+  }
+});
+
 test("a calendar that does not answer says so and reads again", async ({
   page,
 }) => {
   let asked = 0;
-  await page.route("**/api/fitness/plan", (route) => {
+  await page.route("**/api/fitness/plan*", (route) => {
     asked += 1;
     return asked === 1
       ? route.fulfill({ status: 502, body: "" })

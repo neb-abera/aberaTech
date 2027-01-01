@@ -8,6 +8,27 @@ export interface PlannedStep {
   paceFast: number | null;
   paceSlow: number | null;
   intensity: string | null;
+  /** The step's pace letter, E to R. Null for a stride, a walk, or a jog. */
+  zone: string | null;
+  /** The name is none this site knows, so the numbers are the calendar's own. */
+  unknown: boolean;
+}
+
+/** How far the calendar's own numbers are behind the VDOT today. */
+export interface CalendarLag {
+  /** Runs from today on with a paced step the calendar has at other numbers. */
+  runs: number;
+  /** Steps from today on whose name this site does not know. */
+  unknownSteps: number;
+  /**
+   * One step as the calendar has it, when a run is behind: an Easy step when
+   * one differs, and otherwise the first step that differs.
+   */
+  was: PlannedStep | null;
+  /** That step at the VDOT today. */
+  gives: PlannedStep | null;
+  /** An Easy step at the VDOT today. */
+  now: PlannedStep;
 }
 
 export interface PlannedSet {
@@ -30,20 +51,40 @@ export type RunPlan =
   | { status: "loading" }
   | { status: "unconfigured" }
   | { status: "failed" }
-  | { status: "ready"; runs: PlannedRun[] };
+  | {
+      status: "ready";
+      runs: PlannedRun[];
+      behind?: CalendarLag | null;
+      /** The VDOT and the incline the server set the runs' speeds from. */
+      vdot?: number | null;
+      gradePercent?: number | null;
+    };
 
 export const runPlanUrl = "/api/fitness/plan";
 
-export async function fetchRunPlan(): Promise<RunPlan> {
+/**
+ * The plan as of the reader's day. A run on that day or after it carries the
+ * speeds of the VDOT on file. An earlier run keeps the calendar's text.
+ */
+export async function fetchRunPlan(today = localToday()): Promise<RunPlan> {
   try {
-    const response = await fetch(runPlanUrl);
+    const response = await fetch(`${runPlanUrl}?today=${today}`);
     if (!response.ok) return { status: "failed" };
     const body = (await response.json()) as {
       configured: boolean;
       runs: PlannedRun[];
+      behind?: CalendarLag | null;
+      vdot?: number | null;
+      gradePercent?: number | null;
     };
     return body.configured
-      ? { status: "ready", runs: body.runs }
+      ? {
+          status: "ready",
+          runs: body.runs,
+          behind: body.behind ?? null,
+          vdot: body.vdot ?? null,
+          gradePercent: body.gradePercent ?? null,
+        }
       : { status: "unconfigured" };
   } catch {
     return { status: "failed" };
@@ -178,7 +219,7 @@ export function stepIncline(step: PlannedStep): number | null {
 }
 
 /** A step's words without its incline: "Easy", or "Run 200 in 54 s". */
-const stepText = (step: PlannedStep) => step.text.replace(INCLINE, "");
+export const stepText = (step: PlannedStep) => step.text.replace(INCLINE, "");
 
 /**
  * The one incline every treadmill speed in the plan is for. Null when a
@@ -304,6 +345,10 @@ export function planLevels(weeks: PlanWeek[]): PlanLevel[] {
     minutes: mean(group.map((w) => w.minutes)),
   }));
 }
+
+/** The runs on a day or after it. */
+export const runsFrom = (runs: PlannedRun[], day: string) =>
+  runs.filter((run) => run.date >= day);
 
 /** Each named pace in the plan with its treadmill speed, fastest last. */
 export function planPaces(
