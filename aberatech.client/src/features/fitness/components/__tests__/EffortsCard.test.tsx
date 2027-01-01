@@ -21,12 +21,12 @@ const summary = {
     {
       id: "aft-1",
       kind: "Aft2Mile",
-      date: "2026-04-03",
+      date: "2026-04-17",
       name: "AFT 2-mile",
       distanceMeters: 3218.688,
-      seconds: 1009,
-      altitudeMeters: 1186,
-      vdot: 35.8,
+      seconds: 990,
+      altitudeMeters: 1200,
+      vdot: 36.8,
       isAnchor: true,
       removable: false,
       note: "run after four other events, so it sets a floor",
@@ -34,12 +34,12 @@ const summary = {
     {
       id: "race-1",
       kind: "Entered",
-      date: "2025-10-12",
-      name: "Army Ten-Miler",
+      date: "2025-10-19",
+      name: "Harbor Ten-Miler",
       distanceMeters: 16093.44,
-      seconds: 7255,
+      seconds: 7510,
       altitudeMeters: 15,
-      vdot: 31.9,
+      vdot: 30.6,
       isAnchor: false,
       removable: true,
       note: null,
@@ -68,14 +68,14 @@ describe("EffortsCard", () => {
 
     expect(screen.getByText("How to add one")).toBeTruthy();
     expect(screen.getByText("anchor")).toBeTruthy();
-    expect(screen.getByText(/at least 35.8/)).toBeTruthy();
-    expect(screen.getByText("1,186 m")).toBeTruthy();
+    expect(screen.getByText(/at least 36.8/)).toBeTruthy();
+    expect(screen.getByText("1,200 m")).toBeTruthy();
     expect(screen.getByText(/save the warm-up as its own run/)).toBeTruthy();
     // An AFT comes from the AFT log, so only the entered race can be removed here.
     expect(screen.queryByRole("button", { name: /Remove AFT/ })).toBeNull();
     expect(
       screen.getByRole("button", {
-        name: "Remove Army Ten-Miler of 2025-10-12",
+        name: "Remove Harbor Ten-Miler of 2025-10-19",
       }),
     ).toBeTruthy();
   });
@@ -140,15 +140,15 @@ describe("PlacesCard", () => {
 
     expect(screen.getByText("now")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Place"), {
-      target: { value: "Fort Bliss" },
+      target: { value: "Camp Mesa" },
     });
     fireEvent.change(screen.getByLabelText("Altitude (m)"), {
-      target: { value: "1186" },
+      target: { value: "1200" },
     });
     fireEvent.change(
       screen.getByLabelText("Arrived (blank for before everything)"),
       {
-        target: { value: "2026-02-13" },
+        target: { value: "2026-02-20" },
       },
     );
     fireEvent.click(screen.getByRole("button", { name: "Add place" }));
@@ -157,7 +157,7 @@ describe("PlacesCard", () => {
     const body = JSON.parse(
       String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body),
     );
-    expect(body).toMatchObject({ since: "2026-02-13", place: "Fort Bliss" });
-    expect(body.altitudeMeters).toBe(1186);
+    expect(body).toMatchObject({ since: "2026-02-20", place: "Camp Mesa" });
+    expect(body.altitudeMeters).toBe(1200);
   });
 });

@@ -49,18 +49,18 @@ const readiness: Readiness = {
     {
       id: "a1",
       date: "2026-04-05",
-      deadliftKg: 136,
+      deadliftKg: 127,
       handReleasePushUps: 45,
       sprintDragCarrySeconds: 120,
       plankSeconds: 180,
       twoMileSeconds: 930,
-      total: 428,
+      total: 420,
       lowestEvent: 72,
       meetsCombatStandard: true,
       ageBand: "32-36",
       ageAssumed: false,
       events: [
-        { event: "Deadlift", name: "3-rep max deadlift", raw: 300, points: 91 },
+        { event: "Deadlift", name: "3-rep max deadlift", raw: 280, points: 91 },
         { event: "TwoMileRun", name: "Two-mile run", raw: 930, points: 89 },
       ],
       steps: [],
@@ -80,7 +80,7 @@ describe("ReadinessPanel", () => {
   it("shows the scored fitness test and body composition without selection rates", () => {
     render(<ReadinessPanel readiness={readiness} />);
 
-    expect(screen.getByText("2026-04-05: 428 points")).toBeTruthy();
+    expect(screen.getByText("2026-04-05: 420 points")).toBeTruthy();
     expect(screen.getByText("combat standard met")).toBeTruthy();
     expect(screen.queryByText(/selection rate/)).toBeNull();
     expect(screen.queryByText(/selected at/)).toBeNull();
