@@ -7,7 +7,7 @@
  * in the HTML: 97% of the guide's words sit inside collapsed sections, and a
  * byte saving that hides them from search is a loss.
  */
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import licences from "../components/third-party-images.json";
 import { render } from "../entry-server";
 import { headFor, pagePreconnects } from "../site/meta";
@@ -217,6 +217,16 @@ describe("what a crawler reads", () => {
   // drops a word from the HTML shows up here as a line lost, which is the
   // measurement the design baseline asks for before anything is hidden.
   // Deliberate copy edits update the file with `vitest -u`.
+  //
+  // The footer prints the current year. The committed counts hold 2026, and
+  // both tests failed from 1 January 2027. The clock is held in 2026 here.
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 6, 1) });
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
   it.each([
     ["/transition", "transition"],
     ["/technical", "technical"],
