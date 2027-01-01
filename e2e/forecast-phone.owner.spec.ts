@@ -132,13 +132,8 @@ test.describe("on a touch screen", () => {
       expect
         .soft((await box.locator("text").allTextContents()).slice(1))
         .toEqual(set);
-      const ring = field.locator('circle[r="5"]');
-      const dot = box.locator("circle");
-      for (const axis of ["cx", "cy"]) {
-        expect
-          .soft(Number(await dot.getAttribute(axis)), `the dot's ${axis}`)
-          .toBeCloseTo(Number(await ring.getAttribute(axis)), 1);
-      }
+      // The ring marks the plan. A dot of the box's own would hide it.
+      await expect.soft(box.locator("circle")).toHaveCount(0);
       // The answer above the field lands after the field does.
       await page.waitForTimeout(1_500);
       expect

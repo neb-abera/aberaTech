@@ -16,7 +16,8 @@ export interface ReadoutPoint {
  *
  * On a chart that is also a control, a click sets a value and the chart can
  * be drawn again around it. `chosen` is that value's point, and the box reads
- * it from the click until the pointer moves.
+ * it from the click until the pointer moves. The chart marks that point
+ * itself, so the box adds no dot there.
  */
 export default function HoverReadout({
   points,
@@ -121,7 +122,7 @@ export default function HoverReadout({
               strokeDasharray="3 3"
             />
           )}
-          {point.y !== undefined && (
+          {point.y !== undefined && index !== "chosen" && (
             <circle
               cx={point.x}
               cy={point.y}

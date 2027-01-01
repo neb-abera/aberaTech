@@ -294,9 +294,7 @@ describe("ContourPlot", () => {
       "Weekly hours: 7.0h",
       "Strength hours: 4.5h",
     ]);
-    const ring = svg.querySelector('circle[r="5"]');
-    const dot = box.querySelector("circle");
-    expect(dot?.getAttribute("cx")).toBe(ring?.getAttribute("cx"));
-    expect(dot?.getAttribute("cy")).toBe(ring?.getAttribute("cy"));
+    // The chart's ring marks the plan. A dot of the box's own would hide it.
+    expect(box.querySelector("circle")).toBeNull();
   });
 });
