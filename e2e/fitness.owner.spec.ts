@@ -681,6 +681,76 @@ test("a weight plan is saved, and the Bodyweight forecast shows its date and ari
   await removeRun(page, name, iso(3));
 });
 
+// The height is a part of the profile form. The Body fat % goal page works a
+// fat-free mass index from it, beside the male athletes'. The figures are
+// invented: 80 kg at 24% body fat is 60.8 kg of lean mass, and 60.8 ÷ 1.815²
+// is 18.5. The test clears the height before it ends.
+test("a height saved on the profile works the FFMI beside the male athletes", async ({
+  page,
+}, info) => {
+  const iso = (daysAgo: number) =>
+    new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+  const name = `E2E height ${info.project.name}`;
+  // Its own day, as the Lose It spec below has. A run left by a failed test on
+  // the same day would count as already imported.
+  await importRun(page, name, iso(5));
+  const logged = await page.request.post("/api/fitness/body-metrics", {
+    data: { date: iso(0), weightKg: 80, bodyFatPercent: 24 },
+  });
+  expect(logged.ok()).toBe(true);
+  const emptied = await page.request.patch("/api/fitness/settings", {
+    data: { heightCm: null },
+  });
+  expect(emptied.status()).toBe(204);
+
+  const athletes = async () => {
+    await page.goto("/fitness?tab=goals");
+    const goal = page.getByRole("button", { name: "Body fat %", exact: true });
+    await goal.click({ timeout: 15_000 });
+    const detail = page.locator(`#${await goal.getAttribute("aria-controls")}`);
+    await expect(
+      page.locator(".MuiCollapse-entered").filter({ has: detail }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "You against male athletes", exact: true })
+      .click();
+    const table = page.getByRole("table", {
+      name: "You against male athletes",
+    });
+    await expect(table).toBeVisible({ timeout: 15_000 });
+    return table.getByRole("row").filter({ hasText: /^You now/ });
+  };
+
+  // With no height the row says so, and the page says where to set it.
+  const before = await athletes();
+  await expect(before.getByRole("cell").nth(3)).toHaveText("not set");
+  await expect(before.getByRole("cell").nth(8)).toHaveText("");
+  await expect(
+    page.getByText("Set it on the Data tab, under Athlete profile"),
+  ).toBeVisible();
+
+  await page.goto("/fitness?tab=data&open=intake");
+  const part = page.getByRole("region", { name: "Height", exact: true });
+  await part.getByLabel("Height (cm)").fill("181.5");
+  await part.getByRole("button", { name: "Save" }).click();
+  await expect(part.getByRole("alert")).toContainText(
+    "Saved the height. Nothing else changed.",
+  );
+
+  const after = await athletes();
+  await expect(after.getByRole("cell").nth(3)).toHaveText("181.5");
+  await expect(after.getByRole("cell").nth(7)).toHaveText("60.8");
+  await expect(after.getByRole("cell").nth(8)).toHaveText("18.5");
+  await expect(page.getByText("Height is 181.5 cm.")).toBeVisible();
+
+  // Put the profile back as it was found.
+  const cleared = await page.request.patch("/api/fitness/settings", {
+    data: { heightCm: null },
+  });
+  expect(cleared.status()).toBe(204);
+  await removeRun(page, name, iso(5));
+});
+
 // The box posts Lose It's export, and the trends open on one Calories line.
 // The figures are invented. The test clears the plan, the resting rate, and
 // its run before it ends. The stored days mean nothing without a plan.

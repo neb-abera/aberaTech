@@ -97,8 +97,8 @@ export function stepDay(isoDate: string): string {
 }
 
 /**
- * "Take medication, 5 min after", and for a step on alternate days
- * "Tretinoin, 24 min after, every 2 days from Fri 27 Nov 2026".
+ * "Drink water, 5 min after", and for a step on alternate days
+ * "Stretch, 24 min after, every 2 days from Fri 12 Jun 2026".
  */
 export function stepSummary(step: RoutineStep): string {
   const base = `${step.label}, ${step.offsetMinutes} min after`;

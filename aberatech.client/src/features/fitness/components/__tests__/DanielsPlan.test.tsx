@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import {
   cleanup,
   fireEvent,
@@ -481,6 +482,7 @@ describe("DanielsPlan", () => {
       "5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.045 = 10.1 km/h",
       "each step's time at the speed halfway between the two ends of its pace. For Easy that is 9.8 km/h on the road, so 60 minutes is about 9.8 km.",
       "A repetition runs at one belt speed, the slow end of R. Its name gives the time at that speed.",
+      "The calendar turns each into minutes at your E pace.",
       "Q1, Q2, and Q3",
       "an E run of at least 30 minutes",
       "may be no running",
@@ -617,6 +619,30 @@ describe("DanielsPlan", () => {
     const paces = screen.getByRole("table", { name: "Paces from today on" });
     expect(paces.textContent).toContain("Easy9.0 to 8.0");
     expect(paces.textContent).not.toContain("7.5 to 7.0");
+  });
+
+  it("leaves the rules' examples out when no E pace is on file", () => {
+    on("2026-06-09", ready, () => {}, { ...summary, trainingPaces: [] });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Rules, sources, and arithmetic" }),
+    );
+    const rules = screen.getByRole("button", {
+      name: "Rules, sources, and arithmetic",
+    }).parentElement?.parentElement;
+    expect(rules?.textContent).toContain("then by 1.045. Each 1% of incline");
+    expect(rules?.textContent).not.toMatch(/For Easy that is|per km is/);
+  });
+
+  it("holds no worked pace of one athlete in its source", () => {
+    // Until 2026-12-31 the rules quoted the owner's E pace, so the public
+    // bundle served it.
+    const source = readFileSync(
+      `${process.cwd()}/src/features/fitness/components/DanielsPlan.tsx`,
+      "utf8",
+    );
+    expect(source).not.toMatch(/\d:\d\d per km is/);
+    expect(source).not.toMatch(/÷\s+\d{3} ÷/);
+    expect(source).not.toMatch(/of L is \d/);
   });
 
   it("says what is wrong when there is no plan, and tries again", () => {

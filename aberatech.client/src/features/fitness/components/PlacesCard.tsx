@@ -17,8 +17,8 @@ import UnitField from "./UnitField";
 /**
  * Where you lived and trained, by date. Each race and test is scored at the
  * altitude of where it was run, and the times shown are for where you are
- * now. Until 2026-11-13 one home altitude scored everything, so a 2-mile run
- * at Fort Bliss read as a sea-level run.
+ * now. Until 2026-11-13 one home altitude scored everything, so a run at
+ * altitude read as a sea-level run.
  */
 export default function PlacesCard({
   places,

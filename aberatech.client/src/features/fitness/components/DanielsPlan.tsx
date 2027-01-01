@@ -257,7 +257,7 @@ function Plan({
   );
 }
 
-/** "6:06" for 366 seconds per km, and "1:46" for a 106 second repeat. */
+/** "5:40" for 340 seconds per km, and "1:46" for a 106 second repeat. */
 function minutes(seconds: number): string {
   const whole = Math.round(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
@@ -1077,8 +1077,7 @@ function Details({
           </li>
           <li>
             The 3rd edition's 45 and 60 mile tables give miles. The calendar
-            turns each into minutes at your E pace: 10 miles of L is 105
-            minutes.
+            turns each into minutes at your E pace.
           </li>
           <li>
             Treadmill km/h is at {grade}% incline: 3,600 divided by the road
