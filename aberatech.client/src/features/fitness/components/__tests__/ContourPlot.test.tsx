@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SurfaceResult } from "../../core/api";
+import { monthsWithDate } from "../../core/format";
 import ContourPlot, { fieldNote, targetOnField } from "../ContourPlot";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+/** An invented day for the tests that read a date off the chart. */
+const TODAY = new Date(2030, 0, 15);
 
 /** An invented field: 11:40 at its fastest corner, 14:20 at its slowest. */
 const field = (targetSeconds: number | null): SurfaceResult => ({
@@ -59,6 +66,7 @@ const draw = (targetSeconds: number | null) => {
   const svg = view.container.querySelector("svg");
   if (!svg) throw new Error("no chart");
   return {
+    svg,
     label: svg.getAttribute("aria-label") ?? "",
     // The target's line is the chart's only open path this wide.
     segments: svg.querySelectorAll('path[fill="none"][stroke-width="2.5"]')
@@ -202,5 +210,48 @@ describe("ContourPlot", () => {
       "Pick a combination of race weight and date. Arrow keys move both.",
     );
     expect(view.container.innerHTML).not.toMatch(/RaceMassKg|Months/);
+  });
+
+  // The menu calls this factor "Date", and the axis and the box wrote a bare
+  // count of months under it.
+  describe("a date on the field", () => {
+    const drawOn = () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(TODAY);
+      return draw(null);
+    };
+
+    it("marks the axis with months of a year", () => {
+      const ticks = Array.from(drawOn().svg.querySelectorAll("text")).map(
+        (text) => text.textContent,
+      );
+      expect(ticks).toContain("Apr 2030");
+      expect(ticks).toContain("Oct 2030");
+      expect(ticks.filter((tick) => /^\d+mo$/.test(tick ?? ""))).toEqual([]);
+    });
+
+    it("gives the date in the box as the answer writes it", () => {
+      const { svg } = drawOn();
+      // jsdom lays nothing out, so the chart is told its drawing fills the
+      // screen one to one. The pointer then lands nearest the first point.
+      Object.assign(svg, {
+        getScreenCTM: () => ({
+          inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+        }),
+      });
+      const area = svg.querySelector('rect[fill="transparent"]');
+      if (!area) throw new Error("no hover area");
+      fireEvent.pointerMove(area, { clientX: 0, clientY: 0 });
+      const lines = Array.from(
+        svg.querySelectorAll('[data-testid="hover-readout"] text'),
+      ).map((text) => text.textContent);
+      expect(lines).toEqual([
+        "race time 14:20",
+        "Weekly hours: 4.0h",
+        "Date: 3.0 months (Apr 2030)",
+      ]);
+      // The answer under the factors writes a date with this same function.
+      expect(lines[2]).toBe(`Date: ${monthsWithDate(3, TODAY)}`);
+    });
   });
 });

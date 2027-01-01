@@ -2693,6 +2693,9 @@ test("Two at once names its factors as its menus do", async ({ page }) => {
 
   /** The labels and the box follow the two menus as they read now. */
   const followsTheMenus = async () => {
+    // A menu is empty until the page has chosen its two factors.
+    await expect(across).toHaveText(/[a-z]/);
+    await expect(down).toHaveText(/[a-z]/);
     const a = (await across.innerText()).trim();
     const d = (await down.innerText()).trim();
     const about = `across ${a}, down ${d}`;
@@ -2719,18 +2722,43 @@ test("Two at once names its factors as its menus do", async ({ page }) => {
     await expect(page.getByRole("listbox")).toHaveCount(0);
     const box = field.getByTestId("hover-readout");
     // A field that is drawn again drops its box, so the pointer moves onto
-    // the field until the box stays.
+    // the field until the box stays and its three lines are read. Each line
+    // is read alone, so that the end of one value and the start of the next
+    // name do not read as one word.
+    let lines: string[] = [];
     await expect(async () => {
       await page.mouse.move(0, 0);
       await field.hover({ force: true });
       await expect(box).toBeVisible({ timeout: 1_500 });
+      lines = await box.locator("text").allTextContents();
+      expect(lines).toHaveLength(3);
     }).toPass({ timeout: 20_000 });
-    await expect.soft(box, about).toContainText(`${a}: `);
-    await expect.soft(box, about).toContainText(`${d}: `);
-    // Each line is read alone, so that the end of one value and the start
-    // of the next name do not read as one word.
-    for (const line of await box.locator("text").allTextContents()) {
+    expect.soft(lines[1], about).toContain(`${a}: `);
+    expect.soft(lines[2], about).toContain(`${d}: `);
+    for (const line of lines) {
       expect.soft(line, about).not.toMatch(codeName);
+      // A date reads as the answer writes it: its months, then its month.
+      if (line.startsWith("Date: ")) {
+        expect
+          .soft(line, about)
+          .toMatch(/^Date: \d+\.\d months \([A-Z][a-z]{2} \d{4}\)$/);
+      }
+    }
+    // The axis of a date is marked with months of a year.
+    if (a === "Date" || d === "Date") {
+      const words = await field.locator("text").allTextContents();
+      expect
+        .soft(
+          words.filter((word) => /^\d+mo$/.test(word)),
+          `${about}, bare counts of months`,
+        )
+        .toEqual([]);
+      expect
+        .soft(
+          words.filter((word) => /^[A-Z][a-z]{2} \d{4}$/.test(word)).length,
+          `${about}, months of a year on the axis`,
+        )
+        .toBeGreaterThanOrEqual(2);
     }
     return a;
   };

@@ -1,23 +1,32 @@
 import { useTheme } from "@mui/material/styles";
 import HoverReadout from "../../../components/HoverReadout";
 import type { FactorName, SurfaceResult } from "../core/api";
-import { formatSeconds } from "../core/format";
+import { formatSeconds, monthsFromNow, monthsWithDate } from "../core/format";
 
 const WIDTH = 720;
 const HEIGHT = 320;
 const MARGIN = { top: 16, right: 108, bottom: 44, left: 66 };
 
+/**
+ * A factor's value beside an axis. The menu calls months "Date", so a tick
+ * is a month of a year.
+ */
 function axisLabel(factor: FactorName, value: number): string {
   switch (factor) {
     case "Compliance":
       return `${Math.round(value * 100)}%`;
     case "Months":
-      return `${value.toFixed(0)}mo`;
+      return monthsFromNow(value);
     case "RaceMassKg":
       return `${value.toFixed(0)} kg`;
     default:
       return `${value.toFixed(1)}h`;
   }
+}
+
+/** A factor's value in the box on the field. A date reads as the answer writes it. */
+function boxValue(factor: FactorName, value: number): string {
+  return factor === "Months" ? monthsWithDate(value) : axisLabel(factor, value);
 }
 
 /**
@@ -392,8 +401,8 @@ export default function ContourPlot({
             y: y(rowIndex),
             lines: [
               `race time ${formatSeconds(value)}`,
-              `${acrossLabel}: ${axisLabel(surface.across, acrossValues[columnIndex])}`,
-              `${downLabel}: ${axisLabel(surface.down, downValues[rowIndex])}`,
+              `${acrossLabel}: ${boxValue(surface.across, acrossValues[columnIndex])}`,
+              `${downLabel}: ${boxValue(surface.down, downValues[rowIndex])}`,
             ],
           })),
         )}

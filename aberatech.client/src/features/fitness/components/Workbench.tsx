@@ -38,6 +38,7 @@ import {
   formatKg,
   formatSeconds,
   monthsFromNow,
+  monthsWithDate,
   sameKg,
   weekText,
 } from "../core/format";
@@ -175,7 +176,7 @@ function show(factor: FactorName, spread: SpreadValue): string {
       case "Compliance":
         return `${Math.round(value * 100)}%`;
       case "Months":
-        return `${value.toFixed(1)} months (${monthsFromNow(value)})`;
+        return monthsWithDate(value);
       case "RaceMassKg":
         return formatKg(value);
       default:
