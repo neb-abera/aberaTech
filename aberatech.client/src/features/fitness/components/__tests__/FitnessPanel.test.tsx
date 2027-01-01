@@ -524,7 +524,7 @@ describe("FitnessPanel", () => {
           calls.summary += 1;
           return Promise.resolve(json(emptySummary));
         }
-        if (url === "/api/fitness/plan") {
+        if (url.includes("/api/fitness/plan")) {
           calls.plan += 1;
           return Promise.resolve(json({ configured: false, runs: [] }));
         }
