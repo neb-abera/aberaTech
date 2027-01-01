@@ -297,4 +297,47 @@ describe("ContourPlot", () => {
     // The chart's ring marks the plan. A dot of the box's own would hide it.
     expect(box.querySelector("circle")).toBeNull();
   });
+
+  // On 2027-01-01 a finger on the iPhone showed a dot and another point's
+  // values until it lifted, and the plan's values after.
+  it("waits for the tap to land before it reads a touch", () => {
+    const view = render(
+      <ContourPlot
+        surface={{ ...field(null), down: "StrengthHours" }}
+        acrossLabel="Weekly hours"
+        downLabel="Strength hours"
+        currentAcross={6}
+        currentDown={6}
+        onPick={() => {}}
+      />,
+      { wrapper: SiteTheme },
+    );
+    const svg = view.getByRole("img");
+    Object.assign(svg, {
+      getScreenCTM: () => ({
+        inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      }),
+    });
+    const area = svg.querySelector('rect[fill="transparent"]');
+    if (!area) throw new Error("no hover area");
+    const at = (x: number) => ({
+      clientX: x,
+      clientY: 90,
+      pointerType: "touch",
+    });
+    fireEvent.pointerDown(area, at(100));
+    fireEvent.pointerMove(area, at(103));
+    expect(view.queryByTestId("hover-readout")).toBeNull();
+    fireEvent.click(area, at(103));
+    expect(view.getByTestId("hover-readout").textContent).toContain(
+      "Weekly hours: 6.0h",
+    );
+
+    // A finger that slides along the field reads the values under it.
+    fireEvent.pointerDown(area, at(100));
+    fireEvent.pointerMove(area, at(160));
+    expect(
+      view.getByTestId("hover-readout").querySelector("circle"),
+    ).not.toBeNull();
+  });
 });

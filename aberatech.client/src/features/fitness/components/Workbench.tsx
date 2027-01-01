@@ -441,12 +441,14 @@ export default function Workbench({
                     </TableCell>
                     <TableCell align="right">
                       {s.perUnitSeconds >= 0 ? "+" : ""}
-                      {s.perUnitSeconds.toFixed(1)} s
+                      {s.perUnitSeconds.toFixed(1)}&nbsp;s
                     </TableCell>
                     <TableCell align="right">
                       {s.elasticity.toFixed(3)}
                     </TableCell>
-                    <TableCell align="right">{Math.round(s.swing)} s</TableCell>
+                    <TableCell align="right">
+                      {Math.round(s.swing)}&nbsp;s
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

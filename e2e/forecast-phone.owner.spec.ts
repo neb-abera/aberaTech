@@ -44,16 +44,29 @@ for (const width of [393, 1280]) {
           has: page.getByRole("columnheader", { name: heading, exact: true }),
         });
       await expect(table).toBeVisible({ timeout: 15_000 });
-      const over = await table.evaluate((element) => {
+      const { over, least, room } = await table.evaluate((element) => {
         let box = element.parentElement;
         while (box && getComputedStyle(box).overflowX !== "auto")
           box = box.parentElement;
         if (!box) throw new Error("the table has no scrolling box");
-        return box.scrollWidth - box.clientWidth;
+        const before = element.style.width;
+        element.style.width = "min-content";
+        const least = element.getBoundingClientRect().width;
+        element.style.width = before;
+        return {
+          over: box.scrollWidth - box.clientWidth,
+          least: Math.round(least),
+          room: box.clientWidth,
+        };
       });
       expect
         .soft(over, `${headings[0]}: px past the card at ${width} px`)
         .toBeLessThanOrEqual(0);
+      // The iPhone's font drew What to measure next 5% wider than these
+      // engines do, and cut its last column on 2027-01-01.
+      expect
+        .soft(least * 1.06, `${headings[0]}: px it needs, of ${room}`)
+        .toBeLessThanOrEqual(room);
     }
   });
 }
@@ -66,12 +79,16 @@ test("each line of the Forecast's chips starts at the same edge on a phone", asy
   const box = page.getByLabel("Add horizon");
   await expect(box).toBeVisible();
   const starts = await box.evaluate((input) => {
-    let row: Element | null = input;
-    while (row && getComputedStyle(row).flexWrap !== "wrap")
-      row = row.parentElement;
-    if (!row) throw new Error("the chips have no wrapping row");
+    let group: Element | null = input;
+    while (group && !group.querySelector(".MuiChip-root"))
+      group = group.parentElement;
+    if (!group) throw new Error("the field has no chips");
     const lines = new Map<number, number>();
-    for (const item of row.children) {
+    const items = [
+      ...group.querySelectorAll(".MuiChip-root"),
+      ...group.querySelectorAll(".MuiTextField-root"),
+    ];
+    for (const item of items) {
       const { top, left } = item.getBoundingClientRect();
       const line = Math.round(top);
       lines.set(line, Math.min(lines.get(line) ?? left, left));

@@ -46,6 +46,7 @@ export default function HoverReadout({
   const [index, setIndex] = React.useState<number | "chosen" | null>(null);
   const area = React.useRef<SVGRectElement>(null);
   const clicked = React.useRef({ x: Number.NaN, y: Number.NaN });
+  const pressed = React.useRef<{ x: number } | null>(null);
 
   const open = index !== null;
   React.useEffect(() => {
@@ -170,15 +171,30 @@ export default function HoverReadout({
           const still =
             event.clientX === clicked.current.x &&
             event.clientY === clicked.current.y;
-          if (index !== "chosen" || !still) pick(event);
+          if (index === "chosen" && still) return;
+          // A finger that has not slid may be a tap, which sets a value.
+          const from = pressed.current;
+          if (from && Math.abs(event.clientX - from.x) < 10) return;
+          pressed.current = null;
+          pick(event);
         }}
-        onPointerDown={pick}
+        onPointerDown={(event) => {
+          if (chosen && event.pointerType === "touch") {
+            pressed.current = { x: event.clientX };
+          } else {
+            pick(event);
+          }
+        }}
         onClick={(event) => {
           if (!chosen) return;
+          pressed.current = null;
           clicked.current = { x: event.clientX, y: event.clientY };
           setIndex("chosen");
         }}
-        onPointerCancel={() => setIndex(null)}
+        onPointerCancel={() => {
+          pressed.current = null;
+          setIndex(null);
+        }}
         // A finger leaves the plot as it lifts, before the value can be read.
         onPointerLeave={(event) => {
           if (event.pointerType !== "touch") setIndex(null);

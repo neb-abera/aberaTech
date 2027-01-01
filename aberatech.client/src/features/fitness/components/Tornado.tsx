@@ -9,15 +9,19 @@ const MARGIN = { top: 26, right: 130, bottom: 24, left: 130 };
 
 function label(sensitivity: Sensitivity): string {
   const { factor, lowValue, highValue } = sensitivity;
-  const show = (value: number) =>
-    factor === "Compliance"
-      ? `${Math.round(value * 100)}%`
-      : factor === "Months"
-        ? `${value.toFixed(0)}mo`
-        : factor === "RaceMassKg"
-          ? `${value.toFixed(1)} kg`
-          : `${value.toFixed(1)}h`;
-  return `${show(lowValue)} → ${show(highValue)}`;
+  // The unit comes once, after the range, so the label fits beside the bars.
+  const range = (scale: number, places: number, unit: string) =>
+    `${(lowValue * scale).toFixed(places)} → ${(highValue * scale).toFixed(places)}${unit}`;
+  switch (factor) {
+    case "Compliance":
+      return range(100, 0, "%");
+    case "Months":
+      return range(1, 0, "mo");
+    case "RaceMassKg":
+      return range(1, 1, " kg");
+    default:
+      return range(1, 1, "h");
+  }
 }
 
 /**

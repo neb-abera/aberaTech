@@ -393,7 +393,8 @@ export default function ContourPlot({
       {downTicks.map((row) => (
         <text
           key={`y-${row}`}
-          x={MARGIN.left - 8}
+          // Clear of the plan's ring, which can sit on the field's left edge.
+          x={MARGIN.left - 12}
           y={y(row) + 4}
           fontSize={11}
           textAnchor="end"
