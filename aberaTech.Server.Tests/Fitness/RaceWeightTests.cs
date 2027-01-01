@@ -20,12 +20,12 @@ public sealed class RaceWeightTests(ITestOutputHelper output)
     {
         // VDOT is per kilogram, so the same absolute engine in a lighter body
         // scores higher. That is the treatment the anchor already had.
-        var lighter = BodyMass.AtRaceWeight(48.7, Lb(178), Lb(165));
+        var lighter = BodyMass.AtRaceWeight(46.9, Lb(182), Lb(158));
         Assert.NotNull(lighter);
-        Assert.Equal(48.7 * 178 / 165, lighter!.Value, precision: 6);
+        Assert.Equal(46.9 * 182 / 158, lighter!.Value, precision: 6);
 
-        var heavier = BodyMass.AtRaceWeight(48.7, Lb(178), Lb(185));
-        Assert.True(heavier < 48.7);
+        var heavier = BodyMass.AtRaceWeight(46.9, Lb(182), Lb(190));
+        Assert.True(heavier < 46.9);
     }
 
     [Fact]
@@ -33,23 +33,23 @@ public sealed class RaceWeightTests(ITestOutputHelper output)
     {
         // No clamp since 16 Dec 2026: the peak takes the same ratio as the
         // anchor, and the page carries the disclaimer.
-        var lighter = BodyMass.AtRaceWeight(48.7, Lb(178), Lb(142))!.Value;
+        var lighter = BodyMass.AtRaceWeight(46.9, Lb(182), Lb(146))!.Value;
 
-        Assert.Equal(48.7 * 178 / 142, lighter, precision: 9);
-        Assert.True(BodyMass.BeyondEvidence(Lb(178), Lb(142)));
+        Assert.Equal(46.9 * 182 / 146, lighter, precision: 9);
+        Assert.True(BodyMass.BeyondEvidence(Lb(182), Lb(146)));
     }
 
     [Fact]
     public void Without_a_recorded_peak_weight_the_peak_is_left_exactly_as_run()
     {
-        Assert.Equal(48.7, BodyMass.AtRaceWeight(48.7, null, Lb(165)));
-        Assert.Equal(48.7, BodyMass.AtRaceWeight(48.7, Lb(178), null));
-        Assert.Null(BodyMass.AtRaceWeight(null, Lb(178), Lb(165)));
+        Assert.Equal(46.9, BodyMass.AtRaceWeight(46.9, null, Lb(158)));
+        Assert.Equal(46.9, BodyMass.AtRaceWeight(46.9, Lb(182), null));
+        Assert.Null(BodyMass.AtRaceWeight(null, Lb(182), Lb(158)));
     }
 
     private static SolverContext Context(double? peakWeightKg)
     {
-        var truth = new TrajectoryParameters(37, null, 0.09, 1.1);
+        var truth = new TrajectoryParameters(41, null, 0.09, 1.1);
         var dose = DoseResponse.Allocate(6).Dose;
         var rng = new Rng(31);
         var history = Enumerable.Range(0, 12)
@@ -57,16 +57,16 @@ public sealed class RaceWeightTests(ITestOutputHelper output)
                 m, Trajectory.VdotAt(truth, dose, m) + rng.Normal(0, 0.5), dose))
             .ToArray();
 
-        // A 12:45 two-mile, the way the athlete's own lifetime best is scored.
-        var peak = Vdot.FromRace(2 * Mile, 765 / 60.0);
+        // A 13:10 two-mile, scored as a lifetime best.
+        var peak = Vdot.FromRace(2 * Mile, 790 / 60.0);
 
         return new SolverContext(
             Posterior.Sample(history, new Posterior.Priors(history[0].ObservedVdot)),
-            AnchorVdot: 37,
+            AnchorVdot: 41,
             ReclaimVdot: peak,
             LoggedDose: DoseResponse.Allocate(3).Dose,
-            CurrentMassKg: Lb(174),
-            AltitudeMeters: 1190,
+            CurrentMassKg: Lb(176),
+            AltitudeMeters: 1200,
             Limits: new DoseLimits(),
             PeakWeightKg: peakWeightKg);
     }
@@ -77,17 +77,17 @@ public sealed class RaceWeightTests(ITestOutputHelper output)
         // The regression, stated as the athlete would feel it: plan to race
         // lighter and the projection must improve by more than moving the
         // anchor alone would give, because the reclaimable peak moves too.
-        var withPeakWeight = Context(Lb(178));
+        var withPeakWeight = Context(Lb(182));
         var anchorOnly = Context(peakWeightKg: null);
 
-        var atCurrent = new Scenario(2 * Mile, 24, 7, 0.85, Lb(174));
-        var atGoal = atCurrent with { RaceMassKg = Lb(165) };
+        var atCurrent = new Scenario(2 * Mile, 24, 7, 0.85, Lb(176));
+        var atGoal = atCurrent with { RaceMassKg = Lb(158) };
 
         var fixedCeiling = Solver.Predict(anchorOnly, atGoal).Median;
         var movingCeiling = Solver.Predict(withPeakWeight, atGoal).Median;
 
         output.WriteLine(
-            $"2-mile at 165 lb: peak fixed {fixedCeiling:0.0}s, peak re-scored {movingCeiling:0.0}s");
+            $"2-mile at 158 lb: peak fixed {fixedCeiling:0.0}s, peak re-scored {movingCeiling:0.0}s");
 
         Assert.True(movingCeiling < fixedCeiling);
 
@@ -100,18 +100,18 @@ public sealed class RaceWeightTests(ITestOutputHelper output)
     [Fact]
     public void A_goal_can_cross_from_new_territory_into_the_reclaim_band()
     {
-        // Not a decimal: the athlete's own two-mile goal sits above the
+        // Not a decimal: an athlete's two-mile goal sits above the
         // age-adjusted peak at today's weight and inside it at race weight,
         // which is the difference between re-earning fitness at the retraining
         // rate and building it from scratch.
-        var peak = Vdot.FromRace(2 * Mile, 765 / 60.0);
-        var goal = Vdot.FromRace(2 * Mile, Altitude.ToSeaLevel(735, 1190) / 60.0);
+        var peak = Vdot.FromRace(2 * Mile, 790 / 60.0);
+        var goal = Vdot.FromRace(2 * Mile, Altitude.ToSeaLevel(750, 1200) / 60.0);
 
-        var atToday = BodyMass.AtRaceWeight(peak, Lb(178), Lb(174))!.Value;
-        var atRaceWeight = BodyMass.AtRaceWeight(peak, Lb(178), Lb(165))!.Value;
+        var atToday = BodyMass.AtRaceWeight(peak, Lb(182), Lb(176))!.Value;
+        var atRaceWeight = BodyMass.AtRaceWeight(peak, Lb(182), Lb(158))!.Value;
 
         output.WriteLine(
-            $"2-mile 12:15 needs VDOT {goal:0.0}; peak is {atToday:0.0} at 174 lb and {atRaceWeight:0.0} at 165 lb");
+            $"2-mile 12:30 needs VDOT {goal:0.0}; peak is {atToday:0.0} at 176 lb and {atRaceWeight:0.0} at 158 lb");
 
         Assert.True(goal > atToday, "the goal should be past the peak at today's weight");
         Assert.True(goal < atRaceWeight, "and inside it at race weight");

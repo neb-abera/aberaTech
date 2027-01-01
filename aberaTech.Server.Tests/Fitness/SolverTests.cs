@@ -29,7 +29,7 @@ public sealed class SolverTests(ITestOutputHelper output)
             ReclaimVdot: null,
             LoggedDose: DoseResponse.Allocate(3).Dose,
             CurrentMassKg: mass,
-            AltitudeMeters: 1190,
+            AltitudeMeters: 1200,
             Limits: new DoseLimits());
     }
 
@@ -244,7 +244,7 @@ public sealed class InformationTests(ITestOutputHelper output)
 
         return new SolverContext(
             Posterior.Sample(history, new Posterior.Priors(history[0].ObservedVdot)),
-            37, null, DoseResponse.Allocate(3).Dose, 79, 1190, new DoseLimits());
+            37, null, DoseResponse.Allocate(3).Dose, 79, 1200, new DoseLimits());
     }
 
     [Fact]

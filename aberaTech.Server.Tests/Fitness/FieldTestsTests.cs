@@ -102,17 +102,17 @@ public sealed class FieldTestsTests
     [Fact]
     public void The_recording_gives_the_leveled_off_point_to_the_second()
     {
-        // His 2026-12-03 Hains Point 5-mile: 41:31, settled after 5 min.
-        var halves = new RecordingHalves(175.6, 176.6, 3.18, 3.22, Seconds: 2191);
-        var laps = Laps(300, (320, 160), (315, 173), (316, 174), (312, 177), (318, 171));
-        var run = Run("5 mile time trial", 2491, 311, 174, laps) with { Halves = halves };
+        // A 5-mile time trial in 38:00 whose heart rate settled after 5 min.
+        var halves = new RecordingHalves(168.4, 169.6, 3.50, 3.54, Seconds: 1980);
+        var laps = Laps(300, (292, 154), (284, 166), (285, 168), (282, 171), (286, 165));
+        var run = Run("5 mile time trial", 2280, 284, 168, laps) with { Halves = halves };
 
         var test = FieldTests.AsThresholdTest(run, Bands, Vdot);
 
         Assert.NotNull(test);
-        Assert.Equal(176, test!.AverageHr);
-        Assert.Equal(1000 / 3.2, test.SecPerKm, 1);
-        Assert.Contains("37 min from where the heart rate leveled off", test.Evidence);
+        Assert.Equal(169, test!.AverageHr);
+        Assert.Equal(1000 / 3.52, test.SecPerKm, 1);
+        Assert.Contains("33 min from where the heart rate leveled off", test.Evidence);
         Assert.Contains("first 5 min of climb left out", test.Evidence);
         Assert.Contains("read from the recording", test.Evidence);
     }

@@ -14,7 +14,7 @@ public class AppFitnessShapeTests
 {
     private static GoalRowDto Row(string label, string dueOn, bool lifetime = false) =>
         new(3, label, "metric", "s", true, null, null, 570, "F",
-            new StandingDto("metric", 806, "Measured", "", "2026-12-03"), false, null, null,
+            new StandingDto("metric", 806, "Measured", "", "2026-11-20"), false, null, null,
             new GoalForecastDto(0.2, 640, "Trajectory", "", null, DueOn: dueOn),
             null, Lifetime: lifetime);
 
