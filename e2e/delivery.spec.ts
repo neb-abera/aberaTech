@@ -300,6 +300,46 @@ for (const [path, heading] of Object.entries(prerendered)) {
   });
 }
 
+// A page is baked once and hydrated on each visitor's clock. Until
+// 2027-01-01 the footer rendered the year on both sides. The end-to-end run
+// for a build baked in 2026 crossed midnight UTC, every page failed
+// hydration with React error 418, and React rendered the page again in the
+// browser. On WebKit that render closed the phone menu under the test's
+// click. So each page is opened on a clock one year past its build.
+for (const path of Object.keys(prerendered)) {
+  test(`${path} hydrates on a clock in the year after its build`, async ({
+    page,
+    request,
+  }) => {
+    const html = await (await request.get(path)).text();
+    const baked = Number(html.match(/©(?:\s|<[^>]*>)*(\d{4})/)?.[1]);
+    expect(baked, `${path} has no year in its footer`).toBeGreaterThan(2000);
+
+    // Midyear at noon UTC is the next year in every time zone. A fixed time
+    // leaves the timers running, so the page loads as it does for a visitor.
+    await page.clock.setFixedTime(new Date(Date.UTC(baked + 1, 6, 1, 12)));
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && /hydrat|react/i.test(message.text())) {
+        errors.push(message.text());
+      }
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(path);
+    expect(await page.evaluate(() => new Date().getFullYear())).toBe(baked + 1);
+    // Hydrated and committed: the bar's sign-in control appears only after
+    // the account probe has answered, and React reports a mismatch before
+    // that effect runs. The longest guides took over 5 s to reach it with
+    // three engines running.
+    await expect(
+      page
+        .getByRole("banner")
+        .getByRole("link", { name: "Sign in", exact: true }),
+    ).toBeVisible({ timeout: 20_000 });
+    expect(errors).toEqual([]);
+  });
+}
+
 // The owner's pages start their first API request from a script in the
 // head, and the page's own fetch takes that answer. An engine that asked
 // again (WebKit did, for a fetch preload) shows up here as a second GET.
