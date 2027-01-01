@@ -87,7 +87,13 @@ export default function LoadField({
           },
         }}
       />
-      <Button size="small" onClick={switchUnit} aria-label="Switch load unit">
+      {/* At its default 64 px the button squeezed the box to 31 px on a phone. */}
+      <Button
+        size="small"
+        onClick={switchUnit}
+        aria-label="Switch load unit"
+        sx={{ minWidth: 36 }}
+      >
         {unit}
       </Button>
     </Stack>
