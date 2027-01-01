@@ -442,7 +442,9 @@ export const inputsCustomizations: Components<Theme> = {
         "&:hover": {
           borderColor: gray[400],
         },
-        [`&.${outlinedInputClasses.focused}`]: {
+        // A tapped field stays hovered, and a select sets its own colors. The
+        // second class puts the selected color over both.
+        [`&&.${outlinedInputClasses.focused}`]: {
           borderColor: brand[400],
         },
         // MUI's own hover, focus, and error colors have three classes.

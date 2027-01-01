@@ -11,6 +11,9 @@ import { openAsOwner } from "./owner-session";
 
 const PHONE = { width: 402, height: 874 };
 
+/** brand[400], the line of a selected field. */
+const SELECTED_BLUE = "rgb(2, 122, 242)";
+
 test.use({ viewport: PHONE });
 
 /** Each raised label on the page, with how far it sits outside its gap. */
@@ -138,6 +141,22 @@ for (const scheme of ["dark", "light"] as const) {
           timeout: 5_000,
         })
         .toBe(true);
+      // A tap on a phone leaves the field hovered, and so does a mouse at
+      // rest on it. On 2027-01-01 the dark scheme's hover gray won over the
+      // selected blue there.
+      const line = () =>
+        field
+          .locator("fieldset")
+          .evaluate((el) => getComputedStyle(el).borderTopColor);
+      await page.mouse.move(0, 0);
+      await expect
+        .poll(line, { message: `${kind} selected, no pointer` })
+        .toBe(SELECTED_BLUE);
+      await field.locator(".MuiOutlinedInput-root").hover();
+      await page.waitForTimeout(300);
+      expect(await line(), `${kind} selected, under the pointer`).toBe(
+        SELECTED_BLUE,
+      );
     }
   });
 }
