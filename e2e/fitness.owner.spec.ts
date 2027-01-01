@@ -593,16 +593,25 @@ async function targetOnTheField(page: Page) {
   await expect(
     field.locator("text").filter({ hasText: /^target / }),
   ).toHaveText(`target ${clock}`, { timeout: 15_000 });
-  await expect(
-    field.locator('path[fill="none"][stroke-width="2.5"]').first(),
-  ).toBeVisible();
+  // The line is drawn in segments. WebKit reports a segment a tenth of a pixel
+  // long as hidden, so the check counts them.
+  await expect
+    .poll(() => field.locator('path[fill="none"][stroke-width="2.5"]').count())
+    .toBeGreaterThan(0);
 }
 
 async function openRow(title: Locator) {
   await expect(title).toBeVisible({ timeout: 15_000 });
-  if ((await title.getAttribute("aria-expanded")) === "false") {
-    await title.click();
-  }
+  // A click that lands while the row above is still opening is lost, so the
+  // row is clicked until it says it is open.
+  await expect(async () => {
+    if ((await title.getAttribute("aria-expanded")) === "false") {
+      await title.click();
+    }
+    await expect(title).toHaveAttribute("aria-expanded", "true", {
+      timeout: 1_000,
+    });
+  }).toPass({ timeout: 15_000 });
 }
 
 /**
