@@ -17,6 +17,10 @@ test("a link offers times from its first day, and plain /schedule keeps its own 
   browser,
 }, info) => {
   await openAsOwner(page, "/schedule/admin", "text=Signed in as");
+  // A queue test that failed halfway leaves its queue open, and an open
+  // queue replaces the times. Close it first.
+  await page.request.post("/api/scheduling/admin/session/close");
+  await page.reload();
   const card = page.getByRole("group", { name: "Rules for new link" });
 
   const state = await (

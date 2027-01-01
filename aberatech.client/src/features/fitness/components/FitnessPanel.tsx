@@ -31,6 +31,7 @@ import Part from "./Part";
 import PlacesCard from "./PlacesCard";
 import PlanResearchCard from "./PlanResearchCard";
 import ProjectionPanel from "./ProjectionPanel";
+import RacePacesCard from "./RacePacesCard";
 import ReadinessPanel from "./ReadinessPanel";
 import RoutesCard from "./RoutesCard";
 import SourcesPanel from "./SourcesPanel";
@@ -58,7 +59,14 @@ const PARTS: Readonly<Record<string, readonly string[]>> = {
   // (Neb, 2026-12-30). His trends come next, then the routes on his watch
   // (Neb, 2026-12-22).
   training: ["daniels", "trends", "routes", "research", "lessons", "tests"],
-  calculators: ["projection", "calculator", "paces", "scale", "benchmarks"],
+  calculators: [
+    "projection",
+    "calculator",
+    "paces",
+    "race-paces",
+    "scale",
+    "benchmarks",
+  ],
   data: ["intake", "efforts", "places", "thresholds", "readiness"],
 };
 
@@ -403,6 +411,9 @@ export default function FitnessPanel() {
             {...part("calculators", "paces")}
           >
             <TrainingPacesCard summary={summary} />
+          </Part>
+          <Part title="Race paces" {...part("calculators", "race-paces")}>
+            <RacePacesCard summary={summary} />
           </Part>
           <Part title="Pace scale" {...part("calculators", "scale")}>
             <PaceScaleCard summary={summary} />

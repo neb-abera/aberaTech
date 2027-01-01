@@ -189,7 +189,8 @@ public class StrengthSet
 /// </summary>
 /// <summary>
 /// One threshold value as measured: the aerobic-threshold heart rate, the
-/// lactate-threshold heart rate, or the lactate-threshold pace. Each is
+/// lactate-threshold heart rate, the lactate-threshold pace, or the max
+/// heart rate. Each is
 /// logged on its own, with the date of the test that set it, and nothing is
 /// overwritten. The current value of each kind is its latest entry, which
 /// the settings row mirrors for every reader of the zones. Until 2026-11-13
@@ -202,7 +203,10 @@ public class ThresholdEntry
     public const string LtHr = "lt-hr";
     public const string LtPace = "lt-pace";
 
-    public static readonly string[] Kinds = [AetHr, LtHr, LtPace];
+    /// <summary>The max heart rate. Its source says whether a max test set it or it is the highest recorded.</summary>
+    public const string MaxHr = "max-hr";
+
+    public static readonly string[] Kinds = [AetHr, LtHr, LtPace, MaxHr];
 
     public Guid Id { get; set; }
 

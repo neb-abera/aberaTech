@@ -63,7 +63,7 @@ async function expectAsLoaded(page: Page, count: number) {
 
 for (const [tab, count] of [
   ["training", 6],
-  ["calculators", 5],
+  ["calculators", 6],
   ["data", 5],
 ] as const) {
   test(`every ${tab} section starts closed on a first visit and a refresh`, async ({
@@ -95,13 +95,13 @@ test("a link opens its section once, and a refresh or a return closes it", async
   });
   await expect(page).toHaveURL(/\/fitness\?tab=calculators$/);
   await page.reload();
-  await expectAsLoaded(page, 5);
+  await expectAsLoaded(page, 6);
 
   await scale.click();
   await expect(scale).toHaveAttribute("aria-expanded", "true");
   await page.goto("/projects");
   await page.goBack();
-  await expectAsLoaded(page, 5);
+  await expectAsLoaded(page, 6);
 });
 
 test("a Garmin export becomes an activity, and a wrong one can be removed", async ({
@@ -1120,12 +1120,11 @@ test("the Training tab opens on today's run and the week, with no taps", async (
 // plan and calculator portions, and add my lactate threshold pace also". The
 // LT pace is logged where he logs it, on the Thresholds card, and read on both
 // tabs. The test removes its entry, and one a stopped run left behind.
-test("ten marks on the Pace scale stay clear of the treadmill label", async ({
-  page,
-}) => {
-  // His real page holds ten marks: six paces, the LT pace, an aerobic test,
-  // and three efforts. The test database holds six, so the rest are added
-  // to the summary on its way to the page.
+// His real page holds eleven marks of his own: six paces, the LT pace, an
+// aerobic test, and three efforts. The test database holds six, so the rest
+// are added to the summary on its way to the page. One effort carries the
+// longest name on his page.
+async function elevenOwnMarks(page: Page) {
   await page.route("**/api/fitness/summary", async (route) => {
     const response = await route.fetch();
     const summary = await response.json();
@@ -1146,7 +1145,10 @@ test("ten marks on the Pace scale stay clear of the treadmill label", async ({
       id: null,
       kind: "Race",
       date: `2026-1${i}-05`,
-      name: `E2E effort ${i}`,
+      name:
+        i === 2
+          ? "5 mile time trial, Hinds Point certified course"
+          : `E2E effort ${i}`,
       distanceMeters: 5000,
       seconds: secPerKm * 5,
       altitudeMeters: 0,
@@ -1157,46 +1159,652 @@ test("ten marks on the Pace scale stay clear of the treadmill label", async ({
     }));
     await route.fulfill({ response, json: summary });
   });
-  await page.goto("/fitness?tab=calculators&open=scale");
-  const scale = page.locator('svg[aria-label^="Running pace scale"]');
-  await expect(scale.getByText("Lactate threshold pace")).toBeVisible({
-    timeout: 15_000,
-  });
-  await expect(scale.getByText("E2E effort 2, Dec 5, 2026")).toBeVisible();
+}
 
-  const found = await scale.evaluate((svg) => {
+// Draws the page in one named font. A style sheet made in script passes the
+// content security policy, and it is in place before the scale measures its
+// letters.
+async function drawnIn(page: Page, family: string) {
+  await page.addInitScript((name) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`* { font-family: "${name}" !important; }`);
+    document.adoptedStyleSheets = [sheet];
+  }, family);
+}
+
+// What the scale draws, measured on the page in screen pixels.
+function scaleGeometry(scale: Locator) {
+  return scale.evaluate((svg) => {
+    const view = document.documentElement.clientWidth;
+    const frame = svg.getBoundingClientRect();
+    const zoom = (svg as SVGSVGElement).getScreenCTM()?.a ?? 1;
+    const inView = (box: DOMRect) =>
+      box.left >= -0.5 &&
+      box.right <= view + 0.5 &&
+      box.left >= frame.left - 0.5 &&
+      box.right <= frame.right + 0.5 &&
+      box.top >= frame.top - 0.5 &&
+      box.bottom <= frame.bottom + 0.5;
+    // The letters' own box, on the screen, from the text's own measure.
+    const letters = (text: SVGTextElement) => {
+      const box = text.getBBox();
+      const onScreen = text.getScreenCTM();
+      if (!onScreen) return text.getBoundingClientRect();
+      return new DOMRect(
+        onScreen.a * box.x + onScreen.e,
+        onScreen.d * box.y + onScreen.f,
+        onScreen.a * box.width,
+        onScreen.d * box.height,
+      );
+    };
     const texts = [...svg.querySelectorAll("text")].map((text) => ({
       words: text.textContent ?? "",
-      box: text.getBoundingClientRect(),
+      box: letters(text),
+      px: Number.parseFloat(getComputedStyle(text).fontSize) * zoom,
+      tick: text.getAttribute("data-tick"),
     }));
-    const frame = svg.getBoundingClientRect();
-    const fixed = texts.filter((t) =>
-      ["Gym treadmill", "top speed"].includes(t.words),
+    // A word's box is its line box, taller than its letters, so two lines
+    // of one label share a few pixels of it.
+    const overlaps: string[] = [];
+    for (let i = 0; i < texts.length; i++) {
+      for (let j = i + 1; j < texts.length; j++) {
+        const a = texts[i].box;
+        const b = texts[j].box;
+        if (
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
+        ) {
+          overlaps.push(`${texts[i].words} | ${texts[j].words}`);
+        }
+      }
+    }
+    const scrollsSideways: string[] = [];
+    for (let el = svg.parentElement; el; el = el.parentElement) {
+      if (el.scrollWidth - el.clientWidth > 1) {
+        scrollsSideways.push(
+          `${el.tagName.toLowerCase()} ${el.getAttribute("aria-label") ?? ""}`.trim(),
+        );
+      }
+    }
+    const rails = [...svg.querySelectorAll("[data-rail]")].map((rail) =>
+      rail.getBoundingClientRect(),
     );
-    const overlaps = (a: { box: DOMRect }, b: { box: DOMRect }) =>
-      Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) >
-        0.5 &&
-      Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) >
-        0.5;
+    const ticksInView: Record<string, number> = {};
+    for (const text of texts) {
+      if (text.tick !== null && inView(text.box)) {
+        ticksInView[text.tick] = (ticksInView[text.tick] ?? 0) + 1;
+      }
+    }
     return {
-      fixed: fixed.length,
-      onTreadmillLabel: texts
-        .filter((t) => !fixed.includes(t) && fixed.some((f) => overlaps(t, f)))
-        .map((t) => t.words),
-      outside: texts
-        .filter(
-          (t) =>
-            t.box.left < frame.left - 0.5 ||
-            t.box.top < frame.top - 0.5 ||
-            t.box.right > frame.right + 0.5 ||
-            t.box.bottom > frame.bottom + 0.5,
-        )
-        .map((t) => t.words),
+      railsInView: rails.filter(inView).length,
+      ticksInView,
+      wordsPastTheEdge: texts.filter((t) => !inView(t.box)).map((t) => t.words),
+      smallestTextPx: Math.round(Math.min(...texts.map((t) => t.px)) * 10) / 10,
+      overlaps,
+      scrollsSideways,
     };
   });
-  expect(found.fixed).toBe(2);
-  expect(found.onTreadmillLabel).toEqual([]);
-  expect(found.outside).toEqual([]);
+}
+
+// The marks the scale draws, top to bottom, with the words drawn for each.
+// A label wraps at " · " on a narrow screen, so the dots are left out of
+// the comparison.
+function drawnMarks(scale: Locator) {
+  return scale.evaluate((svg) => ({
+    marks: [...svg.querySelectorAll("[data-mark]")].map((mark) => ({
+      kind: mark.getAttribute("data-mark"),
+      title: mark.getAttribute("data-title"),
+      words: [...mark.querySelectorAll("text")]
+        .map((text) => text.textContent ?? "")
+        .join(" ")
+        .replaceAll("·", " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+      // The label's top. The mark's own box takes in its dot on the rail.
+      top: mark.querySelector("text")?.getBoundingClientRect().top ?? 0,
+    })),
+    ticks: [...svg.querySelectorAll("text[data-tick]")].map(
+      (text) => `${text.getAttribute("data-tick")} ${text.textContent}`,
+    ),
+  }));
+}
+
+// On 2026-12-31 the scale opened on his iPhone with its rail and every tick
+// number past the right edge, 341 px of it out of view, and its smallest
+// words 7.8 px tall. The scale is now one column that fits the screen.
+test("the Pace scale opens whole on a 393 px phone, with eleven marks of his own", async ({
+  page,
+}) => {
+  await elevenOwnMarks(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/fitness?tab=calculators&open=scale");
+  const scale = page.locator('svg[aria-label^="Running pace scale"]');
+  // A label wraps on a phone, so each is found by its first word.
+  await expect(
+    scale.locator("text", { hasText: "Lactate" }).first(),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    scale.locator("text", { hasText: "Hinds" }).first(),
+  ).toBeVisible();
+
+  expect(await scaleGeometry(scale)).toEqual({
+    railsInView: 2,
+    ticksInView: { "min/km": 12, "km/h": 12, "min/mile": 13 },
+    wordsPastTheEdge: [],
+    smallestTextPx: 11,
+    overlaps: [],
+    scrollsSideways: [],
+  });
+  const pageOver = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(pageOver).toBeLessThanOrEqual(0);
+  // The drawing that scrolled sideways is gone, and so is its name.
+  await expect(
+    page.getByRole("region", { name: /scrolls sideways/i }),
+  ).toHaveCount(0);
+});
+
+// On 2026-12-31 his iPhone showed the colored leader lines running through
+// 3:30, 4:00, 4:30, 7:00, 8:00, 12:00, and 15:00 in the min/mile column. A
+// leader has to cross that column to reach its label, so each number sits
+// on a plate in the page color. The first plates were 22 px tall, and on
+// his iPhone they cut the steep leaders between 12:00 and 18:00 into pieces
+// too short to follow. A plate now clears the digits by 2 px. The proof is
+// in pixels, from pictures of the drawing with and without its leaders,
+// its plates, and everything else.
+test("no leader line touches a pace per mile number on the Pace scale, and the plates hide a tenth of the leaders", async ({
+  page,
+}) => {
+  await elevenOwnMarks(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  for (const mode of ["light", "dark"] as const) {
+    await page.addInitScript((m) => localStorage.setItem("mui-mode", m), mode);
+    await page.goto("/fitness?tab=calculators&open=scale");
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-mui-color-scheme",
+      mode,
+    );
+    const scale = page.locator('svg[aria-label^="Running pace scale"]');
+    await expect(
+      scale.locator("text", { hasText: "Hinds" }).first(),
+    ).toBeVisible({ timeout: 15_000 });
+
+    const boxes = await scale.evaluate((svg) => {
+      // Each box in CSS pixels from the drawing's own corner, a pixel wider
+      // on every side. The pictures below are of the drawing alone.
+      const zoom = (svg as SVGSVGElement).getScreenCTM()?.a ?? 1;
+      const onPicture = (box: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      }) => ({
+        left: Math.floor(zoom * box.x) - 1,
+        top: Math.floor(zoom * box.y) - 1,
+        right: Math.ceil(zoom * (box.x + box.width)) + 1,
+        bottom: Math.ceil(zoom * (box.y + box.height)) + 1,
+      });
+      const view = (svg as SVGSVGElement).viewBox.baseVal;
+      // A leader runs level, slants across the column, and runs level again.
+      const slant = (
+        svg.querySelector("polyline")?.getAttribute("points") ?? ""
+      )
+        .split(" ")
+        .map((point) => Number(point.split(",")[0]));
+      return {
+        width: svg.getBoundingClientRect().width,
+        frame: onPicture(view),
+        // The part of the drawing the leaders slant across, top to bottom.
+        column: onPicture({
+          x: slant[1],
+          y: view.y,
+          width: slant[2] - slant[1],
+          height: view.height,
+        }),
+        ticks: [
+          ...svg.querySelectorAll<SVGTextElement>('[data-tick="min/mile"]'),
+        ].map((text) => ({
+          words: text.textContent ?? "",
+          ...onPicture(text.getBBox()),
+        })),
+      };
+    });
+    expect(boxes.ticks).toHaveLength(13);
+    expect(boxes.column.right - boxes.column.left).toBeGreaterThan(30);
+
+    const shot = async () =>
+      (await scale.screenshot({ animations: "disabled" })).toString("base64");
+    const style = (selector: string, property: string, value: string) =>
+      scale.evaluate(
+        (svg, [chosen, name, to]) => {
+          for (const el of svg.querySelectorAll<SVGElement>(chosen)) {
+            el.style.setProperty(name, to);
+          }
+        },
+        [selector, property, value],
+      );
+    const drawn = await shot();
+    await style("polyline", "visibility", "hidden");
+    const noLeaders = await shot();
+    await style("[data-plate]", "visibility", "hidden");
+    const noPlates = await shot();
+    // Every other part of the drawing goes, so nothing stands over a leader.
+    await style("*:not(polyline):not(g)", "visibility", "hidden");
+    const blank = await shot();
+    await style("polyline", "visibility", "visible");
+    const leadersOnly = await shot();
+
+    const seen = await page.evaluate(
+      async ({ shots, boxes }) => {
+        const pixels = async (base64: string) => {
+          const bytes = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
+          const picture = await createImageBitmap(
+            new Blob([bytes], { type: "image/png" }),
+          );
+          const canvas = document.createElement("canvas");
+          canvas.width = picture.width;
+          canvas.height = picture.height;
+          const context = canvas.getContext("2d", {
+            willReadFrequently: true,
+          });
+          if (!context) throw new Error("no 2d canvas");
+          context.drawImage(picture, 0, 0);
+          return {
+            data: context.getImageData(0, 0, picture.width, picture.height)
+              .data,
+            width: picture.width,
+            height: picture.height,
+          };
+        };
+        type Picture = Awaited<ReturnType<typeof pixels>>;
+        const p: Record<string, Picture> = {};
+        for (const [name, base64] of Object.entries(shots)) {
+          p[name] = await pixels(base64);
+        }
+        // A picture may be drawn at more than one pixel to the CSS pixel.
+        const zoom = p.drawn.width / boxes.width;
+        type Box = { left: number; top: number; right: number; bottom: number };
+        const scaled = (box: Box) => ({
+          x0: Math.max(0, Math.round(box.left * zoom)),
+          y0: Math.max(0, Math.round(box.top * zoom)),
+          x1: Math.min(p.drawn.width, Math.round(box.right * zoom)),
+          y1: Math.min(p.drawn.height, Math.round(box.bottom * zoom)),
+        });
+        // How far one pixel's color is from the same pixel of another picture.
+        const apart = (a: Picture, b: Picture, x: number, y: number) => {
+          const i = (y * a.width + x) * 4;
+          return (
+            Math.abs(a.data[i] - b.data[i]) +
+            Math.abs(a.data[i + 1] - b.data[i + 1]) +
+            Math.abs(a.data[i + 2] - b.data[i + 2])
+          );
+        };
+        const count = (a: Picture, b: Picture, box: Box) => {
+          const { x0, y0, x1, y1 } = scaled(box);
+          let changed = 0;
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+              if (apart(a, b, x, y) > 12) changed++;
+            }
+          }
+          return changed;
+        };
+        // A digit's own pixels, and how many of them have a pixel of a
+        // leader on them or within one CSS pixel of them. A pixel counts
+        // as a digit's or a leader's when it is plainly drawn, past the
+        // faint edge that smoothing leaves.
+        const reach = Math.max(1, Math.round(zoom));
+        const touched = boxes.ticks.map((tick) => {
+          const { x0, y0, x1, y1 } = scaled(tick);
+          let digits = 0;
+          let met = 0;
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+              if (apart(p.noLeaders, p.blank, x, y) <= 90) continue;
+              digits++;
+              let near = false;
+              for (let dy = -reach; dy <= reach && !near; dy++) {
+                for (let dx = -reach; dx <= reach && !near; dx++) {
+                  const nx = x + dx;
+                  const ny = y + dy;
+                  if (
+                    nx >= 0 &&
+                    ny >= 0 &&
+                    nx < p.drawn.width &&
+                    ny < p.drawn.height &&
+                    apart(p.drawn, p.noLeaders, nx, ny) > 90
+                  ) {
+                    near = true;
+                  }
+                }
+              }
+              if (near) met++;
+            }
+          }
+          return { words: tick.words, digits, met };
+        });
+        return {
+          leaders: count(p.drawn, p.noLeaders, boxes.frame),
+          plates: count(p.noLeaders, p.noPlates, boxes.frame),
+          shown: count(p.drawn, p.noLeaders, boxes.column),
+          whole: count(p.leadersOnly, p.blank, boxes.column),
+          numbersDrawn: touched.filter((tick) => tick.digits > 20).length,
+          touched: touched.filter((tick) => tick.met > 0),
+        };
+      },
+      { shots: { drawn, noLeaders, noPlates, blank, leadersOnly }, boxes },
+    );
+
+    // The leaders are drawn: taking them away changes the picture.
+    expect(seen.leaders, mode).toBeGreaterThan(500);
+    // Every number is found in the picture, and no leader touches a digit.
+    expect(seen.numbersDrawn, mode).toBe(13);
+    expect(seen.touched, mode).toEqual([]);
+    // A plate is the color of the page and covers nothing but leaders: with
+    // the leaders gone, taking the plates away changes no pixel.
+    expect(seen.plates, mode).toBe(0);
+    // Where the leaders slant across the column, 0.90 of their pixels show
+    // on each engine. Under the 22 px plates 0.80 showed.
+    expect(seen.whole, mode).toBeGreaterThan(500);
+    expect(seen.shown / seen.whole, mode).toBeGreaterThanOrEqual(0.88);
+  }
+});
+
+// The scale wraps a label by the letters the device draws. On 2026-12-31 his
+// iPhone drew the 5 mile label on four lines where this suite's browsers
+// drew three, and the first build split a date there that no browser here
+// split. So the scale is drawn in two more fonts. Liberation Sans has
+// Arial's widths and wraps his labels as his iPhone does, and every check
+// runs in it. Liberation Mono is wider than any phone's letters. The tick
+// columns are sized for a proportional font's digits, so in Mono the checks
+// are the labels' own: whole dates, no overlap, and no line past the edge.
+for (const family of ["Liberation Sans", "Liberation Mono"]) {
+  test(`the Pace scale holds on a 393 px phone drawn in ${family}`, async ({
+    page,
+  }) => {
+    await elevenOwnMarks(page);
+    await drawnIn(page, family);
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto("/fitness?tab=calculators&open=scale");
+    const scale = page.locator('svg[aria-label^="Running pace scale"]');
+    await expect(
+      scale.locator("text", { hasText: "Hinds" }).first(),
+    ).toBeVisible({ timeout: 15_000 });
+    // The page is drawn in the font asked for.
+    expect(
+      await scale.evaluate((svg) =>
+        getComputedStyle(svg.querySelector("text") ?? svg)
+          .fontFamily.replaceAll('"', "")
+          .replaceAll("'", ""),
+      ),
+    ).toBe(family);
+    const geometry = await scaleGeometry(scale);
+    if (family === "Liberation Sans") {
+      expect(geometry).toEqual({
+        railsInView: 2,
+        ticksInView: { "min/km": 12, "km/h": 12, "min/mile": 13 },
+        wordsPastTheEdge: [],
+        smallestTextPx: 11,
+        overlaps: [],
+        scrollsSideways: [],
+      });
+    }
+    expect(geometry.overlaps).toEqual([]);
+    expect(geometry.scrollsSideways).toEqual([]);
+    const labels = await scale.evaluate((svg) => {
+      const edge = (svg as SVGSVGElement).viewBox.baseVal.width;
+      return [...svg.querySelectorAll("[data-mark]")].map((mark) => {
+        const lines = [...mark.querySelectorAll("text")];
+        return {
+          title: mark.getAttribute("data-title") ?? "",
+          lines: lines.map((text) => text.textContent ?? ""),
+          pastTheEdge: lines
+            .filter((text) => {
+              const box = text.getBBox();
+              return box.x < 0 || box.x + box.width > edge + 0.5;
+            })
+            .map((text) => text.textContent ?? ""),
+        };
+      });
+    });
+    expect(labels).toHaveLength(24);
+    expect(labels.flatMap((label) => label.pastTheEdge)).toEqual([]);
+    // No date is split across two lines: none ends at its month or its day.
+    expect(
+      labels
+        .map((label) => label.lines.join("\n"))
+        .filter((text) =>
+          /[A-Z][a-z]{2}\n\d{1,2}, \d{4}|[A-Z][a-z]{2} \d{1,2},\n\d{4}/.test(
+            text,
+          ),
+        ),
+    ).toEqual([]);
+    if (family === "Liberation Sans") {
+      // The four lines his iPhone drew: three of the title, one of the pace.
+      const fiveMile = labels.find((label) => label.title.startsWith("5 mile"));
+      expect(fiveMile?.lines.slice(0, 3)).toEqual([
+        "5 mile time trial, Hinds",
+        "Point certified course,",
+        "Dec 5, 2026",
+      ]);
+      expect(fiveMile?.lines).toHaveLength(4);
+    }
+  });
+}
+
+// Neb chose on 2026-12-31, for the Training and Calculators tabs, that a
+// band reads faster end first, as Daniels prints it. The scale wrote the
+// slower end first.
+test("a band on the Pace scale reads faster end first", async ({ page }) => {
+  await elevenOwnMarks(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/fitness?tab=calculators&open=scale");
+  const scale = page.locator('svg[aria-label^="Running pace scale"]');
+  await expect(scale.locator("text", { hasText: "Hinds" }).first()).toBeVisible(
+    { timeout: 15_000 },
+  );
+  const words = await scale.evaluate((svg) =>
+    [...svg.querySelectorAll("[data-mark]")].map((mark) =>
+      [...mark.querySelectorAll("text")]
+        .map((text) => text.textContent ?? "")
+        .join(" "),
+    ),
+  );
+  const bands = words.flatMap((label) =>
+    [...label.matchAll(/(\d+):(\d\d) to (\d+):(\d\d) \/(km|mi)/g)].map(
+      (found) => ({
+        label,
+        first: Number(found[1]) * 60 + Number(found[2]),
+        second: Number(found[3]) * 60 + Number(found[4]),
+      }),
+    ),
+  );
+  // His paces hold a band, and it is written per km and per mile.
+  expect(bands.length).toBeGreaterThanOrEqual(2);
+  expect(bands.filter((band) => band.first >= band.second)).toEqual([]);
+});
+
+// On his iPhone "km/h" sat a line below "min/km" and "min/mile".
+test("the Pace scale's three column titles share one line, each over its numbers", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/fitness?tab=calculators&open=scale");
+  const scale = page.locator('svg[aria-label^="Running pace scale"]');
+  await expect(scale.getByText("Easy pace").first()).toBeVisible({
+    timeout: 15_000,
+  });
+  const titles = await scale.evaluate((svg) => {
+    const letters = (text: SVGTextElement) => {
+      const box = text.getBBox();
+      const m = text.getScreenCTM() ?? new DOMMatrix();
+      return {
+        left: m.a * box.x + m.e,
+        right: m.a * (box.x + box.width) + m.e,
+        bottom: m.d * (box.y + box.height) + m.f,
+      };
+    };
+    const texts = [...svg.querySelectorAll<SVGTextElement>("text")];
+    return ["km/h", "min/km", "min/mile"].map((unit) => {
+      const title = texts.find(
+        (text) => !text.dataset.tick && text.textContent === unit,
+      );
+      const numbers = texts
+        .filter((text) => text.dataset.tick === unit)
+        .map(letters);
+      const box = title ? letters(title) : null;
+      return {
+        unit,
+        ...box,
+        // The share of the column's numbers the title stands over.
+        overNumbers:
+          box === null
+            ? 0
+            : numbers.filter(
+                (n) =>
+                  Math.min(n.right, box.right) > Math.max(n.left, box.left),
+              ).length / numbers.length,
+      };
+    });
+  });
+  expect(titles.map((title) => title.overNumbers)).toEqual([1, 1, 1]);
+  const bottoms = titles.map((title) => title.bottom ?? 0);
+  expect(Math.max(...bottoms) - Math.min(...bottoms)).toBeLessThanOrEqual(0.5);
+  // Left to right, with room between them.
+  for (let i = 1; i < titles.length; i++) {
+    expect(
+      (titles[i].left ?? 0) - (titles[i - 1].right ?? 0),
+      `${titles[i - 1].unit} | ${titles[i].unit}`,
+    ).toBeGreaterThanOrEqual(4);
+  }
+});
+
+// His iPhone 17 Pro turned sideways is 852 by 393. iPhone Mirroring cannot
+// turn the phone, so this width is proven here.
+test("the Pace scale fits a phone turned sideways, 852 px wide", async ({
+  page,
+}) => {
+  await elevenOwnMarks(page);
+  await page.setViewportSize({ width: 852, height: 393 });
+  await page.goto("/fitness?tab=calculators&open=scale");
+  const scale = page.locator('svg[aria-label^="Running pace scale"]');
+  await expect(scale.locator("text", { hasText: "Hinds" }).first()).toBeVisible(
+    { timeout: 15_000 },
+  );
+  expect(await scaleGeometry(scale)).toEqual({
+    railsInView: 2,
+    ticksInView: { "min/km": 12, "km/h": 12, "min/mile": 13 },
+    wordsPastTheEdge: [],
+    smallestTextPx: 11,
+    overlaps: [],
+    scrollsSideways: [],
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  // The date at the end of a label is never split across two lines.
+  const lines = await scale.evaluate((svg) =>
+    [...svg.querySelectorAll("[data-mark] text")].map(
+      (text) => text.textContent ?? "",
+    ),
+  );
+  expect(lines.filter((line) => /^\d{1,2}, \d{4}$|^\d{4}$/.test(line))).toEqual(
+    [],
+  );
+});
+
+// The rail is where a finger reads an exact speed. On a phone it sits 44 px
+// from the left edge of the drawing, so the value has to open inside it.
+test("a finger on the Pace scale's rail reads the speed and both paces", async ({
+  page,
+  browser,
+}, info) => {
+  const phone = await browser.newContext({
+    baseURL: info.project.use.baseURL,
+    storageState: await page.context().storageState(),
+    viewport: { width: 393, height: 852 },
+    hasTouch: true,
+  });
+  const touched = await phone.newPage();
+  await touched.goto("/fitness?tab=calculators&open=scale");
+  const scale = touched.locator('svg[aria-label^="Running pace scale"]');
+  const tick = scale.locator('[data-tick="min/km"]', { hasText: /^5:00$/ });
+  await tick.scrollIntoViewIfNeeded({ timeout: 15_000 });
+  const at = await scale.evaluate((svg) => {
+    const box = (el: Element | null) => el?.getBoundingClientRect();
+    const rail = box(svg.querySelector("[data-rail]"));
+    const tick = box(
+      [...svg.querySelectorAll('[data-tick="min/km"]')].find(
+        (el) => el.textContent === "5:00",
+      ) ?? null,
+    );
+    if (!rail || !tick) return null;
+    return { x: rail.left + rail.width / 2, y: tick.top + tick.height / 2 };
+  });
+  expect(at).not.toBeNull();
+  if (!at) return;
+  await touched.touchscreen.tap(at.x, at.y);
+  const readout = touched.getByTestId("hover-readout");
+  // 5:00 a kilometer is 12 km/h, 7.5 mph, and 8:03 a mile.
+  await expect(readout).toContainText("12 km/h (7.5 mph)");
+  await expect(readout).toContainText("5:00 /km · 8:03 /mi");
+  const inside = await scale.evaluate((svg) => {
+    const frame = svg.getBoundingClientRect();
+    const box = svg
+      .querySelector('[data-testid="hover-readout"] rect')
+      ?.getBoundingClientRect();
+    return (
+      box !== undefined &&
+      box.left >= frame.left &&
+      box.right <= frame.right &&
+      box.top >= frame.top &&
+      box.bottom <= frame.bottom
+    );
+  });
+  expect(inside).toBe(true);
+  await phone.close();
+});
+
+// Neb, 2026-12-31: "I don't want to maintain two images." A chart is one
+// drawing on every device.
+test("the Pace scale draws the same marks in the same order on a phone and on a desktop", async ({
+  page,
+}) => {
+  await elevenOwnMarks(page);
+  const drawn = [];
+  for (const viewport of [
+    { width: 393, height: 852 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/fitness?tab=calculators&open=scale");
+    const scale = page.locator('svg[aria-label^="Running pace scale"]');
+    await expect(
+      scale.locator("text", { hasText: "Lactate" }).first(),
+    ).toBeVisible({ timeout: 15_000 });
+    const found = await drawnMarks(scale);
+    // Three road speeds, nine records, the treadmill, and eleven of his own.
+    expect(found.marks).toHaveLength(24);
+    expect(found.ticks).toHaveLength(37);
+    const tops = found.marks.map((mark) => mark.top);
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+    const geometry = await scaleGeometry(scale);
+    expect(geometry.wordsPastTheEdge).toEqual([]);
+    expect(geometry.overlaps).toEqual([]);
+    expect(geometry.smallestTextPx).toBe(11);
+    drawn.push({
+      marks: found.marks.map(({ kind, title, words }) => ({
+        kind,
+        title,
+        words,
+      })),
+      ticks: found.ticks,
+    });
+  }
+  expect(drawn[0]).toEqual(drawn[1]);
 });
 
 // On 2026-12-31 the live page drew the scale's words white on the light page.
@@ -1959,8 +2567,9 @@ test("the pace calculator compares a what-if race with now and resets", async ({
 });
 
 test("a long race name stays inside the pace scale", async ({ page }) => {
-  // On 14 Dec 2026 a race name 41 characters long ran past the scale's left
-  // edge. The scale now widens its frame to hold every label.
+  // On 14 Dec 2026 a race name 41 characters long ran past the scale's
+  // edge. A label now wraps inside its column, so the name is read from
+  // the mark and may span several lines.
   const name = `Riverside loop certified course e2e ${Date.now()}`;
   const day = new Date().toISOString().slice(0, 10);
   await page.goto("/fitness?tab=calculators");
@@ -1978,9 +2587,13 @@ test("a long race name stays inside the pace scale", async ({ page }) => {
   try {
     await page.goto("/fitness?tab=calculators&open=scale");
     const scale = page.locator('svg[aria-label^="Running pace scale"]');
-    await expect(scale.locator("text", { hasText: name })).toBeVisible({
+    const mark = scale.locator(`[data-mark="own"][data-title^="${name}"]`);
+    await expect(mark.locator("text").first()).toBeVisible({
       timeout: 15_000,
     });
+    expect((await mark.locator("text").allTextContents()).join(" ")).toContain(
+      name,
+    );
     const outside = await scale.evaluate((svg) => {
       const box = (svg as SVGSVGElement).viewBox.baseVal;
       return [...svg.querySelectorAll("text")]
