@@ -7,10 +7,10 @@
  * in the HTML: 97% of the guide's words sit inside collapsed sections, and a
  * byte saving that hides them from search is a loss.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import licences from "../components/third-party-images.json";
-import { render } from "../entry-server";
 import { headFor, pagePreconnects } from "../site/meta";
+import { renderOnce } from "../test/renderedPages";
 
 /**
  * The words a crawler reads in a page: markup, inline styles and scripts
@@ -56,9 +56,18 @@ const hostOf = (src: string | undefined) =>
 const attr = (tag: string, name: string) =>
   tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 
+// Both guides are rendered once, as this file loads. renderOnce says why.
+//
+// The footer prints the current year. The committed word counts hold 2026,
+// and both word count tests failed from 1 January 2027. The clock is held in
+// 2026 for the two renders.
+vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 6, 1) });
+const page = await renderOnce(["/transition", "/technical"]);
+vi.useRealTimers();
+
 describe("the transition guide as first delivered", () => {
   it("embeds no document viewer or video until a section opens", async () => {
-    const html = await render("/transition");
+    const html = await page("/transition");
 
     expect(html.match(/<iframe\b/g) ?? []).toEqual([]);
     expect(html).not.toContain("embedded=true");
@@ -66,7 +75,7 @@ describe("the transition guide as first delivered", () => {
   });
 
   it("links every closed document instead, so a crawler still finds it", async () => {
-    const html = await render("/transition");
+    const html = await page("/transition");
 
     expect(html).toContain(
       'href="https://docs.google.com/viewer?url=https://raw.githubusercontent.com/neb-abera/transition/main/csp/CSP%20Checklist%2023%20MAR.pdf"',
@@ -77,7 +86,7 @@ describe("the transition guide as first delivered", () => {
   });
 
   it("sizes every third-party image so nothing shifts when it lands", async () => {
-    const html = await render("/transition");
+    const html = await page("/transition");
     const external = imgTags(html).filter((tag) =>
       /^https:\/\//.test(attr(tag, "src") ?? ""),
     );
@@ -91,13 +100,13 @@ describe("the transition guide as first delivered", () => {
   });
 
   it("fetches no image through an affiliate tracking redirect", async () => {
-    const html = await render("/transition");
+    const html = await page("/transition");
 
     expect(html).not.toContain("lduhtrp.net");
   });
 
   it("preconnects to exactly the hosts its images come from", async () => {
-    const html = await render("/transition");
+    const html = await page("/transition");
     const hosts = new Set(
       imgTags(html)
         .map((tag) => attr(tag, "src") ?? "")
@@ -120,14 +129,14 @@ describe("the technical guide as first delivered", () => {
   // Its opening video loaded on every visit, above every section, under the
   // title "test". It now mounts with a section of its own.
   it("embeds no video until its section opens", async () => {
-    const html = await render("/technical");
+    const html = await page("/technical");
 
     expect(html.match(/<iframe\b/g) ?? []).toEqual([]);
     expect(html).not.toContain("youtube.com/embed");
   });
 
   it("links the closed video by its own title, so a crawler still finds it", async () => {
-    const html = await render("/technical");
+    const html = await page("/technical");
 
     expect(html).toContain(
       'href="https://www.youtube.com/watch?v=ueXjGMrmn8k"',
@@ -141,7 +150,7 @@ describe("the transition guide's mentoring advice", () => {
   // Veterati, the mentoring service the guide quotes, shut down in August
   // 2024. American Corporate Partners does the same job for free.
   it("links a mentoring service that still operates", async () => {
-    const html = await render("/transition");
+    const html = await page("/transition");
 
     expect(html).toContain('href="https://www.acp-usa.org/"');
   });
@@ -152,7 +161,7 @@ describe("the transition guide's third-party images", () => {
   // offers, have a license record: the owner, the owner's terms, the date
   // they were read, and whether they allow a copy here.
   const external = async () => {
-    const html = await render("/transition");
+    const html = await page("/transition");
     return imgTags(html).flatMap((tag) => [
       ...[attr(tag, "src") ?? ""].filter((src) => src.startsWith("https://")),
       ...(attr(tag, "srcSet") ?? "")
@@ -186,7 +195,7 @@ describe("the transition guide's third-party images", () => {
   it("asks for the Hiring Our Heroes photo at its display size", async () => {
     // 1200 by 800 and 303 KB, shown at 438 CSS pixels at most. The owner
     // serves 300, 768 and 1024 pixel copies of the same file.
-    const html = await render("/transition");
+    const html = await page("/transition");
     const tag = imgTags(html).find(
       (t) => hostOf(attr(t, "src")) === "www.hiringourheroes.org",
     );
@@ -199,7 +208,7 @@ describe("the transition guide's third-party images", () => {
   it("draws the RecruitMilitary logo from the owner's smaller file", async () => {
     // rm_logo_new_large.png is 6167 by 2778 and 75 KB, shown at 400 pixels
     // at most. rm_logo_new_small.png is the same logo at 2047 by 481.
-    const html = await render("/transition");
+    const html = await page("/transition");
     const tag = imgTags(html).find(
       (t) => hostOf(attr(t, "src")) === "assets.recruitmilitary.com",
     );
@@ -217,21 +226,11 @@ describe("what a crawler reads", () => {
   // drops a word from the HTML shows up here as a line lost, which is the
   // measurement the design baseline asks for before anything is hidden.
   // Deliberate copy edits update the file with `vitest -u`.
-  //
-  // The footer prints the current year. The committed counts hold 2026, and
-  // both tests failed from 1 January 2027. The clock is held in 2026 here.
-  beforeAll(() => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 6, 1) });
-  });
-  afterAll(() => {
-    vi.useRealTimers();
-  });
-
   it.each([
     ["/transition", "transition"],
     ["/technical", "technical"],
   ])("%s keeps its words", async (route, name) => {
-    const html = await render(route);
+    const html = await page(route);
 
     await expect(wordCounts(html)).toMatchFileSnapshot(
       `./__snapshots__/${name}.words.txt`,
