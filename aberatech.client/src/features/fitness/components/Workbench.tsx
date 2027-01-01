@@ -38,11 +38,12 @@ import {
   formatKg,
   formatSeconds,
   monthsFromNow,
+  monthsWithDate,
   sameKg,
   weekText,
 } from "../core/format";
 import Background from "./Background";
-import ContourPlot from "./ContourPlot";
+import ContourPlot, { fieldNote } from "./ContourPlot";
 import FanChart from "./FanChart";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
@@ -65,6 +66,15 @@ export const UNKNOWNS: {
     hint: "lifting the target needs",
   },
 ];
+
+/**
+ * The name the page shows for a factor, which is the one its menus use. The
+ * list above is the only place a name is written. Compliance has no menu
+ * entry and no axis, and reads as its own name.
+ */
+export function factorLabel(factor: FactorName): string {
+  return UNKNOWNS.find((u) => u.key === factor)?.label ?? factor;
+}
 
 /**
  * The two axes the contour draws, and what each box may offer. The factor
@@ -166,7 +176,7 @@ function show(factor: FactorName, spread: SpreadValue): string {
       case "Compliance":
         return `${Math.round(value * 100)}%`;
       case "Months":
-        return `${value.toFixed(1)} months (${monthsFromNow(value)})`;
+        return monthsWithDate(value);
       case "RaceMassKg":
         return formatKg(value);
       default:
@@ -260,6 +270,8 @@ export default function Workbench({
   ) => setStart((previous) => ({ ...previous, [key]: value }));
 
   const axes = plotAxes(unknown, across, down, currentMassKg !== null);
+  // The sentence over the field says what the field draws.
+  const note = fieldNote(surface);
   const plotAcross = axes.across;
   const plotDown = axes.down;
 
@@ -491,15 +503,14 @@ export default function Workbench({
             <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
               {/* The ramp mixes the theme's blue into the card, so a faster
                     cell is darker on a light card and brighter on a dark one. */}
-              {/* The line is named by no color. It takes the shade of the
-                    word "target", which differs between the two schemes. */}
-              {colorScheme === "light" ? "Darker" : "Brighter"} is faster. The
-              line is every combination that hits your target exactly. Click the
-              field to move both factors there.
+              {colorScheme === "light" ? "Darker" : "Brighter"} is faster.{" "}
+              {note && `${note} `}Click the field to move both factors there.
             </Typography>
             {surface && (
               <ContourPlot
                 surface={surface}
+                acrossLabel={factorLabel(surface.across)}
+                downLabel={factorLabel(surface.down)}
                 currentAcross={factorValue(plotAcross)}
                 currentDown={factorValue(plotDown)}
                 onPick={(a, d) => {

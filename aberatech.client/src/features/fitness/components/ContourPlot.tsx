@@ -2,23 +2,32 @@ import { useTheme } from "@mui/material/styles";
 import AccentWord from "../../../components/AccentWord";
 import HoverReadout from "../../../components/HoverReadout";
 import type { FactorName, SurfaceResult } from "../core/api";
-import { formatSeconds } from "../core/format";
+import { formatSeconds, monthsFromNow, monthsWithDate } from "../core/format";
 
 const WIDTH = 720;
 const HEIGHT = 320;
 const MARGIN = { top: 16, right: 108, bottom: 44, left: 66 };
 
+/**
+ * A factor's value beside an axis. The menu calls months "Date", so a tick
+ * is a month of a year.
+ */
 function axisLabel(factor: FactorName, value: number): string {
   switch (factor) {
     case "Compliance":
       return `${Math.round(value * 100)}%`;
     case "Months":
-      return `${value.toFixed(0)}mo`;
+      return monthsFromNow(value);
     case "RaceMassKg":
       return `${value.toFixed(0)} kg`;
     default:
       return `${value.toFixed(1)}h`;
   }
+}
+
+/** A factor's value in the box on the field. A date reads as the answer writes it. */
+function boxValue(factor: FactorName, value: number): string {
+  return factor === "Months" ? monthsWithDate(value) : axisLabel(factor, value);
 }
 
 /**
@@ -64,7 +73,13 @@ function isoline(
         });
       }
 
-      if (crossings.length >= 2) {
+      // A target that sits on one corner crosses both of its edges at that
+      // corner. That is a point, and it draws nothing.
+      const drawn =
+        crossings.length >= 2 &&
+        (Math.abs(crossings[0].x - crossings[1].x) > 1e-9 ||
+          Math.abs(crossings[0].y - crossings[1].y) > 1e-9);
+      if (drawn) {
         segments.push(
           `M${crossings[0].x.toFixed(1)} ${crossings[0].y.toFixed(1)}L${crossings[1].x.toFixed(1)} ${crossings[1].y.toFixed(1)}`,
         );
@@ -75,20 +90,104 @@ function isoline(
   return segments;
 }
 
+const asIs = (index: number) => index;
+
+/**
+ * Where the target sits against the field's race times. Only "line" draws the
+ * target's line and the word that names it.
+ *
+ * On 2026-12-31 the target was faster than every time on the field. The chart
+ * drew the word "target" and its time beside no line, and the sentence over it
+ * described a line.
+ */
+export function targetOnField(surface: SurfaceResult): {
+  target:
+    | "none"
+    | "line"
+    | "faster"
+    | "slower"
+    | "fastest"
+    | "slowest"
+    | "every";
+  fastest: number;
+  slowest: number;
+} {
+  const flat = surface.seconds.flat();
+  const fastest = Math.min(...flat);
+  const slowest = Math.max(...flat);
+  const goal = surface.targetSeconds;
+  if (goal === null || flat.length === 0) {
+    return { target: "none", fastest, slowest };
+  }
+  if (isoline(surface.seconds, goal, asIs, asIs).length > 0) {
+    return { target: "line", fastest, slowest };
+  }
+  if (goal < fastest) return { target: "faster", fastest, slowest };
+  if (goal > slowest) return { target: "slower", fastest, slowest };
+  // The target is one end of the field's times. It is reached at single
+  // points, and a point draws no line.
+  if (fastest === slowest) return { target: "every", fastest, slowest };
+  if (goal === fastest) return { target: "fastest", fastest, slowest };
+  if (goal === slowest) return { target: "slowest", fastest, slowest };
+  return { target: "none", fastest, slowest };
+}
+
+/**
+ * The sentence about the target, for the text over the field. It is empty
+ * when no target is set, which is the case when the race time is the answer.
+ */
+export function fieldNote(surface: SurfaceResult | null): string {
+  if (!surface || surface.targetSeconds === null) return "";
+  const { target, fastest, slowest } = targetOnField(surface);
+  const goal = formatSeconds(surface.targetSeconds);
+  const range = `Its times run from ${formatSeconds(fastest)} to ${formatSeconds(slowest)}.`;
+  // How many points of the field give the target exactly.
+  const points = surface.seconds
+    .flat()
+    .filter((seconds) => seconds === surface.targetSeconds).length;
+  switch (target) {
+    case "line":
+      // No color is named. The line takes the shade of the word "target",
+      // and that shade differs between the light and dark schemes.
+      return "The line is every combination that hits your target exactly.";
+    // A time that reads the same as the target is under a second from it. The
+    // range would then show the target's own time, so the gap is said.
+    case "faster":
+      return `No combination on this field reaches your target of ${goal}. ${formatSeconds(fastest) === goal ? "Its fastest time is less than one second slower." : range}`;
+    case "slower":
+      return `Every combination on this field beats your target of ${goal}. ${formatSeconds(slowest) === goal ? "Its slowest time is less than one second faster." : range}`;
+    case "fastest":
+      return `Your target of ${goal} is the fastest time on this field. ${points === 1 ? "One combination reaches" : `${points} separate combinations reach`} it, and a single point draws no line.`;
+    case "slowest":
+      return `Your target of ${goal} is the slowest time on this field. ${points === 1 ? "One combination gives" : `${points} separate combinations give`} it, and every other combination beats it.`;
+    case "every":
+      return `Every combination on this field gives your target of ${goal}.`;
+    default:
+      return "";
+  }
+}
+
 /**
  * Two factors swept at once, as a field of predicted race times, with the line
  * that hits the target drawn across it and the current scenario marked.
  *
  * Clicking anywhere on the field moves both factors there, which is what turns
  * a chart into a control.
+ *
+ * The two labels are the names the page shows for the factors. A screen reader
+ * and the hover box say those, and never the names in the code.
  */
 export default function ContourPlot({
   surface,
+  acrossLabel,
+  downLabel,
   currentAcross,
   currentDown,
   onPick,
 }: {
   surface: SurfaceResult;
+  acrossLabel: string;
+  downLabel: string;
   currentAcross: number;
   currentDown: number;
   onPick?: (across: number, down: number) => void;
@@ -189,6 +288,15 @@ export default function ContourPlot({
     onPick(currentAcross + move[0], currentDown + move[1]);
   };
 
+  // The word and the label follow the line. Neither is drawn without it.
+  const line =
+    surface.targetSeconds !== null && targetOnField(surface).target === "line"
+      ? isoline(seconds, surface.targetSeconds, x, y)
+      : [];
+
+  // Inside a sentence the names take no capital.
+  const factors = `${acrossLabel.toLowerCase()} and ${downLabel.toLowerCase()}`;
+
   const ticks = [0, Math.floor((columns - 1) / 2), columns - 1];
   const downTicks = [0, Math.floor((rows - 1) / 2), rows - 1];
 
@@ -197,7 +305,7 @@ export default function ContourPlot({
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       width="100%"
       role="img"
-      aria-label={`Predicted race time over ${surface.across} and ${surface.down}, with the line that hits the target`}
+      aria-label={`Predicted race time over ${factors}${line.length > 0 ? ", with the line that hits the target" : ""}`}
       style={{ display: "block" }}
     >
       {seconds.map((row, rowIndex) =>
@@ -215,17 +323,16 @@ export default function ContourPlot({
         ),
       )}
 
-      {surface.targetSeconds !== null &&
-        isoline(seconds, surface.targetSeconds, x, y).map((segment) => (
-          <path
-            key={segment}
-            d={segment}
-            // The line takes the shade of the "target" word that names it.
-            stroke={palette.accentText.warning}
-            strokeWidth={2.5}
-            fill="none"
-          />
-        ))}
+      {line.map((segment) => (
+        <path
+          key={segment}
+          d={segment}
+          // The line takes the shade of the "target" word that names it.
+          stroke={palette.accentText.warning}
+          strokeWidth={2.5}
+          fill="none"
+        />
+      ))}
 
       <circle
         cx={acrossAt(currentAcross)}
@@ -277,7 +384,7 @@ export default function ContourPlot({
       >
         {formatSeconds(slowest)}
       </text>
-      {surface.targetSeconds !== null && (
+      {surface.targetSeconds !== null && line.length > 0 && (
         <AccentWord
           accent="warning"
           x={WIDTH - MARGIN.right + 10}
@@ -300,8 +407,8 @@ export default function ContourPlot({
             y: y(rowIndex),
             lines: [
               `race time ${formatSeconds(value)}`,
-              `${surface.across}: ${axisLabel(surface.across, acrossValues[columnIndex])}`,
-              `${surface.down}: ${axisLabel(surface.down, downValues[rowIndex])}`,
+              `${acrossLabel}: ${boxValue(surface.across, acrossValues[columnIndex])}`,
+              `${downLabel}: ${boxValue(surface.down, downValues[rowIndex])}`,
             ],
           })),
         )}
@@ -318,7 +425,7 @@ export default function ContourPlot({
       type="button"
       onClick={pick}
       onKeyDown={nudge}
-      aria-label={`Pick a combination of ${surface.across} and ${surface.down}. Arrow keys move both.`}
+      aria-label={`Pick a combination of ${factors}. Arrow keys move both.`}
       style={{
         display: "block",
         width: "100%",

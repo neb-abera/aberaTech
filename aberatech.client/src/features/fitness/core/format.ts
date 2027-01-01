@@ -61,6 +61,18 @@ export function monthsFromNow(months: number, from: Date = new Date()): string {
   return date.toLocaleDateString("en-US", { month: "short", year: "numeric" });
 }
 
+/**
+ * A count of months from now with the month it lands in, "6.0 months (Mar
+ * 2027)". The forecast's answer and the box on the Two at once field both
+ * write a date with it.
+ */
+export function monthsWithDate(
+  months: number,
+  from: Date = new Date(),
+): string {
+  return `${months.toFixed(1)} months (${monthsFromNow(months, from)})`;
+}
+
 const METRIC_LABELS: Record<string, string> = {
   "run-1.5mi": "1.5-mile run",
   "run-2mi": "2-mile run",
