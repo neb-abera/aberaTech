@@ -7,7 +7,7 @@ import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
-import { useTheme } from "@mui/material/styles";
+import { useColorScheme } from "@mui/material/styles";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -212,7 +212,9 @@ export default function Workbench({
 }) {
   const currentMassKg = summary.settings.currentWeightKg || null;
 
-  const theme = useTheme();
+  // The scheme on the page. The theme object in script holds the scheme the
+  // site opens in, whatever the visitor picked.
+  const { colorScheme } = useColorScheme();
   const unknown = inputs.unknown;
   // Nothing here is read off the log. A projection is of a plan, and the
   // plan starts when it starts.
@@ -501,7 +503,7 @@ export default function Workbench({
             <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
               {/* The ramp mixes the theme's blue into the card, so a faster
                     cell is darker on a light card and brighter on a dark one. */}
-              {theme.palette.mode === "dark" ? "Brighter" : "Darker"} is faster.{" "}
+              {colorScheme === "light" ? "Darker" : "Brighter"} is faster.{" "}
               {note && `${note} `}Click the field to move both factors there.
             </Typography>
             {surface && (

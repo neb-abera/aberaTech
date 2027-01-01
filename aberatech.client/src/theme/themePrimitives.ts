@@ -36,8 +36,27 @@ declare module "@mui/material/styles" {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface PaletteColor extends ColorRange {}
 
+  /**
+   * The shade of each accent that words are written in. An accent's main
+   * shade is for a line or a fill, and as small text it measures as low as
+   * 2.36 to 1. Each shade here is the one nearest main, on the same ramp,
+   * that is 5 to 1 or more on the page and 4.5 to 1 or more on a card.
+   * A line that a word names takes the word's shade.
+   */
+  interface AccentText {
+    primary: string;
+    success: string;
+    warning: string;
+    error: string;
+  }
+
   interface Palette {
     baseShadow: string;
+    accentText: AccentText;
+  }
+
+  interface PaletteOptions {
+    accentText?: AccentText;
   }
 }
 
@@ -315,6 +334,14 @@ export const colorSchemes = {
       grey: {
         ...gray,
       },
+      // Measured on the page and on a card: primary 5.05 and 4.79 to 1,
+      // success 5.30 and 5.04, warning 6.03 and 5.73, error 6.13 and 5.82.
+      accentText: {
+        primary: brand[500],
+        success: green[500],
+        warning: orange[600],
+        error: red[400],
+      },
       divider: alpha(gray[300], 0.4),
       background: {
         default: "hsl(0, 0%, 99%)",
@@ -371,6 +398,15 @@ export const colorSchemes = {
       },
       grey: {
         ...gray,
+      },
+      // Measured on the page and on a card: primary 5.97 and 5.64 to 1,
+      // success 8.33 and 7.87, warning 5.62 and 5.31, error 6.10 and 5.76.
+      // error.light, red[400], is 3.21 to 1 here.
+      accentText: {
+        primary: brand[600],
+        success: green[400],
+        warning: orange[500],
+        error: red[300],
       },
       divider: alpha(gray[700], 0.6),
       background: {
