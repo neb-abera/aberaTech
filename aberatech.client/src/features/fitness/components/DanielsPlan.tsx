@@ -52,6 +52,7 @@ import {
   speedName,
   stepIncline,
   stepLabel,
+  stepText,
   treadmillSpeeds,
   weekFor,
 } from "../core/runPlan";
@@ -868,12 +869,15 @@ const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
  * numbers until they are rewritten there.
  */
 function calendarLag(behind: CalendarLag, vdot: string | number): string {
-  if (behind.runs === 0)
+  const { was, gives } = behind;
+  if (!was || !gives)
     return `The calendar's paces match your VDOT today, ${vdot}.`;
-  const was = behind.was && speedLabel(behind.was);
-  const has = was ? `Easy at ${was}` : "older paces";
-  return `The calendar still has ${has} on ${count(behind.runs, "run")} from today on. Your VDOT today, ${vdot}, gives Easy ${speedLabel(behind.now)}. This page shows the new speeds. Your watch shows the calendar's.`;
+  return `The calendar still has ${atSpeed(was)} on ${count(behind.runs, "run")} from today on. Your VDOT today, ${vdot}, gives ${atSpeed(gives)}. This page shows the new numbers. Your watch shows the calendar's.`;
 }
+
+/** "Easy at 9.0 to 8.0 km/h", or "Run 400 in 111 s at 12.5 km/h". */
+const atSpeed = (step: PlannedStep) =>
+  `${step.zone === "E" ? "Easy" : stepText(step)} at ${speedLabel(step)}`;
 
 function Details({
   weeks,
@@ -909,8 +913,9 @@ function Details({
   const grade = summary.settings.treadmillGradePercent ?? DEFAULT_GRADE_PERCENT;
   const factor = Number((1 + (COST_RATIO * grade) / 100).toFixed(3));
   const easyBand = bandRow(paceRows(summary), "E");
+  // The road speed the server's distance estimate counts an Easy step at.
   const middle = easyBand
-    ? Math.round((easyBand.fastSecPerKm + easyBand.slowSecPerKm) / 2)
+    ? (3600 / easyBand.fastSecPerKm + 3600 / easyBand.slowSecPerKm) / 2
     : null;
   // The paces of the runs still to come. A finished plan lists what it held.
   const ahead = runsFrom(runs, today);
@@ -1051,9 +1056,10 @@ function Details({
             repetition ends on its time.
           </li>
           <li>
-            Distance is an estimate: each step's time at the middle of its pace.
+            Distance is an estimate: each step's time at the speed halfway
+            between the two ends of its pace.
             {middle !== null &&
-              ` 60 minutes at ${minutes(middle)} per km is about ${Math.round(3600 / middle)} km.`}
+              ` For Easy that is ${middle.toFixed(1)} km/h on the road, so 60 minutes is about ${Math.round(middle)} km.`}
           </li>
         </Typography>
         <Typography component="ul" variant="body2" sx={{ pl: 2.5, mt: 1 }}>

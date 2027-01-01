@@ -147,10 +147,15 @@ public sealed class PlanSpeedsTests
         Assert.Equal(
             [table["E"].GetProperty("kmhLow").GetDouble(), table["E"].GetProperty("kmhHigh").GetDouble()],
             Speeds(behind.GetProperty("now")));
+        Assert.Equal(Speeds(behind.GetProperty("now")), Speeds(behind.GetProperty("gives")));
+        Assert.Equal("Easy, incline 1", behind.GetProperty("gives").GetProperty("text").GetString());
     }
 
-    [Fact]
-    public async Task A_calendar_written_at_todays_vdot_has_no_run_behind()
+    /// <summary>
+    /// A calendar of one run, written from the pace table itself. Its 400
+    /// takes the table's seconds plus the seconds given.
+    /// </summary>
+    private static async Task<(string Calendar, int Seconds)> WrittenFromTheTableAsync(int secondsOff)
     {
         Dictionary<string, JsonElement> table;
         using (var first = await AppAsync(Stale))
@@ -175,9 +180,16 @@ public sealed class PlanSpeedsTests
         var description =
             $"- Easy, incline 1, {Kmh(easy, "kmhLow")}-{Kmh(easy, "kmhHigh")} km/h 30m {Clock(easy, "fastSecPerKm")}-{Clock(easy, "slowSecPerKm")}/km Pace"
             + "\\n\\nReps 4x\\n"
-            + $"- Run 400 in {seconds} s, incline 1, {Kmh(repetition, "kmhLow")} km/h 400mtr {Clock(repetition, "fastSecPerKm")}-{Clock(repetition, "slowSecPerKm")}/km Pace press lap intensity=interval";
-        var current =
-            $$"""[{"id":9,"start_date_local":"2026-06-16T07:00:00","type":"Run","category":"WORKOUT","name":"Q2 R 40 min (6 km)","description":"{{description}}"}]""";
+            + $"- Run 400 in {seconds + secondsOff} s, incline 1, {Kmh(repetition, "kmhLow")} km/h 400mtr {Clock(repetition, "fastSecPerKm")}-{Clock(repetition, "slowSecPerKm")}/km Pace press lap intensity=interval";
+        return (
+            $$"""[{"id":9,"start_date_local":"2026-06-16T07:00:00","type":"Run","category":"WORKOUT","name":"Q2 R 40 min (6 km)","description":"{{description}}"}]""",
+            seconds);
+    }
+
+    [Fact]
+    public async Task A_calendar_written_at_todays_vdot_has_no_run_behind()
+    {
+        var (current, _) = await WrittenFromTheTableAsync(0);
 
         using var app = await AppAsync(current);
         using var client = app.Factory.CreateClient();
@@ -185,6 +197,24 @@ public sealed class PlanSpeedsTests
 
         Assert.Equal(0, plan.RootElement.GetProperty("behind").GetProperty("runs").GetInt32());
         Assert.Equal(JsonValueKind.Null, plan.RootElement.GetProperty("behind").GetProperty("was").ValueKind);
+        Assert.Equal(JsonValueKind.Null, plan.RootElement.GetProperty("behind").GetProperty("gives").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_repetition_time_one_second_off_is_named_with_the_time_the_table_gives()
+    {
+        var (calendar, seconds) = await WrittenFromTheTableAsync(1);
+
+        using var app = await AppAsync(calendar);
+        using var client = app.Factory.CreateClient();
+        using var plan = JsonDocument.Parse(await client.GetStringAsync("/api/fitness/plan"));
+        var behind = plan.RootElement.GetProperty("behind");
+
+        // No Easy step differs, so the step named is the repetition.
+        Assert.Equal(1, behind.GetProperty("runs").GetInt32());
+        Assert.Equal($"Run 400 in {seconds + 1} s, incline 1", behind.GetProperty("was").GetProperty("text").GetString());
+        Assert.Equal($"Run 400 in {seconds} s, incline 1", behind.GetProperty("gives").GetProperty("text").GetString());
+        Assert.Equal("E", behind.GetProperty("now").GetProperty("zone").GetString());
     }
 
     [Fact]
@@ -197,15 +227,25 @@ public sealed class PlanSpeedsTests
         using var plan = JsonDocument.Parse(await client.GetStringAsync("/api/fitness/plan"));
         var runs = plan.RootElement.GetProperty("runs").EnumerateArray().ToDictionary(r => r.GetProperty("date").GetString()!);
 
-        // 30 minutes at the middle of Easy, then 6 strides and walks of 80 s
-        // at the slow end of Easy.
+        // 30 minutes at the speed halfway between the two ends of Easy, then
+        // 6 strides and walks of 80 s at the slow end of Easy.
         var fast = easy.GetProperty("fastSecPerKm").GetDouble();
         var slow = easy.GetProperty("slowSecPerKm").GetDouble();
-        var expected = Math.Round(1800 / ((fast + slow) / 2) + 6 * 80 / slow, 1, MidpointRounding.AwayFromZero);
+        var expected = Math.Round(1800 * (1 / fast + 1 / slow) / 2 + 6 * 80 / slow, 1, MidpointRounding.AwayFromZero);
         Assert.Equal(expected, runs["2026-06-15"].GetProperty("kilometers").GetDouble());
         Assert.NotEqual(5.9, expected);
         Assert.Equal(38, runs["2026-06-15"].GetProperty("minutes").GetInt32());
         Assert.Equal(7.5, runs["2026-06-14"].GetProperty("kilometers").GetDouble());
+
+        // The 50 minute long run, read as of its own day. Halfway between the
+        // two speeds is farther than halfway between the two paces.
+        using var dayBefore = JsonDocument.Parse(await client.GetStringAsync("/api/fitness/plan?today=2026-06-14"));
+        var longRun = dayBefore.RootElement.GetProperty("runs").EnumerateArray()
+            .Single(r => r.GetProperty("date").GetString() == "2026-06-14");
+        var bySpeed = Math.Round(3000 * (1 / fast + 1 / slow) / 2, 1, MidpointRounding.AwayFromZero);
+        var byPace = Math.Round(3000 / ((fast + slow) / 2), 1, MidpointRounding.AwayFromZero);
+        Assert.NotEqual(byPace, bySpeed);
+        Assert.Equal(bySpeed, longRun.GetProperty("kilometers").GetDouble());
     }
 
     [Fact]

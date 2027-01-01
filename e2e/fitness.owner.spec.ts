@@ -1588,7 +1588,7 @@ test("the week's speeds and the pace table come from one VDOT, before and after 
     await plan.getByRole("button", { name: "Paces on the calendar" }).click();
     await expect(plan).toContainText(
       new RegExp(
-        `The calendar still has Easy at 9\\.0 to 8\\.0 km/h on 2[012] runs from today on\\. Your VDOT today, \\d+\\.\\d, gives Easy ${after.speed.replaceAll(".", "\\.")} km/h\\.`,
+        `The calendar still has Easy at 9\\.0 to 8\\.0 km/h on 2[012] runs from today on\\. Your VDOT today, \\d+\\.\\d, gives Easy at ${after.speed.replaceAll(".", "\\.")} km/h\\.`,
       ),
     );
     await expect(

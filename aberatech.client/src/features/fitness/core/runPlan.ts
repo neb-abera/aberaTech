@@ -20,9 +20,14 @@ export interface CalendarLag {
   runs: number;
   /** Steps from today on whose name this site does not know. */
   unknownSteps: number;
-  /** An Easy step as the calendar has it, when a run is behind. */
+  /**
+   * One step as the calendar has it, when a run is behind: an Easy step when
+   * one differs, and otherwise the first step that differs.
+   */
   was: PlannedStep | null;
-  /** The same step at the VDOT today. */
+  /** That step at the VDOT today. */
+  gives: PlannedStep | null;
+  /** An Easy step at the VDOT today. */
   now: PlannedStep;
 }
 
@@ -214,7 +219,7 @@ export function stepIncline(step: PlannedStep): number | null {
 }
 
 /** A step's words without its incline: "Easy", or "Run 200 in 54 s". */
-const stepText = (step: PlannedStep) => step.text.replace(INCLINE, "");
+export const stepText = (step: PlannedStep) => step.text.replace(INCLINE, "");
 
 /**
  * The one incline every treadmill speed in the plan is for. Null when a

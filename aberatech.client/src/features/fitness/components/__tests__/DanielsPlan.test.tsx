@@ -467,7 +467,7 @@ describe("DanielsPlan", () => {
     }).parentElement?.parentElement;
     for (const words of [
       "5:40 per km is 340 seconds: 3,600 ÷ 340 ÷ 1.045 = 10.1 km/h",
-      "60 minutes at 6:10 per km is about 10 km",
+      "each step's time at the speed halfway between the two ends of its pace. For Easy that is 9.8 km/h on the road, so 60 minutes is about 10 km.",
       "Q1, Q2, and Q3",
       "an E run of at least 30 minutes",
       "may be no running",
@@ -492,18 +492,45 @@ describe("DanielsPlan", () => {
   it("says how many runs the calendar is behind, with both Easy speeds", () => {
     on("2026-06-09", {
       ...ready,
-      behind: lag({ runs: 4, was: easyStep(0, "Easy"), now: fasterEasy }),
+      behind: lag({
+        runs: 4,
+        was: easyStep(0, "Long, easy, incline 1"),
+        gives: fasterEasy,
+        now: fasterEasy,
+      }),
     });
     expect(lagWords()).toContain(
-      "The calendar still has Easy at 9.0 to 8.0 km/h on 4 runs from today on. Your VDOT today, 45, gives Easy 9.7 to 8.4 km/h. This page shows the new speeds. Your watch shows the calendar's.",
+      "The calendar still has Easy at 9.0 to 8.0 km/h on 4 runs from today on. Your VDOT today, 45, gives Easy at 9.7 to 8.4 km/h. This page shows the new numbers. Your watch shows the calendar's.",
     );
     cleanup();
 
     on("2026-06-09", {
       ...ready,
-      behind: lag({ runs: 1, was: easyStep(0, "Easy"), now: fasterEasy }),
+      behind: lag({
+        runs: 1,
+        was: easyStep(0, "Easy"),
+        gives: fasterEasy,
+        now: fasterEasy,
+      }),
     });
     expect(lagWords()).toContain("on 1 run from today on.");
+  });
+
+  it("names a repetition when its time alone is behind", () => {
+    const repetition = (seconds: number) => ({
+      ...easyStep(0, `Run 400 in ${seconds} s, incline 1`),
+      meters: 400,
+      kmhLow: 12,
+      kmhHigh: 12,
+      zone: "R",
+    });
+    on("2026-06-09", {
+      ...ready,
+      behind: lag({ runs: 3, was: repetition(121), gives: repetition(120) }),
+    });
+    expect(lagWords()).toContain(
+      "The calendar still has Run 400 in 121 s at 12.0 km/h on 3 runs from today on. Your VDOT today, 45, gives Run 400 in 120 s at 12.0 km/h. This page shows the new numbers. Your watch shows the calendar's.",
+    );
   });
 
   it("counts the steps it does not know, and says nothing with none", () => {

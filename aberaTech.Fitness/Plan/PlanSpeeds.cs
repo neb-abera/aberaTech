@@ -3,9 +3,13 @@ namespace aberaTech.Fitness.Plan;
 /// <summary>How far the calendar's own numbers are behind the VDOT today.</summary>
 /// <param name="Runs">Runs dated today or later with a lettered step the calendar has at other numbers.</param>
 /// <param name="UnknownSteps">Steps dated today or later whose name this site does not know.</param>
-/// <param name="Was">An Easy step as the calendar has it, when a run is behind.</param>
-/// <param name="Now">The same step at the VDOT today.</param>
-public sealed record CalendarLag(int Runs, int UnknownSteps, PlannedStep? Was, PlannedStep Now);
+/// <param name="Was">
+/// One step as the calendar has it, when a run is behind. It is an Easy step
+/// when one differs, and otherwise the first step that differs.
+/// </param>
+/// <param name="Gives">That step at the VDOT today.</param>
+/// <param name="Now">An Easy step at the VDOT today.</param>
+public sealed record CalendarLag(int Runs, int UnknownSteps, PlannedStep? Was, PlannedStep? Gives, PlannedStep Now);
 
 /// <summary>The plan as the site prints it, and how far the calendar is behind it.</summary>
 public sealed record PlanOfToday(IReadOnlyList<PlannedRun> Runs, CalendarLag Behind);
@@ -33,7 +37,7 @@ public static class PlanSpeeds
 
         var behind = 0;
         var unknown = 0;
-        PlannedStep? was = null;
+        (PlannedStep Was, PlannedStep Gives)? named = null;
         var printed = new List<PlannedRun>(runs.Count);
 
         foreach (var run in runs)
@@ -54,7 +58,7 @@ public static class PlanSpeeds
                 if (now != read)
                 {
                     late = true;
-                    if (name.Zone == "E") was ??= read;
+                    if (named is null || (name.Zone == "E" && named.Value.Was.Zone != "E")) named = (read, now);
                 }
 
                 return now;
@@ -75,7 +79,7 @@ public static class PlanSpeeds
         var easyNow = Step(
             new PlannedStep("Easy", null, null, null, null, null, null, null, "E"),
             new StepName(StepKind.Paced, "Easy", "E"), easy, gradePercent);
-        return new PlanOfToday(printed, new CalendarLag(behind, unknown, behind > 0 ? was : null, easyNow));
+        return new PlanOfToday(printed, new CalendarLag(behind, unknown, named?.Was, named?.Gives, easyNow));
     }
 
     /// <summary>
@@ -109,8 +113,9 @@ public static class PlanSpeeds
 
     /// <summary>
     /// A run's distance, as an estimate. A step set by meters counts its
-    /// meters. A step set by time counts the middle of its pace. A stride or
-    /// a walk has no pace and counts at the slow end of Easy.
+    /// meters. A step set by time counts the speed halfway between the two
+    /// ends of its pace, as the calendar's own estimate does. A stride or a
+    /// walk has no pace and counts at the slow end of Easy.
     /// </summary>
     private static double? Kilometers(IReadOnlyList<PlannedSet> sets, PaceTarget easy)
     {
@@ -123,7 +128,9 @@ public static class PlanSpeeds
         if (step.Meters is { } meters) return meters;
         if (step.Seconds is not { } seconds) return 0;
 
-        var pace = step is { PaceFast: { } fast, PaceSlow: { } slow } ? (fast + slow) / 2.0 : easy.PaceSlow;
-        return seconds * 1000.0 / pace;
+        var metersPerSecond = step is { PaceFast: { } fast, PaceSlow: { } slow }
+            ? (1000.0 / fast + 1000.0 / slow) / 2
+            : 1000.0 / easy.PaceSlow;
+        return seconds * metersPerSecond;
     }
 }

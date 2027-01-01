@@ -66,8 +66,10 @@ sourced predictions out.
   come from. `StepNames` maps a step's name to its letter. A step whose name
   it does not know keeps the calendar's numbers and is marked `unknown`. A
   run before today keeps the calendar's text. `behind` counts the runs the
-  calendar still holds at older numbers. `?today=yyyy-MM-dd` is the reader's
-  day, taken when it is within 1 day of the server's UTC date. In
+  calendar still holds at older numbers. It names one step that differs, as
+  the calendar has it (`was`) and as the VDOT gives it (`gives`).
+  `?today=yyyy-MM-dd` is the reader's day, taken when it is within 1 day of
+  the server's UTC date. In
   Development with no key, `IntervalsIcu:Fake` serves a made-up calendar
   (`FakeIntervalsIcu`).
 - **Reads the pack**: a ruck's load is parsed from the activity name

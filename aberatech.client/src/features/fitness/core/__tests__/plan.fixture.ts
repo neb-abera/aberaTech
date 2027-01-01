@@ -37,6 +37,7 @@ export const lag = (partial: Partial<CalendarLag> = {}): CalendarLag => ({
   runs: 0,
   unknownSteps: 0,
   was: null,
+  gives: null,
   now: easyStep(0, "Easy"),
   ...partial,
 });
