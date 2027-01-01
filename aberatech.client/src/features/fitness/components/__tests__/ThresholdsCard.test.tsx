@@ -230,4 +230,114 @@ describe("ThresholdsCard", () => {
       method: "DELETE",
     });
   });
+  it("logs a max heart rate with its date and its source", async () => {
+    const fetchMock = stubApi([carried]);
+    render(
+      <ThresholdsCard
+        settings={settings}
+        tests={[]}
+        suggestion={null}
+        onSaved={() => {}}
+      />,
+    );
+
+    // Until one is logged, the card says what it is for and assumes none.
+    const section = (
+      await screen.findByRole("heading", { name: "Max heart rate" })
+    ).parentElement as HTMLElement;
+    expect(section.textContent).toContain(
+      "Not logged. The Race paces table on the Calculators tab estimates each race's heart rate from it.",
+    );
+    expect(section.textContent).not.toContain("Assumed");
+
+    fireEvent.change(screen.getByLabelText("Max heart rate (bpm)"), {
+      target: { value: "190" },
+    });
+    fireEvent.change(screen.getByLabelText("Max heart rate date"), {
+      target: { value: "2026-05-12" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Log Max heart rate" }));
+    await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
+    expect(writes(fetchMock)[0].body).toEqual({
+      kind: "max-hr",
+      value: 190,
+      measuredOn: "2026-05-12",
+      source: "highest recorded",
+    });
+    await screen.findByText(
+      "Max heart rate 190 bpm from 2026-05-12 logged and in use.",
+    );
+
+    // A named max test is the other source.
+    fireEvent.change(screen.getByLabelText("Max heart rate (bpm)"), {
+      target: { value: "193" },
+    });
+    fireEvent.change(screen.getByLabelText("Max heart rate source"), {
+      target: { value: "max test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Log Max heart rate" }));
+    await waitFor(() => expect(writes(fetchMock)).toHaveLength(2));
+    expect(writes(fetchMock)[1].body).toMatchObject({
+      kind: "max-hr",
+      value: 193,
+      source: "max test",
+    });
+  });
+
+  it("shows a logged max with its source, and removes it by its own button", async () => {
+    const fetchMock = stubApi([
+      carried,
+      {
+        id: "m1",
+        kind: "max-hr",
+        value: 190,
+        measuredOn: "2026-05-12",
+        source: "highest recorded",
+        activityId: null,
+        current: true,
+      },
+    ]);
+    render(
+      <ThresholdsCard
+        settings={settings}
+        tests={[]}
+        suggestion={null}
+        onSaved={() => {}}
+      />,
+    );
+
+    const section = (
+      await screen.findByRole("heading", { name: "Max heart rate" })
+    ).parentElement as HTMLElement;
+    await waitFor(() =>
+      expect(section.textContent).toContain(
+        "In use: 190 bpm, highest recorded, on 2026-05-12.",
+      ),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Remove Max heart rate 190 bpm from 2026-05-12",
+      }),
+    );
+    await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
+    expect(writes(fetchMock)[0]).toMatchObject({
+      url: "/api/fitness/thresholds/m1",
+      method: "DELETE",
+    });
+  });
+
+  it("says each value is logged alone, whichever the others are", async () => {
+    stubApi([carried]);
+    render(
+      <ThresholdsCard
+        settings={settings}
+        tests={[]}
+        suggestion={null}
+        onSaved={() => {}}
+      />,
+    );
+    await screen.findByText(/Logging one never changes the others\./);
+    expect(screen.queryByText(/the other two/)).toBeNull();
+    screen.getByText(/highest your watch has recorded/);
+  });
 });

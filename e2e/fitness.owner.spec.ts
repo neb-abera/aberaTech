@@ -63,7 +63,7 @@ async function expectAsLoaded(page: Page, count: number) {
 
 for (const [tab, count] of [
   ["training", 6],
-  ["calculators", 5],
+  ["calculators", 6],
   ["data", 5],
 ] as const) {
   test(`every ${tab} section starts closed on a first visit and a refresh`, async ({
@@ -95,13 +95,13 @@ test("a link opens its section once, and a refresh or a return closes it", async
   });
   await expect(page).toHaveURL(/\/fitness\?tab=calculators$/);
   await page.reload();
-  await expectAsLoaded(page, 5);
+  await expectAsLoaded(page, 6);
 
   await scale.click();
   await expect(scale).toHaveAttribute("aria-expanded", "true");
   await page.goto("/projects");
   await page.goBack();
-  await expectAsLoaded(page, 5);
+  await expectAsLoaded(page, 6);
 });
 
 test("a Garmin export becomes an activity, and a wrong one can be removed", async ({
