@@ -69,11 +69,11 @@ public static class LoseItPlanImport
             return (null, "profile.csv has no Start Date.");
         }
 
-        // Lose It writes weights in the unit the account is set to. On
-        // 17 Dec 2026 the account changed to metric and the export read
-        // "Goal Weight,68.0388555" and "Plan,1 kg per week". Read as pounds,
-        // that set a 68 lb goal. The Plan row names the unit, and a Height
-        // over 100 is centimeters when there is no Plan row.
+        // Lose It writes weights in the unit the account is set to. A
+        // metric account's export reads "Goal Weight,71.6675945" and
+        // "Plan,1 kg per week". Read as pounds, that sets a 72 lb goal. The
+        // Plan row names the unit, and a Height over 100 is centimeters when
+        // there is no Plan row.
         var plan = profile.TryGetValue("Plan", out var planText) ? ParsePlan(planText) : null;
         var metric = plan?.Metric
                      ?? (profile.TryGetValue("Height", out var heightText)

@@ -39,7 +39,7 @@ public static class WithingsMeasures
     /// <summary>
     /// The attributions of a value someone typed instead of the scale measuring
     /// it: 2 typed by the user, 4 typed when the account was made ("Measure -
-    /// Getmeas", attrib). Neb's account began with a typed 79.38 kg.
+    /// Getmeas", attrib). An account begins with a weight typed at sign-up.
     /// </summary>
     public static readonly IReadOnlySet<int> TypedAttributions = new HashSet<int> { 2, 4 };
 
