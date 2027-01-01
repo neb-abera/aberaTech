@@ -797,10 +797,15 @@ export function Answer({
             {formatSeconds(predicted.low)} and {formatSeconds(predicted.high)}.
           </Typography>
         )}
-        <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1}
+          sx={{ mt: 1, alignItems: { xs: "flex-start", sm: "center" } }}
+        >
           <Button
             size="small"
             variant="outlined"
+            sx={{ flexShrink: 0 }}
             onClick={onLock}
             disabled={locked}
           >

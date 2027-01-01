@@ -32,7 +32,12 @@ export default function WeekSelect({
         const picked = options.find((o) => o.key === event.target.value);
         if (picked) onPick(picked);
       }}
-      sx={{ minWidth: 260 }}
+      // The longest option is wider than a phone's card, so it takes a second line.
+      sx={{
+        minWidth: 260,
+        "& .MuiInputBase-root": { height: "auto", minHeight: "2.25rem" },
+        "& .MuiSelect-select": { whiteSpace: "normal" },
+      }}
     >
       <MenuItem value="own" disabled>
         Your own week

@@ -584,6 +584,54 @@ describe("FitnessPanel", () => {
     expect(screen.getByRole("tab", { name: "Data" })).toBeTruthy();
   });
 
+  it("rereads the summary and the plan when the page is shown again", async () => {
+    // On 2027-01-01 a Training page left open in a second tab kept the old
+    // VDOT after a race was entered in the first. Only a save in the same
+    // tab asked the server again.
+    const calls = { summary: 0, plan: 0 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo) => {
+        const url = String(input);
+        if (url.endsWith("/me")) {
+          return Promise.resolve(
+            json({
+              configured: true,
+              signedIn: true,
+              hevyApi: false,
+              intervalsIcu: false,
+            }),
+          );
+        }
+        if (url.endsWith("/summary")) {
+          calls.summary += 1;
+          return Promise.resolve(json(emptySummary));
+        }
+        if (url.includes("/api/fitness/plan")) {
+          calls.plan += 1;
+          return Promise.resolve(json({ configured: false, runs: [] }));
+        }
+        return Promise.resolve(json({ activities: [], total: 0, limit: 50 }));
+      }),
+    );
+
+    mount("/fitness?tab=data");
+    await screen.findByRole("tab", { name: "Data" });
+    await waitFor(() => expect(calls).toEqual({ summary: 1, plan: 1 }));
+
+    // Hidden, it asks for nothing.
+    const state = vi
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    state.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await waitFor(() => expect(calls).toEqual({ summary: 2, plan: 2 }));
+    // The tabs never left the screen for it.
+    expect(screen.getByRole("tab", { name: "Data" })).toBeTruthy();
+  });
+
   it("opens the tab named in the address, so a reload comes back to it", async () => {
     vi.stubGlobal(
       "fetch",
