@@ -304,6 +304,15 @@ if (fitnessEnabled)
         });
         builder.Services.AddScoped<IntervalsIcuSync>();
     }
+    else if (intervalsIcuOptions.ReadsFake(builder.Environment.IsDevelopment()))
+    {
+        // `make up` and `make e2e`: the plan from a made-up calendar in
+        // memory (FakeIntervalsIcu.cs). No sync is registered, so nothing
+        // from it is stored. IntervalsIcuOptions.ReadsFake decides, and
+        // PlanSpeedsTests holds it to Development with no key.
+        builder.Services.AddHttpClient<IntervalsIcuClient>(client => client.BaseAddress = new Uri(IntervalsIcuClient.BaseAddress))
+            .ConfigurePrimaryHttpMessageHandler(() => new FakeIntervalsIcu());
+    }
 
     // The goals workbook: read from OneDrive when the app registration is
     // configured, from a file in development and the e2e suite, and the last
@@ -810,7 +819,9 @@ if (fitnessEnabled)
     // Same single-writer reasoning as the scheduling migration above.
     await app.PrepareAsync<FitnessDbContext>("fitness");
 
-    app.MapFitnessEndpoints(fitnessOptions, fitnessRequiresSignIn, intervalsIcuOptions, oneDriveOptions);
+    app.MapFitnessEndpoints(
+        fitnessOptions, fitnessRequiresSignIn, intervalsIcuOptions, oneDriveOptions,
+        intervalsIcuOptions.ReadsFake(app.Environment.IsDevelopment()));
 
     // The aberaTech app's fitness view, and the owner's Apple Health weigh-ins.
     if (adminOptions.IsConfigured)

@@ -54,7 +54,16 @@ function Part({
       <Stack
         direction={{ xs: "column", sm: "row" }}
         spacing={2}
-        sx={{ alignItems: { sm: "flex-start" }, flexWrap: "wrap", rowGap: 2 }}
+        // A column that wraps grows to its longest option, past the card.
+        sx={{
+          alignItems: { sm: "flex-start" },
+          flexWrap: { sm: "wrap" },
+          rowGap: 2,
+          "& > *": { maxWidth: "100%" },
+          // The theme's flex box turns off the select's own ellipsis, and a
+          // long option runs under the arrow.
+          "&&& .MuiSelect-select": { display: "block" },
+        }}
       >
         {children}
         <Button
@@ -304,7 +313,7 @@ export default function ProfileCard({
               label="Grade targets against"
               value={book}
               onChange={(event) => setBook(event.target.value)}
-              sx={{ minWidth: 220 }}
+              sx={{ minWidth: { sm: 220 } }}
             >
               <MenuItem value="unstated">
                 Unstated (open men's, most permissive)

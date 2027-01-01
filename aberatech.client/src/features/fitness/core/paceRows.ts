@@ -94,6 +94,21 @@ export function paceText(
   return ends.map((end) => format(end)).join(" to ");
 }
 
+/**
+ * A row's treadmill speed, faster end first: "10.1 to 8.6". A band's two
+ * speeds are the server's, the ones a planned step of that pace carries, so a
+ * list of paces and the plan's week print one number. The logged pace is no
+ * band, and `belt` converts it.
+ */
+export function speedText(
+  row: PaceRow,
+  belt: (secPerKm: number) => string,
+): string {
+  return row.kind === "lactate"
+    ? belt(row.secPerKm)
+    : `${row.kmhHigh.toFixed(1)} to ${row.kmhLow.toFixed(1)}`;
+}
+
 /** The band of one zone among the rows. */
 export function bandRow(rows: PaceRow[], zone: string): BandRow | undefined {
   const row = rows.find((r) => r.kind === "band" && r.zone === zone);

@@ -83,12 +83,20 @@ public sealed record FactorNoteDto(string Text, string? Source, string? SourceUr
 /// <summary>One line of a factor's table, and the work its number comes from.</summary>
 public sealed record FactorRowDto(string Label, string Expression, string Value, string? Source, string? SourceUrl);
 
+/// <summary>
+/// One row of the pace table, from <see cref="Plan.PlanTargets"/>. Paces are
+/// whole seconds per kilometer. Speeds are treadmill km/h at the incline on
+/// file, slowest first. Repetition carries the time of each repeat distance.
+/// </summary>
 public sealed record TrainingPaceDto(
     string Zone,
     string Name,
     string Purpose,
     double FastSecPerKm,
-    double SlowSecPerKm);
+    double SlowSecPerKm,
+    double KmhLow,
+    double KmhHigh,
+    IReadOnlyList<Plan.RepeatTime>? Repeats = null);
 
 /// <summary>One zone of a training week, and what the next hour there is worth.</summary>
 public sealed record ZoneHoursDto(string Zone, double Hours, double Strain, double MarginalVdotPerHour);

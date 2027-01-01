@@ -19,12 +19,18 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
-import type { Summary, TrainingPace } from "../core/api";
+import type { RepeatTime, Summary } from "../core/api";
 import { basisOf } from "../core/basis";
-import { formatPace } from "../core/format";
-import { bandRow, lactateRow, paceRows, paceText } from "../core/paceRows";
+import {
+  bandRow,
+  lactateRow,
+  paceRows,
+  paceText,
+  speedText,
+} from "../core/paceRows";
 import {
   addDays,
+  type CalendarLag,
   dayName,
   duration,
   hasSteps,
@@ -40,11 +46,13 @@ import {
   planWeeks,
   qualityOf,
   type RunPlan,
+  runsFrom,
   shortDay,
   speedLabel,
   speedName,
   stepIncline,
   stepLabel,
+  stepText,
   treadmillSpeeds,
   weekFor,
 } from "../core/runPlan";
@@ -98,6 +106,11 @@ function useToday(): string {
  * it is the road and track pace, unchanged. A quality session carries
  * Daniels' Q1 to Q3 label, and a day with no run gives his E day rule in
  * place of "rest" (Neb, 2026-12-30).
+ *
+ * A run dated today or later arrives with the speed, pace, and repetition
+ * time of his VDOT today, from the server function the pace table's rows come
+ * from. A run before today arrives as the calendar has it. This file converts
+ * no band pace to a speed.
  */
 export default function DanielsPlan({
   plan,
@@ -153,7 +166,12 @@ export default function DanielsPlan({
         </Alert>
       )}
       {plan.status === "ready" && plan.runs.length > 0 && (
-        <Plan runs={plan.runs} summary={summary} today={today} />
+        <Plan
+          runs={plan.runs}
+          behind={plan.behind ?? null}
+          summary={summary}
+          today={today}
+        />
       )}
     </Box>
   );
@@ -161,10 +179,12 @@ export default function DanielsPlan({
 
 function Plan({
   runs,
+  behind,
   summary,
   today,
 }: {
   runs: PlannedRun[];
+  behind: CalendarLag | null;
   summary: Summary;
   today: string;
 }) {
@@ -174,8 +194,8 @@ function Plan({
   const shown = weeks.find((w) => w.start === picked) ?? current;
   if (!shown || !current) return null;
   const paces = paceRows(summary).length > 0;
-  // The slowest pace on the calendar is the E pace an E day is run at.
-  const easy = planPaces(runs)[0]?.step ?? null;
+  // The E pace an E day is run at, at his VDOT today.
+  const easy = behind?.now ?? planPaces(runs)[0]?.step ?? null;
   const incline = planIncline(runs);
 
   // A wide screen puts his paces under today's run, beside the week. A phone
@@ -215,7 +235,14 @@ function Plan({
         </Box>
         <Paces summary={summary} />
       </Box>
-      <Details weeks={weeks} runs={runs} summary={summary} incline={incline} />
+      <Details
+        weeks={weeks}
+        runs={runs}
+        behind={behind}
+        summary={summary}
+        today={today}
+        incline={incline}
+      />
     </>
   );
 }
@@ -224,20 +251,6 @@ function Plan({
 function minutes(seconds: number): string {
   const whole = Math.round(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
-
-/** 1.045 at 1% incline: what the road speed is divided by for the belt's. */
-const beltFactor = (gradePercent: number) =>
-  Number((1 + (COST_RATIO * gradePercent) / 100).toFixed(4));
-
-/**
- * The belt speed of one road pace, worked in full: the pace, its seconds,
- * and the division. The rules work it from the athlete's own E pace. Until
- * 2026-12-31 they quoted one athlete's.
- */
-export function beltExample(secPerKm: number, gradePercent: number): string {
-  const seconds = Math.round(secPerKm);
-  return `${minutes(seconds)} per km is ${seconds} seconds: 3,600 ÷ ${seconds} ÷ ${beltFactor(gradePercent)} = ${beltKmh(seconds, gradePercent)} km/h.`;
 }
 
 /** "Treadmill at 1% incline, km/h", the head of a speed column. */
@@ -260,19 +273,18 @@ function easyDayRule(easy: PlannedStep | null): string {
 }
 
 /** A repeat's time at the Repetition pace: "200 m in 53 to 55 s". */
-function repeat(pace: TrainingPace, meters: number): string {
-  const fast = Math.round((pace.fastSecPerKm * meters) / 1000);
-  const slow = Math.round((pace.slowSecPerKm * meters) / 1000);
-  return slow < 100
-    ? `${meters} m in ${fast} to ${slow} s`
-    : `${meters} m in ${minutes(fast)} to ${minutes(slow)}`;
+function repeat({ meters, fastSeconds, slowSeconds }: RepeatTime): string {
+  return slowSeconds < 100
+    ? `${meters} m in ${fastSeconds} to ${slowSeconds} s`
+    : `${meters} m in ${minutes(fastSeconds)} to ${minutes(slowSeconds)}`;
 }
 
 /**
  * His Daniels paces, in sight with no taps: Easy, Moderate, Marathon,
  * Threshold, Interval, and Repetition. Min per km is the road and track pace.
- * The treadmill speed is at his saved incline, 1% when none is saved, by the
- * rule the Calculators tab uses. Neb, 2026-12-30.
+ * The treadmill speed is at his saved incline, 1% when none is saved. Each
+ * band's speed is the server's, the number a planned step of that pace
+ * carries in the week beside this table. Neb, 2026-12-30.
  *
  * His lactate threshold pace sits under T when he has logged one. It is the
  * one row that comes from a test of his own and no formula. Neb, 2026-12-31.
@@ -338,7 +350,7 @@ function Paces({ summary }: { summary: Summary }) {
                 </TableCell>
                 <TableCell>{paceText(row, minutes)}</TableCell>
                 <TableCell>
-                  {paceText(row, (end) => beltKmh(end, grade))}
+                  {speedText(row, (end) => beltKmh(end, grade))}
                 </TableCell>
               </TableRow>
             ))}
@@ -346,8 +358,9 @@ function Paces({ summary }: { summary: Summary }) {
         </Table>
         <Typography variant="body2" sx={{ mt: 1 }}>
           From your VDOT today, {vdot}, by the Daniels and Gilbert formula.
-          {repetition &&
-            ` Repetition: ${repeat(repetition, 200)}, ${repeat(repetition, 400)}.`}
+          {repetition?.repeats?.length
+            ? ` Repetition: ${repetition.repeats.map(repeat).join(", ")}.`
+            : ""}
         </Typography>
         {moderate && (
           <Typography variant="body2">
@@ -533,6 +546,13 @@ function Steps({ sets }: { sets: PlannedSet[] }) {
                   </>
                 )}
                 {paceLabel(step) && ` (${paceLabel(step)})`}
+                {step.unknown && (
+                  <Box component="span" sx={{ color: "text.secondary" }}>
+                    {" "}
+                    Not a step this page knows. These are the calendar's
+                    numbers.
+                  </Box>
+                )}
               </Typography>
             );
           })}
@@ -852,15 +872,38 @@ function SubPart({
   );
 }
 
+/** "1 run", "2 runs". */
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/**
+ * Whether the calendar's own text is behind his VDOT today. The server counts
+ * the runs. His watch gets the calendar's text, so it shows the calendar's
+ * numbers until they are rewritten there.
+ */
+function calendarLag(behind: CalendarLag, vdot: string | number): string {
+  const { was, gives } = behind;
+  if (!was || !gives)
+    return `The calendar's paces match your VDOT today, ${vdot}.`;
+  return `The calendar still has ${atSpeed(was)} on ${count(behind.runs, "run")} from today on. Your VDOT today, ${vdot}, gives ${atSpeed(gives)}. This page shows the new numbers. Your watch shows the calendar's.`;
+}
+
+/** "Easy at 9.0 to 8.0 km/h", or "Run 400 in 111 s at 12.5 km/h". */
+const atSpeed = (step: PlannedStep) =>
+  `${step.zone === "E" ? "Easy" : stepText(step)} at ${speedLabel(step)}`;
+
 function Details({
   weeks,
   runs,
+  behind,
   summary,
+  today,
   incline,
 }: {
   weeks: PlanWeek[];
   runs: PlannedRun[];
+  behind: CalendarLag | null;
   summary: Summary;
+  today: string;
   incline: number | null;
 }) {
   const levels = planLevels(weeks);
@@ -877,19 +920,24 @@ function Details({
         ? `week ${first.number}`
         : `weeks ${first.number} to ${last.number}`,
     );
-  const easy = summary.trainingPaces.find((p) => p.zone === "E");
-  // The rules' worked examples, from this athlete's own E pace and incline.
-  const grade = incline ?? DEFAULT_GRADE_PERCENT;
-  const middle = easy ? (easy.fastSecPerKm + easy.slowSecPerKm) / 2 : null;
   const basis = basisOf(summary.anchor);
-  const paces = planPaces(runs);
-  const slowest = paces[0]?.step;
-  // The calendar and the server each round to a second, so 2 s apart is a match.
-  const matches =
-    easy &&
-    slowest &&
-    Math.abs((slowest.paceFast ?? 0) - easy.fastSecPerKm) <= 2 &&
-    Math.abs((slowest.paceSlow ?? 0) - easy.slowSecPerKm) <= 2;
+  // The worked example is his Easy band today, so it moves with his VDOT.
+  const grade = summary.settings.treadmillGradePercent ?? DEFAULT_GRADE_PERCENT;
+  const factor = Number((1 + (COST_RATIO * grade) / 100).toFixed(3));
+  const easyBand = bandRow(paceRows(summary), "E");
+  // The road speed the server's distance estimate counts an Easy step at,
+  // to the one decimal a run's own estimate prints.
+  const middle = easyBand
+    ? Number(
+        (
+          (3600 / easyBand.fastSecPerKm + 3600 / easyBand.slowSecPerKm) /
+          2
+        ).toFixed(1),
+      )
+    : null;
+  // The paces of the runs still to come. A finished plan lists what it held.
+  const ahead = runsFrom(runs, today);
+  const paces = planPaces(ahead.length > 0 ? ahead : runs);
   const vdot = summary.anchor?.vdot?.toFixed(1) ?? summary.settings.startVdot;
   return (
     <>
@@ -922,7 +970,7 @@ function Details({
         </Table>
       </SubPart>
       <SubPart title="Paces on the calendar">
-        <Table size="small" aria-label="Paces on the calendar" sx={TABLE_FIT}>
+        <Table size="small" aria-label="Paces from today on" sx={TABLE_FIT}>
           <TableHead>
             <TableRow>
               <TableCell>Run</TableCell>
@@ -940,12 +988,17 @@ function Details({
             ))}
           </TableBody>
         </Table>
-        {easy && (
+        {behind && (
           <Typography variant="body2" sx={{ mt: 1 }}>
-            {matches
-              ? `The calendar's paces match your VDOT today, ${vdot}.`
-              : `These are the paces on the calendar. Your VDOT today, ${vdot}, gives Easy ${formatPace(easy.fastSecPerKm)} to ${formatPace(easy.slowSecPerKm)}.`}{" "}
-            Fitness from: {basis.words}.
+            {calendarLag(behind, vdot)} Fitness from: {basis.words}.
+          </Typography>
+        )}
+        {behind && behind.unknownSteps > 0 && (
+          <Typography variant="body2">
+            {count(behind.unknownSteps, "step")} from today on{" "}
+            {behind.unknownSteps === 1 ? "has" : "have"} a name this page does
+            not know, and {behind.unknownSteps === 1 ? "keeps" : "keep"} the
+            calendar's numbers.
           </Typography>
         )}
       </SubPart>
@@ -1011,15 +1064,20 @@ function Details({
             turns each into minutes at your E pace.
           </li>
           <li>
-            {`Treadmill km/h is at ${grade}% incline: 3,600 divided by the road pace in seconds per km, then by ${beltFactor(grade)}. ${easy ? `${beltExample(easy.fastSecPerKm, grade)} ` : ""}`}
+            Treadmill km/h is at {grade}% incline: 3,600 divided by the road
+            pace in seconds per km, then by {factor}.
+            {easyBand &&
+              ` ${minutes(easyBand.fastSecPerKm)} per km is ${easyBand.fastSecPerKm} seconds: 3,600 ÷ ${easyBand.fastSecPerKm} ÷ ${factor} = ${easyBand.kmhHigh.toFixed(1)} km/h.`}{" "}
             Each 1% of incline costs {COST_RATIO}% by the ACSM running equation
             (0.9 ÷ 0.2), the rule the Calculators tab uses. On the treadmill a
-            repetition ends on its time.
+            repetition ends on its time. A repetition runs at one belt speed,
+            the slow end of R. Its name gives the time at that speed.
           </li>
           <li>
-            Distance is an estimate: each step's time at the middle of its pace.
+            Distance is an estimate: each step's time at the speed halfway
+            between the two ends of its pace.
             {middle !== null &&
-              ` 60 minutes at ${minutes(middle)} per km is about ${Math.round(3600 / middle)} km.`}
+              ` For Easy that is ${middle.toFixed(1)} km/h on the road, so 60 minutes is about ${middle} km.`}
           </li>
         </Typography>
         <Typography component="ul" variant="body2" sx={{ pl: 2.5, mt: 1 }}>
