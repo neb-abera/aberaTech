@@ -82,6 +82,7 @@ export default function PredictionLedger({
               <Stack
                 direction="row"
                 spacing={1}
+                useFlexGap
                 sx={{ mb: 2, flexWrap: "wrap", rowGap: 1 }}
               >
                 <Chip

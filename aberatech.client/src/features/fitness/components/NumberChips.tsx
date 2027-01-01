@@ -40,7 +40,12 @@ export default function NumberChips({
   };
 
   return (
-    <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
+    <Stack
+      direction="row"
+      spacing={1}
+      useFlexGap
+      sx={{ flexWrap: "wrap", rowGap: 1 }}
+    >
       {values.map((value) => (
         <Chip
           key={value}

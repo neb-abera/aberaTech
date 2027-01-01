@@ -707,6 +707,7 @@ export function Answer({
         <Stack
           direction="row"
           spacing={1}
+          useFlexGap
           sx={{ flexWrap: "wrap", rowGap: 1, mb: 1 }}
         >
           <Chip
@@ -825,6 +826,7 @@ function ModelCardView({ result }: { result: SolveResult }) {
       <Stack
         direction="row"
         spacing={1}
+        useFlexGap
         sx={{ flexWrap: "wrap", rowGap: 1, mb: 1 }}
       >
         <Chip

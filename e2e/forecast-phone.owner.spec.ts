@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 // The Forecast tables on a phone. On 2027-01-01 the Elasticity column of
 // Where the time goes was cut by the card's edge on a 402 px iPhone.
 const TABLES = [
+  ["Zone", "Next hour buys"],
   ["Horizon", "VDOT (80% range)"],
   ["Factor", "Elasticity"],
   ["Measurement", "Interval now"],
@@ -56,6 +57,30 @@ for (const width of [393, 1280]) {
     }
   });
 }
+
+test("each line of the Forecast's chips starts at the same edge on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await openForecast(page);
+  const box = page.getByLabel("Add horizon");
+  await expect(box).toBeVisible();
+  const starts = await box.evaluate((input) => {
+    let row: Element | null = input;
+    while (row && getComputedStyle(row).flexWrap !== "wrap")
+      row = row.parentElement;
+    if (!row) throw new Error("the chips have no wrapping row");
+    const lines = new Map<number, number>();
+    for (const item of row.children) {
+      const { top, left } = item.getBoundingClientRect();
+      const line = Math.round(top);
+      lines.set(line, Math.min(lines.get(line) ?? left, left));
+    }
+    return [...lines.values()].map(Math.round);
+  });
+  expect(starts.length, "lines of chips").toBeGreaterThan(1);
+  expect([...new Set(starts)], "where each line starts").toHaveLength(1);
+});
 
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 393, height: 660 } });
