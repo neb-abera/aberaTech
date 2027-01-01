@@ -799,23 +799,26 @@ test("every field of the athlete profile fits its part at phone widths", async (
     ).toEqual([]);
   }
 
-  // The longest option stops before the arrow. The arrow is drawn the same
-  // beside it as beside a short one. Nothing is saved.
+  // The longest option stops before the arrow. Hiding the option's text
+  // changes no pixel of the arrow. Nothing is saved.
   await resizeTo(402);
+  await menu.click();
+  await page.getByRole("option", { name: /^Unstated/ }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(menu).toHaveText(/^Unstated/);
   const arrow = card
     .getByRole("region", { name: "About you", exact: true })
     .locator(".MuiSelect-icon");
-  const drawnBeside = async (option: RegExp) => {
-    await menu.click();
-    await page.getByRole("option", { name: option }).click();
-    await expect(page.getByRole("listbox")).toHaveCount(0);
-    await expect(menu).toHaveText(option);
-    return () => arrow.screenshot({ animations: "disabled" });
+  const drawn = async (color: string) => {
+    await menu.evaluate((el, c) => {
+      el.style.color = c;
+    }, color);
+    return arrow.screenshot({ animations: "disabled" });
   };
-  const short = await (await drawnBeside(/^Men's record book/))();
-  const long = await drawnBeside(/^Unstated/);
   await expect
-    .poll(async () => (await long()).equals(short), { timeout: 5_000 })
+    .poll(async () => (await drawn("")).equals(await drawn("transparent")), {
+      timeout: 5_000,
+    })
     .toBe(true);
 
   await removeRun(page, name, day);
