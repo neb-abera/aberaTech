@@ -751,6 +751,79 @@ test("a height saved on the profile works the FFMI beside the male athletes", as
   await removeRun(page, name, iso(5));
 });
 
+// The profile's fields are a column on a phone. Until 2027-01-01 that column
+// could wrap, so it took the width of its longest option: the record book menu
+// ran 49 px past its part, and the card cut off its arrow.
+test("every field of the athlete profile fits its part at phone widths", async ({
+  page,
+}, info) => {
+  const day = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+  const name = `E2E profile width ${info.project.name}`;
+  await importRun(page, name, day);
+  await page.goto("/fitness?tab=data&open=intake");
+  const menu = page.getByRole("combobox", { name: "Grade targets against" });
+  await expect(menu).toBeVisible({ timeout: 15_000 });
+  const card = page.locator(".MuiCard-root").filter({ has: menu }).last();
+
+  // Chromium can answer a measurement before the new width reaches its media
+  // queries. Two drawn frames later it has.
+  const resizeTo = async (width: number) => {
+    await page.setViewportSize({ width, height: 874 });
+    await page.evaluate(
+      () =>
+        new Promise((drawn) =>
+          requestAnimationFrame(() => requestAnimationFrame(drawn)),
+        ),
+    );
+  };
+
+  for (const width of [402, 375, 320]) {
+    await resizeTo(width);
+    const fields = await card.locator("section").evaluateAll((parts) =>
+      parts.flatMap((part) =>
+        [
+          ...part.querySelectorAll<HTMLElement>(".MuiInputBase-root, button"),
+        ].map((field) => ({
+          part: part.getAttribute("aria-label"),
+          over: Math.round(
+            field.getBoundingClientRect().right -
+              part.getBoundingClientRect().right,
+          ),
+        })),
+      ),
+    );
+    expect(fields.length).toBeGreaterThan(10);
+    expect(
+      fields.filter((f) => f.over > 0),
+      `${width} px wide`,
+    ).toEqual([]);
+  }
+
+  // The longest option stops before the arrow. Hiding the option's text
+  // changes no pixel of the arrow. Nothing is saved.
+  await resizeTo(402);
+  await menu.click();
+  await page.getByRole("option", { name: /^Unstated/ }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(menu).toHaveText(/^Unstated/);
+  const arrow = card
+    .getByRole("region", { name: "About you", exact: true })
+    .locator(".MuiSelect-icon");
+  const drawn = async (color: string) => {
+    await menu.evaluate((el, c) => {
+      el.style.color = c;
+    }, color);
+    return arrow.screenshot({ animations: "disabled" });
+  };
+  await expect
+    .poll(async () => (await drawn("")).equals(await drawn("transparent")), {
+      timeout: 5_000,
+    })
+    .toBe(true);
+
+  await removeRun(page, name, day);
+});
+
 // The box posts Lose It's export, and the trends open on one Calories line.
 // The figures are invented. The test clears the plan, the resting rate, and
 // its run before it ends. The stored days mean nothing without a plan.
