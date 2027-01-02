@@ -1,19 +1,19 @@
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography from "../../../components/Words";
+import { useNewestRead } from "../../../hooks/useNewestRead";
 import {
   deleteRestingRate,
   fetchRestingRates,
   logRestingRate,
   type RestingRate,
 } from "../core/api";
+import RemoveButton from "./RemoveButton";
 
 /**
  * Measured resting metabolic rates, each logged on its own and kept. The
@@ -29,11 +29,20 @@ export default function RestingRateCard({ onSaved }: { onSaved: () => void }) {
   const [rate, setRate] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
 
+  const begin = useNewestRead();
   const refresh = React.useCallback(() => {
+    const newest = begin();
     fetchRestingRates()
-      .then(setRates)
-      .catch(() => setRates([]));
-  }, []);
+      .then((next) => {
+        if (newest()) setRates(next);
+      })
+      .catch(() => {
+        if (newest())
+          setError(
+            "The resting rates could not be read. Reload the page to try again.",
+          );
+      });
+  }, [begin]);
 
   React.useEffect(refresh, [refresh]);
 
@@ -120,13 +129,10 @@ export default function RestingRateCard({ onSaved }: { onSaved: () => void }) {
                 <Typography variant="body2" sx={{ minWidth: 200 }}>
                   {`${entry.date}: ${entry.kcalPerDay.toLocaleString("en-US")} kcal a day${index === 0 ? ", in use" : ""}`}
                 </Typography>
-                <IconButton
-                  size="small"
-                  aria-label={`Remove the resting rate of ${entry.date}`}
+                <RemoveButton
+                  row={`the resting rate of ${entry.date}`}
                   onClick={() => void remove(entry.id)}
-                >
-                  <DeleteOutlineIcon fontSize="small" />
-                </IconButton>
+                />
               </Stack>
             ))}
           </Stack>

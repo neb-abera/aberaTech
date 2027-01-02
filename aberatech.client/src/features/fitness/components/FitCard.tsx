@@ -8,7 +8,7 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import Typography from "@mui/material/Typography";
+import Typography, { keepDates } from "../../../components/Words";
 import type { EvidenceWindow, Prediction, PriorShift } from "../core/api";
 import { formatDistance, formatSeconds } from "../core/format";
 import Background from "./Background";
@@ -101,7 +101,7 @@ export function EvidencePanel({ evidence }: { evidence: EvidenceWindow }) {
                     </TableCell>
                     <TableCell align="right">{month.runs}</TableCell>
                     <TableCell>{month.counts ? "Yes" : "No"}</TableCell>
-                    <TableCell>{month.why}</TableCell>
+                    <TableCell>{keepDates(month.why)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

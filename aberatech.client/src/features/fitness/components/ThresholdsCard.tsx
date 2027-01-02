@@ -1,4 +1,3 @@
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -6,11 +5,11 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
-import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography from "../../../components/Words";
+import { useNewestRead } from "../../../hooks/useNewestRead";
 import type { FieldTest, SettingsDto, ThresholdSuggestion } from "../core/api";
 import { formatPace } from "../core/format";
 import {
@@ -20,6 +19,7 @@ import {
   type ThresholdEntry,
   type ThresholdKind,
 } from "../core/thresholds";
+import RemoveButton from "./RemoveButton";
 
 /** "6:40" → 400; blank → null; nonsense → NaN. */
 export function parsePace(text: string): number | null {
@@ -131,11 +131,20 @@ export default function ThresholdsCard({
     text: string;
   } | null>(null);
 
+  const [unread, setUnread] = React.useState(false);
+  const begin = useNewestRead();
   const reload = React.useCallback(() => {
+    const newest = begin();
     fetchThresholds()
-      .then((list) => setEntries(Array.isArray(list) ? list : []))
-      .catch(() => setEntries([]));
-  }, []);
+      .then((list) => {
+        if (!newest()) return;
+        setEntries(Array.isArray(list) ? list : []);
+        setUnread(false);
+      })
+      .catch(() => {
+        if (newest()) setUnread(true);
+      });
+  }, [begin]);
 
   React.useEffect(reload, [reload]);
 
@@ -224,9 +233,15 @@ export default function ThresholdsCard({
           <li>
             Nothing is overwritten. The newest test date is in use, and every
             earlier value stays in the list. To take back a wrong entry, press
-            the bin beside it. The one before it comes back into use.
+            Remove beside it. The one before it comes back into use.
           </li>
         </Typography>
+
+        {unread && (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            The thresholds could not be read. Reload the page to try again.
+          </Alert>
+        )}
 
         {KINDS.map((info) => (
           <KindSection
@@ -234,6 +249,7 @@ export default function ThresholdsCard({
             info={info}
             settings={settings}
             entries={entries?.filter((e) => e.kind === info.kind) ?? null}
+            unread={unread}
             suggestion={suggestion}
             tests={tests}
             onLog={log}
@@ -295,10 +311,12 @@ function KindSection({
   tests,
   onLog,
   onRemove,
+  unread,
 }: {
   info: KindInfo;
   settings: SettingsDto;
   entries: ThresholdEntry[] | null;
+  unread: boolean;
   suggestion: ThresholdSuggestion | null;
   tests: FieldTest[];
   onLog: (
@@ -361,7 +379,11 @@ function KindSection({
             .
           </>
         ) : entries === null ? (
-          "Loading…"
+          unread ? (
+            "Not read."
+          ) : (
+            "Loading…"
+          )
         ) : info.kind === "lt-hr" ? (
           `Not measured. Assumed ${Math.round(settings.referenceHr * 1.1)} bpm, your AeT plus 10%, until a ${info.test} sets it.`
         ) : info.kind === "max-hr" ? (
@@ -467,7 +489,8 @@ function KindSection({
               key={entry.id}
               direction="row"
               spacing={1}
-              sx={{ alignItems: "center" }}
+              useFlexGap
+              sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}
             >
               <Typography variant="body2" sx={{ minWidth: 88 }}>
                 {info.show(entry.value)}
@@ -478,13 +501,10 @@ function KindSection({
               {entry.current && (
                 <Chip size="small" color="primary" label="in use" />
               )}
-              <IconButton
-                size="small"
-                aria-label={`Remove ${info.name} ${info.show(entry.value)}${entry.measuredOn ? ` from ${entry.measuredOn}` : ""}`}
+              <RemoveButton
+                row={`${info.name} ${info.show(entry.value)}${entry.measuredOn ? ` from ${entry.measuredOn}` : ""}`}
                 onClick={() => void onRemove(info, entry)}
-              >
-                <DeleteOutlineIcon fontSize="small" />
-              </IconButton>
+              />
             </Stack>
           ))}
         </Stack>

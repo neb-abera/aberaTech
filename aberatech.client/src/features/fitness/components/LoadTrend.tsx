@@ -1,9 +1,9 @@
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import { useTheme } from "@mui/material/styles";
-import Typography from "@mui/material/Typography";
 import HoverReadout from "../../../components/HoverReadout";
 import useWidth from "../../../components/useWidth";
+import Typography from "../../../components/Words";
 import type { Durability } from "../core/api";
 import MathPanel from "./MathPanel";
 

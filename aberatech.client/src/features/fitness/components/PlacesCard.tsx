@@ -1,16 +1,15 @@
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
-import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography from "../../../components/Words";
 import type { PlaceInfo } from "../core/api";
 import { addPlace, removePlace } from "../core/efforts";
+import RemoveButton from "./RemoveButton";
 import { ALTITUDE_M, ALTITUDE_RANGE, formatAltitude } from "./raceDistances";
 import UnitField from "./UnitField";
 
@@ -116,13 +115,10 @@ export default function PlacesCard({
               {entry.current && (
                 <Chip size="small" color="primary" label="now" />
               )}
-              <IconButton
-                size="small"
-                aria-label={`Remove ${entry.place}${entry.since ? ` from ${entry.since}` : ""}`}
+              <RemoveButton
+                row={`${entry.place}${entry.since ? ` from ${entry.since}` : ""}`}
                 onClick={() => void remove(entry)}
-              >
-                <DeleteOutlineIcon fontSize="small" />
-              </IconButton>
+              />
             </Stack>
           ))}
         </Stack>

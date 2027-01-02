@@ -1,16 +1,66 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type TestInfo,
+  test,
+} from "@playwright/test";
+import {
+  readFitnessState,
+  restoreAfterFailure,
+  restoreFitnessState,
+} from "./fitness-state";
 
 // /fitness as its owner uses it: the tabs live in the address, a Garmin
 // export goes in through the Data tab and shows up as an activity, and a
 // wrong file can be taken out again. Under `make e2e` the owner is signed in
 // without Google (compose.yaml, Fitness__DevelopmentOwner). The activity
-// uploaded here is removed before the test ends.
+// uploaded here is removed after each test.
 
 // The treadmill incline and the weight plan, typed or read from Lose It, are
 // fields of the one settings record, and a save writes the record back. Side
 // by side, one test's save could undo the other's, so this file's tests run
 // in order.
 test.describe.configure({ mode: "default" });
+restoreAfterFailure();
+
+test("what a failed test leaves is taken back", async ({ request }) => {
+  const before = await readFitnessState(request);
+  const day = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+  const sent = [
+    await request.post("/api/fitness/races", {
+      data: {
+        date: day,
+        name: "e2e left behind",
+        distanceMeters: 5000,
+        seconds: 1500,
+      },
+    }),
+    await request.post("/api/fitness/import", {
+      data: Buffer.from(
+        `Activity Type,Date,Title,Distance,Time,Avg HR,Max HR\nRunning,${day} 02:09:00,e2e left behind,5.00,00:31:20,150,160`,
+      ),
+    }),
+    await request.post("/api/fitness/thresholds", {
+      data: { kind: "lt-pace", value: 340, measuredOn: day },
+    }),
+    await request.post("/api/fitness/resting-rates", {
+      data: { date: day, kcalPerDay: 1750 },
+    }),
+    await request.patch("/api/fitness/settings", {
+      data: { heightCm: 181.5, goalWeightKg: 70 },
+    }),
+  ];
+  expect(sent.map((answer) => answer.status() < 300)).toEqual(
+    sent.map(() => true),
+  );
+  const left = await readFitnessState(request);
+  expect(left.rows).toHaveLength(before.rows.length + 4);
+  expect(left.settings).not.toEqual(before.settings);
+
+  await restoreFitnessState(request, before);
+  expect(await readFitnessState(request)).toEqual(before);
+});
 
 test("the open tab is in the address and survives a reload", async ({
   page,
@@ -72,7 +122,9 @@ for (const [tab, count] of [
     await page.goto(`/fitness?tab=${tab}`);
     await expectAsLoaded(page, count);
     // Flip every section: the closed ones open, and the open one closes.
-    for (const section of await sectionsOf(page).all()) {
+    // From the last to the first. A section grows for a moment after it opens,
+    // and a click on a heading below it lands where the heading was.
+    for (const section of (await sectionsOf(page).all()).reverse()) {
       const id = await section.getAttribute("id");
       await section.click();
       await expect(section).toHaveAttribute(
@@ -104,44 +156,107 @@ test("a link opens its section once, and a refresh or a return closes it", async
   await expectAsLoaded(page, 6);
 });
 
-test("a Garmin export becomes an activity, and a wrong one can be removed", async ({
-  page,
-}, info) => {
-  // Three days back at a time nobody trains, so it cannot collide with a
-  // real row, and a name that says where it came from.
-  const day = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
-  const name = `E2E run ${info.project.name}`;
-  const csv = [
-    "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
-    `Running,${day} 03:17:00,${name},5.00,00:25:00,150,170`,
-  ].join("\n");
+test.describe("importing a file", () => {
+  const runName = (info: TestInfo) => `E2E run ${info.project.name}`;
 
-  await page.goto("/fitness?tab=data&open=intake");
-  // Through the button, as the owner does. setInputFiles on the hidden
-  // input passed while the button itself sent nothing in Chromium.
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Choose files" }).click();
-  await (await chooser).setFiles({
-    name: "e2e-activities.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(csv),
+  // A test that stops before it removes its run would leave the run on the
+  // Goals tab for the tests after it.
+  test.afterEach(async ({ page }, info) => {
+    const { activities } = await (
+      await page.request.get("/api/fitness/activities")
+    ).json();
+    for (const { id, name } of activities) {
+      if (name === runName(info))
+        await page.request.delete(`/api/fitness/activities/${id}`);
+    }
   });
 
-  await expect(
-    page.getByRole("alert").filter({ hasText: "e2e-activities.csv" }),
-    // A retry finds the run its first attempt left, so none is new.
-  ).toContainText(/1 activities, [01] new/);
+  test("a Garmin export becomes an activity, and a wrong one can be removed", async ({
+    page,
+  }, info) => {
+    // Three days back at a time nobody trains, so it cannot collide with a
+    // real row, and a name that says where it came from.
+    const day = new Date(Date.now() - 3 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const name = runName(info);
+    const csv = [
+      "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
+      `Running,${day} 03:17:00,${name},5.00,00:25:00,150,170`,
+    ].join("\n");
 
-  const remove = page.getByRole("button", { name: `Remove ${name} of ${day}` });
-  await expect(remove).toBeVisible();
-  const row = page.getByRole("row").filter({ hasText: name });
-  await expect(row).toContainText("run");
-  await expect(row).toContainText("5.00 km");
-  await expect(row).toContainText("150");
+    await page.goto("/fitness?tab=data&open=intake");
+    // Through the button, as the owner does. setInputFiles on the hidden
+    // input passed while the button itself sent nothing in Chromium.
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose files" }).click();
+    await (await chooser).setFiles({
+      name: "e2e-activities.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(csv),
+    });
 
-  page.once("dialog", (dialog) => dialog.accept());
-  await remove.click();
-  await expect(remove).toHaveCount(0);
+    await expect(
+      page.getByRole("alert").filter({ hasText: "e2e-activities.csv" }),
+    ).toContainText(/1 activities, 1 new/);
+
+    const remove = page.getByRole("button", {
+      name: `Remove ${name} of ${day}`,
+    });
+    await expect(remove).toBeVisible();
+    const row = page.getByRole("row").filter({ hasText: name });
+    await expect(row).toContainText("run");
+    await expect(row).toContainText("5.00 km");
+    await expect(row).toContainText("150");
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await remove.click();
+    await expect(remove).toHaveCount(0);
+  });
+
+  test("the list keeps the imported run when its first read answers last", async ({
+    page,
+  }, info) => {
+    const day = new Date(Date.now() - 3 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const name = runName(info);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reads = 0;
+    await page.route("**/api/fitness/activities", async (route) => {
+      reads += 1;
+      if (reads > 1) return route.continue();
+      const before = await route.fetch();
+      await held;
+      await route.fulfill({ response: before });
+    });
+
+    await page.goto("/fitness?tab=data&open=intake");
+    await expect.poll(() => reads).toBe(1);
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose files" }).click();
+    await (await chooser).setFiles({
+      name: "e2e-late-list.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        `Activity Type,Date,Title,Distance,Time,Avg HR,Max HR\nRunning,${day} 03:17:00,${name},5.00,00:25:00,150,170`,
+      ),
+    });
+    const row = page.getByRole("row").filter({ hasText: name });
+    await expect(row).toBeVisible();
+
+    const late = page.waitForResponse("**/api/fitness/activities");
+    release();
+    await (await late).finished();
+    await page.evaluate(
+      () =>
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done))),
+    );
+    await expect(row).toBeVisible();
+  });
 });
 
 // The Goals tab reads the synthetic workbook compose.yaml mounts in place of
@@ -269,7 +384,12 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
   });
   await expect(
     page.getByRole("alert").filter({ hasText: "e2e-treadmill.csv" }),
-  ).toContainText(/1 activities, 1 new/);
+    // A retry finds the run its first attempt left, so none is new.
+  ).toContainText(/1 activities, [01] new/);
+  // The import's refresh has landed. A press while it lands has its own test.
+  await expect(
+    page.getByRole("button", { name: `Remove ${name} of ${day}` }),
+  ).toBeVisible({ timeout: 15_000 });
 
   // The card sits in its own section of the Data tab, which starts closed.
   await page
@@ -319,6 +439,78 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
   const remove = page.getByRole("button", { name: `Remove ${name} of ${day}` });
   await remove.click();
   await expect(remove).toHaveCount(0);
+});
+
+// On 2027-01-01 a refresh landed while "Save incline" was pressed. What it
+// brought in above the button pushed it 110 px down, the release fell outside
+// it, and nothing was saved. The data now waits for the release.
+test("a button pressed while fresh data arrives still takes the press", async ({
+  page,
+}, info) => {
+  const day = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+  const name = `E2E press ${info.project.name}`;
+  await importRun(page, name, day);
+
+  // The page's own reads are held back until the button is down.
+  let holding = false;
+  const held: (() => void)[] = [];
+  await page.route("**/api/fitness/**", async (route) => {
+    // WebKit loses an upload's file when a test passes the request on.
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    if (holding) await new Promise<void>((resolve) => held.push(resolve));
+    await route.fulfill({ response });
+  });
+  await page.goto("/fitness?tab=data&open=intake");
+  await page
+    .getByRole("button", { name: "Thresholds and treadmill incline" })
+    .click();
+  const card = page.locator(".MuiCard-root").filter({
+    has: page.getByRole("heading", { name: "Treadmill incline" }),
+  });
+  const save = card.getByRole("button", { name: "Save incline" });
+  await expect(save).toBeVisible({ timeout: 15_000 });
+  await card.getByLabel("Incline (%)").fill("1");
+  await card.getByLabel("Since").fill(day);
+
+  // A second run comes in above the card, and the page reads again.
+  const second = `${name} 2`;
+  holding = true;
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose files" }).click();
+  await (await chooser).setFiles({
+    name: "e2e-press.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
+        `Running,${day} 17:12:00,${second},5.00,00:31:20,150,160`,
+      ].join("\n"),
+    ),
+  });
+  await expect(
+    page.getByRole("alert").filter({ hasText: "e2e-press.csv" }),
+  ).toContainText(/1 activities, [01] new/);
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+
+  await save.scrollIntoViewIfNeeded();
+  const before = await save.boundingBox();
+  if (!before) throw new Error("no button");
+  await page.mouse.move(before.x + 20, before.y + before.height / 2);
+  await page.mouse.down();
+  holding = false;
+  for (const release of held.splice(0)) release();
+  await page.waitForTimeout(700);
+  expect((await save.boundingBox())?.y).toBe(before.y);
+  await page.mouse.up();
+  await expect(card.getByRole("alert")).toContainText(
+    `Treadmill runs from ${day} on read at 1%.`,
+  );
+
+  await card.getByRole("button", { name: "Clear" }).click();
+  await expect(card.getByRole("alert")).toContainText("Incline cleared.");
+  await removeRun(page, second, day);
+  await removeRun(page, name, day);
 });
 
 // The lifetime goal, the 3200 m in 9:30, opens on its own page like any
@@ -1325,12 +1517,36 @@ test("every word on each fitness tab is 4.5 to 1 or more, light and dark", async
           timeout: 3_000,
         })
         .toEqual([]);
+      expect
+        .soft(
+          await page.evaluate(looseDates),
+          `${tab} tab: dates a line may break inside`,
+        )
+        .toEqual([]);
       if (size) await page.setViewportSize(size);
     }
   }
   await page.unroute("**/api/fitness/summary");
   await removeRun(page, name, day);
 });
+
+/**
+ * Dates such as 2030-01-31 that a line may break inside. Whether one does
+ * depends on the words before it, so this asks if it could.
+ */
+function looseDates(): string[] {
+  const found: string[] = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const text = walk.currentNode.textContent ?? "";
+    const date = /\d{4}-\d\d-\d\d/.exec(text);
+    const around = walk.currentNode.parentElement;
+    if (!date || !around?.checkVisibility() || around.closest("svg")) continue;
+    if (getComputedStyle(around).whiteSpace.includes("nowrap")) continue;
+    found.push(text.slice(Math.max(0, date.index - 24), date.index + 10));
+  }
+  return found;
+}
 
 /**
  * Rows that wrap and start a later line to the right of their first. On
@@ -1925,6 +2141,9 @@ test("the forecast's week menu and lock button hold their words on a phone", asy
   await expect(week).toBeVisible({ timeout: 15_000 });
   await week.click();
   const options = page.getByRole("option");
+  // The menu's choices come a moment after the tap. Read too early on
+  // 2027-01-02, the list was empty, and the test left its race on file.
+  await expect(options.first()).toBeVisible();
   const labels = await options.allTextContents();
   const longest = labels.reduce((a, b) => (b.length > a.length ? b : a));
   await options.filter({ hasText: longest }).click();

@@ -46,6 +46,12 @@ public sealed class FitnessOptions
     /// </remarks>
     public bool DevelopmentOwner { get; set; }
 
+    /// <summary>
+    /// Work the goals out right after a start (<see cref="Sync.FitnessFirstRead"/>).
+    /// The tests turn it off, because they seed the database after the start.
+    /// </summary>
+    public bool ReadAtStart { get; set; } = true;
+
     public bool IsConfigured => AllowedEmails.Length > 0;
 
     public bool HasHevyApi => !string.IsNullOrWhiteSpace(HevyApiKey);

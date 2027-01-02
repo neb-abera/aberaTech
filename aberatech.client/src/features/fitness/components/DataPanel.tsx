@@ -1,4 +1,3 @@
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -7,7 +6,6 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
-import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
@@ -17,9 +15,9 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
-import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography, { keepDates } from "../../../components/Words";
+import { useNewestRead } from "../../../hooks/useNewestRead";
 import type { SettingsDto } from "../core/api";
 import {
   type ActivityRow,
@@ -39,6 +37,7 @@ import DxaScansCard from "./DxaScansCard";
 import FbiEntry from "./FbiEntry";
 import LoadField from "./LoadField";
 import ProfileCard from "./ProfileCard";
+import RemoveButton from "./RemoveButton";
 import RestingRateCard from "./RestingRateCard";
 import { stackedTable } from "./stackedTable";
 import UnitField from "./UnitField";
@@ -85,16 +84,23 @@ export default function DataPanel({
     text: string;
   } | null>(null);
   const [activities, setActivities] = React.useState<ActivityRow[]>([]);
-  const [total, setTotal] = React.useState(0);
+  const [total, setTotal] = React.useState<number | null>(null);
+  const [unread, setUnread] = React.useState(false);
+  const begin = useNewestRead();
 
   const refresh = React.useCallback(() => {
+    const newest = begin();
     fetchActivities()
       .then((page) => {
+        if (!newest()) return;
         setActivities(page.activities);
         setTotal(page.total);
+        setUnread(false);
       })
-      .catch(() => setActivities([]));
-  }, []);
+      .catch(() => {
+        if (newest()) setUnread(true);
+      });
+  }, [begin]);
 
   React.useEffect(refresh, [refresh]);
 
@@ -189,12 +195,19 @@ export default function DataPanel({
           {/* It always showed fifty and never said so, which made a truncated
               list look like the whole history. */}
           <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
-            {total === 0
-              ? "Nothing imported yet."
-              : total > activities.length
-                ? `The newest ${activities.length} of ${total}.`
-                : `${total} in total.`}
+            {total === null
+              ? !unread && "Loading…"
+              : total === 0
+                ? "Nothing imported yet."
+                : total > activities.length
+                  ? `The newest ${activities.length} of ${total}.`
+                  : `${total} in total.`}
           </Typography>
+          {unread && (
+            <Alert severity="error" sx={{ mb: 1 }}>
+              The list could not be read. Reload the page to try again.
+            </Alert>
+          )}
           {activities.length === 0 ? null : (
             <TableContainer sx={{ containerType: "inline-size" }}>
               <Table size="small" sx={ACTIVITY_TABLE}>
@@ -214,7 +227,9 @@ export default function DataPanel({
                 <TableBody>
                   {activities.map((activity) => (
                     <TableRow key={activity.id}>
-                      <TableCell>{activity.startedAt.slice(0, 10)}</TableCell>
+                      <TableCell>
+                        {keepDates(activity.startedAt.slice(0, 10))}
+                      </TableCell>
                       <TableCell>{activity.sport}</TableCell>
                       <TableCell>{activity.name}</TableCell>
                       <TableCell align="right">
@@ -246,23 +261,18 @@ export default function DataPanel({
                       <TableCell align="right" padding="none">
                         {/* A wrong file used to be correctable only in the
                           database. */}
-                        <Tooltip title="Remove this activity">
-                          <IconButton
-                            size="small"
-                            aria-label={`Remove ${activity.name || activity.sport} of ${activity.startedAt.slice(0, 10)}`}
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  `Remove this ${activity.sport} of ${activity.startedAt.slice(0, 10)}? Re-importing the file brings it back.`,
-                                )
-                              ) {
-                                void remove(activity);
-                              }
-                            }}
-                          >
-                            <DeleteOutlineIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                        <RemoveButton
+                          row={`${activity.name || activity.sport} of ${activity.startedAt.slice(0, 10)}`}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Remove this ${activity.sport} of ${activity.startedAt.slice(0, 10)}? Re-importing the file brings it back.`,
+                              )
+                            ) {
+                              void remove(activity);
+                            }
+                          }}
+                        />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -508,11 +518,16 @@ function IntegrationsCard({
   );
   const [busy, setBusy] = React.useState<"hevy" | "icu" | null>(null);
 
+  const begin = useNewestRead();
   const refresh = React.useCallback(() => {
+    const newest = begin();
     fetchIngestStatus()
-      .then(setStatus)
-      .catch(() => setStatus(null));
-  }, []);
+      .then((next) => {
+        if (newest()) setStatus(next);
+      })
+      // The last status read stays on the card.
+      .catch(() => undefined);
+  }, [begin]);
 
   React.useEffect(refresh, [refresh]);
 

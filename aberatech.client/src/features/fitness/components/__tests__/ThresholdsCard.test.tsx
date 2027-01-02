@@ -82,6 +82,23 @@ function writes(fetchMock: ReturnType<typeof stubApi>) {
 }
 
 describe("ThresholdsCard", () => {
+  it("does not say a threshold is not measured when the read failed", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("{}", { status: 500 }),
+    );
+    render(
+      <ThresholdsCard
+        settings={settings}
+        tests={[]}
+        suggestion={null}
+        onSaved={() => {}}
+      />,
+    );
+
+    await screen.findByText(/^The thresholds could not be read\./);
+    expect(screen.queryByText(/^Not (measured|logged)\./)).toBeNull();
+  });
+
   it("tells the reader how to log a threshold", async () => {
     stubApi([carried]);
     render(

@@ -59,6 +59,23 @@ describe("TreadmillGradeCard", () => {
     expect(beltKmh(360, 1)).toBe("9.6");
   });
 
+  it("keeps the example's belt pace once the incline is saved", () => {
+    // The server already read the month at 1%: 6:30/km on the belt came back
+    // as 6:13/km.
+    render(
+      <TreadmillGradeCard
+        settings={{
+          ...settings,
+          treadmillGradePercent: 1,
+          treadmillGradeSince: "2026-10-20",
+        }}
+        examplePace={flatPace(390, 1)}
+        onSaved={() => {}}
+      />,
+    );
+    screen.getByText(/6:30\/km on the belt reads as 6:13\/km flat/);
+  });
+
   it("saves the incline and its start date, and sends nothing else", async () => {
     const fetchMock = stubPut();
     const onSaved = vi.fn();

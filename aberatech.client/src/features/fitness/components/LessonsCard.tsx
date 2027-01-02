@@ -1,8 +1,8 @@
 import Alert from "@mui/material/Alert";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography from "../../../components/Words";
 import Blocks from "../../playbook/components/Blocks";
 import type { PlaybookPage } from "../../playbook/core/api";
 import { useInPart } from "./Part";

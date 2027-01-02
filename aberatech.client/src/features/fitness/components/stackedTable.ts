@@ -1,7 +1,7 @@
 /** The gap between two cells of a stacked row. */
 const GAP = "6px";
 const DATE = "5rem";
-const REMOVE = "2.25rem";
+const REMOVE = "4.5rem";
 
 const column = (n: number) => `& tr > :nth-of-type(${n})`;
 

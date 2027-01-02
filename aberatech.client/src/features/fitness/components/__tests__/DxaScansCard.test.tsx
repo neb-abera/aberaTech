@@ -12,6 +12,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { reads } from "../../../../test/reads";
 import DxaScansCard from "../DxaScansCard";
 
 afterEach(() => {
@@ -47,7 +48,7 @@ describe("DxaScansCard", () => {
     ).toContain(
       "Offset +3.3 points: DXA 22.4% on 2026-12-12 minus the scale's 19.1% on 2026-12-12.",
     );
-    expect(screen.getByText("2026-12-12: 22.4% body fat")).toBeTruthy();
+    expect(screen.getByText(reads("2026-12-12: 22.4% body fat"))).toBeTruthy();
   });
 
   it("says the scale is shown as it reads when no scan is logged", async () => {
@@ -61,6 +62,14 @@ describe("DxaScansCard", () => {
     ).toContain(
       "No scan logged. The scale's readings are shown as the scale gives them.",
     );
+  });
+
+  it("does not say no scan is logged when the read failed", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(json({}, 500));
+    render(<DxaScansCard onSaved={() => {}} />);
+
+    await screen.findByText(/^The scans could not be read\./);
+    expect(screen.queryByText(/No scan logged/)).toBeNull();
   });
 
   it("logs a scan with the date and body fat typed, then reloads", async () => {
@@ -125,7 +134,7 @@ describe("DxaScansCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save scan" }));
 
     expect(
-      await screen.findByText("2026-12-12: 24.0% body fat, 80 kg"),
+      await screen.findByText(reads("2026-12-12: 24.0% body fat, 80 kg")),
     ).toBeTruthy();
     const body = JSON.parse(
       String((fetch.mock.calls[1][1] as RequestInit).body),
