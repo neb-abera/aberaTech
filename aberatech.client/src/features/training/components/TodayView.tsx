@@ -393,6 +393,7 @@ export default function TodayView({
       <Stack
         direction="row"
         spacing={2}
+        useFlexGap
         sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
       >
         <Typography variant="caption" sx={{ color: "text.secondary" }}>

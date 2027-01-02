@@ -72,6 +72,7 @@ function UnitRow({
         <Stack
           direction="row"
           spacing={1}
+          useFlexGap
           sx={{ alignItems: "baseline", flexWrap: "wrap", rowGap: 0.5 }}
         >
           <Typography variant="caption" sx={{ color: "text.secondary" }}>

@@ -154,6 +154,7 @@ export default function ItemCard({
         <Stack
           direction="row"
           spacing={1}
+          useFlexGap
           sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
         >
           <Chip size="small" label={kindLabel[item.kind]} />
@@ -207,6 +208,7 @@ export default function ItemCard({
           <Stack
             direction="row"
             spacing={2}
+            useFlexGap
             sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
           >
             {tickable ? (
