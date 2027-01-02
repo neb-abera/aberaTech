@@ -1,5 +1,5 @@
 import os from "node:os";
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, devices, type Project } from "@playwright/test";
 
 // owner.spec.ts, owner-alerts.spec.ts and every *.owner.spec.ts.
 const owner = /owner.*\.spec\.ts$/;
@@ -11,17 +11,55 @@ const owner = /owner.*\.spec\.ts$/;
 // a phone viewport does not change, and would add 2 m 30 s of test time.
 const phone = /(a11y|planner|schedule|smoke)\.spec\.ts$/;
 
-const visitorProjects = [
-  { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-  { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-  { name: "webkit", use: { ...devices["Desktop Safari"] } },
-  {
-    name: "phone-chromium",
-    use: { ...devices["Pixel 7"] },
-    testMatch: phone,
-  },
-  { name: "phone-webkit", use: { ...devices["iPhone 15"] }, testMatch: phone },
-].map((project) => ({ ...project, testIgnore: owner }));
+const engines = {
+  chromium: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "phone-chromium",
+      use: { ...devices["Pixel 7"] },
+      testMatch: phone,
+    },
+  ],
+  firefox: [{ name: "firefox", use: { ...devices["Desktop Firefox"] } }],
+  webkit: [
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    {
+      name: "phone-webkit",
+      use: { ...devices["iPhone 15"] },
+      testMatch: phone,
+    },
+  ],
+};
+type Engine = keyof typeof engines;
+
+// E2E_ENGINE runs one engine's projects, on a database of their own. CI runs
+// the three side by side: one after another they took 31 to 43 minutes on
+// 2027-01-01, against a limit of 45. Empty or unset runs all three in a row.
+const only = process.env.E2E_ENGINE;
+if (only && !(only in engines)) {
+  throw new Error(
+    `E2E_ENGINE is "${only}". Use ${Object.keys(engines).join(", ")}.`,
+  );
+}
+const running = (Object.keys(engines) as Engine[]).filter(
+  (engine) => !only || engine === only,
+);
+
+const visitorProjects = running
+  .flatMap((engine): Project[] => engines[engine])
+  .map((project) => ({ ...project, testIgnore: owner }));
+
+const ownerProjects = running.map(
+  (engine, index): Project => ({
+    name: `owner-${engine}`,
+    use: engines[engine][0].use,
+    testMatch: owner,
+    dependencies:
+      index === 0
+        ? visitorProjects.map((project) => project.name as string)
+        : [`owner-${running[index - 1]}`],
+  }),
+);
 
 export default defineConfig({
   testDir: ".",
@@ -47,27 +85,7 @@ export default defineConfig({
   // engines on one of them at once would race, so they run as their own
   // projects, one engine after another, after everything else. Within an
   // engine the files run side by side: each owns different state.
-  projects: [
-    ...visitorProjects,
-    {
-      name: "owner-chromium",
-      use: { ...devices["Desktop Chrome"] },
-      testMatch: owner,
-      dependencies: visitorProjects.map((project) => project.name),
-    },
-    {
-      name: "owner-firefox",
-      use: { ...devices["Desktop Firefox"] },
-      testMatch: owner,
-      dependencies: ["owner-chromium"],
-    },
-    {
-      name: "owner-webkit",
-      use: { ...devices["Desktop Safari"] },
-      testMatch: owner,
-      dependencies: ["owner-firefox"],
-    },
-  ],
+  projects: [...visitorProjects, ...ownerProjects],
   use: {
     // The production image behind `make up`, reached over the compose
     // network as app-under-test (compose.yaml says why not `app`).
