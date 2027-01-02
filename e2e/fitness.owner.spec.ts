@@ -1471,12 +1471,36 @@ test("every word on each fitness tab is 4.5 to 1 or more, light and dark", async
           timeout: 3_000,
         })
         .toEqual([]);
+      expect
+        .soft(
+          await page.evaluate(looseDates),
+          `${tab} tab: dates a line may break inside`,
+        )
+        .toEqual([]);
       if (size) await page.setViewportSize(size);
     }
   }
   await page.unroute("**/api/fitness/summary");
   await removeRun(page, name, day);
 });
+
+/**
+ * Dates such as 2030-01-31 that a line may break inside. Whether one does
+ * depends on the words before it, so this asks if it could.
+ */
+function looseDates(): string[] {
+  const found: string[] = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const text = walk.currentNode.textContent ?? "";
+    const date = /\d{4}-\d\d-\d\d/.exec(text);
+    const around = walk.currentNode.parentElement;
+    if (!date || !around?.checkVisibility() || around.closest("svg")) continue;
+    if (getComputedStyle(around).whiteSpace.includes("nowrap")) continue;
+    found.push(text.slice(Math.max(0, date.index - 24), date.index + 10));
+  }
+  return found;
+}
 
 /**
  * Rows that wrap and start a later line to the right of their first. On

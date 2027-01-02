@@ -12,6 +12,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { reads } from "../../../../test/reads";
 import RestingRateCard from "../RestingRateCard";
 
 afterEach(() => {
@@ -36,8 +37,8 @@ describe("RestingRateCard", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(json(two));
     render(<RestingRateCard onSaved={() => {}} />);
 
-    await screen.findByText("2026-11-02: 1,800 kcal a day, in use");
-    screen.getByText("2026-05-01: 1,750 kcal a day");
+    await screen.findByText(reads("2026-11-02: 1,800 kcal a day, in use"));
+    screen.getByText(reads("2026-05-01: 1,750 kcal a day"));
   });
 
   it("logs a test with its date and rate, then reloads", async () => {
@@ -64,7 +65,7 @@ describe("RestingRateCard", () => {
       date: "2026-11-02",
       kcalPerDay: 1800,
     });
-    await screen.findByText("2026-11-02: 1,800 kcal a day, in use");
+    await screen.findByText(reads("2026-11-02: 1,800 kcal a day, in use"));
   });
 
   it("keeps the tests it shows when a later read fails", async () => {
@@ -81,7 +82,7 @@ describe("RestingRateCard", () => {
     );
 
     await screen.findByText(/^The resting rates could not be read\./);
-    screen.getByText("2026-11-02: 1,800 kcal a day, in use");
+    screen.getByText(reads("2026-11-02: 1,800 kcal a day, in use"));
   });
 
   it("refuses a rate that is not a number before sending anything", async () => {
@@ -133,7 +134,7 @@ describe("RestingRateCard", () => {
       expect(fetch.mock.calls[1][0]).toBe("/api/fitness/resting-rates/rate-2"),
     );
     expect((fetch.mock.calls[1][1] as RequestInit).method).toBe("DELETE");
-    await screen.findByText("2026-05-01: 1,750 kcal a day, in use");
+    await screen.findByText(reads("2026-05-01: 1,750 kcal a day, in use"));
   });
 
   it("keeps a test the server would not remove and says why", async () => {
@@ -153,7 +154,7 @@ describe("RestingRateCard", () => {
 
     await screen.findByRole("alert");
     screen.getByText("No rate has that id.");
-    screen.getByText("2026-11-02: 1,800 kcal a day, in use");
+    screen.getByText(reads("2026-11-02: 1,800 kcal a day, in use"));
     expect(onSaved).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -174,6 +175,6 @@ describe("RestingRateCard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save rate" }));
 
-    await screen.findByText("2026-11-02: 1,800 kcal a day, in use");
+    await screen.findByText(reads("2026-11-02: 1,800 kcal a day, in use"));
   });
 });

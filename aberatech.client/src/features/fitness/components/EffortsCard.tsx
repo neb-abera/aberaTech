@@ -14,8 +14,8 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography, { keepDates } from "../../../components/Words";
 import type { EffortInfo, Summary } from "../core/api";
 import { enterRace, removeRace } from "../core/efforts";
 import { formatSeconds } from "../core/format";
@@ -180,7 +180,7 @@ export default function EffortsCard({
               <TableBody>
                 {efforts.map((effort) => (
                   <TableRow key={`${effort.kind}-${effort.id}-${effort.date}`}>
-                    <TableCell>{effort.date}</TableCell>
+                    <TableCell>{keepDates(effort.date)}</TableCell>
                     <TableCell>
                       <Stack
                         direction="row"

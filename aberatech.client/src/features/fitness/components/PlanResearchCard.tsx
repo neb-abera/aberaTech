@@ -4,7 +4,7 @@ import AccordionSummary from "@mui/material/AccordionSummary";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Link from "@mui/material/Link";
-import Typography from "@mui/material/Typography";
+import Typography from "../../../components/Words";
 import { useInPart } from "./Part";
 
 interface Source {

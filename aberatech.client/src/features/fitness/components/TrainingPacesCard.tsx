@@ -2,7 +2,7 @@ import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
+import Typography from "../../../components/Words";
 import type { Summary } from "../core/api";
 import { formatPace } from "../core/format";
 import { paceRows, paceText, speedText } from "../core/paceRows";

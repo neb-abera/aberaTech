@@ -2,9 +2,9 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMoreRounded";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
 import { useLocation } from "react-router";
+import Typography from "../../../components/Words";
 
 /**
  * True inside a Part. A card that a Part already titles leaves its own
