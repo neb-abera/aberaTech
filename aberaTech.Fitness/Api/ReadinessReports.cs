@@ -430,8 +430,8 @@ internal static class ReadinessReports
             // the best estimate of the four weeks to that day. A light or
             // technique day says nothing about the max, so it cannot pull the
             // line down. Strength lost shows once four weeks pass without a
-            // heavier set. On 2026-11-13 the bench forecast fell to 181 lb
-            // because days of 135 lb sets read as maxes.
+            // heavier set. Before this, a light day's sets read as a max and
+            // pulled the forecast down.
             foreach (var day in byDay)
             {
                 var envelope = byDay

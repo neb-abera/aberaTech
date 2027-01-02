@@ -197,8 +197,8 @@ public static class FieldTests
         var hr = settled is null ? recorded : (int)Math.Round((run.Halves!.FirstHr + run.Halves.SecondHr) / 2);
         // An incline costs more than the belt speed shows. The goal is a
         // flat pace, so the test is read as the flat run of the same cost.
-        // On 2026-11-24 his test at 4.5 mph and 2% stood as 13:18 a mile
-        // against a goal written for the flat.
+        // A test on a 2% grade once stood at its belt speed against a goal
+        // written for the flat.
         var belt = run.Seconds / (run.DistanceMeters.Value / 1000.0);
         var grade = indoor ? run.GradePercent : 0;
         var pace = run.Seconds / (TreadmillGrade.FlatEquivalentMeters(run.DistanceMeters.Value, grade) / 1000.0);
