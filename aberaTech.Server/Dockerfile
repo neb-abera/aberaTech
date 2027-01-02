@@ -208,9 +208,9 @@ COPY ["aberaTech.Server.Tests/aberaTech.Server.Tests.csproj", "aberaTech.Server.
 RUN dotnet restore "aberaTech.Server.Tests/aberaTech.Server.Tests.csproj" -p:SkipClientProject=true -p:RestoreLockedMode=true
 COPY aberaTech.Server.Tests ./aberaTech.Server.Tests
 # Tests plus a line-coverage floor, enforced here so `make check` and CI gate
-# identically. coverlet.collector writes a cobertura report (generated EF
-# migrations excluded — they inflate the denominator without being testable
-# logic); the floor sits below the measured value so a reasonable refactor
+# identically. coverlet.collector writes a cobertura report (generated route
+# handlers and EF migrations excluded — they inflate the denominator without
+# being testable logic); the floor sits below the measured value so a reasonable refactor
 # doesn't break the build, while deleting tests or landing a large untested
 # feature does. A ratchet to raise as coverage grows, not a target: measured
 # 30.5% on 2026-08 and 51.4% on 2026-09-08 against a floor of 25; measured
@@ -249,7 +249,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN /gate/check-server-tests.sh --self-test && \
     dotnet test "aberaTech.Server.Tests/aberaTech.Server.Tests.csproj" -c $BUILD_CONFIGURATION --no-restore -p:SkipClientProject=true -p:RestoreLockedMode=true \
       --filter "Category!=Postgres" \
-      --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeByFile="**/Migrations/*.cs" DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.SingleHit=true \
+      --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeByFile="**/Migrations/*.cs,**/GeneratedRouteBuilderExtensions.g.cs" DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.SingleHit=true \
       2>&1 | tee /tmp/servertest.log && \
     deferred="$(dotnet test "aberaTech.Server.Tests/aberaTech.Server.Tests.csproj" -c $BUILD_CONFIGURATION --no-build -p:SkipClientProject=true --list-tests --filter "Category=Postgres" | grep -c '^[[:space:]]*aberaTech\.' || true)" && \
     report="$(find aberaTech.Server.Tests/TestResults -name 'coverage.cobertura.xml' | head -1)" && \

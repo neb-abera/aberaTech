@@ -1,4 +1,6 @@
+using System.CodeDom.Compiler;
 using System.Net;
+using System.Reflection;
 using aberaTech.Server.Tests.Fitness;
 using aberaTech.Server.Tests.Support;
 using Microsoft.AspNetCore.Authorization;
@@ -221,6 +223,25 @@ public sealed class RouteTableTests
         Assert.Contains(endpoints, endpoint => endpoint.DisplayName?.Contains("/openapi/", StringComparison.Ordinal) == true);
 
         Assert.Empty(EndpointAuthorization.Undeclared(endpoints));
+    }
+
+    [Fact]
+    public void Every_api_route_handler_is_generated_at_build_time()
+    {
+        using var app = App();
+        var handlers = app.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("/api/", StringComparison.Ordinal) == true)
+            .Where(endpoint => endpoint.Metadata.GetMetadata<MethodInfo>() is not null)
+            .ToList();
+        Assert.NotEmpty(handlers);
+
+        // The generator signs each endpoint it writes. One without the
+        // signature is compiled on the first request after a start.
+        Assert.Empty(handlers
+            .Where(endpoint => endpoint.Metadata.GetMetadata<GeneratedCodeAttribute>()?.Tool?.StartsWith(
+                "Microsoft.AspNetCore.Http.RequestDelegateGenerator,", StringComparison.Ordinal) != true)
+            .Select(endpoint => endpoint.DisplayName));
     }
 
     [Fact]
