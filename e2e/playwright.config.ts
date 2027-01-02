@@ -49,15 +49,17 @@ const visitorProjects = running
   .flatMap((engine): Project[] => engines[engine])
   .map((project) => ({ ...project, testIgnore: owner }));
 
-const ownerProjects = running.map((engine, index): Project => ({
-  name: `owner-${engine}`,
-  use: engines[engine][0].use,
-  testMatch: owner,
-  dependencies:
-    index === 0
-      ? visitorProjects.map((project) => project.name as string)
-      : [`owner-${running[index - 1]}`],
-}));
+const ownerProjects = running.map(
+  (engine, index): Project => ({
+    name: `owner-${engine}`,
+    use: engines[engine][0].use,
+    testMatch: owner,
+    dependencies:
+      index === 0
+        ? visitorProjects.map((project) => project.name as string)
+        : [`owner-${running[index - 1]}`],
+  }),
+);
 
 export default defineConfig({
   testDir: ".",
