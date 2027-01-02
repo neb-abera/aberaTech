@@ -2001,6 +2001,9 @@ test("the forecast's week menu and lock button hold their words on a phone", asy
   await expect(week).toBeVisible({ timeout: 15_000 });
   await week.click();
   const options = page.getByRole("option");
+  // The menu's choices come a moment after the tap. Read too early on
+  // 2027-01-02, the list was empty, and the test left its race on file.
+  await expect(options.first()).toBeVisible();
   const labels = await options.allTextContents();
   const longest = labels.reduce((a, b) => (b.length > a.length ? b : a));
   await options.filter({ hasText: longest }).click();
