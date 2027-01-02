@@ -8,6 +8,10 @@
     <SpaProxyServerUrl>https://localhost:63813</SpaProxyServerUrl>
     <UserSecretsId>9ea7a9bd-11c1-4db8-94cf-2ba985114473</UserSecretsId>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+    <!-- Production has half a processor, so .NET starts with one worker
+         thread. A forecast holds it for seconds while every other request
+         waits. With 32, a short read answers during a forecast. -->
+    <ThreadPoolMinThreads>32</ThreadPoolMinThreads>
   </PropertyGroup>
 
   <!--
