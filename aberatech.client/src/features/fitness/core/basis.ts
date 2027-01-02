@@ -15,6 +15,15 @@ const KIND_WORDS: Record<AnchorInfo["kind"], string> = {
   Default: "the profile's starting VDOT",
 };
 
+/**
+ * A race's name without its detail: the part before the first comma or
+ * bracket. A test logged by hand carries its course and its watch readings
+ * in the name, and the Tests list shows those in full.
+ */
+export function shortName(name: string | null): string {
+  return name?.split(/[,(]/)[0].trim() || "race";
+}
+
 export function longDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", {

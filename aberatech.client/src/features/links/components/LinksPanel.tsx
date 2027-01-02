@@ -741,68 +741,19 @@ export default function LinksPanel() {
                     key={link.id}
                     divider
                     disableGutters
-                    secondaryAction={
-                      <Stack direction="row" spacing={0.5}>
-                        <IconButton
-                          size="small"
-                          aria-label={`Move ${titleOf(link)} up`}
-                          disabled={index === 0}
-                          onClick={() =>
-                            change((d) =>
-                              swapLinks(d, link.id, held[index - 1].id),
-                            )
-                          }
-                        >
-                          <ArrowUpwardIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton
-                          size="small"
-                          aria-label={`Move ${titleOf(link)} down`}
-                          disabled={index === held.length - 1}
-                          onClick={() =>
-                            change((d) =>
-                              swapLinks(d, link.id, held[index + 1].id),
-                            )
-                          }
-                        >
-                          <ArrowDownwardIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton
-                          size="small"
-                          aria-label={`Copy ${titleOf(link)}`}
-                          onClick={() => copy(link.id, link.url)}
-                          color={copied === link.id ? "success" : "default"}
-                        >
-                          <ContentCopyIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton
-                          size="small"
-                          aria-label={`Move ${titleOf(link)}`}
-                          onClick={(e) =>
-                            setMoving({ id: link.id, anchor: e.currentTarget })
-                          }
-                        >
-                          <DriveFileMoveOutlinedIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton
-                          size="small"
-                          aria-label={`Edit ${titleOf(link)}`}
-                          onClick={() => startEdit(link.id, link)}
-                        >
-                          <EditIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton
-                          size="small"
-                          aria-label={`Remove ${titleOf(link)}`}
-                          onClick={() => change((d) => removeLink(d, link.id))}
-                        >
-                          <DeleteOutlineIcon fontSize="small" />
-                        </IconButton>
-                      </Stack>
-                    }
-                    sx={{ pr: 26 }}
+                    // On a phone the buttons take a line of their own, so the
+                    // title and the address have the whole width.
+                    sx={{
+                      flexWrap: { xs: "wrap", sm: "nowrap" },
+                      columnGap: 2,
+                    }}
                   >
                     <ListItemText
+                      // A title or an address with no space in it breaks.
+                      sx={{
+                        flexBasis: { xs: "100%", sm: 0 },
+                        overflowWrap: "anywhere",
+                      }}
                       primary={
                         <Link
                           href={link.url}
@@ -846,6 +797,63 @@ export default function LinksPanel() {
                         </Box>
                       }
                     />
+                    <Stack direction="row" spacing={0.5} sx={{ ml: "auto" }}>
+                      <IconButton
+                        size="small"
+                        aria-label={`Move ${titleOf(link)} up`}
+                        disabled={index === 0}
+                        onClick={() =>
+                          change((d) =>
+                            swapLinks(d, link.id, held[index - 1].id),
+                          )
+                        }
+                      >
+                        <ArrowUpwardIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        aria-label={`Move ${titleOf(link)} down`}
+                        disabled={index === held.length - 1}
+                        onClick={() =>
+                          change((d) =>
+                            swapLinks(d, link.id, held[index + 1].id),
+                          )
+                        }
+                      >
+                        <ArrowDownwardIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        aria-label={`Copy ${titleOf(link)}`}
+                        onClick={() => copy(link.id, link.url)}
+                        color={copied === link.id ? "success" : "default"}
+                      >
+                        <ContentCopyIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        aria-label={`Move ${titleOf(link)}`}
+                        onClick={(e) =>
+                          setMoving({ id: link.id, anchor: e.currentTarget })
+                        }
+                      >
+                        <DriveFileMoveOutlinedIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        aria-label={`Edit ${titleOf(link)}`}
+                        onClick={() => startEdit(link.id, link)}
+                      >
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        aria-label={`Remove ${titleOf(link)}`}
+                        onClick={() => change((d) => removeLink(d, link.id))}
+                      >
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
+                    </Stack>
                   </ListItem>
                 ),
               )}
