@@ -8,6 +8,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
+import { useNewestRead } from "../../../hooks/useNewestRead";
 import {
   type BodyFatCalibration,
   deleteDxaScan,
@@ -38,11 +39,20 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
   const [weightKg, setWeightKg] = React.useState<number | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
+  const begin = useNewestRead();
   const refresh = React.useCallback(() => {
+    const newest = begin();
     fetchBodyFatCalibration()
-      .then(setCalibration)
-      .catch(() => setCalibration(null));
-  }, []);
+      .then((next) => {
+        if (newest()) setCalibration(next);
+      })
+      .catch(() => {
+        if (newest())
+          setError(
+            "The scans could not be read. Reload the page to try again.",
+          );
+      });
+  }, [begin]);
 
   React.useEffect(refresh, [refresh]);
 
@@ -148,7 +158,8 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
             ? `Offset ${signed(offset.points)} points: DXA ${offset.dxaPercent.toFixed(1)}% on ${offset.scanDate} minus the scale's ${offset.scalePercent.toFixed(1)}% on ${offset.scaleDate}. Every scale body fat reading takes it. A body fat typed on the weigh-in card does not.`
             : scans.length > 0
               ? "No scale weigh-in within 2 days of a scan, so the scale's readings are shown as the scale gives them."
-              : "No scan logged. The scale's readings are shown as the scale gives them."}
+              : calibration &&
+                "No scan logged. The scale's readings are shown as the scale gives them."}
         </Typography>
 
         {scans.length > 0 && (

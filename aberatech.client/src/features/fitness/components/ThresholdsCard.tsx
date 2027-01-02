@@ -11,6 +11,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
+import { useNewestRead } from "../../../hooks/useNewestRead";
 import type { FieldTest, SettingsDto, ThresholdSuggestion } from "../core/api";
 import { formatPace } from "../core/format";
 import {
@@ -131,11 +132,20 @@ export default function ThresholdsCard({
     text: string;
   } | null>(null);
 
+  const [unread, setUnread] = React.useState(false);
+  const begin = useNewestRead();
   const reload = React.useCallback(() => {
+    const newest = begin();
     fetchThresholds()
-      .then((list) => setEntries(Array.isArray(list) ? list : []))
-      .catch(() => setEntries([]));
-  }, []);
+      .then((list) => {
+        if (!newest()) return;
+        setEntries(Array.isArray(list) ? list : []);
+        setUnread(false);
+      })
+      .catch(() => {
+        if (newest()) setUnread(true);
+      });
+  }, [begin]);
 
   React.useEffect(reload, [reload]);
 
@@ -228,12 +238,19 @@ export default function ThresholdsCard({
           </li>
         </Typography>
 
+        {unread && (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            The thresholds could not be read. Reload the page to try again.
+          </Alert>
+        )}
+
         {KINDS.map((info) => (
           <KindSection
             key={info.kind}
             info={info}
             settings={settings}
             entries={entries?.filter((e) => e.kind === info.kind) ?? null}
+            unread={unread}
             suggestion={suggestion}
             tests={tests}
             onLog={log}
@@ -295,10 +312,12 @@ function KindSection({
   tests,
   onLog,
   onRemove,
+  unread,
 }: {
   info: KindInfo;
   settings: SettingsDto;
   entries: ThresholdEntry[] | null;
+  unread: boolean;
   suggestion: ThresholdSuggestion | null;
   tests: FieldTest[];
   onLog: (
@@ -361,7 +380,11 @@ function KindSection({
             .
           </>
         ) : entries === null ? (
-          "Loading…"
+          unread ? (
+            "Not read."
+          ) : (
+            "Loading…"
+          )
         ) : info.kind === "lt-hr" ? (
           `Not measured. Assumed ${Math.round(settings.referenceHr * 1.1)} bpm, your AeT plus 10%, until a ${info.test} sets it.`
         ) : info.kind === "max-hr" ? (

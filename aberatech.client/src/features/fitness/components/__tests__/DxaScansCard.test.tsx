@@ -63,6 +63,14 @@ describe("DxaScansCard", () => {
     );
   });
 
+  it("does not say no scan is logged when the read failed", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(json({}, 500));
+    render(<DxaScansCard onSaved={() => {}} />);
+
+    await screen.findByText(/^The scans could not be read\./);
+    expect(screen.queryByText(/No scan logged/)).toBeNull();
+  });
+
   it("logs a scan with the date and body fat typed, then reloads", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")

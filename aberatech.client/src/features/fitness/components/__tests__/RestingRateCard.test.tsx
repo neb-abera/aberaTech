@@ -67,6 +67,23 @@ describe("RestingRateCard", () => {
     await screen.findByText("2026-11-02: 1,800 kcal a day, in use");
   });
 
+  it("keeps the tests it shows when a later read fails", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json(two))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(json({}, 500));
+    render(<RestingRateCard onSaved={() => {}} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Remove the resting rate of 2026-05-01",
+      }),
+    );
+
+    await screen.findByText(/^The resting rates could not be read\./);
+    screen.getByText("2026-11-02: 1,800 kcal a day, in use");
+  });
+
   it("refuses a rate that is not a number before sending anything", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(json([]));
     render(<RestingRateCard onSaved={() => {}} />);

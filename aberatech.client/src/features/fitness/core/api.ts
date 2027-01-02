@@ -601,7 +601,8 @@ export async function deleteActivity(id: string): Promise<void> {
   const response = await fetch(`/api/fitness/activities/${id}`, {
     method: "DELETE",
   });
-  if (!response.ok) {
+  // A sync can take a row out first. It is gone either way.
+  if (!response.ok && response.status !== 404) {
     throw new ApiError(response.status, await response.text());
   }
 }

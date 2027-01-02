@@ -1,10 +1,16 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type TestInfo,
+  test,
+} from "@playwright/test";
 
 // /fitness as its owner uses it: the tabs live in the address, a Garmin
 // export goes in through the Data tab and shows up as an activity, and a
 // wrong file can be taken out again. Under `make e2e` the owner is signed in
 // without Google (compose.yaml, Fitness__DevelopmentOwner). The activity
-// uploaded here is removed before the test ends.
+// uploaded here is removed after each test.
 
 // The treadmill incline and the weight plan, typed or read from Lose It, are
 // fields of the one settings record, and a save writes the record back. Side
@@ -104,43 +110,107 @@ test("a link opens its section once, and a refresh or a return closes it", async
   await expectAsLoaded(page, 6);
 });
 
-test("a Garmin export becomes an activity, and a wrong one can be removed", async ({
-  page,
-}, info) => {
-  // Three days back at a time nobody trains, so it cannot collide with a
-  // real row, and a name that says where it came from.
-  const day = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
-  const name = `E2E run ${info.project.name}`;
-  const csv = [
-    "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
-    `Running,${day} 03:17:00,${name},5.00,00:25:00,150,170`,
-  ].join("\n");
+test.describe("importing a file", () => {
+  const runName = (info: TestInfo) => `E2E run ${info.project.name}`;
 
-  await page.goto("/fitness?tab=data&open=intake");
-  // Through the button, as the owner does. setInputFiles on the hidden
-  // input passed while the button itself sent nothing in Chromium.
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Choose files" }).click();
-  await (await chooser).setFiles({
-    name: "e2e-activities.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(csv),
+  // A test that stops before it removes its run would leave the run on the
+  // Goals tab for the tests after it.
+  test.afterEach(async ({ page }, info) => {
+    const { activities } = await (
+      await page.request.get("/api/fitness/activities")
+    ).json();
+    for (const { id, name } of activities) {
+      if (name === runName(info))
+        await page.request.delete(`/api/fitness/activities/${id}`);
+    }
   });
 
-  await expect(
-    page.getByRole("alert").filter({ hasText: "e2e-activities.csv" }),
-  ).toContainText(/1 activities, 1 new/);
+  test("a Garmin export becomes an activity, and a wrong one can be removed", async ({
+    page,
+  }, info) => {
+    // Three days back at a time nobody trains, so it cannot collide with a
+    // real row, and a name that says where it came from.
+    const day = new Date(Date.now() - 3 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const name = runName(info);
+    const csv = [
+      "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
+      `Running,${day} 03:17:00,${name},5.00,00:25:00,150,170`,
+    ].join("\n");
 
-  const remove = page.getByRole("button", { name: `Remove ${name} of ${day}` });
-  await expect(remove).toBeVisible();
-  const row = page.getByRole("row").filter({ hasText: name });
-  await expect(row).toContainText("run");
-  await expect(row).toContainText("5.00 km");
-  await expect(row).toContainText("150");
+    await page.goto("/fitness?tab=data&open=intake");
+    // Through the button, as the owner does. setInputFiles on the hidden
+    // input passed while the button itself sent nothing in Chromium.
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose files" }).click();
+    await (await chooser).setFiles({
+      name: "e2e-activities.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(csv),
+    });
 
-  page.once("dialog", (dialog) => dialog.accept());
-  await remove.click();
-  await expect(remove).toHaveCount(0);
+    await expect(
+      page.getByRole("alert").filter({ hasText: "e2e-activities.csv" }),
+    ).toContainText(/1 activities, 1 new/);
+
+    const remove = page.getByRole("button", {
+      name: `Remove ${name} of ${day}`,
+    });
+    await expect(remove).toBeVisible();
+    const row = page.getByRole("row").filter({ hasText: name });
+    await expect(row).toContainText("run");
+    await expect(row).toContainText("5.00 km");
+    await expect(row).toContainText("150");
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await remove.click();
+    await expect(remove).toHaveCount(0);
+  });
+
+  test("the list keeps the imported run when its first read answers last", async ({
+    page,
+  }, info) => {
+    const day = new Date(Date.now() - 3 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const name = runName(info);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reads = 0;
+    await page.route("**/api/fitness/activities", async (route) => {
+      reads += 1;
+      if (reads > 1) return route.continue();
+      const before = await route.fetch();
+      await held;
+      await route.fulfill({ response: before });
+    });
+
+    await page.goto("/fitness?tab=data&open=intake");
+    await expect.poll(() => reads).toBe(1);
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose files" }).click();
+    await (await chooser).setFiles({
+      name: "e2e-late-list.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        `Activity Type,Date,Title,Distance,Time,Avg HR,Max HR\nRunning,${day} 03:17:00,${name},5.00,00:25:00,150,170`,
+      ),
+    });
+    const row = page.getByRole("row").filter({ hasText: name });
+    await expect(row).toBeVisible();
+
+    const late = page.waitForResponse("**/api/fitness/activities");
+    release();
+    await (await late).finished();
+    await page.evaluate(
+      () =>
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done))),
+    );
+    await expect(row).toBeVisible();
+  });
 });
 
 // The Goals tab reads the synthetic workbook compose.yaml mounts in place of

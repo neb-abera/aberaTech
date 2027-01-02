@@ -20,6 +20,7 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
+import { useNewestRead } from "../../../hooks/useNewestRead";
 import type { SettingsDto } from "../core/api";
 import {
   type ActivityRow,
@@ -85,16 +86,23 @@ export default function DataPanel({
     text: string;
   } | null>(null);
   const [activities, setActivities] = React.useState<ActivityRow[]>([]);
-  const [total, setTotal] = React.useState(0);
+  const [total, setTotal] = React.useState<number | null>(null);
+  const [unread, setUnread] = React.useState(false);
+  const begin = useNewestRead();
 
   const refresh = React.useCallback(() => {
+    const newest = begin();
     fetchActivities()
       .then((page) => {
+        if (!newest()) return;
         setActivities(page.activities);
         setTotal(page.total);
+        setUnread(false);
       })
-      .catch(() => setActivities([]));
-  }, []);
+      .catch(() => {
+        if (newest()) setUnread(true);
+      });
+  }, [begin]);
 
   React.useEffect(refresh, [refresh]);
 
@@ -189,12 +197,19 @@ export default function DataPanel({
           {/* It always showed fifty and never said so, which made a truncated
               list look like the whole history. */}
           <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
-            {total === 0
-              ? "Nothing imported yet."
-              : total > activities.length
-                ? `The newest ${activities.length} of ${total}.`
-                : `${total} in total.`}
+            {total === null
+              ? !unread && "Loading…"
+              : total === 0
+                ? "Nothing imported yet."
+                : total > activities.length
+                  ? `The newest ${activities.length} of ${total}.`
+                  : `${total} in total.`}
           </Typography>
+          {unread && (
+            <Alert severity="error" sx={{ mb: 1 }}>
+              The list could not be read. Reload the page to try again.
+            </Alert>
+          )}
           {activities.length === 0 ? null : (
             <TableContainer sx={{ containerType: "inline-size" }}>
               <Table size="small" sx={ACTIVITY_TABLE}>
@@ -508,11 +523,16 @@ function IntegrationsCard({
   );
   const [busy, setBusy] = React.useState<"hevy" | "icu" | null>(null);
 
+  const begin = useNewestRead();
   const refresh = React.useCallback(() => {
+    const newest = begin();
     fetchIngestStatus()
-      .then(setStatus)
-      .catch(() => setStatus(null));
-  }, []);
+      .then((next) => {
+        if (newest()) setStatus(next);
+      })
+      // The last status read stays on the card.
+      .catch(() => undefined);
+  }, [begin]);
 
   React.useEffect(refresh, [refresh]);
 

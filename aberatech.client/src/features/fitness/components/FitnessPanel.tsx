@@ -6,6 +6,7 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import * as React from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useNewestRead } from "../../../hooks/useNewestRead";
 import PaceScaleCard from "../../pace/components/PaceScaleCard";
 import SignInToSee from "../../progress/components/SignInToSee";
 import {
@@ -224,17 +225,25 @@ export default function FitnessPanel() {
     setGoalsVersion((v) => v + 1);
   };
   const [plan, setPlan] = React.useState<RunPlan>({ status: "loading" });
+  const beginPlan = useNewestRead();
   const loadPlan = React.useCallback(() => {
+    const newest = beginPlan();
     setPlan({ status: "loading" });
-    fetchRunPlan().then(setPlan);
-  }, []);
+    fetchRunPlan().then((next) => {
+      if (newest()) setPlan(next);
+    });
+  }, [beginPlan]);
+  const beginSummary = useNewestRead();
   const reloadSummary = React.useCallback(() => {
+    const newest = beginSummary();
     fetchSummary()
       .then((next) => {
+        if (!newest()) return;
         setSummary(next);
         setStaleError(null);
       })
       .catch((error: unknown) => {
+        if (!newest()) return;
         if (error instanceof ApiError && error.needsSignIn) {
           // Not an outage. Say the true thing and offer the way back.
           setMe((current) =>
@@ -252,7 +261,7 @@ export default function FitnessPanel() {
           return current;
         });
       });
-  }, []);
+  }, [beginSummary]);
 
   // The week's speeds and the pace table's each come from the VDOT and the
   // incline on file, and each answer names the pair it was made from. When

@@ -8,6 +8,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
+import { useNewestRead } from "../../../hooks/useNewestRead";
 import {
   deleteRestingRate,
   fetchRestingRates,
@@ -29,11 +30,20 @@ export default function RestingRateCard({ onSaved }: { onSaved: () => void }) {
   const [rate, setRate] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
 
+  const begin = useNewestRead();
   const refresh = React.useCallback(() => {
+    const newest = begin();
     fetchRestingRates()
-      .then(setRates)
-      .catch(() => setRates([]));
-  }, []);
+      .then((next) => {
+        if (newest()) setRates(next);
+      })
+      .catch(() => {
+        if (newest())
+          setError(
+            "The resting rates could not be read. Reload the page to try again.",
+          );
+      });
+  }, [begin]);
 
   React.useEffect(refresh, [refresh]);
 
