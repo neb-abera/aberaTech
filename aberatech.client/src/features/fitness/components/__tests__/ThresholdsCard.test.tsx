@@ -245,8 +245,11 @@ describe("ThresholdsCard", () => {
     const section = (
       await screen.findByRole("heading", { name: "Max heart rate" })
     ).parentElement as HTMLElement;
-    expect(section.textContent).toContain(
-      "Not logged. The Race paces table on the Calculators tab estimates each race's heart rate from it.",
+    // The heading shows while the tests on file still load.
+    await waitFor(() =>
+      expect(section.textContent).toContain(
+        "Not logged. The Race paces table on the Calculators tab estimates each race's heart rate from it.",
+      ),
     );
     expect(section.textContent).not.toContain("Assumed");
 

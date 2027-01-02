@@ -230,6 +230,7 @@ export default function NetworkPanel() {
       <Stack
         direction="row"
         spacing={1}
+        useFlexGap
         sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
       >
         <Button
@@ -365,6 +366,7 @@ export default function NetworkPanel() {
             <Stack
               direction="row"
               spacing={1}
+              useFlexGap
               sx={{ flexWrap: "wrap", rowGap: 1 }}
               aria-label="Sectors"
             >
@@ -397,6 +399,7 @@ export default function NetworkPanel() {
             <Stack
               direction="row"
               spacing={1}
+              useFlexGap
               sx={{ flexWrap: "wrap", rowGap: 1, alignItems: "center" }}
               aria-label="Standing"
             >
@@ -590,7 +593,12 @@ function PersonDetail({
         {person.name}
       </Typography>
       <Typography variant="body2">{person.role}</Typography>
-      <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        useFlexGap
+        sx={{ flexWrap: "wrap", rowGap: 1 }}
+      >
         <Chip
           size="small"
           label={statusLabel[person.status]}

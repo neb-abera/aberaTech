@@ -1,12 +1,11 @@
 import { useTheme } from "@mui/material/styles";
 import AccentWord from "../../../components/AccentWord";
 import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
+import useWidth, { heightFor } from "../../../components/useWidth";
 import type { ProjectionPoint } from "../core/api";
 import { formatSeconds } from "../core/format";
 
-const WIDTH = 720;
-const HEIGHT = 260;
-const MARGIN = { top: 16, right: 84, bottom: 34, left: 62 };
+const MARGIN = { top: 20, right: 20, bottom: 30, left: 48 };
 
 /**
  * Predicted race time over the coming months, with the 80% band around it.
@@ -25,6 +24,8 @@ export default function FanChart({
   atMonths: number;
 }) {
   const theme = useTheme();
+  const [chart, width] = useWidth();
+  const height = heightFor(width, 200, 260);
   // The variables follow the scheme on the page. theme.palette does not.
   const { palette } = theme.vars ?? theme;
   if (fan.length < 2) {
@@ -40,12 +41,12 @@ export default function FanChart({
 
   const months = fan[fan.length - 1].months || 1;
   const x = (m: number) =>
-    MARGIN.left + (m / months) * (WIDTH - MARGIN.left - MARGIN.right);
+    MARGIN.left + (m / months) * (width - MARGIN.left - MARGIN.right);
   // Inverted: a smaller number of seconds sits higher.
   const y = (seconds: number) =>
     MARGIN.top +
     ((seconds - (fastest - pad)) / (slowest + pad - (fastest - pad))) *
-      (HEIGHT - MARGIN.top - MARGIN.bottom);
+      (height - MARGIN.top - MARGIN.bottom);
 
   const line = fan
     .map(
@@ -70,7 +71,8 @@ export default function FanChart({
 
   return (
     <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      ref={chart}
+      viewBox={`0 0 ${width} ${height}`}
       width="100%"
       role="img"
       aria-label="Predicted race time over the coming months, with its 80% interval"
@@ -79,7 +81,7 @@ export default function FanChart({
         <g key={seconds}>
           <line
             x1={MARGIN.left}
-            x2={WIDTH - MARGIN.right}
+            x2={width - MARGIN.right}
             y1={y(seconds)}
             y2={y(seconds)}
             stroke={palette.divider}
@@ -87,7 +89,7 @@ export default function FanChart({
           <text
             x={MARGIN.left - 8}
             y={y(seconds) + 4}
-            fontSize={11}
+            fontSize={12}
             textAnchor="end"
             fill={palette.text.secondary}
           >
@@ -108,7 +110,7 @@ export default function FanChart({
         <g>
           <line
             x1={MARGIN.left}
-            x2={WIDTH - MARGIN.right}
+            x2={width - MARGIN.right}
             y1={y(targetSeconds)}
             y2={y(targetSeconds)}
             // The line takes its word's shade.
@@ -117,9 +119,9 @@ export default function FanChart({
           />
           <AccentWord
             accent="warning"
-            x={WIDTH - MARGIN.right + 6}
-            y={y(targetSeconds) + 4}
-            fontSize={11}
+            x={MARGIN.left + 4}
+            y={y(targetSeconds) - 5}
+            fontSize={12}
           >
             target
           </AccentWord>
@@ -130,7 +132,7 @@ export default function FanChart({
         x1={x(atMonths)}
         x2={x(atMonths)}
         y1={MARGIN.top}
-        y2={HEIGHT - MARGIN.bottom}
+        y2={height - MARGIN.bottom}
         stroke={palette.text.secondary}
         strokeDasharray="2 4"
       />
@@ -139,8 +141,8 @@ export default function FanChart({
         <text
           key={m}
           x={x(m)}
-          y={HEIGHT - 12}
-          fontSize={11}
+          y={height - 12}
+          fontSize={12}
           textAnchor="middle"
           fill={palette.text.secondary}
         >
@@ -148,11 +150,11 @@ export default function FanChart({
         </text>
       ))}
       <HoverReadout
-        width={WIDTH}
+        width={width}
         left={MARGIN.left}
         top={MARGIN.top}
-        right={WIDTH - MARGIN.right}
-        bottom={HEIGHT - MARGIN.bottom}
+        right={width - MARGIN.right}
+        bottom={height - MARGIN.bottom}
         points={fan.map((p) => ({
           x: x(p.months),
           y: y(p.vdot),

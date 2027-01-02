@@ -149,7 +149,7 @@ export default function AgentPanel({
         <Typography variant="subtitle2" gutterBottom>
           Keep it up, or park it
         </Typography>
-        <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
           <Button variant="outlined" size="small" onClick={() => onHold(120)}>
             Hold 2 h
           </Button>

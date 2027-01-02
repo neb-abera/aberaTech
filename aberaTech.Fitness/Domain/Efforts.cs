@@ -119,7 +119,7 @@ public static partial class Efforts
     /// watch kept from the end of the warm-up to the start of the cool-down,
     /// over the named distance. The time is not scaled by the measured
     /// distance: on a measured course the lap is pressed at the finish, and
-    /// GPS reads a certified 5 mile as 4.91 (Neb, 2026-12-14). Null, with the
+    /// GPS reads a certified course short (Neb, 2026-12-14). Null, with the
     /// reason, when the step's distance is too far from the named one.
     /// </summary>
     public static (double? Seconds, string? Reason) TimeForStep(double namedMeters, TestSpan step)

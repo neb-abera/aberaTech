@@ -433,7 +433,7 @@ test("the forecast's charts draw the chosen scheme's colors, light and dark", as
       // The race time is the answer here, so the field draws no line and the
       // sentence names none.
       .toHaveText(
-        `${mode === "light" ? "Darker" : "Brighter"} is faster. Click the field to move both factors there.`,
+        `${mode === "light" ? "Darker" : "Brighter"} is faster. Pick a point on the field to move both factors there.`,
       );
 
     const painted = await field.first().evaluate(
@@ -569,7 +569,7 @@ const TWO_AT_ONCE =
 
 /**
  * Sets a target that the Two at once field holds, so the field draws the
- * target's line. The field's range is its two corner labels. A target
+ * target's line. The field's range is the two ends of its color key. A target
  * faster than every time on the field draws no line.
  */
 async function targetOnTheField(page: Page) {
@@ -581,10 +581,10 @@ async function targetOnTheField(page: Page) {
   const times = (
     await field
       .locator("text")
-      .filter({ hasText: /^\d+:\d\d$/ })
+      .filter({ hasText: /^(Fastest|Slowest) \d+:\d\d$/ })
       .allTextContents()
   ).map((said) => {
-    const [minutes, seconds] = said.split(":").map(Number);
+    const [minutes, seconds] = said.split(" ")[1].split(":").map(Number);
     return minutes * 60 + seconds;
   });
   const middle = Math.round((Math.min(...times) + Math.max(...times)) / 2);
@@ -755,6 +755,52 @@ test("the training trends' charts draw the chosen scheme's colors, light and dar
 });
 
 /**
+ * Every word on the chart is 12 px or more on the screen, inside the drawing,
+ * and clear of every other word. On 2027-01-01 a chart drawn 720 wide was
+ * shrunk to a phone, and its 11 px words were 4 px there.
+ */
+async function expectWordsFit(chart: Locator, about: string) {
+  await expect(chart).toBeVisible({ timeout: 15_000 });
+  const faults = () =>
+    chart.evaluate((svg) => {
+      const edge = svg.getBoundingClientRect();
+      const zoom = edge.width / (svg as SVGSVGElement).viewBox.baseVal.width;
+      const words = [...svg.querySelectorAll("text")].map((text) => ({
+        said: text.textContent ?? "",
+        px: Number.parseFloat(getComputedStyle(text).fontSize) * zoom,
+        box: text.getBoundingClientRect(),
+      }));
+      const found: string[] = [];
+      for (const [i, { said, px, box }] of words.entries()) {
+        if (px < 11.9) found.push(`"${said}" is ${px.toFixed(1)} px`);
+        if (box.left < edge.left - 1 || box.right > edge.right + 1)
+          found.push(`"${said}" runs past the side`);
+        if (box.top < edge.top - 2 || box.bottom > edge.bottom + 2)
+          found.push(`"${said}" runs past the top or the bottom`);
+        for (const other of words.slice(i + 1)) {
+          const across =
+            Math.min(box.right, other.box.right) -
+            Math.max(box.left, other.box.left);
+          const down =
+            Math.min(box.bottom, other.box.bottom) -
+            Math.max(box.top, other.box.top);
+          // A line of 12 px type stands 15 px tall, with room above its caps.
+          if (across > 0 && down > 3)
+            found.push(`"${said}" touches "${other.said}"`);
+        }
+      }
+      return found;
+    });
+  await expect
+    .poll(() => chart.locator("text").count(), { timeout: 15_000 })
+    .toBeGreaterThan(1);
+  // The chart is drawn again once it has measured its card.
+  await expect.soft
+    .poll(faults, { message: about, timeout: 3_000 })
+    .toEqual([]);
+}
+
+/**
  * Every word the chart draws is 4.5 to 1 or more against what the engine
  * paints behind it. A chart that leaves out one of the `named` words fails, so
  * no chart passes for lack of its accent labels.
@@ -910,6 +956,28 @@ test("every word on the forecast's charts stands out from the page, light and da
       [/^target$/],
     );
   }
+  for (const width of [393, 1280]) {
+    await page.setViewportSize({ width, height: 852 });
+    for (const label of [
+      '^="Race time moved by each factor"',
+      '^="Predicted race time over"][aria-label*=" and "',
+      '$="with its 80% interval"',
+    ]) {
+      await expectWordsFit(
+        page.locator(`svg[aria-label${label}]`),
+        `${width} px, ${label}`,
+      );
+    }
+  }
+  await page.getByRole("combobox", { name: "Solve for" }).click();
+  await page.getByRole("option", { name: "Race time" }).click();
+  for (const width of [393, 1280]) {
+    await page.setViewportSize({ width, height: 852 });
+    await expectWordsFit(
+      page.locator('svg[aria-label^="Projected VDOT over the coming months"]'),
+      `${width} px, projected fitness`,
+    );
+  }
 });
 
 test("every word on the training trends' charts stands out from the page, light and dark", async ({
@@ -954,6 +1022,21 @@ test("every word on the training trends' charts stands out from the page, light 
       chart(MONTHLY_TREND),
       `${mode} scheme, monthly pace`,
     );
+  }
+  for (const width of [393, 1280]) {
+    await page.setViewportSize({ width, height: 852 });
+    for (const label of [
+      "Weekly endurance minutes",
+      "Daily training load over the last 28 days",
+      MONTHLY_TREND,
+    ])
+      await expectWordsFit(chart(label), `${width} px, ${label}`);
+    await trends.getByRole("button", { name: "Rolling" }).click();
+    await expectWordsFit(
+      chart("Rolling seven-day and 28-day endurance minutes"),
+      `${width} px, rolling minutes`,
+    );
+    await trends.getByRole("button", { name: "By week" }).click();
   }
   await removeRun(page, name, day);
 });
@@ -1232,11 +1315,45 @@ test("every word on each fitness tab is 4.5 to 1 or more, light and dark", async
           `${mode} scheme, ${tab} tab: words under 4.5 to 1`,
         )
         .toEqual([]);
+      if (mode === "light") continue;
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 402, height: 874 });
+      await expect.soft
+        .poll(() => page.evaluate(indentedRows), {
+          message: `${tab} tab at 402 px: rows whose next line is indented`,
+          timeout: 3_000,
+        })
+        .toEqual([]);
+      if (size) await page.setViewportSize(size);
     }
   }
   await page.unroute("**/api/fitness/summary");
   await removeRun(page, name, day);
 });
+
+/**
+ * Rows that wrap and start a later line to the right of their first. On
+ * 2027-01-01 "Monotony" sat 24 px right of the figure over it on an iPhone.
+ */
+function indentedRows(): string[] {
+  const found: string[] = [];
+  for (const row of document.querySelectorAll(".MuiStack-root")) {
+    const style = getComputedStyle(row);
+    if (style.flexWrap !== "wrap" || style.flexDirection !== "row") continue;
+    const items = [...row.children]
+      .map((item) => item.getBoundingClientRect())
+      .filter((box) => box.width > 0);
+    let bottom = Number.NEGATIVE_INFINITY;
+    const starts: number[] = [];
+    for (const box of items) {
+      if (box.top >= bottom - 1) starts.push(box.left);
+      bottom = Math.max(bottom, box.bottom);
+    }
+    if (starts.some((left) => left - starts[0] > 1))
+      found.push((row.textContent ?? "").slice(0, 60));
+  }
+  return found;
+}
 
 /**
  * The chart draws a line in the color of the word that names it, and the line
@@ -4110,20 +4227,22 @@ test("Two at once names the target's line only when the field draws one", async 
 }) => {
   test.setTimeout(120_000);
   const field = await openTwoAtOnce(page);
-  const note = page.getByText(/is faster\..*Click the field to move both/);
+  const note = page.getByText(
+    /is faster\..*Pick a point on the field to move both/,
+  );
   const line = field.locator('path[fill="none"][stroke-width="2.5"]');
   const word = field.locator("text").filter({ hasText: /^target / });
   const clock = (seconds: number) =>
     `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
   const seconds = (said: string) =>
     said.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
-  /** The field's fastest and slowest times, from its two corner labels. */
+  /** The field's fastest and slowest times, from its color key. */
   const range = async () => {
     const said = await field
       .locator("text")
-      .filter({ hasText: /^\d+:\d\d(:\d\d)?$/ })
+      .filter({ hasText: /^(Fastest|Slowest) \d+:\d\d(:\d\d)?$/ })
       .allTextContents();
-    const times = said.map(seconds);
+    const times = said.map((word) => seconds(word.split(" ")[1]));
     return { fastest: Math.min(...times), slowest: Math.max(...times) };
   };
   const setTarget = async (value: number) => {
@@ -4139,7 +4258,7 @@ test("Two at once names the target's line only when the field draws one", async 
   await expect
     .soft(note, "race time is the answer")
     .toHaveText(
-      /^(Darker|Brighter) is faster\. Click the field to move both factors there\.$/,
+      /^(Darker|Brighter) is faster\. Pick a point on the field to move both factors there\.$/,
     );
   await expect
     .soft(field, "race time is the answer")

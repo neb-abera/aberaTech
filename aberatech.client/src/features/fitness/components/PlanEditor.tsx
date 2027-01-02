@@ -1,11 +1,9 @@
-import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Grid from "@mui/material/Grid";
 import Slider from "@mui/material/Slider";
 import Stack from "@mui/material/Stack";
-import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
@@ -18,6 +16,7 @@ import type { Dose, PlanRequest, Prediction } from "../core/api";
 import type { MeasuredCompliance } from "../core/compliance";
 import { type WeekPreset, weekOptions } from "./doses";
 import { NumberInput } from "./NumberInput";
+import NumberTable from "./NumberTable";
 import WeekSelect from "./WeekSelect";
 
 export type PlanMode = "total" | "zones";
@@ -310,7 +309,10 @@ export default function PlanEditor({
 
         {prediction && (
           <>
-            <Typography variant="body2" sx={{ mt: 2, color: "text.secondary" }}>
+            <Typography
+              variant="body2"
+              sx={{ mt: 2, mb: 1, color: "text.secondary" }}
+            >
               {prediction.effective.runningHours.toFixed(1)} h/week actually
               trained, costing{" "}
               <strong>{prediction.effective.strain.toFixed(1)}</strong>{" "}
@@ -330,20 +332,19 @@ export default function PlanEditor({
               )}
             </Typography>
 
-            <Box sx={{ overflowX: "auto", mt: 1 }}>
-              <Table size="small" sx={{ minWidth: 520 }}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Zone</TableCell>
-                    <TableCell align="right">Hours</TableCell>
-                    <TableCell align="right">Recovery cost</TableCell>
-                    <TableCell align="right">Next hour buys</TableCell>
-                    <TableCell>What it is for</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {prediction.effective.zones.map((zone) => (
-                    <TableRow key={zone.zone}>
+            <NumberTable>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Zone</TableCell>
+                  <TableCell align="right">Hours</TableCell>
+                  <TableCell align="right">Recovery cost</TableCell>
+                  <TableCell align="right">Next hour buys</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {prediction.effective.zones.map((zone) => (
+                  <React.Fragment key={zone.zone}>
+                    <TableRow sx={{ "& > td": { borderBottom: 0, pb: 0 } }}>
                       <TableCell>{zone.zone}</TableCell>
                       <TableCell align="right">
                         {zone.hours.toFixed(2)}
@@ -354,14 +355,21 @@ export default function PlanEditor({
                       <TableCell align="right">
                         +{zone.marginalVdotPerHour.toFixed(2)} VDOT
                       </TableCell>
-                      <TableCell sx={{ color: "text.secondary" }}>
+                    </TableRow>
+                    {/* What the zone is for, under its numbers. As a fifth
+                        column it made the table 520 px wide. */}
+                    <TableRow>
+                      <TableCell
+                        colSpan={4}
+                        sx={{ color: "text.secondary", pt: 0 }}
+                      >
                         {ZONE_NOTES[zone.zone]}
                       </TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Box>
+                  </React.Fragment>
+                ))}
+              </TableBody>
+            </NumberTable>
           </>
         )}
       </CardContent>
