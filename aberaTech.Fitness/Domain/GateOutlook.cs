@@ -92,8 +92,8 @@ public sealed record OutlookContext(
 ///
 /// The rest (reps, holds, sprints, carries) have no model here and get no
 /// forecast. Until 2026-11-24 they were projected along a straight line
-/// through their dated history. That line gave his bodyweight a 14% chance
-/// of 165 lb three weeks into a cut, and projected his push-ups at −1 rep.
+/// through their dated history. That line gave a goal weight a small chance
+/// three weeks into a cut, and projected push-ups below zero.
 /// A line through readings knows nothing of a plan, a ceiling, or zero.
 ///
 /// A gate's probability is the product of its lines', which treats them as

@@ -8,9 +8,9 @@ namespace aberaTech.Fitness.Domain;
 /// </summary>
 /// <remarks>
 /// The projection starts from today's estimate and never from a line through
-/// older ones. On 2026-11-21 a straight line through every bench estimate
-/// since April read his 155 lb × 10 (207 lb) as the end of a slide and
-/// projected 205 lb for December 2027. A trained lifter who keeps training
+/// older ones. A straight line through every bench estimate of a year once
+/// read the latest set as the end of a slide and projected a lighter max a
+/// year on. A trained lifter who keeps training
 /// does not get weaker, so the old readings say nothing about the slope.
 ///
 /// An old reading still counts as a ceiling he has held. Strength lost to
@@ -39,14 +39,13 @@ namespace aberaTech.Fitness.Domain;
 /// spread either side of 12% runs 6 to 18% and holds both figures. The
 /// 6 points are a judgment and no study reports them.
 ///
-/// On 2026-11-24 every lift was on the lifters' curve, with their slowdown
-/// after the first year: up to 20% after ten years. His squat, best 221 lb
-/// at 170 lb, is 1.30 × bodyweight, far below where those lifters start. The
-/// curve capped it near 274 lb and the page said 315 lb was not reached in
-/// ten years. 315 lb at 165 lb is 1.91 × bodyweight, under the 20th
-/// percentile of the same lifters. He asked why the page thought he could
-/// never squat it. A mean curve of people who start stronger says nothing
-/// about a lift that has not reached their starting line.
+/// Until 2026-11-24 every lift was on the lifters' curve, with their slowdown
+/// after the first year: up to 20% after ten years. A squat of 1.2 ×
+/// bodyweight is far below where those lifters start. Their curve capped it
+/// near 1.5, and the page said 1.8 was not reached in ten years, though 1.8 is
+/// under the 20th percentile of the same lifters. A mean curve of people who
+/// start stronger says nothing about a lift that has not reached their
+/// starting line.
 ///
 /// After the first year each curve slows. Lifters: up to 20% after ten
 /// years against 10% after one, so the gain after t years is the first
