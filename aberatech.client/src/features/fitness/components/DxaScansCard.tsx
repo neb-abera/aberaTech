@@ -1,9 +1,7 @@
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import * as React from "react";
@@ -16,6 +14,7 @@ import {
   logDxaScan,
 } from "../core/api";
 import { formatKg } from "../core/format";
+import RemoveButton from "./RemoveButton";
 import UnitField from "./UnitField";
 
 const signed = (points: number) =>
@@ -175,13 +174,10 @@ export default function DxaScansCard({ onSaved }: { onSaved: () => void }) {
                   {scan.date}: {scan.bodyFatPercent.toFixed(1)}% body fat
                   {scan.weightKg != null && `, ${formatKg(scan.weightKg)}`}
                 </Typography>
-                <IconButton
-                  size="small"
-                  aria-label={`Remove the scan of ${scan.date}`}
+                <RemoveButton
+                  row={`the scan of ${scan.date}`}
                   onClick={() => void remove(scan.id)}
-                >
-                  <DeleteOutlineIcon fontSize="small" />
-                </IconButton>
+                />
               </Stack>
             ))}
           </Stack>

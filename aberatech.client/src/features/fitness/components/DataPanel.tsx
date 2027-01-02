@@ -1,4 +1,3 @@
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -7,7 +6,6 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
-import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
@@ -17,7 +15,6 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
-import Tooltip from "@mui/material/Tooltip";
 import * as React from "react";
 import Typography, { keepDates } from "../../../components/Words";
 import { useNewestRead } from "../../../hooks/useNewestRead";
@@ -40,6 +37,7 @@ import DxaScansCard from "./DxaScansCard";
 import FbiEntry from "./FbiEntry";
 import LoadField from "./LoadField";
 import ProfileCard from "./ProfileCard";
+import RemoveButton from "./RemoveButton";
 import RestingRateCard from "./RestingRateCard";
 import { stackedTable } from "./stackedTable";
 import UnitField from "./UnitField";
@@ -263,23 +261,18 @@ export default function DataPanel({
                       <TableCell align="right" padding="none">
                         {/* A wrong file used to be correctable only in the
                           database. */}
-                        <Tooltip title="Remove this activity">
-                          <IconButton
-                            size="small"
-                            aria-label={`Remove ${activity.name || activity.sport} of ${activity.startedAt.slice(0, 10)}`}
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  `Remove this ${activity.sport} of ${activity.startedAt.slice(0, 10)}? Re-importing the file brings it back.`,
-                                )
-                              ) {
-                                void remove(activity);
-                              }
-                            }}
-                          >
-                            <DeleteOutlineIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                        <RemoveButton
+                          row={`${activity.name || activity.sport} of ${activity.startedAt.slice(0, 10)}`}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Remove this ${activity.sport} of ${activity.startedAt.slice(0, 10)}? Re-importing the file brings it back.`,
+                              )
+                            ) {
+                              void remove(activity);
+                            }
+                          }}
+                        />
                       </TableCell>
                     </TableRow>
                   ))}

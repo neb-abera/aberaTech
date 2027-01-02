@@ -1,9 +1,7 @@
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import * as React from "react";
@@ -15,6 +13,7 @@ import {
   logRestingRate,
   type RestingRate,
 } from "../core/api";
+import RemoveButton from "./RemoveButton";
 
 /**
  * Measured resting metabolic rates, each logged on its own and kept. The
@@ -130,13 +129,10 @@ export default function RestingRateCard({ onSaved }: { onSaved: () => void }) {
                 <Typography variant="body2" sx={{ minWidth: 200 }}>
                   {`${entry.date}: ${entry.kcalPerDay.toLocaleString("en-US")} kcal a day${index === 0 ? ", in use" : ""}`}
                 </Typography>
-                <IconButton
-                  size="small"
-                  aria-label={`Remove the resting rate of ${entry.date}`}
+                <RemoveButton
+                  row={`the resting rate of ${entry.date}`}
                   onClick={() => void remove(entry.id)}
-                >
-                  <DeleteOutlineIcon fontSize="small" />
-                </IconButton>
+                />
               </Stack>
             ))}
           </Stack>

@@ -1,11 +1,9 @@
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
-import IconButton from "@mui/material/IconButton";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
@@ -19,6 +17,7 @@ import Typography, { keepDates } from "../../../components/Words";
 import type { EffortInfo, Summary } from "../core/api";
 import { enterRace, removeRace } from "../core/efforts";
 import { formatSeconds } from "../core/format";
+import RemoveButton from "./RemoveButton";
 import {
   ALTITUDE_M,
   ALTITUDE_RANGE,
@@ -218,13 +217,10 @@ export default function EffortsCard({
                     </TableCell>
                     <TableCell>
                       {effort.removable && (
-                        <IconButton
-                          size="small"
-                          aria-label={`Remove ${effort.name} of ${effort.date}`}
+                        <RemoveButton
+                          row={`${effort.name} of ${effort.date}`}
                           onClick={() => void remove(effort)}
-                        >
-                          <DeleteOutlineIcon fontSize="small" />
-                        </IconButton>
+                        />
                       )}
                     </TableCell>
                   </TableRow>
