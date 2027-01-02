@@ -12,48 +12,65 @@ export interface Entry {
   navLabel?: string;
   /** An internal route, or an absolute URL for anything on another origin. */
   to: string;
+  /** The line under the title. A guide shows the time it covers and no description. */
   blurb: string;
+  /** What a search result and a link preview say, where the blurb cannot. */
+  description?: string;
   /** Set when `to` leaves this site, so links open in a new tab and say so. */
   external?: boolean;
 }
 
+/** What to show where space is tight. */
+export const label = (entry: Entry): string => entry.navLabel ?? entry.title;
+
+/**
+ * The guides a visitor is shown. The card and the page both put the
+ * time the guide covers under the title and nothing else. guides.test.tsx
+ * holds each one to the guide's own text.
+ */
 export const guides: Entry[] = [
   {
     title: "The Military Transition Guide I Wish I Had",
     navLabel: "Military Transition Guide",
     to: "/transition",
-    blurb:
+    blurb: "~2 years",
+    description:
       "What to do and when, from eighteen months before ETS to long after it.",
   },
   {
     title: "Learning Software Development",
     to: "/technical",
-    blurb: "From no programming background to a job in software.",
+    blurb: "~6 to 12 months",
+    description: "From no programming background to a job in software.",
   },
+];
+
+/**
+ * Pages the navigation shows to the signed-in owner alone, under Study in
+ * My pages. Neb took them off Guides and Projects on 2 January 2027.
+ */
+export const ownerStudies: Entry[] = [
   {
     title: "Tactically Relevant RF Training",
-    navLabel: "Field RF Training",
+    navLabel: "Field RF training",
     to: "/rf-training",
     blurb:
       "A one-year plan for field radio: wire antennas and HF, networks, mesh, spectrum, drones and power.",
   },
   {
     title: "Learning Signal Processing",
-    navLabel: "Signal Processing",
+    navLabel: "Signal processing",
     to: "/signal-processing",
     blurb:
       "A three-year plan, from the first Fourier transform to reproducing papers. Each block ends in a gate.",
   },
   {
     title: "Learning Quantum and Post-Quantum Cryptography",
-    navLabel: "Quantum Cryptography",
+    navLabel: "Quantum cryptography",
     to: "/quantum-cryptography",
     blurb:
       "An eighteen-month plan, from the arithmetic under RSA to implementing ML-KEM from its FIPS.",
   },
-];
-
-export const projects: Entry[] = [
   {
     title: "Graduate course planner",
     navLabel: "Course planner",
@@ -61,6 +78,18 @@ export const projects: Entry[] = [
     blurb:
       "A constraint solver over the 138 courses of the Johns Hopkins electrical and computer engineering master’s: prerequisites, degree rules and the five-year clock, checked as you drag courses between terms.",
   },
+];
+
+/** The entry for a page, by path. An index would move when a page is added. */
+export function entryFor(path: string): Entry {
+  const entry = [...guides, ...ownerStudies, ...projects].find(
+    ({ to }) => to === path,
+  );
+  if (!entry) throw new Error(`sections: ${path} has no entry`);
+  return entry;
+}
+
+export const projects: Entry[] = [
   {
     title: "Dates and countdowns",
     to: "/dates",
@@ -131,6 +160,7 @@ export const ownerGroups: { heading: string; pages: OwnerPage[] }[] = [
     pages: [
       { label: "Math and programming", to: "/training" },
       { label: "Math degree", to: "/math-degree" },
+      ...ownerStudies.map((entry) => ({ label: label(entry), to: entry.to })),
     ],
   },
   {
@@ -160,11 +190,6 @@ export const ownerPages: OwnerPage[] = ownerGroups.flatMap(
  * is in none of the four, so a new page gets a decision about the bar.
  */
 export const notInBar: Record<string, string> = {
-  "/planner":
-    "A project for visitors, reached from Projects in the bar. The owner does not keep state there.",
   "/schedule/admin":
     "The queue's admin, reached from the booking flow and by address. Neb has not asked for it in the bar.",
 };
-
-/** What to show where space is tight. */
-export const label = (entry: Entry): string => entry.navLabel ?? entry.title;

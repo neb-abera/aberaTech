@@ -14,7 +14,9 @@ import DocumentFrame from "../components/DocumentFrame";
 import { cardSurface } from "../components/GuideCard";
 import GuideSection from "../components/GuideSection";
 import PageShell from "../components/PageShell";
-import { guides } from "../site/sections";
+import { entryFor } from "../site/sections";
+
+const entry = entryFor("/technical");
 
 export default function TechnicalTransitionGuide(props: {
   disableCustomTheme?: boolean;
@@ -24,7 +26,7 @@ export default function TechnicalTransitionGuide(props: {
   const handleClose = () => setOpen(false);
 
   return (
-    <PageShell {...props} title={guides[1].title} intro={guides[1].blurb}>
+    <PageShell {...props} title={entry.title} intro={entry.blurb}>
       <Box sx={cardSurface}>
         <Typography variant="body1" component="p" sx={{ marginBottom: 2 }}>
           For people in the military who want to work in tech and do not yet

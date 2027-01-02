@@ -1,4 +1,4 @@
-8841 words
+8820 words
 1 "Closed
 1 "Most
 1 "No"
@@ -269,10 +269,8 @@
 1 Corporate
 1 Correct
 1 Costco
-1 Course
 1 Credential
 1 Credentialing
-1 Cryptography
 4 DA
 1 DA31
 1 DA31:
@@ -309,7 +307,7 @@
 1 Duty
 1 Duty,
 1 E:
-28 ETS
+27 ETS
 1 ETS'ed
 2 ETS,
 9 ETS.
@@ -332,7 +330,6 @@
 1 Fairs
 1 Fellowship
 1 Few
-1 Field
 1 Final
 3 Find
 1 Fix
@@ -528,17 +525,15 @@
 1 Premium
 1 Privacy
 1 Pro,
-1 Processing
 1 Processor:
 2 Procured
 6 Program
 1 Project,
 2 Projects
 1 Put
-1 Quantum
 1 Questions
 2 RAM
-2 RF
+1 RF
 1 ROTC
 1 RST.
 2 RSTs
@@ -600,7 +595,6 @@
 1 Set
 1 She
 1 Sign
-1 Signal
 1 Silicon
 1 SkillBridge
 2 Skillbridge
@@ -662,7 +656,7 @@
 2 Tips
 1 To
 3 Top
-2 Training
+1 Training
 6 Transition
 1 Transportation
 1 Trial
@@ -707,7 +701,7 @@
 2 We
 1 Webcam
 2 West
-6 What
+5 What
 2 When
 1 Where
 6 Windows
@@ -786,7 +780,7 @@
 1 advocating
 1 affairs
 1 affect
-23 after
+22 after
 1 again
 1 agencies
 1 agency
@@ -809,7 +803,7 @@
 1 among
 2 amount
 45 an
-196 and
+195 and
 3 and/or
 1 annual
 1 annually
@@ -894,7 +888,7 @@
 8 because
 1 become
 9 been
-29 before
+28 before
 1 began
 6 begin
 8 being
@@ -1161,7 +1155,7 @@
 1 distributes
 1 distribution
 1 ditymovecalculator.net
-42 do
+41 do
 1 do.
 4 document
 1 document,
@@ -1203,7 +1197,6 @@
 1 educational
 1 effect
 2 effectively
-1 eighteen
 2 either
 1 electronic
 2 eligibility
@@ -1334,7 +1327,7 @@
 3 free
 1 free.
 2 friend
-44 from
+43 from
 1 fruitlessly
 1 full
 1 full-time
@@ -1508,7 +1501,7 @@
 4 it's
 1 it).
 1 it,
-12 it.
+11 it.
 1 item
 1 iteratively,
 1 its
@@ -1582,7 +1575,7 @@
 2 locations
 1 lodging
 1 logon
-5 long
+4 long
 1 long-distance
 2 long.
 2 longer
@@ -1672,7 +1665,7 @@
 1 model.
 3 money
 6 month
-17 months
+16 months
 1 months,
 2 months.
 1 months/180
@@ -1846,7 +1839,6 @@
 8 plan
 1 plan,
 1 planned
-1 planner
 2 planning
 1 plans
 1 platforms.
@@ -2286,7 +2278,7 @@
 1 times
 2 tips
 1 titles
-365 to
+363 to
 2 together
 1 together.
 4 told
@@ -2431,7 +2423,6 @@
 20 what
 2 wheel
 14 when
-1 when,
 5 where
 1 whether
 8 which
@@ -2470,7 +2461,7 @@
 1 www.va.gov
 1 year
 1 year,
-2 years
+3 years
 1 years,
 1 yet,
 1 yet.
@@ -2488,6 +2479,7 @@
 2 yourself.
 2 you’re
 4 |
+1 ~2
 1 ~22-25%
 1 ~45
 1 ©

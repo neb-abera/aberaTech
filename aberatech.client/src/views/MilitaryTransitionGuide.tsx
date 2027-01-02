@@ -5,7 +5,9 @@ import { Link } from "react-router";
 import { cardSurface } from "../components/GuideCard";
 import GuideSection from "../components/GuideSection";
 import PageShell from "../components/PageShell";
-import { guides } from "../site/sections";
+import { entryFor } from "../site/sections";
+
+const entry = entryFor("/transition");
 
 // Each section's contents, loaded with the section.
 const ZeroToThirtyDaysPostETS = React.lazy(
@@ -38,7 +40,7 @@ export default function MilitaryTransitionGuide(props: {
   disableCustomTheme?: boolean;
 }) {
   return (
-    <PageShell {...props} title={guides[0].title} intro={guides[0].blurb}>
+    <PageShell {...props} title={entry.title} intro={entry.blurb}>
       <Box sx={cardSurface}>
         <Typography variant="body1" component="p" sx={{ marginBottom: 2 }}>
           Lessons from my own transition, with the documents, links and videos I

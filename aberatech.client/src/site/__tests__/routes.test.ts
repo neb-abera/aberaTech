@@ -12,6 +12,7 @@ import {
   guides,
   notInBar,
   ownerPages,
+  ownerStudies,
   projects,
 } from "../sections";
 
@@ -55,6 +56,33 @@ describe("the navigation", () => {
   it("keeps the fitness console out of Projects, where a visitor cannot use it", () => {
     expect(internal(projects)).not.toContain("/fitness");
     expect(ownerPages.map((page) => page.to)).toContain("/fitness");
+  });
+});
+
+describe("what a visitor is shown", () => {
+  // Neb's list, 2 January 2027. A page joins it when he says so.
+  it("is two guides and two projects", () => {
+    expect(guides.map((entry) => entry.to)).toEqual([
+      "/transition",
+      "/technical",
+    ]);
+    expect(projects.map((entry) => entry.to)).toEqual([
+      "/dates",
+      "https://facewoof.abera.tech",
+    ]);
+  });
+
+  it("gives a guide the time it covers under the title, and no description", () => {
+    for (const guide of guides) {
+      expect(guide.blurb, guide.to).toMatch(/^~\d+( to \d+)? (months|years)$/);
+    }
+  });
+
+  it("leaves the owner his studies, in the menu and out of search", () => {
+    for (const { to } of ownerStudies) {
+      expect(ownerPages.map((page) => page.to)).toContain(to);
+      expect(to in unlisted, to).toBe(true);
+    }
   });
 });
 

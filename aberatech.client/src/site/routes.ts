@@ -102,6 +102,14 @@ export const unlisted: Record<string, string> = {
     "The owner's President's Hundred plan and pistol training log, read live from one Notion page. Same shape as /playbook: a visitor gets a sign-in button and Notion is never asked, the app bar shows a Marksmanship entry only to the signed-in owner.",
   "/training":
     "The owner's competitive math and programming course player. A visitor sees the syllabus read-only and never the progress or notes. It is linked from /technical, and the app bar shows a Math and programming entry to the signed-in owner.",
+  "/rf-training":
+    "The owner's field radio plan. A visitor who has the address reads it without the progress. Neb took it off Guides on 2 January 2027, and the app bar shows it to the signed-in owner, under Study.",
+  "/signal-processing":
+    "The owner's signal processing plan. Same as /rf-training.",
+  "/quantum-cryptography":
+    "The owner's cryptography plan. Same as /rf-training.",
+  "/planner":
+    "The owner's graduate course planner. A visitor who has the address gets the board and never the saved plan. Neb took it off Projects on 2 January 2027, and the app bar shows it to the signed-in owner, under Study.",
   "/math-degree":
     "The owner's self-study mathematics degree, on the same course player as /training. A visitor sees the syllabus and the book list read-only and never the progress or notes. The app bar shows a Math degree entry to the signed-in owner.",
 };
