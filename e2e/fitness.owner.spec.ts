@@ -122,7 +122,9 @@ for (const [tab, count] of [
     await page.goto(`/fitness?tab=${tab}`);
     await expectAsLoaded(page, count);
     // Flip every section: the closed ones open, and the open one closes.
-    for (const section of await sectionsOf(page).all()) {
+    // From the last to the first. A section grows for a moment after it opens,
+    // and a click on a heading below it lands where the heading was.
+    for (const section of (await sectionsOf(page).all()).reverse()) {
       const id = await section.getAttribute("id");
       await section.click();
       await expect(section).toHaveAttribute(
