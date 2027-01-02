@@ -21,6 +21,7 @@ import Typography from "@mui/material/Typography";
 import * as React from "react";
 import type { RepeatTime, Summary } from "../core/api";
 import { basisOf } from "../core/basis";
+import { count } from "../core/format";
 import {
   bandRow,
   lactateRow,
@@ -881,9 +882,6 @@ function SubPart({
     </Accordion>
   );
 }
-
-/** "1 run", "2 runs". */
-const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /**
  * Whether the calendar's own text is behind his VDOT today. The server counts

@@ -21,6 +21,7 @@ import {
   type Summary,
   saveAvailableHours,
 } from "../core/api";
+import { shortName } from "../core/basis";
 import { measureCompliance } from "../core/compliance";
 import {
   formatChance,
@@ -658,7 +659,7 @@ export function anchorSource(
     const what = `${distanceLabel(anchor.distanceMeters)} in ${formatSeconds(anchor.seconds)} on ${anchor.on}${where}`;
     return anchor.floor
       ? ` at least, from your AFT 2-mile: ${what}. Run after four other events, it reads slower than a fresh 2-mile`
-      : ` (from your ${anchor.name ?? "race"}: ${what})`;
+      : ` (from your ${shortName(anchor.name)}: ${what})`;
   }
   const on = anchor?.on ?? summary.settings.vdotMeasuredOn;
   return on

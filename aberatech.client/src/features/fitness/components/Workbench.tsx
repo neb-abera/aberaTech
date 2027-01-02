@@ -30,6 +30,7 @@ import {
   solve,
 } from "../core/api";
 import {
+  count,
   dateInMonths,
   formatChance,
   formatDistance,
@@ -660,7 +661,7 @@ export default function Workbench({
               sx={{ display: "block", color: "text.secondary", mt: 1 }}
             >
               {result
-                ? `The model reads the same evidence on every tab: ${result.model.observations} observation${result.model.observations === 1 ? "" : "s"}, ${result.model.timeTrials} of them races or time trials. `
+                ? `The model reads the same evidence on every tab: ${count(result.model.observations, "observation")}, ${result.model.timeTrials} of them races or time trials. `
                 : ""}
               The evidence starts at your first race or named time trial since
               your last break of two weeks or more without a run. The Forecast
@@ -856,7 +857,7 @@ function ModelCardView({ result }: { result: SolveResult }) {
         <Chip
           size="small"
           variant="outlined"
-          label={`${model.observations} months, ${model.timeTrials} time trial${model.timeTrials === 1 ? "" : "s"}`}
+          label={`${count(model.observations, "month")}, ${count(model.timeTrials, "time trial")}`}
         />
       </Stack>
       <NumberTable>

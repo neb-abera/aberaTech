@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  count,
   dateInMonths,
   formatChance,
   formatDistance,
@@ -132,5 +133,13 @@ describe("goalName", () => {
       "Aerobic threshold pace (flat)",
     );
     expect(goalName("5 mile run")).toBe("5 mile run");
+  });
+});
+
+describe("count", () => {
+  it("names one of a thing in the singular", () => {
+    expect(count(1, "month")).toBe("1 month");
+    expect(count(0, "month")).toBe("0 months");
+    expect(count(2, "time trial")).toBe("2 time trials");
   });
 });

@@ -147,12 +147,11 @@ public sealed class SolverTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The Two at once field marks the current plan on both axes. On
-    /// 2027-01-01 a race weight of 68 kg sat under an axis that started at
-    /// 69 kg, and the mark was off the field.
+    /// The Two at once field marks the current plan on both axes. A race
+    /// weight below the axis's lowest value left the mark off the field.
     /// </summary>
     [Theory]
-    [InlineData(Factor.RaceMassKg, 68.0)]
+    [InlineData(Factor.RaceMassKg, 60.0)]
     [InlineData(Factor.RaceMassKg, 90.0)]
     [InlineData(Factor.WeeklyHours, 0.0)]
     [InlineData(Factor.WeeklyHours, 60.0)]
