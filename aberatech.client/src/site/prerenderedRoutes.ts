@@ -1,4 +1,4 @@
-import { guides } from "./sections";
+import { guides, ownerStudies } from "./sections";
 
 /**
  * The routes baked to HTML at build time.
@@ -25,12 +25,11 @@ export const prerenderedRoutes: string[] = [
   "/schedule",
   "/schedule/admin",
   "/fitness",
-  "/planner",
   "/dates",
   "/network",
   "/playbook",
   "/marksmanship",
   "/training",
   "/math-degree",
-  ...guides.filter((entry) => !entry.external).map((entry) => entry.to),
+  ...[...guides, ...ownerStudies].map((entry) => entry.to),
 ];

@@ -6,6 +6,11 @@ import { expect, type Page, test } from "@playwright/test";
 // without a cookie (compose.yaml, Fitness__DevelopmentOwner). Every change
 // made here is undone before the test ends.
 
+// One at a time. Two tests edit the one /rf-training document, and each save
+// sends the whole document. Side by side, a tick saved over the gate attempt
+// on 2 January 2027.
+test.describe.configure({ mode: "default" });
+
 const plans = ["/rf-training", "/signal-processing", "/quantum-cryptography"];
 
 function saved(page: Page, path: string) {

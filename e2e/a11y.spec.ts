@@ -182,8 +182,8 @@ test("the phone menu passes axe while open, closes, and navigates", async ({
   await expect(close).toBeHidden();
 
   await menu.click();
-  await page.getByRole("menuitem", { name: "Course planner" }).click();
-  await expect(page).toHaveURL(/\/planner$/);
+  await page.getByRole("menuitem", { name: "Dates and countdowns" }).click();
+  await expect(page).toHaveURL(/\/dates$/);
   await expect(close).toBeHidden();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });

@@ -15,7 +15,7 @@ import {
   playbookTreeUrl,
   scheduleStateUrl,
 } from "./firstRequests";
-import { guides, primaryAction, projects } from "./sections";
+import { guides, ownerStudies, primaryAction, projects } from "./sections";
 
 /**
  * What each page says about itself to a browser tab, a search result and a
@@ -116,13 +116,12 @@ const structuralMeta: Record<string, PageMeta> = {
   },
   "/guides": {
     title: "Guides",
-    description:
-      "Guides I wrote and work from: leaving the Army, learning to program, field radio, signal processing, and post-quantum cryptography.",
+    description: "Guides I wrote: leaving the Army, and learning to program.",
   },
   "/projects": {
     title: "Projects",
     description:
-      "Tools I built and run: a graduate course planner that solves prerequisites and degree rules, a date calculator with countdowns, and a social app for dog owners.",
+      "Tools I built and run: a date calculator with countdowns, and a social app for dog owners.",
   },
   [primaryAction.to]: {
     title: primaryAction.title,
@@ -183,11 +182,11 @@ const structuralMeta: Record<string, PageMeta> = {
 };
 
 const entryMeta = Object.fromEntries(
-  [...guides, ...projects]
+  [...guides, ...ownerStudies, ...projects]
     .filter((entry) => !entry.external)
     .map((entry) => [
       entry.to,
-      { title: entry.title, description: entry.blurb },
+      { title: entry.title, description: entry.description ?? entry.blurb },
     ]),
 );
 
@@ -239,7 +238,9 @@ const person = {
 /** The home page is about a person, a guide is an article, a tool is a site. */
 function ogType(route: string): "profile" | "article" | "website" {
   if (route === "/") return "profile";
-  return guides.some((entry) => entry.to === route) ? "article" : "website";
+  return [...guides, ...ownerStudies].some((entry) => entry.to === route)
+    ? "article"
+    : "website";
 }
 
 /**

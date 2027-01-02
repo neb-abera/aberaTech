@@ -1,4 +1,4 @@
-5661 words
+5646 words
 1 "LEARNING"
 1 "Quora"
 1 "Reddit"
@@ -52,6 +52,7 @@
 1 20-Minute
 1 20-minute
 1 2026
+1 24
 1 3-6
 2 3.
 2 4
@@ -137,10 +138,8 @@
 1 Consider
 1 Continue
 1 Corporations:
-1 Course
 2 Cracking
 2 Critical
-1 Cryptography
 1 Cybernetics,
 1 Cybersecurity
 1 Cybersecurity:
@@ -180,14 +179,13 @@
 1 Exceptional
 1 Facewoof
 2 Fail,
-1 Field
 2 Find
 1 Fluent
 1 Focused
 1 Follow
 3 For
 1 Frequently
-3 From
+2 From
 1 Fundamentals
 1 Galen
 1 Getting
@@ -324,7 +322,6 @@
 1 Prep
 1 Principles
 1 Privacy
-1 Processing
 2 Programmers
 8 Programming
 1 Programming:
@@ -337,10 +334,9 @@
 4 Python
 6 Python,
 4 Python.
-1 Quantum
 1 Quora
 1 Quora."
-2 RF
+1 RF
 1 Reactor
 1 Reactor's
 1 Reactor.
@@ -365,7 +361,6 @@
 1 Senior
 1 Service
 1 Set
-1 Signal
 1 Skip
 1 Snyder
 1 So
@@ -409,7 +404,6 @@
 14 This
 1 To
 1 Tons
-1 Training
 2 Transition
 3 Try
 1 Tutorial
@@ -447,7 +441,7 @@
 1 Zablan
 1 Zoom.
 2 ______
-149 a
+148 a
 1 ability
 1 able
 8 about
@@ -537,7 +531,6 @@
 1 automatically
 1 away.
 2 back
-1 background
 1 backgrounds
 1 backwards
 1 bandwidth
@@ -942,7 +935,7 @@
 8 important
 1 important,
 1 improvement
-67 in
+66 in
 3 in-depth
 7 in.
 1 includes
@@ -1002,7 +995,7 @@
 1 its
 1 it’ll
 8 it’s
-12 job
+11 job
 2 job,
 4 job.
 1 job?
@@ -1115,6 +1108,7 @@
 2 methodology
 1 might
 1 military
+1 min
 1 mindset
 1 minorities,
 2 minutes
@@ -1149,7 +1143,7 @@
 1 next
 2 nice
 1 niche
-11 no
+10 no
 11 not
 1 not:
 1 notebook)
@@ -1237,7 +1231,6 @@
 1 plan,
 1 plan.
 1 plan:
-1 planner
 1 plenty
 1 plus
 1 podcast
@@ -1295,7 +1288,7 @@
 1 programmer
 5 programmer.
 1 programmers.
-25 programming
+24 programming
 4 programming,
 4 programming.
 2 programs
@@ -1326,7 +1319,7 @@
 1 rates.
 2 rather
 1 re-try
-4 read
+5 read
 1 readiness
 2 reading
 1 reading/watching
@@ -1447,7 +1440,6 @@
 16 so
 14 software
 1 software,
-1 software.
 4 solution
 4 solutions
 9 solve
@@ -1590,7 +1582,7 @@
 1 tips
 1 title
 1 title.
-210 to
+209 to
 1 tons
 1 too
 1 tools
