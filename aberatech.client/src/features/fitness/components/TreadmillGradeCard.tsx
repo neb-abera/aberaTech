@@ -48,7 +48,10 @@ export default function TreadmillGradeCard({
   onSaved,
 }: {
   settings: SettingsDto;
-  /** A pace to show the conversion on: the latest month's, when there is one. */
+  /**
+   * A pace to show the conversion on: the latest month's, when there is one.
+   * The server has already read it at the saved incline.
+   */
   examplePace: number | null;
   onSaved: () => void;
 }) {
@@ -109,9 +112,13 @@ export default function TreadmillGradeCard({
   };
 
   const shown = Number(percent);
+  const belt =
+    examplePace === null
+      ? null
+      : beltPace(examplePace, settings.treadmillGradePercent ?? 0);
   const example =
-    examplePace !== null && percent.trim() !== "" && shown > 0
-      ? `At ${shown}%, ${formatPace(examplePace)} on the belt reads as ${formatPace(flatPace(examplePace, shown))} flat: ${formatPace(examplePace)} ÷ (1 + ${COST_RATIO} × ${shown / 100}).`
+    belt !== null && percent.trim() !== "" && shown > 0
+      ? `At ${shown}%, ${formatPace(belt)} on the belt reads as ${formatPace(flatPace(belt, shown))} flat: ${formatPace(belt)} ÷ (1 + ${COST_RATIO} × ${shown / 100}).`
       : null;
 
   return (
