@@ -13,6 +13,7 @@ import Typography from "@mui/material/Typography";
 import * as React from "react";
 import { Link as RouterLink, useInRouterContext } from "react-router";
 import type { AnchorInfo, Summary } from "../core/api";
+import { shortName } from "../core/basis";
 import { formatPace, formatSeconds } from "../core/format";
 import { lactateRow, paceRows } from "../core/paceRows";
 import {
@@ -55,15 +56,6 @@ function shortDate(iso: string): string {
     year: "numeric",
     timeZone: "UTC",
   });
-}
-
-/**
- * A race's name without its detail: the part before the first comma or
- * bracket. A test logged by hand carries its course and its watch readings
- * in the name, and the Tests list shows those in full.
- */
-function shortName(name: string | null): string {
-  return name?.split(/[,(]/)[0].trim() || "race";
 }
 
 /** Where the VDOT came from, to finish "at VDOT 50.0 ...". */

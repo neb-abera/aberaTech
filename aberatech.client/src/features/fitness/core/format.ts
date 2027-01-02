@@ -241,3 +241,7 @@ export function weekText(
 export function goalName(label: string): string {
   return label.replace(/, per mile\)/i, ")").replace(/ \(per mile\)/i, "");
 }
+
+/** "1 run", "2 runs". */
+export const count = (n: number, one: string) =>
+  `${n} ${n === 1 ? one : `${one}s`}`;
