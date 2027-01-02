@@ -32,7 +32,7 @@ test("a visitor is shown two guides and two projects, in the page and the footer
   await page.goto("/guides");
   for (const href of guides) {
     await expect(page.locator(`a[href="${href}"]`).first()).toContainText(
-      /(2 years|6 to 12 months)/,
+      /~(2 years|6 to 12 months)/,
     );
   }
   await page.goto("/projects");

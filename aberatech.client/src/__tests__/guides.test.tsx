@@ -244,8 +244,8 @@ describe("what a crawler reads", () => {
 
 describe("the time under a guide's title", () => {
   it.each([
-    ["/transition", "2 years", "18 to 24 Months before ETS"],
-    ["/technical", "6 to 12 months", "with 6-12 months of practice"],
+    ["/transition", "~2 years", "18 to 24 Months before ETS"],
+    ["/technical", "~6 to 12 months", "with 6-12 months of practice"],
   ])("%s covers %s, as its text says", async (route, span, source) => {
     const html = await page(route);
 

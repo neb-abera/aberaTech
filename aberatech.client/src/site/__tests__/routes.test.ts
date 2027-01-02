@@ -74,7 +74,7 @@ describe("what a visitor is shown", () => {
 
   it("gives a guide the time it covers under the title, and no description", () => {
     for (const guide of guides) {
-      expect(guide.blurb, guide.to).toMatch(/^\d+( to \d+)? (months|years)$/);
+      expect(guide.blurb, guide.to).toMatch(/^~\d+( to \d+)? (months|years)$/);
     }
   });
 

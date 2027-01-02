@@ -33,14 +33,14 @@ export const guides: Entry[] = [
     title: "The Military Transition Guide I Wish I Had",
     navLabel: "Military Transition Guide",
     to: "/transition",
-    blurb: "2 years",
+    blurb: "~2 years",
     description:
       "What to do and when, from eighteen months before ETS to long after it.",
   },
   {
     title: "Learning Software Development",
     to: "/technical",
-    blurb: "6 to 12 months",
+    blurb: "~6 to 12 months",
     description: "From no programming background to a job in software.",
   },
 ];
