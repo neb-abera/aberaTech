@@ -129,7 +129,8 @@ test("a Garmin export becomes an activity, and a wrong one can be removed", asyn
 
   await expect(
     page.getByRole("alert").filter({ hasText: "e2e-activities.csv" }),
-  ).toContainText(/1 activities, 1 new/);
+    // A retry finds the run its first attempt left, so none is new.
+  ).toContainText(/1 activities, [01] new/);
 
   const remove = page.getByRole("button", { name: `Remove ${name} of ${day}` });
   await expect(remove).toBeVisible();
