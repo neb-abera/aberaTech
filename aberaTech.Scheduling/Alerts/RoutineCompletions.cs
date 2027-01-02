@@ -58,6 +58,10 @@ public static class RoutineCompletions
     /// </summary>
     public static readonly Duration EarlyFor = Duration.FromDays(8);
 
+    /// <summary>Why a stamp is refused, with the reach it is checked against.</summary>
+    public static readonly string NoSuchCycle =
+        $"cycle is not a ring of this routine from {KeepFor.Days} days ago to {EarlyFor.Days} days ahead.";
+
     /// <summary>How far a ring can be from the local time its stamp names: a clock change, with room to spare.</summary>
     private static readonly Duration Near = Duration.FromDays(2);
 

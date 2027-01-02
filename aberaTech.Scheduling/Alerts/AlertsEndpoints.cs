@@ -851,7 +851,7 @@ public static class AlertsEndpoints
             if (RoutineCompletions.CycleAt(routine, cycle, zone, now) is not { } cycleAt)
             {
                 return Results.Problem(
-                    detail: "cycle is not a ring of this routine from 14 days ago to 2 days ahead.",
+                    detail: RoutineCompletions.NoSuchCycle,
                     statusCode: StatusCodes.Status400BadRequest);
             }
 
@@ -953,7 +953,7 @@ public static class AlertsEndpoints
             if (RoutineCompletions.CycleAt(routine, cycle, zone, now) is not { } cycleAt)
             {
                 return Results.Problem(
-                    detail: "cycle is not a ring of this routine from 14 days ago to 2 days ahead.",
+                    detail: RoutineCompletions.NoSuchCycle,
                     statusCode: StatusCodes.Status400BadRequest);
             }
 
@@ -1043,7 +1043,7 @@ public static class AlertsEndpoints
             if (RoutineCompletions.CycleAt(routine, cycle, zone, now) is not { } cycleAt)
             {
                 return Results.Problem(
-                    detail: "cycle is not a ring of this routine from 14 days ago to 2 days ahead.",
+                    detail: RoutineCompletions.NoSuchCycle,
                     statusCode: StatusCodes.Status400BadRequest);
             }
 
