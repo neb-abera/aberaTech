@@ -330,6 +330,7 @@ public sealed class AlertRoutineOutcomeRouteTests : IDisposable
         using var response = await Send(phone, "PUT", OutcomePath(id, cycle), "{\"status\":\"done\"}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("from 14 days ago to 8 days ahead", await response.Content.ReadAsStringAsync());
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Empty(await _store.OutcomesAsync(Instant.MinValue, CancellationToken.None));
     }
