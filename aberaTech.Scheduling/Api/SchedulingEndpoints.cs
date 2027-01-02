@@ -658,7 +658,7 @@ public static class SchedulingEndpoints
         {
             await database.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception) when (IsOverlap(exception))
+        catch (DbUpdateException exception) when (IsTaken(exception))
         {
             // Somebody else committed the same time between the read above and
             // this insert. The database caught it; nothing is double booked.
@@ -807,13 +807,19 @@ public static class SchedulingEndpoints
             IdempotencyKey = $"{appointment.Id}:{kind}"
         };
 
-    /// <summary>Whether this failure is the overlap constraint rather than anything else.</summary>
+    /// <summary>Whether the time is taken, rather than anything else gone wrong.</summary>
     /// <remarks>
-    /// 23P01 is exclusion_violation. Matched on the SQLSTATE rather than the
-    /// message text, which is localized and rewordable between releases.
+    /// The no-overlap constraint refused it, or ended this booking as a
+    /// deadlock: visitors who book one time at once each wait on the other's
+    /// row, and Postgres ends all but one of them. Matched on the SQLSTATE
+    /// rather than the message text, which is localized and rewordable between
+    /// releases.
     /// </remarks>
-    private static bool IsOverlap(DbUpdateException exception) =>
-        exception.InnerException is PostgresException { SqlState: "23P01" };
+    private static bool IsTaken(DbUpdateException exception) =>
+        exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.ExclusionViolation or PostgresErrorCodes.DeadlockDetected
+        };
 
     /// <summary>Whether this number has asked not to be messaged.</summary>
     private static Task<bool> IsSuppressedAsync(
