@@ -170,13 +170,21 @@ E2E_CONTAINER    := $(subst :,-,$(IMAGE))-e2e
 # receipts from 1 at each start answered a forged callback with 200 on the
 # second run (aberaTech #307). One engine is enough, because the state is
 # the server's. The pass took 32 s on the dev box.
+#
+# E2E_ENGINE=chromium, firefox or webkit runs that engine alone. CI runs the
+# three as three jobs. The second pass belongs to Chromium.
+E2E_ENGINE ?=
 e2e: ## Playwright against the production image and its database, on the compose network
 	./scripts/check-playwright-image.sh --self-test
 	./scripts/check-playwright-image.sh
 	$(COMPOSE) up -d --build --wait app
 	$(MAKE) --no-print-directory e2e-pass E2E_ARGS=
+ifneq ($(filter-out chromium,$(E2E_ENGINE)),)
+	@echo 'The second pass runs with Chromium.'
+else
 	$(COMPOSE) up -d --force-recreate --wait app
 	$(MAKE) --no-print-directory e2e-pass E2E_ARGS='--project=owner-chromium --no-deps'
+endif
 
 E2E_ARGS ?=
 
@@ -186,6 +194,7 @@ e2e-pass:
 	  --network "$$($(COMPOSE) config --format json | sed -n 's/.*"name": *"\([^"]*\)".*/\1/p' | head -1)_default" \
 	  -v $(CURDIR)/e2e:/src:ro -v $(subst :,-,$(IMAGE))-npm:/npm-cache \
 	  -e npm_config_cache=/npm-cache -e E2E_BASE_URL=http://app-under-test:8080 \
+	  -e E2E_ENGINE='$(E2E_ENGINE)' \
 	  -e CI="$${CI:-}" -e GITHUB_ACTIONS="$${GITHUB_ACTIONS:-}" -e GITHUB_WORKSPACE=/w \
 	  $(PLAYWRIGHT_IMAGE) bash -c 'set -e; mkdir -p /w && cp -r /src /w/e2e && cd /w/e2e; \
 	    for _ in $$(seq 1 60); do curl -sf "$$E2E_BASE_URL/healthz" > /dev/null && break; sleep 2; done; \

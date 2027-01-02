@@ -10,10 +10,16 @@
 #
 # workflow <path>   a workflow whose pull-request jobs gate merges
 # check <name>      a job name, as the job reports it
+#
+# The ruleset holds the three "End-to-end on" checks through "End-to-end, in
+# the container", which fails unless all three passed.
 workflow .github/workflows/client-checks.yml
 workflow .github/workflows/codeql.yml
 workflow .github/workflows/security-scan.yml
 check Compose database boots healthy
+check End-to-end on chromium, in the container
+check End-to-end on firefox, in the container
+check End-to-end on webkit, in the container
 check End-to-end, in the container
 check Grader verify suite, in the container
 check Lighthouse, in the container
