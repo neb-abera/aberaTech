@@ -20,6 +20,19 @@ export function keepDates(text: string): React.ReactNode {
   );
 }
 
+/** The same for a sentence made of parts, and for parts inside a fragment. */
+function holdDates(children: React.ReactNode): React.ReactNode {
+  return React.Children.map(children, (child) => {
+    if (typeof child === "string") return keepDates(child);
+    if (
+      React.isValidElement<React.PropsWithChildren>(child) &&
+      child.type === React.Fragment
+    )
+      return holdDates(child.props.children);
+    return child;
+  });
+}
+
 /**
  * MUI's Typography, which keeps a date whole at the end of a line. Safari and
  * Firefox on an iPhone break a line after a hyphen, and a date read "2030-01-"
@@ -31,9 +44,7 @@ const Words = React.forwardRef<
 >(function Words({ children, ...rest }, ref) {
   return (
     <MuiTypography ref={ref} {...rest}>
-      {React.Children.map(children, (child) =>
-        typeof child === "string" ? keepDates(child) : child,
-      )}
+      {holdDates(children)}
     </MuiTypography>
   );
 }) as unknown as typeof MuiTypography;

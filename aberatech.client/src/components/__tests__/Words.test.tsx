@@ -24,7 +24,7 @@ describe("Words", () => {
 
   it("holds a date that is a value of its own in the sentence", () => {
     const date = "2030-01-31";
-    expect(held(<>Plain</>).dates).toEqual([]);
+    expect(held(<>Measured on {date}.</>).dates).toEqual([date]);
     const { container } = render(<Words>Measured on {date}.</Words>);
     expect(container.querySelector("span")?.textContent).toBe(date);
   });

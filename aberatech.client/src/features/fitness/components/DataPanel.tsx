@@ -19,7 +19,7 @@ import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import * as React from "react";
-import Typography from "../../../components/Words";
+import Typography, { keepDates } from "../../../components/Words";
 import type { SettingsDto } from "../core/api";
 import {
   type ActivityRow,
@@ -214,7 +214,9 @@ export default function DataPanel({
                 <TableBody>
                   {activities.map((activity) => (
                     <TableRow key={activity.id}>
-                      <TableCell>{activity.startedAt.slice(0, 10)}</TableCell>
+                      <TableCell>
+                        {keepDates(activity.startedAt.slice(0, 10))}
+                      </TableCell>
                       <TableCell>{activity.sport}</TableCell>
                       <TableCell>{activity.name}</TableCell>
                       <TableCell align="right">

@@ -1324,13 +1324,11 @@ test("every word on each fitness tab is 4.5 to 1 or more, light and dark", async
           timeout: 3_000,
         })
         .toEqual([]);
-      const split = new Set<string>();
-      for (const width of [330, 350, 375, 390, 402, 430]) {
-        await page.setViewportSize({ width, height: 874 });
-        for (const date of await page.evaluate(splitDates)) split.add(date);
-      }
       expect
-        .soft([...split], `${tab} tab: dates split between two lines`)
+        .soft(
+          await page.evaluate(looseDates),
+          `${tab} tab: dates a line may break inside`,
+        )
         .toEqual([]);
       if (size) await page.setViewportSize(size);
     }
@@ -1339,24 +1337,20 @@ test("every word on each fitness tab is 4.5 to 1 or more, light and dark", async
   await removeRun(page, name, day);
 });
 
-/** Dates such as 2030-01-31 that start on one line and end on the next. */
-function splitDates(): string[] {
+/**
+ * Dates such as 2030-01-31 that a line may break inside. Whether one does
+ * depends on the words before it, so this asks if it could.
+ */
+function looseDates(): string[] {
   const found: string[] = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
     const text = walk.currentNode.textContent ?? "";
-    for (const match of text.matchAll(/\d{4}-\d\d-\d\d/g)) {
-      const range = document.createRange();
-      range.setStart(walk.currentNode, match.index);
-      range.setEnd(walk.currentNode, match.index + match[0].length);
-      const tops = [...range.getClientRects()].map((box) =>
-        Math.round(box.top),
-      );
-      if (new Set(tops).size > 1)
-        found.push(
-          text.slice(Math.max(0, match.index - 24), match.index + 10).trim(),
-        );
-    }
+    const date = /\d{4}-\d\d-\d\d/.exec(text);
+    const around = walk.currentNode.parentElement;
+    if (!date || !around?.checkVisibility() || around.closest("svg")) continue;
+    if (getComputedStyle(around).whiteSpace.includes("nowrap")) continue;
+    found.push(text.slice(Math.max(0, date.index - 24), date.index + 10));
   }
   return found;
 }
