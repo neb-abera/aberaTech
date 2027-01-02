@@ -5,6 +5,11 @@ import {
   type TestInfo,
   test,
 } from "@playwright/test";
+import {
+  readFitnessState,
+  restoreAfterFailure,
+  restoreFitnessState,
+} from "./fitness-state";
 
 // /fitness as its owner uses it: the tabs live in the address, a Garmin
 // export goes in through the Data tab and shows up as an activity, and a
@@ -17,6 +22,45 @@ import {
 // by side, one test's save could undo the other's, so this file's tests run
 // in order.
 test.describe.configure({ mode: "default" });
+restoreAfterFailure();
+
+test("what a failed test leaves is taken back", async ({ request }) => {
+  const before = await readFitnessState(request);
+  const day = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+  const sent = [
+    await request.post("/api/fitness/races", {
+      data: {
+        date: day,
+        name: "e2e left behind",
+        distanceMeters: 5000,
+        seconds: 1500,
+      },
+    }),
+    await request.post("/api/fitness/import", {
+      data: Buffer.from(
+        `Activity Type,Date,Title,Distance,Time,Avg HR,Max HR\nRunning,${day} 02:09:00,e2e left behind,5.00,00:31:20,150,160`,
+      ),
+    }),
+    await request.post("/api/fitness/thresholds", {
+      data: { kind: "lt-pace", value: 340, measuredOn: day },
+    }),
+    await request.post("/api/fitness/resting-rates", {
+      data: { date: day, kcalPerDay: 1750 },
+    }),
+    await request.patch("/api/fitness/settings", {
+      data: { heightCm: 181.5, goalWeightKg: 70 },
+    }),
+  ];
+  expect(sent.map((answer) => answer.status() < 300)).toEqual(
+    sent.map(() => true),
+  );
+  const left = await readFitnessState(request);
+  expect(left.rows).toHaveLength(before.rows.length + 4);
+  expect(left.settings).not.toEqual(before.settings);
+
+  await restoreFitnessState(request, before);
+  expect(await readFitnessState(request)).toEqual(before);
+});
 
 test("the open tab is in the address and survives a reload", async ({
   page,
