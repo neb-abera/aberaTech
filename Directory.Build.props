@@ -18,5 +18,10 @@
          comment saying why. -->
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+    <!-- The compiler writes each route handler's binding code. Without this
+         line every server start compiles all 200 of them, and nearly every
+         server test starts its own server. -->
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
   </PropertyGroup>
 </Project>
