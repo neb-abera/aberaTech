@@ -199,9 +199,15 @@ describe("fetchRunPlan", () => {
       behind,
       vdot: null,
       gradePercent: null,
+      writes: false,
+      writeFailed: null,
     });
     answer({ configured: true, runs: [], vdot: 45, gradePercent: 2 });
     expect(await fetchRunPlan()).toMatchObject({ vdot: 45, gradePercent: 2 });
+
+    const writeFailed = "intervals.icu did not answer; will try again.";
+    answer({ configured: true, runs: [], writes: true, writeFailed });
+    expect(await fetchRunPlan()).toMatchObject({ writes: true, writeFailed });
   });
 
   it("tells a plan, no key, and a failure apart", async () => {

@@ -207,6 +207,9 @@ services:
       # (FakeIntervalsIcu.cs), so the Training tab shows a week of runs.
       # Read in Development with no key only (IntervalsIcuOptions.ReadsFake).
       IntervalsIcu__Fake: "true"
+      # Off, so the Training tab keeps showing a calendar that lags.
+      # PLAN_WRITE=true writes the plan's speeds to the made-up calendar.
+      IntervalsIcu__WriteCalendar: ${PLAN_WRITE:-false}
       # The goals workbook from a file instead of OneDrive: a synthetic copy
       # of the athlete's layout, kept equal to the builder by
       # GoalsFixtureFileTests. Development and the e2e suite only.
