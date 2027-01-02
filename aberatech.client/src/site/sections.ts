@@ -12,7 +12,7 @@ export interface Entry {
   navLabel?: string;
   /** An internal route, or an absolute URL for anything on another origin. */
   to: string;
-  /** The line under the title. A guide shows its length and no description. */
+  /** The line under the title. A guide shows the time it covers and no description. */
   blurb: string;
   /** What a search result and a link preview say, where the blurb cannot. */
   description?: string;
@@ -23,29 +23,24 @@ export interface Entry {
 /** What to show where space is tight. */
 export const label = (entry: Entry): string => entry.navLabel ?? entry.title;
 
-/** Adults read English nonfiction at 238 words a minute (Brysbaert, 2019). */
-export const wordsPerMinute = 238;
-
-const minutes = (count: number): string => `${count} min read`;
-
 /**
- * The guides a visitor is shown. The card and the page both put the length
- * under the title and nothing else. guides.test.tsx holds each length to the
- * words on its page.
+ * The guides a visitor is shown. The card and the page both put the
+ * time the guide covers under the title and nothing else. guides.test.tsx
+ * holds each one to the guide's own text.
  */
 export const guides: Entry[] = [
   {
     title: "The Military Transition Guide I Wish I Had",
     navLabel: "Military Transition Guide",
     to: "/transition",
-    blurb: minutes(37),
+    blurb: "2 years",
     description:
       "What to do and when, from eighteen months before ETS to long after it.",
   },
   {
     title: "Learning Software Development",
     to: "/technical",
-    blurb: minutes(24),
+    blurb: "6 to 12 months",
     description: "From no programming background to a job in software.",
   },
 ];

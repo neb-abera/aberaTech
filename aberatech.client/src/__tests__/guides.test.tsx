@@ -10,7 +10,7 @@
 import { describe, expect, it, vi } from "vitest";
 import licences from "../components/third-party-images.json";
 import { headFor, pagePreconnects } from "../site/meta";
-import { guides, wordsPerMinute } from "../site/sections";
+import { guides } from "../site/sections";
 import { renderOnce } from "../test/renderedPages";
 
 /**
@@ -242,11 +242,14 @@ describe("what a crawler reads", () => {
   });
 });
 
-describe("the length under a guide's title", () => {
-  it.each(guides)("$to takes the minutes its card says", async (guide) => {
-    const html = await page(guide.to);
-    const minutes = Math.round(words(html).length / wordsPerMinute);
+describe("the time under a guide's title", () => {
+  it.each([
+    ["/transition", "2 years", "18 to 24 Months before ETS"],
+    ["/technical", "6 to 12 months", "with 6-12 months of practice"],
+  ])("%s covers %s, as its text says", async (route, span, source) => {
+    const html = await page(route);
 
-    expect(guide.blurb).toBe(`${minutes} min read`);
+    expect(guides.find(({ to }) => to === route)?.blurb).toBe(span);
+    expect(words(html).join(" ")).toContain(source);
   });
 });

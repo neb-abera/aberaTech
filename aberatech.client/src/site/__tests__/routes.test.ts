@@ -72,9 +72,9 @@ describe("what a visitor is shown", () => {
     ]);
   });
 
-  it("gives a guide its length under the title, and no description", () => {
+  it("gives a guide the time it covers under the title, and no description", () => {
     for (const guide of guides) {
-      expect(guide.blurb, guide.to).toMatch(/^\d+ min read$/);
+      expect(guide.blurb, guide.to).toMatch(/^\d+( to \d+)? (months|years)$/);
     }
   });
 

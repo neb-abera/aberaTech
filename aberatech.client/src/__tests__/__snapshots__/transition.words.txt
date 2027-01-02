@@ -1,4 +1,4 @@
-8821 words
+8820 words
 1 "Closed
 1 "Most
 1 "No"
@@ -93,7 +93,7 @@
 1 1SG
 1 1a,
 1 1st
-5 2
+6 2
 1 2-3
 1 20-Minute
 1 20-minute
@@ -115,7 +115,6 @@
 1 31905
 1 35,
 1 35.
-1 37
 3 4
 3 4-8
 1 5
@@ -1651,7 +1650,6 @@
 1 military
 1 military-friendly
 1 milsuite
-1 min
 1 mindful
 3 minimum
 1 minimum)
@@ -1935,7 +1933,7 @@
 3 reach
 1 reached
 2 reaching
-3 read
+2 read
 2 reading
 1 ready
 1 realize
@@ -2463,7 +2461,7 @@
 1 www.va.gov
 1 year
 1 year,
-2 years
+3 years
 1 years,
 1 yet,
 1 yet.
