@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using NodaTime;
 
@@ -22,18 +23,42 @@ public sealed record IcuActivity(
     [property: JsonPropertyName("calories")] double? Calories = null);
 
 /// <summary>A calendar entry as intervals.icu lists it. Only the fields this library reads.</summary>
+/// <param name="PairedActivityId">
+/// The recording intervals.icu paired with a planned workout, or null. Its
+/// API description does not list the field, so any JSON value is read.
+/// </param>
 public sealed record IcuEvent(
     [property: JsonPropertyName("id")] long Id,
     [property: JsonPropertyName("start_date_local")] string? StartDateLocal,
     [property: JsonPropertyName("type")] string? Type,
     [property: JsonPropertyName("category")] string? Category,
     [property: JsonPropertyName("name")] string? Name,
-    [property: JsonPropertyName("description")] string? Description);
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("paired_activity_id")] JsonElement? PairedActivityId = null)
+{
+    /// <summary>A recording is paired with this entry, so the workout has been done.</summary>
+    [JsonIgnore]
+    public bool Recorded => PairedActivityId is { } id && id.ValueKind switch
+    {
+        JsonValueKind.Null or JsonValueKind.Undefined => false,
+        JsonValueKind.String => id.GetString() is { Length: > 0 },
+        _ => true
+    };
+}
+
+/// <summary>The athlete's record as intervals.icu gives it. Only the field this library reads.</summary>
+public sealed record IcuAthlete([property: JsonPropertyName("timezone")] string? TimeZone);
+
+/// <summary>The two fields of a calendar entry this site writes.</summary>
+public sealed record IcuEventText(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("description")] string Description);
 
 /// <summary>
-/// intervals.icu's API, as far as this library uses it: two listings and one
-/// file download. Raw HTTP, for the same reason the Hevy and Google calls
-/// are: three requests do not need a client library and its dependency graph.
+/// intervals.icu's API, as far as this library uses it: two listings, one
+/// file download, the athlete's time zone, and one write of a planned run's
+/// name and text. Raw HTTP, for the same reason the Hevy and Google calls
+/// are: five requests do not need a client library and its dependency graph.
 /// </summary>
 /// <remarks>
 /// Authentication is basic auth with the literal username API_KEY and the
@@ -70,6 +95,32 @@ public sealed class IntervalsIcuClient(HttpClient http, IntervalsIcuOptions opti
         using var response = await http.GetAsync(url, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<List<IcuEvent>>(cancellationToken) ?? [];
+    }
+
+    /// <summary>
+    /// The IANA time zone the calendar's days are in, such as
+    /// America/New_York, or null when intervals.icu names none.
+    /// </summary>
+    public async Task<string?> TimeZoneAsync(CancellationToken cancellationToken)
+    {
+        using var response = await http.GetAsync($"athlete/{Uri.EscapeDataString(options.AthleteId)}", cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<IcuAthlete>(cancellationToken))?.TimeZone;
+    }
+
+    /// <summary>
+    /// Replaces the name and the workout text of one calendar entry. The
+    /// entry keeps its id and its day, and intervals.icu sends the edit on to
+    /// Garmin Connect as the same workout.
+    /// </summary>
+    public async Task UpdateEventAsync(long id, string name, string description, CancellationToken cancellationToken)
+    {
+        var url = string.Create(
+            CultureInfo.InvariantCulture,
+            $"athlete/{Uri.EscapeDataString(options.AthleteId)}/events/{id}");
+
+        using var response = await http.PutAsJsonAsync(url, new IcuEventText(name, description), cancellationToken);
+        response.EnsureSuccessStatusCode();
     }
 
     /// <summary>

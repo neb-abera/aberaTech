@@ -24,8 +24,14 @@ public static class SyncSchedule
     public const string HevySource = "hevy-api";
     public const string IntervalsIcuSource = "intervals-icu";
 
+    /// <summary>The write of the plan's speeds to the intervals.icu calendar (PlanCalendarWrite).</summary>
+    public const string PlanWriteSource = "intervals-icu-plan";
+
     public static readonly Duration HevyInterval = Duration.FromHours(24);
     public static readonly Duration IntervalsIcuInterval = Duration.FromHours(1);
+
+    /// <summary>A pass with no new VDOT. It brings a run added or typed over by hand into line.</summary>
+    public static readonly Duration PlanWriteInterval = Duration.FromHours(24);
 
     public static readonly Duration QuickRetry = Duration.FromMinutes(15);
     public static readonly Duration SlowRetry = Duration.FromHours(1);
@@ -41,6 +47,7 @@ public static class SyncSchedule
         {
             HevySource => HevyInterval,
             IntervalsIcuSource => IntervalsIcuInterval,
+            PlanWriteSource => PlanWriteInterval,
             _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Not a synced source.")
         };
 

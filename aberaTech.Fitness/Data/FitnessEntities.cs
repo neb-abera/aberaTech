@@ -149,7 +149,7 @@ public class OneDriveConnection
 /// <summary>When an automatic source last ran, and what it said.</summary>
 public class SyncState
 {
-    /// <summary>hevy-api or intervals-icu.</summary>
+    /// <summary>hevy-api, intervals-icu, or intervals-icu-plan for the plan's write.</summary>
     public required string Source { get; set; }
 
     public Instant? LastRunAt { get; set; }

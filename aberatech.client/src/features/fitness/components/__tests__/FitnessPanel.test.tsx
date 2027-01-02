@@ -15,6 +15,12 @@ import {
 } from "@testing-library/react";
 import { BrowserRouter, MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  easyStep,
+  fasterEasy,
+  lag,
+  twoWeeks,
+} from "../../core/__tests__/plan.fixture";
 import FitnessPanel from "../FitnessPanel";
 
 /** The panel reads the open tab from the URL, so it needs a router. */
@@ -630,6 +636,67 @@ describe("FitnessPanel", () => {
     await waitFor(() => expect(calls).toEqual({ summary: 2, plan: 2 }));
     // The tabs never left the screen for it.
     expect(screen.getByRole("tab", { name: "Data" })).toBeTruthy();
+  });
+
+  it("says the calendar matches once a page shown again finds the write done", async () => {
+    // The server writes the calendar up to 10 minutes after a race, while the
+    // page may be in the background.
+    let written = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo) => {
+        const url = String(input);
+        if (url.endsWith("/me")) {
+          return Promise.resolve(
+            json({
+              configured: true,
+              signedIn: true,
+              hevyApi: false,
+              intervalsIcu: true,
+            }),
+          );
+        }
+        if (url.endsWith("/summary")) {
+          return Promise.resolve(json(emptySummary));
+        }
+        if (url.includes("/api/fitness/plan")) {
+          return Promise.resolve(
+            json({
+              configured: true,
+              runs: twoWeeks,
+              vdot: emptySummary.settings.startVdot,
+              gradePercent: 1,
+              behind: written
+                ? lag()
+                : lag({
+                    runs: 4,
+                    was: easyStep(0, "Easy"),
+                    gives: fasterEasy,
+                    now: fasterEasy,
+                  }),
+              writes: true,
+            }),
+          );
+        }
+        return Promise.resolve(json({ activities: [], total: 0, limit: 50 }));
+      }),
+    );
+
+    mount("/fitness?tab=training");
+    const part = await screen.findByRole("button", {
+      name: "Paces on the calendar",
+    });
+    fireEvent.click(part);
+    const words = () => part.parentElement?.parentElement?.textContent ?? "";
+    expect(words()).toContain("on 4 runs from today on.");
+
+    written = true;
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() =>
+      expect(words()).toContain("The calendar's paces match your VDOT today"),
+    );
+    expect(part.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("opens the tab named in the address, so a reload comes back to it", async () => {
