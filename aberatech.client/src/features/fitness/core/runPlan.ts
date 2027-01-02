@@ -1,3 +1,5 @@
+import { afterPress } from "./press";
+
 /** One step of a run, set by time or by meters. Speeds are slowest first, paces fastest first. */
 export interface PlannedStep {
   text: string;
@@ -77,6 +79,7 @@ export async function fetchRunPlan(today = localToday()): Promise<RunPlan> {
       vdot?: number | null;
       gradePercent?: number | null;
     };
+    await afterPress();
     return body.configured
       ? {
           status: "ready",

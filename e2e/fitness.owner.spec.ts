@@ -320,6 +320,78 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
   await expect(remove).toHaveCount(0);
 });
 
+// On 2027-01-01 a refresh landed while "Save incline" was pressed. What it
+// brought in above the button pushed it 110 px down, the release fell outside
+// it, and nothing was saved. The data now waits for the release.
+test("a button pressed while fresh data arrives still takes the press", async ({
+  page,
+}, info) => {
+  const day = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+  const name = `E2E press ${info.project.name}`;
+  await importRun(page, name, day);
+
+  // The page's own reads are held back until the button is down.
+  let holding = false;
+  const held: (() => void)[] = [];
+  await page.route("**/api/fitness/**", async (route) => {
+    // WebKit loses an upload's file when a test passes the request on.
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    if (holding) await new Promise<void>((resolve) => held.push(resolve));
+    await route.fulfill({ response });
+  });
+  await page.goto("/fitness?tab=data&open=intake");
+  await page
+    .getByRole("button", { name: "Thresholds and treadmill incline" })
+    .click();
+  const card = page.locator(".MuiCard-root").filter({
+    has: page.getByRole("heading", { name: "Treadmill incline" }),
+  });
+  const save = card.getByRole("button", { name: "Save incline" });
+  await expect(save).toBeVisible({ timeout: 15_000 });
+  await card.getByLabel("Incline (%)").fill("1");
+  await card.getByLabel("Since").fill(day);
+
+  // A second run comes in above the card, and the page reads again.
+  const second = `${name} 2`;
+  holding = true;
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose files" }).click();
+  await (await chooser).setFiles({
+    name: "e2e-press.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Activity Type,Date,Title,Distance,Time,Avg HR,Max HR",
+        `Running,${day} 17:12:00,${second},5.00,00:31:20,150,160`,
+      ].join("\n"),
+    ),
+  });
+  await expect(
+    page.getByRole("alert").filter({ hasText: "e2e-press.csv" }),
+  ).toContainText(/1 activities, [01] new/);
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+
+  await save.scrollIntoViewIfNeeded();
+  const before = await save.boundingBox();
+  if (!before) throw new Error("no button");
+  await page.mouse.move(before.x + 20, before.y + before.height / 2);
+  await page.mouse.down();
+  holding = false;
+  for (const release of held.splice(0)) release();
+  await page.waitForTimeout(700);
+  expect((await save.boundingBox())?.y).toBe(before.y);
+  await page.mouse.up();
+  await expect(card.getByRole("alert")).toContainText(
+    `Treadmill runs from ${day} on read at 1%.`,
+  );
+
+  await card.getByRole("button", { name: "Clear" }).click();
+  await expect(card.getByRole("alert")).toContainText("Incline cleared.");
+  await removeRun(page, second, day);
+  await removeRun(page, name, day);
+});
+
 // The lifetime goal, the 3200 m in 9:30, opens on its own page like any
 // other: the goal, where he is, and a forecast read over five years with no
 // due date. On 2026-12-18 the fixture had no 3200 m row, so this page went
