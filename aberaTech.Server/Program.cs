@@ -338,6 +338,9 @@ if (fitnessEnabled)
 
     // Hevy daily, intervals.icu hourly, each only when it is there to sync.
     builder.Services.AddHostedService<FitnessSyncWorker>();
+
+    // The first goals answer after a deploy takes seconds. This has it ready.
+    if (fitnessOptions.ReadAtStart) builder.Services.AddHostedService<FitnessFirstRead>();
 }
 
 // ---------------------------------------------------------------- dev box

@@ -54,6 +54,7 @@ internal sealed class FitnessApp : IDisposable
             // Never dialled: the options that would read it are replaced below.
             builder.UseSetting("ConnectionStrings:Fitness", "Host=unused.invalid;Database=fitness");
             builder.UseSetting("Fitness:DevelopmentOwner", "true");
+            builder.UseSetting("Fitness:ReadAtStart", "false");
             configure?.Invoke(builder);
 
             builder.ConfigureTestServices(services =>
