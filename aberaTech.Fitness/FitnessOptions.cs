@@ -47,7 +47,7 @@ public sealed class FitnessOptions
     public bool DevelopmentOwner { get; set; }
 
     /// <summary>
-    /// Work the goals out once right after a start (<see cref="Sync.FitnessFirstRead"/>).
+    /// Work the goals out right after a start (<see cref="Sync.FitnessFirstRead"/>).
     /// The tests turn it off, because they seed the database after the start.
     /// </summary>
     public bool ReadAtStart { get; set; } = true;

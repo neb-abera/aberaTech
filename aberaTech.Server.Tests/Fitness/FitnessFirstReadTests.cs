@@ -19,14 +19,21 @@ public sealed class FitnessFirstReadTests
         var cache = app.Factory.Services.GetRequiredService<PosteriorCache>();
         Assert.Equal(0, cache.Fits);
 
+        var before = app.Commands.Reads;
         await ActivatorUtilities.CreateInstance<FitnessFirstRead>(app.Factory.Services)
             .ReadAsync(TestContext.Current.CancellationToken);
         Assert.Equal(1, cache.Fits);
+        var atStart = app.Commands.Reads - before;
 
         using var client = app.Factory.CreateClient();
         using var response = await client.GetAsync("/api/fitness/goals", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(1, cache.Fits);
+
+        // One read leaves the code in its slow stage. The next visitor then
+        // waited 6 to 9 s at half a CPU. After four, each read took 1 s.
+        var aVisitor = app.Commands.Reads - before - atStart;
+        Assert.Equal(4 * aVisitor, atStart);
     }
 
     [Theory]

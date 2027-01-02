@@ -6,13 +6,15 @@ using NodaTime;
 namespace aberaTech.Fitness.Sync;
 
 /// <summary>
-/// Works the Goals tab out once, right after the site starts.
+/// Works the Goals tab out a few times, right after the site starts.
 /// </summary>
 /// <remarks>
-/// The first answer after a start samples the forecast's fit and compiles the
-/// model's code. At production's half CPU that took 4.5 s on 2027-01-01, and
-/// every deploy is a start. The answer is thrown away. What it leaves behind
-/// is the fit in <see cref="PosteriorCache"/> and code that has run once.
+/// The first answer after a start samples the forecast's fit, and .NET compiles
+/// the model's code again as it finds out which parts run often. At
+/// production's half CPU a visitor waited 4 to 9 s for each of the first two
+/// answers on 2027-01-01, and every deploy is a start. After four answers each
+/// one took 1 s, and the four took 10 s. They are thrown away. What they leave
+/// behind is the fit in <see cref="PosteriorCache"/> and the compiled code.
 /// </remarks>
 public sealed class FitnessFirstRead(
     IServiceScopeFactory scopeFactory,
@@ -20,6 +22,9 @@ public sealed class FitnessFirstRead(
     IClock clock,
     ILogger<FitnessFirstRead> logger) : BackgroundService
 {
+    /// <summary>How many answers bring the code to its full speed.</summary>
+    private const int Answers = 4;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // After the site answers, so a start is never held up by it.
@@ -44,6 +49,11 @@ public sealed class FitnessFirstRead(
     }
 
     internal async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        for (var answer = 0; answer < Answers; answer++) await AnswerAsync(cancellationToken);
+    }
+
+    private async Task AnswerAsync(CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
         var services = scope.ServiceProvider;
