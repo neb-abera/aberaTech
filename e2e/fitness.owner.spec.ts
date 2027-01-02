@@ -268,7 +268,12 @@ test("a treadmill incline is saved with its start date, read in the trend, and c
   });
   await expect(
     page.getByRole("alert").filter({ hasText: "e2e-treadmill.csv" }),
-  ).toContainText(/1 activities, 1 new/);
+    // A retry finds the run its first attempt left, so none is new.
+  ).toContainText(/1 activities, [01] new/);
+  // The import's refresh has landed. A press while it lands has its own test.
+  await expect(
+    page.getByRole("button", { name: `Remove ${name} of ${day}` }),
+  ).toBeVisible({ timeout: 15_000 });
 
   // The card sits in its own section of the Data tab, which starts closed.
   await page
