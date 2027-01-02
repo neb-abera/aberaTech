@@ -717,6 +717,7 @@ function Standing({ row }: { row: GoalRow }) {
       <Stack
         direction="row"
         spacing={1}
+        useFlexGap
         sx={{ alignItems: "baseline", flexWrap: "wrap", rowGap: 0.5 }}
       >
         <Typography
@@ -1215,7 +1216,12 @@ function SourceLine({
           </Link>
           .
         </Typography>
-        <Stack direction="row" spacing={2} sx={{ flexWrap: "wrap", rowGap: 1 }}>
+        <Stack
+          direction="row"
+          spacing={2}
+          useFlexGap
+          sx={{ flexWrap: "wrap", rowGap: 1 }}
+        >
           <DueControl
             key={goals.dueOn ?? ""}
             dueOn={goals.dueOn}

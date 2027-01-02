@@ -161,6 +161,7 @@ export default function FitCard({ prediction }: { prediction: Prediction }) {
       <Stack
         direction="row"
         spacing={1}
+        useFlexGap
         sx={{ mt: 1, flexWrap: "wrap", rowGap: 1 }}
       >
         <Chip

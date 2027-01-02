@@ -237,6 +237,7 @@ function AftCard({ results }: { results: AftResult[] }) {
                 <Stack
                   direction="row"
                   spacing={1}
+                  useFlexGap
                   sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
                 >
                   <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>

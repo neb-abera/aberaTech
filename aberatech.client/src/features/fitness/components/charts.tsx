@@ -1,6 +1,7 @@
 import { useTheme } from "@mui/material/styles";
 import AccentWord from "../../../components/AccentWord";
 import HoverReadout, { monthsFromNow } from "../../../components/HoverReadout";
+import useWidth, { heightFor } from "../../../components/useWidth";
 import type {
   AerobicPoint,
   DayVolume,
@@ -15,9 +16,10 @@ import { formatPace } from "../core/format";
  * CSP stays untouched.
  */
 
-const WIDTH = 720;
-const HEIGHT = 260;
-const MARGIN = { top: 16, right: 96, bottom: 34, left: 56 };
+const MARGIN = { top: 16, right: 20, bottom: 32, left: 64 };
+
+/** The height of each chart here, on a phone's card and on a wider one. */
+const HEIGHTS = [200, 260] as const;
 
 function scale(
   domainMin: number,
@@ -31,7 +33,7 @@ function scale(
 }
 
 interface AxisProps {
-  ticks: { at: number; label: string }[];
+  ticks: { at: number; label: string; anchor?: "start" | "end" }[];
   x?: boolean;
   position: number;
   color: string;
@@ -46,8 +48,8 @@ function Axis({ ticks, x = false, position, color }: AxisProps) {
             key={tick.label + tick.at}
             x={tick.at}
             y={position}
-            textAnchor="middle"
-            fontSize={11}
+            textAnchor={tick.anchor ?? "middle"}
+            fontSize={12}
             fill={color}
           >
             {tick.label}
@@ -58,7 +60,7 @@ function Axis({ ticks, x = false, position, color }: AxisProps) {
             x={position}
             y={tick.at + 4}
             textAnchor="end"
-            fontSize={11}
+            fontSize={12}
             fill={color}
           >
             {tick.label}
@@ -71,6 +73,8 @@ function Axis({ ticks, x = false, position, color }: AxisProps) {
 
 export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
   const theme = useTheme();
+  const [chart, width] = useWidth();
+  const height = heightFor(width, ...HEIGHTS);
   // The variables follow the scheme on the page. theme.palette does not.
   const { palette } = theme.vars ?? theme;
   if (points.length === 0) {
@@ -81,13 +85,20 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
   const lo = Math.min(...paces) - 20;
   const hi = Math.max(...paces) + 20;
   // Faster on top: the y scale is inverted on purpose.
-  const y = scale(lo, hi, HEIGHT - MARGIN.bottom, MARGIN.top);
+  const y = scale(lo, hi, height - MARGIN.bottom, MARGIN.top);
   const x = scale(
     0,
     Math.max(points.length - 1, 1),
     MARGIN.left,
-    WIDTH - MARGIN.right,
+    width - MARGIN.right,
   );
+
+  // A month is named only where the names have room. The latest always is.
+  const every = Math.ceil(
+    (44 * (points.length - 1)) / (width - MARGIN.left - MARGIN.right),
+  );
+  const named = (i: number) =>
+    points.length === 1 || (points.length - 1 - i) % every === 0;
 
   const path = points
     .map(
@@ -100,7 +111,8 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
 
   return (
     <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      ref={chart}
+      viewBox={`0 0 ${width} ${height}`}
       width="100%"
       role="img"
       aria-label="Monthly median heart-rate-normalized pace, faster on top"
@@ -108,7 +120,7 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
       <Axis
         color={palette.text.secondary}
         position={MARGIN.left - 8}
-        ticks={[lo + 20, (lo + hi) / 2, hi - 20].map((v) => ({
+        ticks={[lo + 10, (lo + hi) / 2, hi - 10].map((v) => ({
           at: y(v),
           label: formatPace(v),
         }))}
@@ -133,23 +145,25 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
               )} median of ${p.runs} runs`}
             </title>
           </circle>
-          <text
-            x={x(i)}
-            y={HEIGHT - 12}
-            textAnchor="middle"
-            fontSize={11}
-            fill={palette.text.secondary}
-          >
-            {p.month.slice(2)}
-          </text>
+          {named(i) && (
+            <text
+              x={x(i)}
+              y={height - 12}
+              textAnchor="middle"
+              fontSize={12}
+              fill={palette.text.secondary}
+            >
+              {p.month.slice(2)}
+            </text>
+          )}
         </g>
       ))}
       <HoverReadout
-        width={WIDTH}
+        width={width}
         left={MARGIN.left}
         top={MARGIN.top}
-        right={WIDTH - MARGIN.right}
-        bottom={HEIGHT - MARGIN.bottom}
+        right={width - MARGIN.right}
+        bottom={height - MARGIN.bottom}
         points={points.map((p, i) => ({
           x: x(i),
           y: y(p.medianSecPerKm),
@@ -166,6 +180,8 @@ export function AerobicTrendChart({ points }: { points: AerobicPoint[] }) {
 
 export function VolumeChart({ weeks }: { weeks: WeekVolume[] }) {
   const theme = useTheme();
+  const [chart, width] = useWidth();
+  const height = heightFor(width, ...HEIGHTS);
   // The variables follow the scheme on the page. theme.palette does not.
   const { palette } = theme.vars ?? theme;
   if (weeks.length === 0) {
@@ -174,12 +190,13 @@ export function VolumeChart({ weeks }: { weeks: WeekVolume[] }) {
 
   const shown = weeks.slice(-26);
   const top = Math.max(1, ...shown.map((w) => w.minutes));
-  const y = scale(0, top, HEIGHT - MARGIN.bottom, MARGIN.top);
-  const band = (WIDTH - MARGIN.left - MARGIN.right) / shown.length;
+  const y = scale(0, top, height - MARGIN.bottom, MARGIN.top);
+  const band = (width - MARGIN.left - MARGIN.right) / shown.length;
 
   return (
     <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      ref={chart}
+      viewBox={`0 0 ${width} ${height}`}
       width="100%"
       role="img"
       aria-label="Weekly endurance minutes"
@@ -190,6 +207,16 @@ export function VolumeChart({ weeks }: { weeks: WeekVolume[] }) {
         ticks={[0, top / 2, top].map((v) => ({
           at: y(v),
           label: `${Math.round(v)}m`,
+        }))}
+      />
+      <Axis
+        x
+        color={palette.text.secondary}
+        position={height - MARGIN.bottom + 18}
+        ticks={[...new Set([0, shown.length - 1])].map((i) => ({
+          at: i === 0 ? MARGIN.left : width - MARGIN.right,
+          label: shown[i].weekStart.slice(5),
+          anchor: i === 0 ? "start" : "end",
         }))}
       />
       {shown.map((week, i) => (
@@ -208,11 +235,11 @@ export function VolumeChart({ weeks }: { weeks: WeekVolume[] }) {
         </rect>
       ))}
       <HoverReadout
-        width={WIDTH}
+        width={width}
         left={MARGIN.left}
         top={MARGIN.top}
-        right={WIDTH - MARGIN.right}
-        bottom={HEIGHT - MARGIN.bottom}
+        right={width - MARGIN.right}
+        bottom={height - MARGIN.bottom}
         points={shown.map((week, i) => ({
           x: MARGIN.left + (i + 0.5) * band,
           y: y(week.minutes),
@@ -246,6 +273,8 @@ export function rollingSums(
  */
 export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
   const theme = useTheme();
+  const [chart, width] = useWidth();
+  const height = heightFor(width, ...HEIGHTS);
   // The variables follow the scheme on the page. theme.palette does not.
   const { palette } = theme.vars ?? theme;
   if (days.length < 7) {
@@ -256,8 +285,10 @@ export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
   const month = rollingSums(days, 28).map((v) => (v === null ? null : v / 4));
   const values = [...seven, ...month].filter((v): v is number => v !== null);
   const top = Math.max(1, ...values);
-  const y = scale(0, top, HEIGHT - MARGIN.bottom, MARGIN.top);
-  const x = scale(0, days.length - 1, MARGIN.left, WIDTH - MARGIN.right);
+  // The word that names the line sits over the plot.
+  const head = MARGIN.top + 14;
+  const y = scale(0, top, height - MARGIN.bottom, head);
+  const x = scale(0, days.length - 1, MARGIN.left, width - MARGIN.right);
 
   const path = (series: (number | null)[]) =>
     series
@@ -269,7 +300,8 @@ export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
   const last = days.length - 1;
   return (
     <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      ref={chart}
+      viewBox={`0 0 ${width} ${height}`}
       width="100%"
       role="img"
       aria-label="Rolling seven-day and 28-day endurance minutes"
@@ -285,10 +317,11 @@ export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
       <Axis
         x
         color={palette.text.secondary}
-        position={HEIGHT - MARGIN.bottom + 18}
+        position={height - MARGIN.bottom + 18}
         ticks={[0, last].map((i) => ({
           at: x(i),
           label: days[i].date.slice(5),
+          anchor: i === 0 ? "start" : "end",
         }))}
       />
       <path
@@ -308,29 +341,30 @@ export function RollingVolumeChart({ days }: { days: DayVolume[] }) {
       {seven[last] !== null && (
         <AccentWord
           accent="primary"
-          x={WIDTH - MARGIN.right + 6}
-          y={y(seven[last] ?? 0) + 4}
-          fontSize={11}
+          x={width - MARGIN.right}
+          y={14}
+          textAnchor="end"
+          fontSize={12}
         >
           7 d {Math.round(seven[last] ?? 0)}m
         </AccentWord>
       )}
       <HoverReadout
-        width={WIDTH}
+        width={width}
         left={MARGIN.left}
-        top={MARGIN.top}
-        right={WIDTH - MARGIN.right}
-        bottom={HEIGHT - MARGIN.bottom}
+        top={head}
+        right={width - MARGIN.right}
+        bottom={height - MARGIN.bottom}
         points={days.map((d, i) => ({
           x: x(i),
           y: seven[i] === null ? undefined : y(seven[i] ?? 0),
           lines: [
             d.date,
             seven[i] === null
-              ? "last 7 days: not enough days yet"
+              ? "last 7 days: too few days yet"
               : `last 7 days: ${Math.round(seven[i] ?? 0)} min`,
             month[i] === null
-              ? "28-day weekly average: not enough days yet"
+              ? "28-day average: too few days yet"
               : `28-day weekly average: ${Math.round(month[i] ?? 0)} min`,
           ],
         }))}
@@ -356,6 +390,8 @@ export function ProjectionChart({
   reclaimVdot?: number | null;
 }) {
   const theme = useTheme();
+  const [chart, width] = useWidth();
+  const height = heightFor(width, ...HEIGHTS);
   // The variables follow the scheme on the page. theme.palette does not.
   const { palette } = theme.vars ?? theme;
   if (curve.length === 0) {
@@ -368,9 +404,9 @@ export function ProjectionChart({
     .concat(reclaimVdot === null ? [] : [reclaimVdot]);
   const lo = Math.min(...values) - 1.5;
   const hi = Math.max(...values) + 1.5;
-  const y = scale(lo, hi, HEIGHT - MARGIN.bottom, MARGIN.top);
+  const y = scale(lo, hi, height - MARGIN.bottom, MARGIN.top);
   const months = curve[curve.length - 1].months;
-  const x = scale(0, months, MARGIN.left, WIDTH - MARGIN.right);
+  const x = scale(0, months, MARGIN.left, width - MARGIN.right);
 
   const path = curve
     .map(
@@ -397,7 +433,8 @@ export function ProjectionChart({
 
   return (
     <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      ref={chart}
+      viewBox={`0 0 ${width} ${height}`}
       width="100%"
       role="img"
       aria-label="Projected VDOT over the coming months, with its confidence band, against goal thresholds"
@@ -414,25 +451,26 @@ export function ProjectionChart({
       <Axis
         x
         color={palette.text.secondary}
-        position={HEIGHT - 10}
+        position={height - 10}
         ticks={[0, 6, 12, 18, 24, 30]
-          .filter((m) => m <= months)
+          .filter((m) => m <= months && m % (x(6) - x(0) < 48 ? 12 : 6) === 0)
           .map((m) => ({ at: x(m), label: `+${m}mo` }))}
       />
       {engineVdot !== null && engineVdot > lo && engineVdot < hi && (
         <g>
           <line
             x1={MARGIN.left}
-            x2={WIDTH - MARGIN.right}
+            x2={width - MARGIN.right}
             y1={y(engineVdot)}
             y2={y(engineVdot)}
             stroke={palette.text.disabled}
             strokeDasharray="2 4"
           />
           <text
-            x={WIDTH - MARGIN.right + 6}
-            y={y(engineVdot) + 4}
-            fontSize={11}
+            x={width - MARGIN.right}
+            y={y(engineVdot) - 5}
+            textAnchor="end"
+            fontSize={12}
             fill={palette.text.secondary}
           >
             engine {engineVdot.toFixed(0)}
@@ -443,7 +481,7 @@ export function ProjectionChart({
         <g>
           <line
             x1={MARGIN.left}
-            x2={WIDTH - MARGIN.right}
+            x2={width - MARGIN.right}
             y1={y(reclaimVdot)}
             y2={y(reclaimVdot)}
             // The line takes its word's shade.
@@ -452,9 +490,9 @@ export function ProjectionChart({
           />
           <AccentWord
             accent="success"
-            x={WIDTH - MARGIN.right + 6}
-            y={y(reclaimVdot) + 4}
-            fontSize={11}
+            x={MARGIN.left + 4}
+            y={y(reclaimVdot) - 5}
+            fontSize={12}
           >
             past peak {reclaimVdot.toFixed(1)}
           </AccentWord>
@@ -464,7 +502,7 @@ export function ProjectionChart({
         <g key={goal.label}>
           <line
             x1={MARGIN.left}
-            x2={WIDTH - MARGIN.right}
+            x2={width - MARGIN.right}
             y1={y(goal.vdot)}
             y2={y(goal.vdot)}
             stroke={palette.accentText.warning}
@@ -472,9 +510,9 @@ export function ProjectionChart({
           />
           <AccentWord
             accent="warning"
-            x={WIDTH - MARGIN.right + 6}
-            y={y(goal.vdot) + 4}
-            fontSize={11}
+            x={MARGIN.left + 4}
+            y={y(goal.vdot) - 5}
+            fontSize={12}
           >
             {goal.label}
           </AccentWord>
@@ -487,11 +525,11 @@ export function ProjectionChart({
         strokeWidth={2.5}
       />
       <HoverReadout
-        width={WIDTH}
+        width={width}
         left={MARGIN.left}
         top={MARGIN.top}
-        right={WIDTH - MARGIN.right}
-        bottom={HEIGHT - MARGIN.bottom}
+        right={width - MARGIN.right}
+        bottom={height - MARGIN.bottom}
         points={curve.map((p) => ({
           x: x(p.months),
           y: y(p.vdot),
