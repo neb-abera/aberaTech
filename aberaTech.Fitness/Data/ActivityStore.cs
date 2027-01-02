@@ -12,6 +12,8 @@ public sealed record UpsertOutcome(int Added, int Skipped, int Superseded);
 /// <summary>Idempotent writes: the same external record always lands on the same row.</summary>
 public static class ActivityStore
 {
+    private const long ActivitiesLock = 0x61617461637476; // "aatactv"
+
     /// <summary>
     /// Upserts by (Source, ExternalId). Existing rows are replaced wholesale.
     /// The source of truth is the source system, not whatever this database had
@@ -44,6 +46,15 @@ public static class ActivityStore
         CancellationToken cancellationToken)
     {
         if (incoming.Count == 0) return new UpsertOutcome(0, 0, 0);
+
+        // One writer at a time, from the first read to the save. A sync and an
+        // import that read together each miss the other's row: the save fails
+        // on the unique index, or one run is stored under two sources.
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (database.Database.IsNpgsql())
+        {
+            await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({ActivitiesLock})", cancellationToken);
+        }
 
         var existingByKey = await KeyedAsync(database, incoming, cancellationToken);
         var candidates = await NearbyAsync(database, incoming, cancellationToken);
@@ -119,6 +130,7 @@ public static class ActivityStore
         }
 
         await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new UpsertOutcome(added, skipped, superseded);
     }
 

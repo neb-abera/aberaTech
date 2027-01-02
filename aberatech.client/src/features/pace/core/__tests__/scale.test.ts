@@ -155,9 +155,9 @@ const ten: OwnMark[] = [
     detail: "6:36 to 7:30 /km · 10:37 to 12:04 /mi",
   },
   {
-    kmh: 8.3,
+    kmh: 8.4,
     title: "Aerobic threshold test, May 9, 2026",
-    detail: "7:14 /km · 11:38 /mi at 146 bpm",
+    detail: "7:09 /km · 11:30 /mi at 140 bpm",
   },
 ];
 

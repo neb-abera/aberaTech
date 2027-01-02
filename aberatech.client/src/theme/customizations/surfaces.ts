@@ -17,17 +17,23 @@ export const surfacesCustomizations: Components<Theme> = {
         ":before": {
           backgroundColor: "transparent",
         },
-        "&:not(:last-of-type)": {
+        // A card in a Stack stands apart from the next and has a whole border.
+        // Cards side by side anywhere else touch, and share the line between.
+        "&:not(.MuiStack-root > &):has(+ .MuiAccordion-root)": {
           borderBottom: "none",
+          borderBottomLeftRadius: 0,
+          borderBottomRightRadius: 0,
         },
-        "&:first-of-type": {
-          borderTopLeftRadius: theme.shape.borderRadius,
-          borderTopRightRadius: theme.shape.borderRadius,
+        ".MuiAccordion-root + &:not(.MuiStack-root > &)": {
+          borderTopLeftRadius: 0,
+          borderTopRightRadius: 0,
         },
-        "&:last-of-type": {
-          borderBottomLeftRadius: theme.shape.borderRadius,
-          borderBottomRightRadius: theme.shape.borderRadius,
-        },
+        variants: [
+          {
+            props: ({ ownerState }) => !ownerState.square,
+            style: { borderRadius: theme.shape.borderRadius },
+          },
+        ],
       }),
     },
   },

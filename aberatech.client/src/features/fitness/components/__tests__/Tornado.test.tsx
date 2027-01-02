@@ -7,8 +7,8 @@ import Tornado from "../Tornado";
 afterEach(cleanup);
 
 describe("Tornado", () => {
-  // On 2027-01-01 "68.0 kg \u2192 80.0 kg \u00b7 109s" lost its last letter at the
-  // drawing's edge on an iPhone.
+  // A label with the unit twice lost its last letter at the drawing's edge on
+  // an iPhone.
   it("gives each range its unit once, so the label fits beside the bars", () => {
     const view = render(
       <Tornado
@@ -20,8 +20,8 @@ describe("Tornado", () => {
             value: 70,
             elasticity: 0.8,
             perUnitSeconds: 8,
-            lowValue: 70,
-            highValue: 82.5,
+            lowValue: 60,
+            highValue: 100,
             lowSeconds: 700,
             highSeconds: 810,
             swing: 110,
@@ -30,6 +30,6 @@ describe("Tornado", () => {
       />,
       { wrapper: SiteTheme },
     );
-    expect(view.getByText("70.0 \u2192 82.5 kg \u00b7 110s")).toBeTruthy();
+    expect(view.getByText("60.0 \u2192 100.0 kg \u00b7 110s")).toBeTruthy();
   });
 });

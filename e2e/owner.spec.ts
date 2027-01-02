@@ -445,6 +445,64 @@ test.describe("/links", () => {
     expect(chipBox.width).toBeLessThan(rowBox.width / 3);
   });
 
+  // On 2027-01-01 a title with no space in it made the page 447 px wide on a
+  // 390 px phone, and each row's six buttons lay over the end of its address.
+  test("a phone shows each bookmark whole, with its buttons clear of its words", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, "/links");
+    const report = await upload(
+      page,
+      "phone.html",
+      `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL><p>
+    <DT><A HREF="https://e2e.example/long">signin.invented.aHostNameThatHasNoPlaceToBreakInItAnywhere.example</A>
+    <DT><A HREF="https://e2e.example/remote" TAGS="e2e-personal">Remote access, an invented page (e2e)</A>
+    <DD>A note that runs on past the end of the line.
+</DL><p>
+`,
+    );
+    await expect(report).toContainText("phone.html: 2 added");
+
+    const width = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      screen: document.documentElement.clientWidth,
+    }));
+    expect.soft(width.page, "px the page is wide").toBe(width.screen);
+
+    for (const title of [/^signin\.invented/, /^Remote access, an/]) {
+      const row = page
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("link", { name: title }) });
+      const found = await row.evaluate((item) => {
+        const buttons = [
+          ...item.querySelectorAll("button.MuiIconButton-root"),
+        ].map((button) => button.getBoundingClientRect());
+        const words: DOMRect[] = [];
+        const walk = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(walk.currentNode);
+          words.push(...range.getClientRects());
+        }
+        const meet = (a: DOMRect, b: DOMRect) =>
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+        return {
+          buttons: buttons.length,
+          least: Math.min(...buttons.flatMap((b) => [b.width, b.height])),
+          covered: words.filter((w) => buttons.some((b) => meet(w, b))).length,
+          right: Math.max(...buttons.map((b) => b.right)),
+        };
+      });
+      expect(found.buttons).toBe(6);
+      expect.soft(found.covered, `${title}: lines under a button`).toBe(0);
+      expect.soft(found.least, "px, the smallest button").toBeGreaterThan(33);
+      expect.soft(found.right).toBeLessThanOrEqual(width.screen);
+    }
+  });
+
   test("Email opens a mail with the file in the body where there is no share sheet", async ({
     page,
   }) => {

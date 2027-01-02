@@ -1,4 +1,5 @@
 using aberaTech.Fitness.Data;
+using aberaTech.Server.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
@@ -264,6 +265,34 @@ public sealed class ActivityStoreTests : IDisposable
         // one statement per row on SQLite, so only the reads are compared.
         Assert.Equal(ten.Reads, eighty.Reads);
         Assert.Equal(2, ten.Reads);
+    }
+
+    [PostgresTheory]
+    [InlineData("garmin-export", "garmin-export")]
+    [InlineData("garmin-export", "intervals-icu")]
+    public async Task Two_writers_at_once_store_one_session_once(string first, string second)
+    {
+        using var database = new TestDatabase("activities");
+        var options = new DbContextOptionsBuilder<FitnessDbContext>()
+            .UseNpgsql(database.ConnectionString, npgsql => npgsql.UseNodaTime())
+            .Options;
+        using (var context = new FitnessDbContext(options)) await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+        const int rounds = 20;
+        for (var round = 0; round < rounds; round++)
+        {
+            var start = Start + Duration.FromDays(round * 3);
+            string[] sources = [first, second];
+            await Task.WhenAll(sources.Select(source => Task.Run(async () =>
+            {
+                await using var context = new FitnessDbContext(options);
+                await ActivityStore.UpsertAsync(
+                    context, [Run(source, $"{source}-{start}", start, 3600, 10_000)], CancellationToken.None);
+            })));
+        }
+
+        await using var stored = new FitnessDbContext(options);
+        Assert.Equal(rounds, await stored.Activities.CountAsync(TestContext.Current.CancellationToken));
     }
 
     private static Activity[] Batch(int count) =>
