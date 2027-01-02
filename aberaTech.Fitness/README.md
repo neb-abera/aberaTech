@@ -65,13 +65,32 @@ sourced predictions out.
   its pace letter from `PlanTargets`, the function the pace table's rows
   come from. `StepNames` maps a step's name to its letter. A step whose name
   it does not know keeps the calendar's numbers and is marked `unknown`. A
-  run before today keeps the calendar's text. `behind` counts the runs the
+  run before today keeps the calendar's text. So does a run the calendar
+  has a recording paired with. `behind` counts the runs the
   calendar still holds at older numbers. It names one step that differs, as
   the calendar has it (`was`) and as the VDOT gives it (`gives`).
   `?today=yyyy-MM-dd` is the reader's day, taken when it is within 1 day of
   the server's UTC date. In
   Development with no key, `IntervalsIcu:Fake` serves a made-up calendar
   (`FakeIntervalsIcu`).
+- **Writes the running plan's numbers**: `PlanCalendarWrite` sends each run
+  dated today or later whose text differs back to the calendar, so the watch
+  shows what the page prints. A run with a recording paired to it
+  (`paired_activity_id`) is never written, and the page prints it from the
+  calendar's text. `CalendarText` builds the text from
+  `PlanSpeeds`. It changes the speed, the pace, and the repetition time of a
+  step with a pace letter, the incline in the header, and the distance in the
+  run's name. Minutes, repeats, strides, recovery jogs, and a step renamed
+  by hand stay as written. A pass runs from `FitnessSyncWorker` when the VDOT
+  or the incline on file changes, once after a start, and once every 24 h. It
+  reads the athlete's time zone and the calendar in 1 request each and sends
+  1 `PUT` for each run that differs. A profile with no measured VDOT is never written. The write runs
+  in production. Any other copy writes only with
+  `IntervalsIcu:WriteCalendar` set to `true`, and `false` turns it off in
+  production. Today is the day in the time zone intervals.icu holds for the
+  athlete, and in America/New_York when it names none. The plan's answer
+  says whether this copy writes from the VDOT on file (`writes`) and gives
+  the words of a failed pass (`writeFailed`).
 - **Reads the pack**: a ruck's load is parsed from the activity name
   ("Ruck 45lb", "12 mi @ 20 kg") or typed per ruck on the page, kept in
   kilograms and shown in both units. Rucks are trended as pace at the

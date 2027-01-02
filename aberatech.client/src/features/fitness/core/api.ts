@@ -6,6 +6,7 @@
 
 import { requestJson } from "../../../site/earlyRequest";
 import { fitnessMeUrl } from "../../../site/firstRequests";
+import { afterPress } from "./press";
 
 export interface FitnessMe {
   configured: boolean;
@@ -532,7 +533,9 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   if (!response.ok) {
     throw new ApiError(response.status, `${url} answered ${response.status}`);
   }
-  return (await response.json()) as T;
+  const body = (await response.json()) as T;
+  await afterPress();
+  return body;
 }
 
 /** The console's first question, which the head asks first (site/earlyRequest.ts). */
@@ -601,7 +604,8 @@ export async function deleteActivity(id: string): Promise<void> {
   const response = await fetch(`/api/fitness/activities/${id}`, {
     method: "DELETE",
   });
-  if (!response.ok) {
+  // A sync can take a row out first. It is gone either way.
+  if (!response.ok && response.status !== 404) {
     throw new ApiError(response.status, await response.text());
   }
 }

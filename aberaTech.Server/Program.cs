@@ -310,8 +310,20 @@ if (fitnessEnabled)
         // memory (FakeIntervalsIcu.cs). No sync is registered, so nothing
         // from it is stored. IntervalsIcuOptions.ReadsFake decides, and
         // PlanSpeedsTests holds it to Development with no key.
+        // One calendar for the life of the process, so a write to it stays.
+        var madeUp = new FakeIntervalsIcu();
         builder.Services.AddHttpClient<IntervalsIcuClient>(client => client.BaseAddress = new Uri(IntervalsIcuClient.BaseAddress))
-            .ConfigurePrimaryHttpMessageHandler(() => new FakeIntervalsIcu());
+            .ConfigurePrimaryHttpMessageHandler(() => madeUp)
+            .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+    }
+
+    // The plan's speeds are written to the calendar in production, and on a
+    // copy only when it is told to (IntervalsIcu__WriteCalendar). A local copy
+    // that holds the real key reads the calendar and never writes it.
+    if (intervalsIcuOptions.WritesCalendar(builder.Environment.IsProduction(), builder.Environment.IsDevelopment()))
+    {
+        builder.Services.AddSingleton<PlanWriteMemory>();
+        builder.Services.AddScoped<PlanCalendarWrite>();
     }
 
     // The goals workbook: read from OneDrive when the app registration is
@@ -326,6 +338,9 @@ if (fitnessEnabled)
 
     // Hevy daily, intervals.icu hourly, each only when it is there to sync.
     builder.Services.AddHostedService<FitnessSyncWorker>();
+
+    // The first goals answer after a deploy takes seconds. This has it ready.
+    if (fitnessOptions.ReadAtStart) builder.Services.AddHostedService<FitnessFirstRead>();
 }
 
 // ---------------------------------------------------------------- dev box

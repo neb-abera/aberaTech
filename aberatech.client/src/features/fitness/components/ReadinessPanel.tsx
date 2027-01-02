@@ -9,7 +9,7 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import Typography from "@mui/material/Typography";
+import Typography, { keepDates } from "../../../components/Words";
 import type {
   AftResult,
   BodyReport,
@@ -102,7 +102,7 @@ function RuckCard({ ruck }: { ruck: RuckReport }) {
               <TableBody>
                 {ruck.marches.map((m) => (
                   <TableRow key={`${m.date}-${m.seconds}`}>
-                    <TableCell>{m.date}</TableCell>
+                    <TableCell>{keepDates(m.date)}</TableCell>
                     <TableCell align="right">
                       {(m.distanceMeters / 1000).toFixed(2)} km
                     </TableCell>

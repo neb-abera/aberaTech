@@ -548,6 +548,46 @@ describe("DanielsPlan", () => {
     );
   });
 
+  it("says the site writes the calendar, only where it does", () => {
+    on("2026-06-09", { ...ready, behind: lag() });
+    expect(lagWords()).not.toContain("writes");
+    cleanup();
+
+    on("2026-06-09", { ...ready, behind: lag(), writes: true });
+    expect(lagWords()).toContain(
+      "The calendar's paces match your VDOT today, 45. This site writes them there when your VDOT or your incline changes.",
+    );
+    cleanup();
+
+    on("2026-06-09", {
+      ...ready,
+      behind: lag({ runs: 4, was: easyStep(0), gives: fasterEasy }),
+      writes: true,
+    });
+    expect(lagWords()).toContain(
+      "Your watch shows the calendar's. This site starts writing the new numbers to the calendar within 10 minutes of a change.",
+    );
+  });
+
+  it("says when the last write to the calendar failed", () => {
+    const failed = "intervals.icu did not answer; will try again.";
+    on("2026-06-09", {
+      ...ready,
+      behind: lag({ runs: 4, was: easyStep(0), gives: fasterEasy }),
+      writes: true,
+      writeFailed: failed,
+    });
+    expect(lagWords()).toContain(
+      `Your watch shows the calendar's. The last write to the calendar did not finish: ${failed}`,
+    );
+    expect(lagWords()).not.toContain("within 10 minutes");
+    cleanup();
+
+    // A copy that does not write has no write to report.
+    on("2026-06-09", { ...ready, behind: lag(), writeFailed: failed });
+    expect(lagWords()).not.toContain("did not finish");
+  });
+
   it("counts the steps it does not know, and says nothing with none", () => {
     on("2026-06-09", { ...ready, behind: lag({ unknownSteps: 2 }) });
     expect(lagWords()).toContain(

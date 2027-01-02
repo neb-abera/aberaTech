@@ -1,3 +1,5 @@
+import { afterPress } from "./press";
+
 /** One step of a run, set by time or by meters. Speeds are slowest first, paces fastest first. */
 export interface PlannedStep {
   text: string;
@@ -58,6 +60,10 @@ export type RunPlan =
       /** The VDOT and the incline the server set the runs' speeds from. */
       vdot?: number | null;
       gradePercent?: number | null;
+      /** Whether this copy of the site writes those speeds to the calendar. */
+      writes?: boolean;
+      /** The words of the last write, when it failed. */
+      writeFailed?: string | null;
     };
 
 export const runPlanUrl = "/api/fitness/plan";
@@ -76,7 +82,10 @@ export async function fetchRunPlan(today = localToday()): Promise<RunPlan> {
       behind?: CalendarLag | null;
       vdot?: number | null;
       gradePercent?: number | null;
+      writes?: boolean;
+      writeFailed?: string | null;
     };
+    await afterPress();
     return body.configured
       ? {
           status: "ready",
@@ -84,6 +93,8 @@ export async function fetchRunPlan(today = localToday()): Promise<RunPlan> {
           behind: body.behind ?? null,
           vdot: body.vdot ?? null,
           gradePercent: body.gradePercent ?? null,
+          writes: body.writes ?? false,
+          writeFailed: body.writeFailed ?? null,
         }
       : { status: "unconfigured" };
   } catch {

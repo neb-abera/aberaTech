@@ -12,8 +12,9 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import * as React from "react";
+import Typography from "../../../components/Words";
+import { useNewestRead } from "../../../hooks/useNewestRead";
 import {
   type FactorName,
   fetchLockedPredictions,
@@ -256,11 +257,15 @@ export default function Workbench({
   const signature = `${JSON.stringify(toRequest(state))}|${unknown}`;
   const locked = lockedSignature === signature;
 
+  const begin = useNewestRead();
   const reloadLedger = React.useCallback(() => {
+    const newest = begin();
     fetchLockedPredictions()
-      .then(setLedger)
+      .then((next) => {
+        if (newest()) setLedger(next);
+      })
       .catch(() => undefined);
-  }, []);
+  }, [begin]);
 
   React.useEffect(reloadLedger, [reloadLedger]);
 

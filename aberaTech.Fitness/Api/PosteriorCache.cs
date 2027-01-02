@@ -23,6 +23,9 @@ public sealed class PosteriorCache
     private string? _key;
     private PosteriorSamples? _cached;
 
+    /// <summary>How many times a history has been sampled since the start.</summary>
+    internal int Fits { get; private set; }
+
     /// <summary>The posterior for this history, sampling it only if it is new.</summary>
     public async Task<PosteriorSamples> GetAsync(
         IReadOnlyList<FitObservation> observations,
@@ -44,6 +47,7 @@ public sealed class PosteriorCache
             var samples = await Task.Run(
                 () => Posterior.Sample(observations, priors, reclaimVdot), cancellationToken);
 
+            Fits++;
             _cached = samples;
             _key = key;
             return samples;

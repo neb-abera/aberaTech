@@ -10,6 +10,7 @@
  */
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -325,6 +326,87 @@ describe("bringing data in", () => {
     );
   });
 
+  // The list is read when the tab opens and again after an import. On
+  // 2027-01-01 the first answer came last and put the empty list back.
+  const imported = {
+    id: "row-1",
+    source: "csv",
+    startedAt: "2026-12-29T03:17:00Z",
+    sport: "run",
+    name: "Morning run",
+    distanceMeters: 5000,
+    durationSeconds: 1500,
+    averageHr: 150,
+  };
+
+  function holdActivityReads() {
+    const reads: ((response: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo) => {
+        const url = String(input);
+        if (url.endsWith("/api/fitness/activities"))
+          return new Promise<Response>((resolve) => reads.push(resolve));
+        if (url.endsWith("/api/fitness/import"))
+          return Promise.resolve(
+            json({
+              kind: "activities CSV",
+              parsed: 1,
+              added: 1,
+              skipped: 0,
+              superseded: 0,
+            }),
+          );
+        return Promise.resolve(json({}));
+      }),
+    );
+    return reads;
+  }
+
+  it("keeps the imported run when the first read answers last", async () => {
+    const reads = holdActivityReads();
+    const { container } = mount();
+    pick(container, new File(["x"], "activities.csv"));
+    await waitFor(() => expect(reads).toHaveLength(2));
+
+    reads[1](json({ activities: [imported], total: 1, limit: 50 }));
+    await screen.findByText("1 in total.");
+    await act(async () => {
+      reads[0](json({ activities: [], total: 0, limit: 50 }));
+    });
+
+    expect(screen.getByText("1 in total.")).toBeTruthy();
+    expect(screen.getByText("Morning run")).toBeTruthy();
+  });
+
+  it("keeps the list and says so when a later read fails", async () => {
+    const reads = holdActivityReads();
+    const { container } = mount();
+    reads[0](json({ activities: [imported], total: 1, limit: 50 }));
+    await screen.findByText("1 in total.");
+
+    pick(container, new File(["x"], "activities.csv"));
+    await waitFor(() => expect(reads).toHaveLength(2));
+    reads[1](json({}, false));
+
+    expect(
+      await screen.findByText(/^The list could not be read\./),
+    ).toBeTruthy();
+    expect(screen.getByText("Morning run")).toBeTruthy();
+  });
+
+  it("does not call the log empty before or after a read that failed", async () => {
+    const reads = holdActivityReads();
+    mount();
+    expect(screen.queryByText("Nothing imported yet.")).toBeNull();
+    reads[0](json({}, false));
+
+    expect(
+      await screen.findByText(/^The list could not be read\./),
+    ).toBeTruthy();
+    expect(screen.queryByText("Nothing imported yet.")).toBeNull();
+  });
+
   it("can take a wrong row back out", async () => {
     const row = {
       id: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
@@ -351,6 +433,33 @@ describe("bringing data in", () => {
       const del = calls.find((call) => call.method === "DELETE");
       expect(del?.url).toContain(`/api/fitness/activities/${row.id}`);
     });
+  });
+
+  it("drops a row that a sync already took out", async () => {
+    let gone = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        if (init?.method === "DELETE") {
+          gone = true;
+          return new Response(null, { status: 404 });
+        }
+        return String(input).endsWith("/api/fitness/activities")
+          ? json({
+              activities: gone ? [] : [imported],
+              total: gone ? 0 : 1,
+              limit: 50,
+            })
+          : json({});
+      }),
+    );
+    vi.stubGlobal("confirm", () => true);
+    mount();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Remove / }));
+
+    await screen.findByText("Nothing imported yet.");
+    expect(screen.queryByText("Morning run")).toBeNull();
   });
 });
 

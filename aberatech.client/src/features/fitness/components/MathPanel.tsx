@@ -8,7 +8,7 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import Typography from "@mui/material/Typography";
+import Typography, { keepDates } from "../../../components/Words";
 import type { Step } from "../core/api";
 
 /** The table's columns, in the order they are drawn. */
@@ -104,15 +104,15 @@ export default function MathPanel({
           <TableBody role="rowgroup">
             {steps.map((step) => (
               <TableRow key={`${step.label}|${step.expression}`} role="row">
-                <TableCell role="cell">{step.label}</TableCell>
+                <TableCell role="cell">{keepDates(step.label)}</TableCell>
                 <TableCell
                   role="cell"
                   sx={{ fontFamily: "monospace", fontSize: 12 }}
                 >
-                  {step.expression}
+                  {keepDates(step.expression)}
                 </TableCell>
                 <TableCell role="cell" data-heading={COLUMNS[2]}>
-                  <strong>{step.value}</strong>
+                  <strong>{keepDates(step.value)}</strong>
                 </TableCell>
                 <TableCell role="cell" data-heading={COLUMNS[3]}>
                   {step.citationId === null ? (

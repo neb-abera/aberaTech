@@ -6,6 +6,7 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { reads } from "../../../../test/reads";
 import type { Readiness } from "../../core/api";
 import ReadinessPanel from "../ReadinessPanel";
 
@@ -80,7 +81,7 @@ describe("ReadinessPanel", () => {
   it("shows the scored fitness test and body composition without selection rates", () => {
     render(<ReadinessPanel readiness={readiness} />);
 
-    expect(screen.getByText("2026-04-05: 420 points")).toBeTruthy();
+    expect(screen.getByText(reads("2026-04-05: 420 points"))).toBeTruthy();
     expect(screen.getByText("combat standard met")).toBeTruthy();
     expect(screen.queryByText(/selection rate/)).toBeNull();
     expect(screen.queryByText(/selected at/)).toBeNull();

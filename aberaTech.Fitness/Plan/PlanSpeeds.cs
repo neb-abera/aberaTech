@@ -18,7 +18,8 @@ public sealed record PlanOfToday(IReadOnlyList<PlannedRun> Runs, CalendarLag Beh
 /// The plan's runs with each lettered step's speed, pace, and repetition
 /// time taken from <see cref="PlanTargets"/>, the function the pace table
 /// prints from. A run dated before today keeps the calendar's text, because
-/// that text is the record of what was run.
+/// that text is the record of what was run. So does a run the calendar has
+/// a recording paired with, on any date.
 /// </summary>
 /// <remarks>
 /// The calendar's step text holds numbers written from the VDOT of the day
@@ -29,7 +30,7 @@ public sealed record PlanOfToday(IReadOnlyList<PlannedRun> Runs, CalendarLag Beh
 /// </remarks>
 public static class PlanSpeeds
 {
-    /// <param name="today">The reader's day, yyyy-MM-dd. A run on it or after it follows the VDOT.</param>
+    /// <param name="today">The reader's day, yyyy-MM-dd. A run on it or after it follows the VDOT, until it is recorded.</param>
     public static PlanOfToday At(IReadOnlyList<PlannedRun> runs, double vdot, double gradePercent, string today)
     {
         var targets = PlanTargets.For(vdot, gradePercent).ToDictionary(target => target.Zone);
@@ -42,7 +43,7 @@ public static class PlanSpeeds
 
         foreach (var run in runs)
         {
-            var ahead = string.CompareOrdinal(run.Date, today) >= 0;
+            var ahead = !run.Recorded && string.CompareOrdinal(run.Date, today) >= 0;
             var late = false;
 
             PlannedStep One(PlannedStep step)
