@@ -1,5 +1,4 @@
 import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
@@ -8,7 +7,6 @@ import CircularProgress from "@mui/material/CircularProgress";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import { useColorScheme } from "@mui/material/styles";
-import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
@@ -47,6 +45,7 @@ import ContourPlot, { fieldNote } from "./ContourPlot";
 import FanChart from "./FanChart";
 import MathPanel from "./MathPanel";
 import { NumberInput } from "./NumberInput";
+import NumberTable from "./NumberTable";
 import PredictionLedger from "./PredictionLedger";
 import Tornado from "./Tornado";
 
@@ -421,41 +420,39 @@ export default function Workbench({
               sensitivities={sensitivities}
               baselineSeconds={result.predicted.median}
             />
-            <Box sx={{ overflowX: "auto" }}>
-              <Table size="small" sx={{ mt: 1 }}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Factor</TableCell>
-                    <TableCell align="right">Now</TableCell>
-                    <TableCell align="right">Per unit</TableCell>
-                    <TableCell align="right">Elasticity</TableCell>
-                    <TableCell align="right">Swing</TableCell>
+            <NumberTable>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Factor</TableCell>
+                  <TableCell align="right">Now</TableCell>
+                  <TableCell align="right">Per unit</TableCell>
+                  <TableCell align="right">Elasticity</TableCell>
+                  <TableCell align="right">Swing</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {sensitivities.map((s) => (
+                  <TableRow key={s.factor}>
+                    <TableCell>{s.label}</TableCell>
+                    <TableCell align="right">
+                      {s.factor === "Compliance"
+                        ? `${Math.round(s.value * 100)}%`
+                        : s.value.toFixed(1)}
+                    </TableCell>
+                    <TableCell align="right">
+                      {s.perUnitSeconds >= 0 ? "+" : ""}
+                      {s.perUnitSeconds.toFixed(1)}&nbsp;s
+                    </TableCell>
+                    <TableCell align="right">
+                      {s.elasticity.toFixed(3)}
+                    </TableCell>
+                    <TableCell align="right">
+                      {Math.round(s.swing)}&nbsp;s
+                    </TableCell>
                   </TableRow>
-                </TableHead>
-                <TableBody>
-                  {sensitivities.map((s) => (
-                    <TableRow key={s.factor}>
-                      <TableCell>{s.label}</TableCell>
-                      <TableCell align="right">
-                        {s.factor === "Compliance"
-                          ? `${Math.round(s.value * 100)}%`
-                          : s.value.toFixed(1)}
-                      </TableCell>
-                      <TableCell align="right">
-                        {s.perUnitSeconds >= 0 ? "+" : ""}
-                        {s.perUnitSeconds.toFixed(1)} s
-                      </TableCell>
-                      <TableCell align="right">
-                        {s.elasticity.toFixed(3)}
-                      </TableCell>
-                      <TableCell align="right">
-                        {Math.round(s.swing)} s
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Box>
+                ))}
+              </TableBody>
+            </NumberTable>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
               Elasticity is the percentage change in race time from a one
               percent change in the factor. It is the derivative, made
@@ -504,7 +501,8 @@ export default function Workbench({
               {/* The ramp mixes the theme's blue into the card, so a faster
                     cell is darker on a light card and brighter on a dark one. */}
               {colorScheme === "light" ? "Darker" : "Brighter"} is faster.{" "}
-              {note && `${note} `}Click the field to move both factors there.
+              {note && `${note} `}Pick a point on the field to move both factors
+              there.
             </Typography>
             {surface && (
               <ContourPlot
@@ -547,44 +545,42 @@ export default function Workbench({
                 mathematics. This is what each measurement would be worth,
                 before the effort is spent.
               </Typography>
-              <Box sx={{ overflowX: "auto" }}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Measurement</TableCell>
-                      <TableCell align="right">When</TableCell>
-                      <TableCell align="right">Interval now</TableCell>
-                      <TableCell align="right">After</TableCell>
-                      <TableCell align="right">Cuts</TableCell>
+              <NumberTable>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Measurement</TableCell>
+                    <TableCell align="right">When</TableCell>
+                    <TableCell align="right">Interval now</TableCell>
+                    <TableCell align="right">After</TableCell>
+                    <TableCell align="right">Cuts</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {plan.options.slice(0, 6).map((option) => (
+                    <TableRow key={`${option.kind}-${option.atMonths}`}>
+                      <TableCell>
+                        {option.kind === "TimeTrial"
+                          ? "A race or time trial, any distance"
+                          : "A month of logged runs"}
+                      </TableCell>
+                      <TableCell align="right">
+                        {option.atMonths < 0.05
+                          ? "now"
+                          : `+${option.atMonths.toFixed(0)}mo`}
+                      </TableCell>
+                      <TableCell align="right">
+                        {formatSeconds(option.widthBeforeSeconds)}
+                      </TableCell>
+                      <TableCell align="right">
+                        {formatSeconds(option.widthAfterSeconds)}
+                      </TableCell>
+                      <TableCell align="right">
+                        <strong>{formatChance(option.reduction)}</strong>
+                      </TableCell>
                     </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {plan.options.slice(0, 6).map((option) => (
-                      <TableRow key={`${option.kind}-${option.atMonths}`}>
-                        <TableCell>
-                          {option.kind === "TimeTrial"
-                            ? "A race or time trial, any distance"
-                            : "A month of logged runs"}
-                        </TableCell>
-                        <TableCell align="right">
-                          {option.atMonths < 0.05
-                            ? "now"
-                            : `+${option.atMonths.toFixed(0)}mo`}
-                        </TableCell>
-                        <TableCell align="right">
-                          {formatSeconds(option.widthBeforeSeconds)}
-                        </TableCell>
-                        <TableCell align="right">
-                          {formatSeconds(option.widthAfterSeconds)}
-                        </TableCell>
-                        <TableCell align="right">
-                          <strong>{formatChance(option.reduction)}</strong>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Box>
+                  ))}
+                </TableBody>
+              </NumberTable>
               <MathPanel
                 steps={plan.steps}
                 title="Show the information calculation"
@@ -713,6 +709,7 @@ export function Answer({
         <Stack
           direction="row"
           spacing={1}
+          useFlexGap
           sx={{ flexWrap: "wrap", rowGap: 1, mb: 1 }}
         >
           <Chip
@@ -836,6 +833,7 @@ function ModelCardView({ result }: { result: SolveResult }) {
       <Stack
         direction="row"
         spacing={1}
+        useFlexGap
         sx={{ flexWrap: "wrap", rowGap: 1, mb: 1 }}
       >
         <Chip
@@ -861,32 +859,30 @@ function ModelCardView({ result }: { result: SolveResult }) {
           label={`${model.observations} months, ${model.timeTrials} time trial${model.timeTrials === 1 ? "" : "s"}`}
         />
       </Stack>
-      <Box sx={{ overflowX: "auto" }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Parameter</TableCell>
-              <TableCell align="right">Median</TableCell>
-              <TableCell align="right">80% range</TableCell>
+      <NumberTable>
+        <TableHead>
+          <TableRow>
+            <TableCell>Parameter</TableCell>
+            <TableCell align="right">Median</TableCell>
+            <TableCell align="right">80% range</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {model.parameters.map((parameter) => (
+            <TableRow key={parameter.name}>
+              <TableCell>{parameter.name}</TableCell>
+              <TableCell align="right">
+                {parameter.median.toFixed(parameter.median < 1 ? 3 : 2)}{" "}
+                {parameter.unit}
+              </TableCell>
+              <TableCell align="right">
+                {parameter.low.toFixed(parameter.low < 1 ? 3 : 2)} to{" "}
+                {parameter.high.toFixed(parameter.high < 1 ? 3 : 2)}
+              </TableCell>
             </TableRow>
-          </TableHead>
-          <TableBody>
-            {model.parameters.map((parameter) => (
-              <TableRow key={parameter.name}>
-                <TableCell>{parameter.name}</TableCell>
-                <TableCell align="right">
-                  {parameter.median.toFixed(parameter.median < 1 ? 3 : 2)}{" "}
-                  {parameter.unit}
-                </TableCell>
-                <TableCell align="right">
-                  {parameter.low.toFixed(parameter.low < 1 ? 3 : 2)} to{" "}
-                  {parameter.high.toFixed(parameter.high < 1 ? 3 : 2)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Box>
+          ))}
+        </TableBody>
+      </NumberTable>
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
         The parameters sit on a ridge. A proxy read low, from a low start,
         approached slowly fits about as well as an accurate one from a high

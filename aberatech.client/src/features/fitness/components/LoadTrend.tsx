@@ -3,10 +3,10 @@ import Stack from "@mui/material/Stack";
 import { useTheme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import HoverReadout from "../../../components/HoverReadout";
+import useWidth from "../../../components/useWidth";
 import type { Durability } from "../core/api";
 import MathPanel from "./MathPanel";
 
-const WIDTH = 720;
 const HEIGHT = 120;
 const MARGIN = { top: 8, right: 8, bottom: 22, left: 36 };
 
@@ -66,11 +66,12 @@ export function loadVerdict(acwr: number | null): {
  */
 export default function LoadTrend({ durability }: { durability: Durability }) {
   const theme = useTheme();
+  const [chart, width] = useWidth();
   // The variables follow the scheme on the page. theme.palette does not.
   const { palette } = theme.vars ?? theme;
   const verdict = loadVerdict(durability.acwr);
   const top = Math.max(1, ...durability.days.map((d) => d.load));
-  const band = (WIDTH - MARGIN.left - MARGIN.right) / durability.days.length;
+  const band = (width - MARGIN.left - MARGIN.right) / durability.days.length;
   const y = (v: number) =>
     HEIGHT - MARGIN.bottom - (v / top) * (HEIGHT - MARGIN.top - MARGIN.bottom);
 
@@ -86,6 +87,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
       <Stack
         direction="row"
         spacing={3}
+        useFlexGap
         sx={{ flexWrap: "wrap", rowGap: 2, mb: 2 }}
       >
         <Figure
@@ -115,7 +117,8 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
       </Stack>
 
       <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        ref={chart}
+        viewBox={`0 0 ${width} ${HEIGHT}`}
         width="100%"
         role="img"
         aria-label="Daily training load over the last 28 days"
@@ -124,7 +127,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           x={MARGIN.left - 6}
           y={y(top) + 4}
           textAnchor="end"
-          fontSize={11}
+          fontSize={12}
           fill={palette.text.secondary}
         >
           {top.toFixed(1)}
@@ -133,7 +136,7 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
           x={MARGIN.left - 6}
           y={y(0) + 4}
           textAnchor="end"
-          fontSize={11}
+          fontSize={12}
           fill={palette.text.secondary}
         >
           0
@@ -158,25 +161,25 @@ export default function LoadTrend({ durability }: { durability: Durability }) {
         <text
           x={MARGIN.left}
           y={HEIGHT - 6}
-          fontSize={11}
+          fontSize={12}
           fill={palette.text.secondary}
         >
           {durability.days[0]?.date ?? ""}
         </text>
         <text
-          x={WIDTH - MARGIN.right}
+          x={width - MARGIN.right}
           y={HEIGHT - 6}
           textAnchor="end"
-          fontSize={11}
+          fontSize={12}
           fill={palette.text.secondary}
         >
           {durability.days[durability.days.length - 1]?.date ?? ""}
         </text>
         <HoverReadout
-          width={WIDTH}
+          width={width}
           left={MARGIN.left}
           top={MARGIN.top}
-          right={WIDTH - MARGIN.right}
+          right={width - MARGIN.right}
           bottom={y(0)}
           points={durability.days.map((day, i) => ({
             x: MARGIN.left + (i + 0.5) * band,

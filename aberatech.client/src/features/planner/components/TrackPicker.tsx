@@ -110,6 +110,7 @@ export function TrackBanner({ model }: { model: PlannerModel }) {
       <Stack
         direction="row"
         spacing={1}
+        useFlexGap
         sx={{ alignItems: "baseline", flexWrap: "wrap" }}
       >
         <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>

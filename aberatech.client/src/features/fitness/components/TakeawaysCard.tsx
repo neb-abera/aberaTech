@@ -39,6 +39,7 @@ export default function TakeawaysCard({ summary }: { summary: Summary }) {
         <Stack
           direction="row"
           spacing={1}
+          useFlexGap
           sx={{ alignItems: "center", flexWrap: "wrap" }}
         >
           <Typography variant="caption" sx={{ color: "text.secondary" }}>

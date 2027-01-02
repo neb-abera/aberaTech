@@ -5,8 +5,8 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import * as React from "react";
 import HoverReadout from "../../../components/HoverReadout";
+import useWidth from "../../../components/useWidth";
 import type { WeightPath, WeightTrajectory } from "../core/api";
 import { formatKg } from "../core/format";
 
@@ -102,21 +102,6 @@ export function monthTicks(
   }
   const every = Math.max(1, Math.ceil(firsts.length / most));
   return firsts.filter((_, i) => i % every === 0);
-}
-
-/** The element's width in pixels, so text keeps its size on a phone. */
-function useWidth(): [(node: HTMLElement | null) => void, number] {
-  const [width, setWidth] = React.useState(640);
-  const observer = React.useRef<ResizeObserver | null>(null);
-  const ref = React.useCallback((node: HTMLElement | null) => {
-    observer.current?.disconnect();
-    if (!node || typeof ResizeObserver === "undefined") return;
-    observer.current = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width > 0) setWidth(entry.contentRect.width);
-    });
-    observer.current.observe(node);
-  }, []);
-  return [ref, width];
 }
 
 /**

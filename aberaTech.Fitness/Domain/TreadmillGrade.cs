@@ -71,9 +71,8 @@ public static partial class TreadmillGrade
     /// </summary>
     /// <remarks>
     /// A drift test is run at the protocol's grade, whatever his easy runs
-    /// are set to. On 2026-11-24 his test of 23 Nov, run at 4.5 mph and 2%,
-    /// was read at the 1% of his standing setting: 12:43 a mile flat where
-    /// 2% gives 12:14. He had said 2% when he logged it.
+    /// are set to. A test run at 2% was once read at the 1% of his standing
+    /// setting, which made its flat pace too slow.
     /// </remarks>
     public static double For(bool indoor, LocalDate date, string? title, double? settingPercent, LocalDate? since)
     {

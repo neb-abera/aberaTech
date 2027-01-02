@@ -36,12 +36,10 @@ public sealed record BodyFatReading(LocalDate Date, double Percent, double Weigh
 /// since it began.
 /// </summary>
 /// <remarks>
-/// A weight is forecast from a plan. On 2026-11-24 the console ran a straight
-/// line through eight weigh-ins from December 2025 on, most of them taken
-/// while he was not trying to lose weight, and projected 172 lb for December
-/// 2027. He had started a cut on 30 October, and Lose It held the plan:
-/// 1.5 lb a week to 165 lb. Weigh-ins before a plan starts say nothing about
-/// its rate, so they are left out.
+/// A weight is forecast from a plan. Until 2026-11-24 the console ran a
+/// straight line through a year of weigh-ins, most of them taken before the
+/// plan began, and missed its goal by a wide margin. Weigh-ins before a plan
+/// starts say nothing about its rate, so they are left out.
 ///
 /// The rate has two sources. The plan's own rate is the 3,500 kcal a pound
 /// rule, and dieters lose 73% of what that rule predicts, with a spread of

@@ -250,6 +250,7 @@ export default function ThresholdsCard({
                 key={test.activityId}
                 direction="row"
                 spacing={1}
+                useFlexGap
                 sx={{ alignItems: "baseline", flexWrap: "wrap" }}
               >
                 <Chip

@@ -1,5 +1,4 @@
 import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Grid from "@mui/material/Grid";
@@ -7,7 +6,6 @@ import IconButton from "@mui/material/IconButton";
 import MenuItem from "@mui/material/MenuItem";
 import Slider from "@mui/material/Slider";
 import Stack from "@mui/material/Stack";
-import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
@@ -43,6 +41,7 @@ import MathPanel from "./MathPanel";
 import ModelFactorsCard from "./ModelFactorsCard";
 import NumberChips from "./NumberChips";
 import { NumberInput } from "./NumberInput";
+import NumberTable from "./NumberTable";
 import PlanEditor, {
   type PlanState,
   planFromPreset,
@@ -476,29 +475,42 @@ export default function ProjectionPanel({
                   />
                 </Stack>
 
-                <Box sx={{ overflowX: "auto" }}>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Horizon</TableCell>
-                        <TableCell align="right">VDOT (80% range)</TableCell>
-                        {distances.map((meters) => (
-                          <TableCell key={meters} align="right">
-                            {formatDistance(meters)}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {prediction.checkpoints.map((point) => (
-                        <TableRow key={point.months}>
-                          <TableCell>
-                            {point.months === 0
-                              ? "Now"
-                              : monthsFromNow(point.months)}
-                          </TableCell>
-                          <TableCell align="right">
-                            {point.vdot.toFixed(1)}
+                <NumberTable>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Horizon</TableCell>
+                      <TableCell align="right">VDOT (80% range)</TableCell>
+                      {distances.map((meters) => (
+                        <TableCell key={meters} align="right">
+                          {formatDistance(meters)}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {prediction.checkpoints.map((point) => (
+                      <TableRow key={point.months}>
+                        <TableCell>
+                          {point.months === 0
+                            ? "Now"
+                            : monthsFromNow(point.months)}
+                        </TableCell>
+                        <TableCell align="right">
+                          {point.vdot.toFixed(1)}
+                          {point.months > 0 && (
+                            <Typography
+                              component="span"
+                              variant="caption"
+                              sx={{ color: "text.secondary" }}
+                            >
+                              {" "}
+                              ({point.low.toFixed(1)}–{point.high.toFixed(1)})
+                            </Typography>
+                          )}
+                        </TableCell>
+                        {point.races.map((race) => (
+                          <TableCell key={race.distanceMeters} align="right">
+                            {formatSeconds(race.seconds)}
                             {point.months > 0 && (
                               <Typography
                                 component="span"
@@ -506,31 +518,16 @@ export default function ProjectionPanel({
                                 sx={{ color: "text.secondary" }}
                               >
                                 {" "}
-                                ({point.low.toFixed(1)}–{point.high.toFixed(1)})
+                                ({formatSeconds(race.fastSeconds)}–
+                                {formatSeconds(race.slowSeconds)})
                               </Typography>
                             )}
                           </TableCell>
-                          {point.races.map((race) => (
-                            <TableCell key={race.distanceMeters} align="right">
-                              {formatSeconds(race.seconds)}
-                              {point.months > 0 && (
-                                <Typography
-                                  component="span"
-                                  variant="caption"
-                                  sx={{ color: "text.secondary" }}
-                                >
-                                  {" "}
-                                  ({formatSeconds(race.fastSeconds)}–
-                                  {formatSeconds(race.slowSeconds)})
-                                </Typography>
-                              )}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </Box>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </NumberTable>
 
                 <MathPanel steps={prediction.steps} />
               </CardContent>
@@ -542,56 +539,52 @@ export default function ProjectionPanel({
                   <Typography variant="h6" sx={{ mb: 1 }}>
                     Your goals at this week
                   </Typography>
-                  <Box sx={{ overflowX: "auto" }}>
-                    <Table size="small">
-                      <TableHead>
-                        <TableRow>
-                          <TableCell>Goal</TableCell>
-                          <TableCell align="right">Target</TableCell>
-                          <TableCell align="right">Date</TableCell>
-                          <TableCell align="right">Arrives</TableCell>
-                          <TableCell align="right">Chance</TableCell>
-                          <TableCell>Verdict</TableCell>
-                          <TableCell />
+                  <NumberTable>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Goal</TableCell>
+                        <TableCell align="right">Target</TableCell>
+                        <TableCell align="right">Date</TableCell>
+                        <TableCell align="right">Arrives</TableCell>
+                        <TableCell align="right">Chance</TableCell>
+                        <TableCell>Verdict</TableCell>
+                        <TableCell />
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {prediction.goals.map((goal) => (
+                        <TableRow key={goal.metric}>
+                          <TableCell>{goal.label}</TableCell>
+                          <TableCell align="right">
+                            {formatSeconds(goal.targetValue)}
+                          </TableCell>
+                          <TableCell align="right">{goal.targetDate}</TableCell>
+                          <TableCell align="right">
+                            {goal.monthsToReach === null
+                              ? "not at this week"
+                              : monthsFromNow(goal.monthsToReach)}
+                          </TableCell>
+                          <TableCell align="right">
+                            {formatChance(goal.probability)}
+                          </TableCell>
+                          <TableCell sx={{ color: "text.secondary" }}>
+                            {goal.headline}
+                          </TableCell>
+                          <TableCell align="right">
+                            <IconButton
+                              size="small"
+                              aria-label={`Delete ${goal.label}`}
+                              onClick={() =>
+                                deleteGoal(goal.metric).then(onGoalsChanged)
+                              }
+                            >
+                              ×
+                            </IconButton>
+                          </TableCell>
                         </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {prediction.goals.map((goal) => (
-                          <TableRow key={goal.metric}>
-                            <TableCell>{goal.label}</TableCell>
-                            <TableCell align="right">
-                              {formatSeconds(goal.targetValue)}
-                            </TableCell>
-                            <TableCell align="right">
-                              {goal.targetDate}
-                            </TableCell>
-                            <TableCell align="right">
-                              {goal.monthsToReach === null
-                                ? "not at this week"
-                                : monthsFromNow(goal.monthsToReach)}
-                            </TableCell>
-                            <TableCell align="right">
-                              {formatChance(goal.probability)}
-                            </TableCell>
-                            <TableCell sx={{ color: "text.secondary" }}>
-                              {goal.headline}
-                            </TableCell>
-                            <TableCell align="right">
-                              <IconButton
-                                size="small"
-                                aria-label={`Delete ${goal.label}`}
-                                onClick={() =>
-                                  deleteGoal(goal.metric).then(onGoalsChanged)
-                                }
-                              >
-                                ×
-                              </IconButton>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </Box>
+                      ))}
+                    </TableBody>
+                  </NumberTable>
                 </CardContent>
               </Card>
             )}

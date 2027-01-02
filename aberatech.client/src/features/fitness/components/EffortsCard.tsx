@@ -254,6 +254,7 @@ export default function EffortsCard({
           <Stack
             direction={{ xs: "column", sm: "row" }}
             spacing={1.5}
+            useFlexGap
             sx={{ flexWrap: "wrap" }}
           >
             <TextField

@@ -88,10 +88,9 @@ public static class FitImport
     /// A heart-rate drift test compares the halves of a steady effort. Evoke
     /// starts its test only once the heart rate has held for 3 minutes, so
     /// the climb to that heart rate is no part of it. The same holds after a
-    /// stop: on 2026-11-23 Neb's treadmill ended its program at 60 minutes,
-    /// and his heart rate took 86 seconds to come back after the restart.
-    /// Read whole, that recording gave 157.3 then 160.1 bpm. Read settled it
-    /// gave 158.5 then 160.4.
+    /// stop: a treadmill that ends its program and is started again leaves
+    /// over a minute of climbing heart rate. Read whole, such a recording
+    /// shows more rise between its halves than the settled time holds.
     ///
     /// A break in the records longer than <see cref="BreakSeconds"/> ends a
     /// stretch. In each stretch the heart rate has settled at the first

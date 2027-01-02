@@ -54,6 +54,7 @@ function Part({
       <Stack
         direction={{ xs: "column", sm: "row" }}
         spacing={2}
+        useFlexGap
         // A column that wraps grows to its longest option, past the card.
         sx={{
           alignItems: { sm: "flex-start" },

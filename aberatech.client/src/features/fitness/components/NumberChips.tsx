@@ -40,19 +40,21 @@ export default function NumberChips({
   };
 
   return (
-    <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
-      {values.map((value) => (
-        <Chip
-          key={value}
-          label={format(value)}
-          size="small"
-          onDelete={
-            values.length > 1
-              ? () => onChange(values.filter((v) => v !== value))
-              : undefined
-          }
-        />
-      ))}
+    <Stack spacing={1}>
+      <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1 }}>
+        {values.map((value) => (
+          <Chip
+            key={value}
+            label={format(value)}
+            size="small"
+            onDelete={
+              values.length > 1
+                ? () => onChange(values.filter((v) => v !== value))
+                : undefined
+            }
+          />
+        ))}
+      </Stack>
       <TextField
         size="small"
         variant="standard"

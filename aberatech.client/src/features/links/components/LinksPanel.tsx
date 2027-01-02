@@ -523,6 +523,7 @@ export default function LinksPanel() {
         <Stack
           direction="row"
           spacing={1}
+          useFlexGap
           role="group"
           aria-label="Tags"
           sx={{ flexWrap: "wrap", rowGap: 1 }}

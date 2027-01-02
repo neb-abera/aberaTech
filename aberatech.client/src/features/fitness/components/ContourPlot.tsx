@@ -1,12 +1,18 @@
 import { useTheme } from "@mui/material/styles";
+import * as React from "react";
 import AccentWord from "../../../components/AccentWord";
 import HoverReadout from "../../../components/HoverReadout";
+import useHoldStill from "../../../components/useHoldStill";
+import useWidth, { heightFor } from "../../../components/useWidth";
 import type { FactorName, SurfaceResult } from "../core/api";
 import { formatSeconds, monthsFromNow, monthsWithDate } from "../core/format";
 
-const WIDTH = 720;
-const HEIGHT = 320;
-const MARGIN = { top: 16, right: 108, bottom: 44, left: 66 };
+/** Under the field sit the axis words and the color key. */
+const MARGIN = { right: 12, bottom: 62, left: 70 };
+/** How far along the color key each of its steps sits, from the fastest. */
+const KEY = Array.from({ length: 24 }, (_, step) => step / 24);
+/** The room each word at the key's ends takes. */
+const KEY_WORD = 100;
 
 /**
  * A factor's value beside an axis. The menu calls months "Date", so a tick
@@ -91,6 +97,21 @@ function isoline(
 }
 
 const asIs = (index: number) => index;
+
+/** The field's time at a place between its points, in columns and rows. */
+function timeAt(grid: number[][], column: number, row: number): number {
+  const c = Math.min(Math.max(column, 0), grid[0].length - 1);
+  const r = Math.min(Math.max(row, 0), grid.length - 1);
+  const left = Math.floor(c);
+  const above = Math.floor(r);
+  const along = (cells: number[]) => {
+    const right = Math.min(left + 1, cells.length - 1);
+    return cells[left] + (cells[right] - cells[left]) * (c - left);
+  };
+  const upper = along(grid[above]);
+  const lower = along(grid[Math.min(above + 1, grid.length - 1)]);
+  return upper + (lower - upper) * (r - above);
+}
 
 /**
  * Where the target sits against the field's race times. Only "line" draws the
@@ -195,21 +216,32 @@ export default function ContourPlot({
   const theme = useTheme();
   // The variables follow the scheme on the page. theme.palette does not.
   const { palette } = theme.vars ?? theme;
+  const [chart, width] = useWidth();
+  const height = heightFor(width, 280, 340);
+  const control = React.useRef<HTMLButtonElement>(null);
+  const holdStill = useHoldStill(control);
   const { acrossValues, downValues, seconds } = surface;
   if (seconds.length === 0 || acrossValues.length === 0) {
     return null;
   }
 
+  // The word and the label follow the line. Neither is drawn without it.
+  const lined =
+    surface.targetSeconds !== null && targetOnField(surface).target === "line";
+
+  // The word "target" takes a line of its own over the field.
+  const top = lined ? 24 : 6;
+
   const columns = acrossValues.length;
   const rows = downValues.length;
-  const plotWidth = WIDTH - MARGIN.left - MARGIN.right;
-  const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
+  const plotWidth = width - MARGIN.left - MARGIN.right;
+  const plotHeight = height - top - MARGIN.bottom;
 
   const cellWidth = plotWidth / (columns - 1);
   const cellHeight = plotHeight / (rows - 1);
 
   const x = (column: number) => MARGIN.left + column * cellWidth;
-  const y = (row: number) => MARGIN.top + row * cellHeight;
+  const y = (row: number) => top + row * cellHeight;
 
   const flat = seconds.flat();
   const fastest = Math.min(...flat);
@@ -225,17 +257,15 @@ export default function ContourPlot({
     return `color-mix(in srgb, ${palette.primary.main} ${(12 + t * 74).toFixed(0)}%, ${palette.background.paper})`;
   };
 
-  const acrossAt = (value: number) =>
-    x(
-      ((value - acrossValues[0]) /
-        (acrossValues[columns - 1] - acrossValues[0] || 1)) *
-        (columns - 1),
-    );
-  const downAt = (value: number) =>
-    y(
-      ((value - downValues[0]) / (downValues[rows - 1] - downValues[0] || 1)) *
-        (rows - 1),
-    );
+  // Where the plan sits on the field, in columns and rows.
+  const planColumn =
+    ((currentAcross - acrossValues[0]) /
+      (acrossValues[columns - 1] - acrossValues[0] || 1)) *
+    (columns - 1);
+  const planRow =
+    ((currentDown - downValues[0]) /
+      (downValues[rows - 1] - downValues[0] || 1)) *
+    (rows - 1);
 
   const pick = (event: React.MouseEvent<HTMLElement>) => {
     if (!onPick) return;
@@ -245,8 +275,8 @@ export default function ContourPlot({
     // zero, and dividing by it turns a click into NaN factors that would be
     // written straight into the scenario.
     if (box.width <= 0 || box.height <= 0) return;
-    const px = ((event.clientX - box.left) / box.width) * WIDTH;
-    const py = ((event.clientY - box.top) / box.height) * HEIGHT;
+    const px = ((event.clientX - box.left) / box.width) * width;
+    const py = ((event.clientY - box.top) / box.height) * height;
 
     const across =
       acrossValues[0] +
@@ -254,16 +284,17 @@ export default function ContourPlot({
         (acrossValues[columns - 1] - acrossValues[0]);
     const down =
       downValues[0] +
-      ((py - MARGIN.top) / plotHeight) * (downValues[rows - 1] - downValues[0]);
+      ((py - top) / plotHeight) * (downValues[rows - 1] - downValues[0]);
 
     if (
       px < MARGIN.left ||
-      px > WIDTH - MARGIN.right ||
-      py < MARGIN.top ||
-      py > HEIGHT - MARGIN.bottom
+      px > width - MARGIN.right ||
+      py < top ||
+      py > height - MARGIN.bottom
     ) {
       return;
     }
+    holdStill();
     onPick(across, down);
   };
 
@@ -285,24 +316,41 @@ export default function ContourPlot({
     const move = moves[event.key];
     if (!move) return;
     event.preventDefault();
+    holdStill();
     onPick(currentAcross + move[0], currentDown + move[1]);
   };
 
-  // The word and the label follow the line. Neither is drawn without it.
   const line =
-    surface.targetSeconds !== null && targetOnField(surface).target === "line"
+    lined && surface.targetSeconds !== null
       ? isoline(seconds, surface.targetSeconds, x, y)
       : [];
 
   // Inside a sentence the names take no capital.
   const factors = `${acrossLabel.toLowerCase()} and ${downLabel.toLowerCase()}`;
 
+  const readout = (
+    px: number,
+    py: number,
+    time: number,
+    across: number,
+    down: number,
+  ) => ({
+    x: px,
+    y: py,
+    lines: [
+      `race time ${formatSeconds(time)}`,
+      `${acrossLabel}: ${boxValue(surface.across, across)}`,
+      `${downLabel}: ${boxValue(surface.down, down)}`,
+    ],
+  });
+
   const ticks = [0, Math.floor((columns - 1) / 2), columns - 1];
   const downTicks = [0, Math.floor((rows - 1) / 2), rows - 1];
 
   const field = (
     <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      ref={chart}
+      viewBox={`0 0 ${width} ${height}`}
       width="100%"
       role="img"
       aria-label={`Predicted race time over ${factors}${line.length > 0 ? ", with the line that hits the target" : ""}`}
@@ -335,9 +383,9 @@ export default function ContourPlot({
       ))}
 
       <circle
-        cx={acrossAt(currentAcross)}
-        cy={downAt(currentDown)}
-        r={5}
+        cx={x(planColumn)}
+        cy={y(planRow)}
+        r={6}
         fill={palette.background.paper}
         stroke={palette.text.primary}
         strokeWidth={2}
@@ -347,9 +395,11 @@ export default function ContourPlot({
         <text
           key={`x-${column}`}
           x={x(column)}
-          y={HEIGHT - 22}
-          fontSize={11}
-          textAnchor="middle"
+          y={height - MARGIN.bottom + 18}
+          fontSize={12}
+          textAnchor={
+            column === 0 ? "start" : column === columns - 1 ? "end" : "middle"
+          }
           fill={palette.text.secondary}
         >
           {axisLabel(surface.across, acrossValues[column])}
@@ -358,9 +408,10 @@ export default function ContourPlot({
       {downTicks.map((row) => (
         <text
           key={`y-${row}`}
-          x={MARGIN.left - 8}
-          y={y(row) + 4}
-          fontSize={11}
+          // Clear of the plan's ring, which can sit on the field's left edge.
+          x={MARGIN.left - 12}
+          y={y(row) + (row === 0 ? 10 : row === rows - 1 ? 0 : 4)}
+          fontSize={12}
           textAnchor="end"
           fill={palette.text.secondary}
         >
@@ -368,50 +419,69 @@ export default function ContourPlot({
         </text>
       ))}
 
-      <text
-        x={WIDTH - MARGIN.right + 10}
-        y={MARGIN.top + 12}
-        fontSize={11}
-        fill={palette.text.secondary}
-      >
-        {formatSeconds(fastest)}
+      {/* The field's two end times, as the ends of its color key. */}
+      <text x={0} y={height - 8} fontSize={12} fill={palette.text.secondary}>
+        Fastest {formatSeconds(fastest)}
       </text>
       <text
-        x={WIDTH - MARGIN.right + 10}
-        y={HEIGHT - MARGIN.bottom}
-        fontSize={11}
+        x={width}
+        y={height - 8}
+        fontSize={12}
+        textAnchor="end"
         fill={palette.text.secondary}
       >
-        {formatSeconds(slowest)}
+        Slowest {formatSeconds(slowest)}
       </text>
+      {KEY.map((share) => (
+        <rect
+          key={share}
+          data-key="color"
+          x={KEY_WORD + share * (width - 2 * KEY_WORD)}
+          y={height - 18}
+          width={(width - 2 * KEY_WORD) / KEY.length + 0.5}
+          height={10}
+          fill={shade(fastest + span * share)}
+        />
+      ))}
       {surface.targetSeconds !== null && line.length > 0 && (
         <AccentWord
           accent="warning"
-          x={WIDTH - MARGIN.right + 10}
-          y={HEIGHT / 2}
-          fontSize={11}
+          x={width - MARGIN.right}
+          y={14}
+          textAnchor="end"
+          fontSize={12}
         >
           target {formatSeconds(surface.targetSeconds)}
         </AccentWord>
       )}
       <HoverReadout
         axis="xy"
-        width={WIDTH}
+        width={width}
         left={MARGIN.left}
-        top={MARGIN.top}
-        right={WIDTH - MARGIN.right}
-        bottom={HEIGHT - MARGIN.bottom}
+        top={top}
+        right={width - MARGIN.right}
+        bottom={height - MARGIN.bottom}
         points={seconds.flatMap((row, rowIndex) =>
-          row.map((value, columnIndex) => ({
-            x: x(columnIndex),
-            y: y(rowIndex),
-            lines: [
-              `race time ${formatSeconds(value)}`,
-              `${acrossLabel}: ${boxValue(surface.across, acrossValues[columnIndex])}`,
-              `${downLabel}: ${boxValue(surface.down, downValues[rowIndex])}`,
-            ],
-          })),
+          row.map((value, columnIndex) =>
+            readout(
+              x(columnIndex),
+              y(rowIndex),
+              value,
+              acrossValues[columnIndex],
+              downValues[rowIndex],
+            ),
+          ),
         )}
+        chosen={
+          onPick &&
+          readout(
+            x(planColumn),
+            y(planRow),
+            timeAt(seconds, planColumn, planRow),
+            currentAcross,
+            currentDown,
+          )
+        }
       />
     </svg>
   );
@@ -422,6 +492,7 @@ export default function ContourPlot({
   // mouse-only shortcut bolted on.
   return onPick ? (
     <button
+      ref={control}
       type="button"
       onClick={pick}
       onKeyDown={nudge}

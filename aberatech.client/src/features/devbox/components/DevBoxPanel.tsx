@@ -227,6 +227,7 @@ export default function DevBoxPanel() {
       <Stack
         direction="row"
         spacing={2}
+        useFlexGap
         sx={{ alignItems: "center", flexWrap: "wrap" }}
       >
         <Chip
